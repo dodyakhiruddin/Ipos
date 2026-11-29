@@ -2030,8 +2030,8 @@
                                             <tr>
                                                 <th class="text-left">Kode</th>
                                                 <th class="text-left">Nama Voucher</th>
-                                                <th class="text-right">Qty</th>
-                                                <th class="text-right">Biaya Inject</th>
+                                                <th class="text-right w-24">Qty</th>
+                                                <th class="text-right w-32">Biaya Inject</th>
                                                 <th class="text-right">Subtotal Modal</th>
                                                 <th class="text-center w-14">Aksi</th>
                                             </tr>
@@ -4340,8 +4340,8 @@ alter table donet_cell_state disable row level security;</div>
                             <tr>
                                 <th class="text-left">Kode</th>
                                 <th class="text-left">Nama Voucher Jadi</th>
-                                <th class="text-center w-20">Qty</th>
-                                <th class="text-right w-28">Biaya Inject</th>
+                                <th class="text-right w-24">Qty</th>
+                                <th class="text-right w-32">Biaya Inject</th>
                                 <th class="text-right">HPP Baru</th>
                                 <th class="text-right">Subtotal Modal</th>
                                 <th class="text-center w-12">Hps</th>
@@ -13783,6 +13783,82 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
             if (codeEl) { codeEl.value = ''; codeEl.focus(); }
         }
 
+        function updateVoucherDraftSummaryDom(prefix, sim) {
+            const tbody = document.getElementById(`${prefix}-draft-tbody`);
+            if (tbody && sim && Array.isArray(sim.allocated)) {
+                sim.allocated.forEach((it, idx) => {
+                    const subEl = tbody.querySelector(`[data-${prefix}-sub="${idx}"]`);
+                    if (subEl) subEl.textContent = formatRp(it.subtotalModal);
+                    const hppEl = tbody.querySelector(`[data-${prefix}-hpp="${idx}"]`);
+                    if (hppEl) hppEl.textContent = formatRp(it.newHpp);
+                });
+            }
+            const qtyEl = document.getElementById(`${prefix}-total-qty`);
+            const injEl = document.getElementById(`${prefix}-total-inject`);
+            const totEl = document.getElementById(`${prefix}-grand-total`);
+            if (qtyEl) qtyEl.textContent = `${formatNum(sim.totalQty)} PCS`;
+            if (injEl) injEl.textContent = `Rp ${formatRp(sim.totalInject)}`;
+            if (totEl) totEl.textContent = `Rp ${formatRp(sim.grandTotal)}`;
+        }
+
+        function handleVoucherRowInputKeydown(ev, prefix, idx, field) {
+            const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
+            const total = Array.isArray(list) ? list.length : 0;
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                if (field === 'qty') {
+                    const nextEl = document.getElementById(`${prefix}-row-${idx}-inject`);
+                    if (nextEl) { nextEl.focus(); setTimeout(() => nextEl.select?.(), 0); }
+                } else {
+                    const nextRowQty = document.getElementById(`${prefix}-row-${idx + 1}-qty`);
+                    if (nextRowQty) {
+                        nextRowQty.focus();
+                        setTimeout(() => nextRowQty.select?.(), 0);
+                    } else {
+                        const codeEl = document.getElementById(`${prefix}-target-code`);
+                        if (codeEl) { codeEl.focus(); codeEl.select?.(); }
+                    }
+                }
+            } else if (ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                if (idx + 1 < total) {
+                    const targetEl = document.getElementById(`${prefix}-row-${idx + 1}-${field}`);
+                    if (targetEl) { targetEl.focus(); setTimeout(() => targetEl.select?.(), 0); }
+                }
+            } else if (ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                if (idx - 1 >= 0) {
+                    const targetEl = document.getElementById(`${prefix}-row-${idx - 1}-${field}`);
+                    if (targetEl) { targetEl.focus(); setTimeout(() => targetEl.select?.(), 0); }
+                }
+            }
+        }
+
+        function updateVoucherDraftItem(idx, field, rawVal, commitRender = false, inputEl = null) {
+            if (!vfDraftItems[idx]) return;
+            if (field === 'qty') {
+                const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
+                if (inputEl && !commitRender && digits !== String(rawVal ?? '')) {
+                    inputEl.value = digits;
+                }
+                const parsed = parseInt(digits, 10);
+                vfDraftItems[idx].qty = parsed > 0 ? parsed : 1;
+                if (commitRender && inputEl) {
+                    inputEl.value = String(vfDraftItems[idx].qty);
+                }
+            } else if (field === 'injectCost') {
+                vfDraftItems[idx].injectCost = Math.max(0, Number(rawVal) || 0);
+            }
+
+            if (commitRender) {
+                renderVoucherDraftTable();
+                return;
+            }
+            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
+            const sim = previewVoucherFifoAllocation(zeroCode, vfDraftItems);
+            updateVoucherDraftSummaryDom('vf', sim);
+        }
+
         function removeVoucherDraftItem(idx) {
             vfDraftItems.splice(idx, 1);
             renderVoucherDraftTable();
@@ -13801,23 +13877,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
                         <tr>
                             <td class="font-mono font-bold text-slate-700">${esc(it.targetCode)}</td>
                             <td class="font-semibold">${esc(it.targetName)}</td>
-                            <td class="text-right font-mono font-bold">${formatNum(it.qty)}</td>
-                            <td class="text-right font-mono">${formatRp(it.injectCost)}</td>
-                            <td class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
+                            <td class="text-right">
+                                <input type="text" inputmode="numeric" id="vf-row-${idx}-qty" value="${it.qty}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherDraftItem(${idx}, 'qty', this.value, false, this)" onchange="updateVoucherDraftItem(${idx}, 'qty', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vf', ${idx}, 'qty')" class="w-20 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
+                            </td>
+                            <td class="text-right">
+                                <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-inject" value="${it.injectCost}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherDraftItem(${idx}, 'injectCost', this.value, false, this)" onchange="updateVoucherDraftItem(${idx}, 'injectCost', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vf', ${idx}, 'inject')" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
+                            </td>
+                            <td data-vf-sub="${idx}" class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
                             <td class="text-center">
                                 <button type="button" onclick="removeVoucherDraftItem(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5" title="Hapus item">&times;</button>
                             </td>
                         </tr>
                     `).join('');
+                    if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
                 }
             }
 
-            const qtyEl = document.getElementById('vf-total-qty');
-            const injEl = document.getElementById('vf-total-inject');
-            const totEl = document.getElementById('vf-grand-total');
-            if (qtyEl) qtyEl.textContent = `${formatNum(sim.totalQty)} PCS`;
-            if (injEl) injEl.textContent = `Rp ${formatRp(sim.totalInject)}`;
-            if (totEl) totEl.textContent = `Rp ${formatRp(sim.grandTotal)}`;
+            updateVoucherDraftSummaryDom('vf', sim);
         }
 
         async function processVoucherAssembly() {
@@ -14305,11 +14381,29 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
             if (codeEl) { codeEl.value = ''; codeEl.focus(); }
         }
 
-        function updateVoucherEditDraftItem(idx, field, val) {
+        function updateVoucherEditDraftItem(idx, field, rawVal, commitRender = false, inputEl = null) {
             if (!vfeDraftItems[idx]) return;
-            if (field === 'qty') vfeDraftItems[idx].qty = Math.max(1, Math.floor(Number(val) || 1));
-            if (field === 'injectCost') vfeDraftItems[idx].injectCost = Math.max(0, Number(val) || 0);
-            renderVoucherEditDraftTable();
+            if (field === 'qty') {
+                const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
+                if (inputEl && !commitRender && digits !== String(rawVal ?? '')) {
+                    inputEl.value = digits;
+                }
+                const parsed = parseInt(digits, 10);
+                vfeDraftItems[idx].qty = parsed > 0 ? parsed : 1;
+                if (commitRender && inputEl) {
+                    inputEl.value = String(vfeDraftItems[idx].qty);
+                }
+            } else if (field === 'injectCost') {
+                vfeDraftItems[idx].injectCost = Math.max(0, Number(rawVal) || 0);
+            }
+
+            if (commitRender) {
+                renderVoucherEditDraftTable();
+                return;
+            }
+            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
+            const sim = previewVoucherFifoAllocation(zeroCode, vfeDraftItems, getVoucherEditSimOptions(zeroCode));
+            updateVoucherDraftSummaryDom('vfe', sim);
         }
 
         function removeVoucherEditDraftItem(idx) {
@@ -14330,28 +14424,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
                         <tr>
                             <td class="font-mono font-bold text-slate-700">${esc(it.targetCode)}</td>
                             <td class="font-semibold">${esc(it.targetName)}</td>
-                            <td class="text-center">
-                                <input type="number" min="1" step="1" value="${it.qty}" onchange="updateVoucherEditDraftItem(${idx}, 'qty', this.value)" class="w-16 text-center border border-slate-300 rounded px-1 py-0.5 font-mono font-bold">
+                            <td class="text-right">
+                                <input type="text" inputmode="numeric" id="vfe-row-${idx}-qty" value="${it.qty}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherEditDraftItem(${idx}, 'qty', this.value, false, this)" onchange="updateVoucherEditDraftItem(${idx}, 'qty', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vfe', ${idx}, 'qty')" class="w-20 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
                             </td>
                             <td class="text-right">
-                                <input type="text" inputmode="decimal" data-money value="${formatNum(it.injectCost)}" onchange="updateVoucherEditDraftItem(${idx}, 'injectCost', this.value)" class="w-24 text-right border border-slate-300 rounded px-1 py-0.5 font-mono">
+                                <input type="text" inputmode="decimal" data-money id="vfe-row-${idx}-inject" value="${it.injectCost}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherEditDraftItem(${idx}, 'injectCost', this.value, false, this)" onchange="updateVoucherEditDraftItem(${idx}, 'injectCost', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vfe', ${idx}, 'inject')" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
                             </td>
-                            <td class="text-right font-mono font-bold text-emerald-700">${formatRp(it.newHpp)}</td>
-                            <td class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
+                            <td data-vfe-hpp="${idx}" class="text-right font-mono font-bold text-emerald-700">${formatRp(it.newHpp)}</td>
+                            <td data-vfe-sub="${idx}" class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
                             <td class="text-center">
                                 <button type="button" onclick="removeVoucherEditDraftItem(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5" title="Hapus item">&times;</button>
                             </td>
                         </tr>
                     `).join('');
+                    if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
                 }
             }
 
-            const qtyEl = document.getElementById('vfe-total-qty');
-            const injEl = document.getElementById('vfe-total-inject');
-            const totEl = document.getElementById('vfe-grand-total');
-            if (qtyEl) qtyEl.textContent = `${formatNum(sim.totalQty)} PCS`;
-            if (injEl) injEl.textContent = `Rp ${formatRp(sim.totalInject)}`;
-            if (totEl) totEl.textContent = `Rp ${formatRp(sim.grandTotal)}`;
+            updateVoucherDraftSummaryDom('vfe', sim);
         }
 
         async function saveVoucherAssemblyEdit() {
@@ -17246,8 +17336,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (swRefreshing) return;
                 try {
-                    if (sessionStorage.getItem('donet_sw_reloaded_v23')) return;
-                    sessionStorage.setItem('donet_sw_reloaded_v23', '1');
+                    if (sessionStorage.getItem('donet_sw_reloaded_v24')) return;
+                    sessionStorage.setItem('donet_sw_reloaded_v24', '1');
                 } catch (_) {}
                 swRefreshing = true;
                 window.location.reload();
