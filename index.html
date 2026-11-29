@@ -436,6 +436,99 @@
             color: #64748b;
             font-style: italic;
         }
+
+        /* ===================== TEMPLATE CETAK COMPACT IPOS 5 ===================== */
+        .ipos-compact-print {
+            background: #ffffff;
+            color: #000000;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+        .ipos-cp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 8px;
+        }
+        .ipos-cp-title {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            line-height: 1.15;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+        }
+        .ipos-cp-store {
+            font-weight: 700;
+            font-size: 11.5px;
+        }
+        .ipos-cp-meta {
+            border-collapse: collapse;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+        .ipos-cp-meta td {
+            padding: 1px 2px;
+            vertical-align: top;
+            text-align: left;
+            border: none;
+            background: transparent;
+        }
+        .ipos-cp-meta td.lbl {
+            white-space: nowrap;
+            padding-right: 6px;
+        }
+        .ipos-cp-meta td.sep {
+            padding-right: 5px;
+        }
+        .ipos-cp-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #ffffff;
+            font-size: 11px;
+            margin-bottom: 6px;
+        }
+        .ipos-cp-table th,
+        .ipos-cp-table td {
+            background: #ffffff !important;
+            padding: 2px 4px;
+            line-height: 1.25;
+            border: none;
+        }
+        .ipos-cp-table thead th {
+            border-top: 1px solid #000000;
+            border-bottom: 1px solid #000000;
+            font-weight: 700;
+        }
+        .ipos-cp-table tbody tr:last-child td {
+            border-bottom: 1px solid #000000;
+        }
+        .ipos-cp-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            padding-top: 2px;
+        }
+        .ipos-cp-summary {
+            margin-left: auto;
+            border-collapse: collapse;
+            font-size: 11px;
+            line-height: 1.3;
+        }
+        .ipos-cp-summary td {
+            padding: 1px 3px;
+            border: none;
+            background: transparent;
+        }
+        .ipos-cp-summary td.val {
+            text-align: right;
+            font-family: 'Courier New', Courier, monospace;
+            padding-left: 16px;
+            min-width: 90px;
+        }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col text-slate-800">
@@ -9873,9 +9966,11 @@ alter table donet_cell_state disable row level security;</div>
             return { kind: 'purchase', docType: 'PO', data: {
                 docNo: p.id,
                 date: p.date,
+                dateTime: p.createdAt || p.date,
                 supplier: p.supplier,
                 status: p.status,
                 note: p.note || '-',
+                dp: 0,
                 items: normalizeOrderItems(p)
             } };
         }
@@ -10205,12 +10300,17 @@ alter table donet_cell_state disable row level security;</div>
                 return null;
             }
             const p = appState.purchaseRecords[selectedPurchaseIndex];
+            const debt = p.isTempo
+                ? (appState.debtsReceivables || []).find(d => d.id === (typeof findLinkedPayableId === 'function' ? findLinkedPayableId(p) : ''))
+                : null;
             return { kind: 'purchase', docType: 'FAKTUR', data: {
                 docNo: p.id,
                 poRef: p.poRef || '',
                 date: p.date,
+                dateTime: p.date,
                 supplier: p.supplier,
                 paymentInfo: p.isTempo ? `UTANG / TEMPO (Jatuh Tempo: ${p.dueDate || '-'})` : getWalletNameById(p.sourceWallet),
+                dp: debt ? (Number(debt.paidAmount) || 0) : 0,
                 items: normalizeOrderItems(p)
             } };
         }
@@ -10579,96 +10679,123 @@ alter table donet_cell_state disable row level security;</div>
             else showToast('Gagal menyalin otomatis. Blok teks lalu salin manual.', 'error');
         }
 
-        function showPurchaseDocumentPreview(docType, data) {
-            lastDocPreview = { kind: 'purchase', docType, data };
-            const isPo = docType === 'PO';
-            document.getElementById('doc-preview-title').innerHTML = isPo
-                ? `<i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Preview & Cetak Surat Pesanan Pembelian (PO)`
-                : `<i class="fas fa-file-invoice mr-1.5 text-indigo-600"></i> Preview & Cetak Faktur Pembelian Stok`;
+        function formatCompactPrintDateTime(rawDate, fallbackDate) {
+            const raw = String(rawDate || fallbackDate || '').trim();
+            if (!raw) return '-';
+            if (raw.includes('T') || raw.includes(':')) {
+                const dt = new Date(raw);
+                if (!Number.isNaN(dt.getTime())) {
+                    const dd = String(dt.getDate()).padStart(2, '0');
+                    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                    const yyyy = dt.getFullYear();
+                    const hh = String(dt.getHours()).padStart(2, '0');
+                    const min = String(dt.getMinutes()).padStart(2, '0');
+                    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+                }
+            }
+            const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+            return raw;
+        }
 
-            const items = data.items || [];
+        function buildCompactIposDocumentHtml({ titleText, docNo, dateText, partyLabel, partyName, items, priceField, dpAmount = 0, note = '' }) {
+            const list = items || [];
             let totalQty = 0;
-            let grandTotal = 0;
-            const rowsHtml = items.map((it, idx) => {
-                const sub = (Number(it.qty) || 0) * (Number(it.cost) || 0);
-                totalQty += Number(it.qty) || 0;
-                grandTotal += sub;
+            let subTotal = 0;
+            let totalPot = 0;
+
+            const rowsHtml = list.map((it, idx) => {
+                const qty = Number(it.qty) || 0;
+                const price = Number(it[priceField]) || 0;
+                const pot = Number(it.discount ?? it.pot ?? 0) || 0;
+                const rowSub = Math.max(0, qty * price - pot);
+                const masterIt = (appState.items || []).find(x => x.code === it.code);
+                const unit = it.unit || masterIt?.unit || 'PCS';
+
+                totalQty += qty;
+                subTotal += qty * price;
+                totalPot += pot;
+
                 return `
-                    <tr class="border-b border-slate-300">
-                        <td class="py-0.5 px-2 leading-tight text-center border-r border-slate-300">${idx + 1}</td>
-                        <td class="py-0.5 px-2 leading-tight border-r border-slate-300">${esc(it.name)}</td>
-                        <td class="py-0.5 px-2 leading-tight text-center font-mono border-r border-slate-300">${it.qty}</td>
-                        <td class="py-0.5 px-2 leading-tight text-right font-mono border-r border-slate-300">${formatRp(it.cost)}</td>
-                        <td class="py-0.5 px-2 leading-tight text-right font-mono font-bold">${formatRp(sub)}</td>
+                    <tr>
+                        <td class="text-center">${idx + 1}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(it.code || '-')}</td>
+                        <td>${esc(it.name || '-')}</td>
+                        <td class="text-right font-mono whitespace-nowrap">${formatNum(qty)} ${esc(unit)}</td>
+                        <td class="text-right font-mono whitespace-nowrap">${formatRp(price)}</td>
+                        <td class="text-right font-mono whitespace-nowrap">${formatRp(pot)}</td>
+                        <td class="text-right font-mono font-bold whitespace-nowrap">${formatRp(rowSub)}</td>
                     </tr>
                 `;
             }).join('');
 
-            document.getElementById('doc-print-sheet').innerHTML = `
-                <div class="border-b-2 border-slate-800 pb-3 mb-3 flex justify-between items-start">
-                    <div>
-                        <div class="text-base font-extrabold text-slate-900 uppercase">${esc(appState.settings.storeName)}</div>
-                        <div class="text-[11px] text-slate-600">${esc(appState.settings.storeAddress)}</div>
-                        <div class="text-[11px] text-slate-600">Telp/WA: ${esc(appState.settings.storePhone)}</div>
-                    </div>
-                    <div class="text-right">
-                        <div class="text-sm font-extrabold uppercase px-2.5 py-1 rounded ${isPo ? 'bg-amber-100 text-amber-900 border border-amber-400' : 'bg-indigo-100 text-indigo-900 border border-indigo-400'}">
-                            ${isPo ? 'SURAT PESANAN (PO)' : 'FAKTUR PEMBELIAN'}
+            const grandTotal = Math.max(0, subTotal - totalPot);
+            const dpVal = Number(dpAmount) || 0;
+
+            return `
+                <div class="ipos-compact-print">
+                    <div class="ipos-cp-header">
+                        <div class="text-left">
+                            <div class="ipos-cp-title">${esc(titleText)}</div>
+                            <div class="ipos-cp-store">DONET GROSIR</div>
+                            <div>JL. RAYA MUCHTAR SAWANGAN BARU</div>
+                            <div>Telp/WA: 089 666 303 789</div>
                         </div>
-                        <div class="font-mono font-bold text-xs mt-1">No: ${esc(data.docNo)}</div>
-                        ${data.poRef ? `<div class="font-mono text-[10.5px] text-slate-600">Ref PO: ${esc(data.poRef)}</div>` : ''}
+                        <table class="ipos-cp-meta">
+                            <tr><td class="lbl">No Transaksi</td><td class="sep">:</td><td class="font-mono font-bold">${esc(docNo || '-')}</td></tr>
+                            <tr><td class="lbl">Tanggal</td><td class="sep">:</td><td class="font-mono">${esc(dateText)}</td></tr>
+                            <tr><td class="lbl">${esc(partyLabel)}</td><td class="sep">:</td><td class="font-bold">${esc(partyName || '-')}</td></tr>
+                        </table>
                     </div>
-                </div>
 
-                <div class="grid grid-cols-2 gap-3 mb-3 bg-slate-50 p-2.5 rounded border border-slate-300 text-[11px]">
-                    <div>
-                        <div class="text-slate-500">Kepada Supplier:</div>
-                        <div class="font-bold text-xs text-slate-900">${esc(data.supplier)}</div>
-                    </div>
-                    <div class="text-right">
-                        <div>Tanggal: <b class="font-mono">${(data.date || '').slice(0, 10)}</b></div>
-                        <div>${isPo ? `Status: <b>${data.status}</b>` : `Pembayaran: <b>${esc(data.paymentInfo)}</b>`}</div>
-                    </div>
-                </div>
+                    <table class="ipos-cp-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center w-8">No.</th>
+                                <th class="text-left w-24">Kode Item</th>
+                                <th class="text-left">Nama Item</th>
+                                <th class="text-right w-20">Jml Satuan</th>
+                                <th class="text-right w-20">Harga</th>
+                                <th class="text-right w-14">Pot</th>
+                                <th class="text-right w-24">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
 
-                <table class="w-full border border-slate-400 border-collapse mb-3 text-[11px]">
-                    <thead>
-                        <tr class="bg-slate-200 border-b border-slate-400 font-bold">
-                            <th class="py-1 px-2 text-center border-r border-slate-400 w-8">No</th>
-                            <th class="py-1.5 px-2 text-left border-r border-slate-400">Nama Produk</th>
-                            <th class="py-1.5 px-2 text-center border-r border-slate-400 w-14">Qty</th>
-                            <th class="py-1.5 px-2 text-right border-r border-slate-400 w-24">Harga Satuan</th>
-                            <th class="py-1.5 px-2 text-right w-28">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rowsHtml}
-                    </tbody>
-                    <tfoot>
-                        <tr class="bg-slate-100 font-extrabold border-t-2 border-slate-400">
-                            <td colspan="2" class="py-1 px-2 text-right border-r border-slate-400">TOTAL KESELURUHAN :</td>
-                            <td class="py-2 px-2 text-center font-mono border-r border-slate-400">${formatNum(totalQty)}</td>
-                            <td class="py-2 px-2 border-r border-slate-400"></td>
-                            <td class="py-2 px-2 text-right font-mono text-sm">Rp ${formatRp(grandTotal)}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                ${data.note && data.note !== '-' ? `<div class="text-[11px] mb-4"><b>Catatan:</b> ${esc(data.note)}</div>` : ''}
-
-                <div class="grid grid-cols-2 gap-8 pt-4 text-center text-[11px]">
-                    <div>
-                        <div>Dibuat Oleh,</div>
-                        <div class="h-12"></div>
-                        <div class="font-bold underline">(${esc(currentUser.username)})</div>
-                    </div>
-                    <div>
-                        <div>Diterima / Disetujui Supplier,</div>
-                        <div class="h-12"></div>
-                        <div class="font-bold underline">(_______________________)</div>
+                    <div class="ipos-cp-footer">
+                        <div class="text-left text-[10.5px]">${note && note !== '-' ? `Catatan: ${esc(note)}` : ''}</div>
+                        <table class="ipos-cp-summary">
+                            <tr><td>Jml Item</td><td>:</td><td class="val">${formatNum(totalQty)}</td></tr>
+                            <tr><td>Sub Total</td><td>:</td><td class="val">${formatRp(subTotal)}</td></tr>
+                            <tr class="font-bold"><td>Total Akhir</td><td>:</td><td class="val">${formatRp(grandTotal)}</td></tr>
+                            <tr><td>DP</td><td>:</td><td class="val">${formatRp(dpVal)}</td></tr>
+                        </table>
                     </div>
                 </div>
             `;
+        }
+
+        function showPurchaseDocumentPreview(docType, data) {
+            lastDocPreview = { kind: 'purchase', docType, data };
+            const isPo = docType === 'PO';
+            document.getElementById('doc-preview-title').innerHTML = isPo
+                ? `<i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Preview & Cetak Purchase Order (PO)`
+                : `<i class="fas fa-file-invoice mr-1.5 text-indigo-600"></i> Preview & Cetak Faktur Pembelian Stok`;
+
+            document.getElementById('doc-print-sheet').innerHTML = buildCompactIposDocumentHtml({
+                titleText: isPo ? 'PURCHASE ORDER' : 'FAKTUR PEMBELIAN',
+                docNo: data.docNo,
+                dateText: formatCompactPrintDateTime(data.dateTime, data.date),
+                partyLabel: 'Supplier',
+                partyName: data.supplier,
+                items: data.items,
+                priceField: 'cost',
+                dpAmount: data.dp || 0,
+                note: data.note || ''
+            });
 
             document.getElementById('doc-preview-modal').classList.remove('hidden');
         }
@@ -10746,9 +10873,25 @@ alter table donet_cell_state disable row level security;</div>
 <title>Cetak ${paper.label} - ${esc(appState.settings.storeName || 'DONET CELL')}</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"><\/script>
 <style>
-@page { size: ${paper.w}mm ${paper.h}mm; margin: 12mm; }
+@page { size: ${paper.w}mm ${paper.h}mm; margin: ${isReceipt ? '4mm' : '8mm'}; }
 html, body { margin: 0; background: #fff; }
-body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f172a; }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000; }
+.ipos-compact-print { background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.3; }
+.ipos-cp-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.ipos-cp-title { font-size: 15px; font-weight: 800; letter-spacing: 0.3px; line-height: 1.15; margin-bottom: 3px; text-transform: uppercase; }
+.ipos-cp-store { font-weight: 700; font-size: 11.5px; }
+.ipos-cp-meta { border-collapse: collapse; font-size: 11px; line-height: 1.3; }
+.ipos-cp-meta td { padding: 1px 2px; vertical-align: top; text-align: left; border: none; background: transparent; }
+.ipos-cp-meta td.lbl { white-space: nowrap; padding-right: 6px; }
+.ipos-cp-meta td.sep { padding-right: 5px; }
+.ipos-cp-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 11px; margin-bottom: 6px; }
+.ipos-cp-table th, .ipos-cp-table td { background: #fff !important; padding: 2px 4px; line-height: 1.25; border: none; }
+.ipos-cp-table thead th { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: 700; }
+.ipos-cp-table tbody tr:last-child td { border-bottom: 1px solid #000; }
+.ipos-cp-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-top: 2px; }
+.ipos-cp-summary { margin-left: auto; border-collapse: collapse; font-size: 11px; line-height: 1.3; }
+.ipos-cp-summary td { padding: 1px 3px; border: none; background: transparent; }
+.ipos-cp-summary td.val { text-align: right; font-family: 'Courier New', Courier, monospace; padding-left: 16px; min-width: 90px; }
 </style></head>
 <body>${body}
 <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 500); });<\/script>
@@ -12159,8 +12302,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
             const debt = t.paymentMethod === 'PIUTANG_TEMPO'
                 ? appState.debtsReceivables.find(d => d.id === findLinkedReceivableId(t)) : null;
             return { kind: 'sales', docType: 'FAKTUR', data: {
-                docNo: t.id, soRef: t.soRef || '', date: isoToLocalDate(t.date), customer: t.customer,
+                docNo: t.id, soRef: t.soRef || '', date: isoToLocalDate(t.date), dateTime: t.date, customer: t.customer,
                 paymentInfo: salePaymentInfo(t.paymentMethod, debt && debt.dueDate),
+                dp: debt ? (Number(debt.paidAmount) || 0) : 0,
                 items: normalizeSalesItems(t)
             } };
         }
@@ -12554,91 +12698,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
         function showSalesDocumentPreview(docType, data) {
             lastDocPreview = { kind: 'sales', docType, data };
             const cfg = {
-                SO:     { title: 'Preview & Cetak Surat Pesanan Penjualan (SO)', icon: 'fa-clipboard-list text-amber-600', label: 'SURAT PESANAN (SO)', badge: 'bg-amber-100 text-amber-900 border border-amber-400', rightLabel: 'Status', signRight: 'Disetujui Pelanggan,' },
-                FAKTUR: { title: 'Preview & Cetak Faktur Penjualan', icon: 'fa-file-invoice-dollar text-emerald-600', label: 'FAKTUR PENJUALAN', badge: 'bg-emerald-100 text-emerald-900 border border-emerald-400', rightLabel: 'Pembayaran', signRight: 'Diterima Pelanggan,' },
-                RETUR:  { title: 'Preview & Cetak Nota Retur Penjualan', icon: 'fa-undo-alt text-rose-600', label: 'NOTA RETUR PENJUALAN', badge: 'bg-rose-100 text-rose-900 border border-rose-400', rightLabel: 'Pengembalian', signRight: 'Pelanggan,' }
-            }[docType] || {};
+                SO:     { title: 'Preview & Cetak Surat Pesanan Penjualan (SO)', icon: 'fa-clipboard-list text-amber-600', label: 'SURAT PESANAN (SO)' },
+                FAKTUR: { title: 'Preview & Cetak Faktur Penjualan', icon: 'fa-file-invoice-dollar text-emerald-600', label: 'FAKTUR PENJUALAN' },
+                RETUR:  { title: 'Preview & Cetak Nota Retur Penjualan', icon: 'fa-undo-alt text-rose-600', label: 'NOTA RETUR PENJUALAN' }
+            }[docType] || { title: 'Preview & Cetak Penjualan', icon: 'fa-file-invoice-dollar text-emerald-600', label: 'FAKTUR PENJUALAN' };
             document.getElementById('doc-preview-title').innerHTML = `<i class="fas ${cfg.icon} mr-1.5"></i> ${cfg.title}`;
 
-            const items = data.items || [];
-            let totalQty = 0, grandTotal = 0;
-            const rowsHtml = items.map((it, idx) => {
-                const sub = (Number(it.qty) || 0) * (Number(it.price) || 0);
-                totalQty += Number(it.qty) || 0;
-                grandTotal += sub;
-                return `
-                    <tr class="border-b border-slate-300">
-                        <td class="py-0.5 px-2 leading-tight text-center border-r border-slate-300">${idx + 1}</td>
-                        <td class="py-0.5 px-2 leading-tight border-r border-slate-300">${esc(it.name)}</td>
-                        <td class="py-0.5 px-2 leading-tight text-center font-mono border-r border-slate-300">${it.qty}</td>
-                        <td class="py-0.5 px-2 leading-tight text-right font-mono border-r border-slate-300">${formatRp(it.price)}</td>
-                        <td class="py-0.5 px-2 leading-tight text-right font-mono font-bold">${formatRp(sub)}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            const rightInfo = docType === 'SO' ? esc(data.status) : esc(data.paymentInfo);
-            document.getElementById('doc-print-sheet').innerHTML = `
-                <div class="border-b-2 border-slate-800 pb-3 mb-3 flex justify-between items-start">
-                    <div>
-                        <div class="text-base font-extrabold text-slate-900 uppercase">${esc(appState.settings.storeName)}</div>
-                        <div class="text-[11px] text-slate-600">${esc(appState.settings.storeAddress)}</div>
-                        <div class="text-[11px] text-slate-600">Telp/WA: ${esc(appState.settings.storePhone)}</div>
-                    </div>
-                    <div class="text-right">
-                        <div class="text-sm font-extrabold uppercase px-2.5 py-1 rounded ${cfg.badge}">${cfg.label}</div>
-                        <div class="font-mono font-bold text-xs mt-1">No: ${esc(data.docNo)}</div>
-                        ${data.soRef ? `<div class="font-mono text-[10.5px] text-slate-600">Ref SO: ${esc(data.soRef)}</div>` : ''}
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 mb-3 bg-slate-50 p-2.5 rounded border border-slate-300 text-[11px]">
-                    <div>
-                        <div class="text-slate-500">Kepada Pelanggan:</div>
-                        <div class="font-bold text-xs text-slate-900">${esc(data.customer)}</div>
-                    </div>
-                    <div class="text-right">
-                        <div>Tanggal: <b class="font-mono">${esc((data.date || '').slice(0, 10))}</b></div>
-                        <div>${cfg.rightLabel}: <b>${rightInfo}</b></div>
-                    </div>
-                </div>
-
-                <table class="w-full border border-slate-400 border-collapse mb-3 text-[11px]">
-                    <thead>
-                        <tr class="bg-slate-200 border-b border-slate-400 font-bold">
-                            <th class="py-1 px-2 text-center border-r border-slate-400 w-8">No</th>
-                            <th class="py-1.5 px-2 text-left border-r border-slate-400">Nama Produk</th>
-                            <th class="py-1.5 px-2 text-center border-r border-slate-400 w-14">Qty</th>
-                            <th class="py-1.5 px-2 text-right border-r border-slate-400 w-24">Harga Satuan</th>
-                            <th class="py-1.5 px-2 text-right w-28">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rowsHtml}</tbody>
-                    <tfoot>
-                        <tr class="bg-slate-100 font-extrabold border-t-2 border-slate-400">
-                            <td colspan="2" class="py-1 px-2 text-right border-r border-slate-400">TOTAL KESELURUHAN :</td>
-                            <td class="py-2 px-2 text-center font-mono border-r border-slate-400">${formatNum(totalQty)}</td>
-                            <td class="py-2 px-2 border-r border-slate-400"></td>
-                            <td class="py-2 px-2 text-right font-mono text-sm">Rp ${formatRp(grandTotal)}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                ${data.note && data.note !== '-' ? `<div class="text-[11px] mb-4"><b>${docType === 'RETUR' ? 'Alasan Retur' : 'Catatan'}:</b> ${esc(data.note)}</div>` : ''}
-
-                <div class="grid grid-cols-2 gap-8 pt-4 text-center text-[11px]">
-                    <div>
-                        <div>Dibuat Oleh,</div>
-                        <div class="h-12"></div>
-                        <div class="font-bold underline">(${esc(currentUser.username)})</div>
-                    </div>
-                    <div>
-                        <div>${cfg.signRight}</div>
-                        <div class="h-12"></div>
-                        <div class="font-bold underline">(_______________________)</div>
-                    </div>
-                </div>
-            `;
+            document.getElementById('doc-print-sheet').innerHTML = buildCompactIposDocumentHtml({
+                titleText: cfg.label,
+                docNo: data.docNo,
+                dateText: formatCompactPrintDateTime(data.dateTime, data.date),
+                partyLabel: 'Pelanggan',
+                partyName: data.customer,
+                items: data.items,
+                priceField: 'price',
+                dpAmount: data.dp || 0,
+                note: data.note || ''
+            });
 
             document.getElementById('doc-preview-modal').classList.remove('hidden');
         }
@@ -17336,8 +17412,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (swRefreshing) return;
                 try {
-                    if (sessionStorage.getItem('donet_sw_reloaded_v24')) return;
-                    sessionStorage.setItem('donet_sw_reloaded_v24', '1');
+                    if (sessionStorage.getItem('donet_sw_reloaded_v25')) return;
+                    sessionStorage.setItem('donet_sw_reloaded_v25', '1');
                 } catch (_) {}
                 swRefreshing = true;
                 window.location.reload();
