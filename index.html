@@ -3223,23 +3223,29 @@ alter table donet_cell_state disable row level security;</div>
                     <div>
                         <label class="block font-bold mb-1">Kategori / Jenis</label>
                         <div class="flex gap-1">
-                            <select id="item-category" class="flex-1 border border-slate-300 rounded px-2 py-1.5 font-semibold">
+                            <select id="item-category" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1.5 font-semibold">
                                 <!-- Populated dynamically -->
                             </select>
-                            <button type="button" onclick="toggleNewCategoryBox()" class="ipos-btn px-2 py-1.5 rounded font-bold text-sky-700 shrink-0" title="Tambah / Hapus Kategori Manual">
+                            <button type="button" onclick="toggleNewCategoryBox()" class="ipos-btn px-2 py-1.5 rounded font-bold text-sky-700 shrink-0" title="Tambah Kategori Cepat">
                                 <i class="fas fa-plus"></i>
+                            </button>
+                            <button type="button" onclick="openCategoryManagerModal()" class="ipos-btn px-2 py-1.5 rounded font-bold text-amber-700 shrink-0 flex items-center gap-0.5" title="Kelola / Edit / Hapus Kategori" aria-label="Kelola / Hapus Kategori">
+                                <i class="fas fa-edit"></i><i class="fas fa-trash text-[10px] text-rose-600"></i>
                             </button>
                         </div>
                     </div>
                 </div>
-                <!-- Panel Inline Tambah / Kelola Kategori Manual -->
+                <!-- Panel Inline Tambah Kategori Cepat -->
                 <div id="new-category-box" class="hidden bg-sky-50 border border-sky-200 rounded p-2.5 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-[11px] text-sky-900"><i class="fas fa-tags mr-1"></i> Tambah / Kelola Kategori Manual:</span>
-                        <button type="button" onclick="toggleNewCategoryBox()" class="text-slate-400 hover:text-red-600 font-bold">&times;</button>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-[11px] text-sky-900"><i class="fas fa-tags mr-1"></i> Tambah Kategori Cepat:</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="openCategoryManagerModal()" class="text-[10.5px] font-bold text-amber-700 hover:underline">Kelola / Edit / Hapus</button>
+                            <button type="button" onclick="toggleNewCategoryBox()" class="text-slate-400 hover:text-red-600 font-bold">&times;</button>
+                        </div>
                     </div>
                     <div class="flex gap-1.5">
-                        <input type="text" id="new-category-input" placeholder="Ketik nama kategori baru (mis. Sparepart HP)" class="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold">
+                        <input type="text" id="new-category-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomCategory();}" placeholder="Contoh: V. Smart, Kartu Perdana, Sparepart HP" class="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold">
                         <button type="button" onclick="addCustomCategory()" class="ipos-btn-success px-2.5 py-1 rounded text-xs font-bold shrink-0">Tambah</button>
                     </div>
                     <div id="custom-categories-list" class="flex flex-wrap gap-1 pt-1">
@@ -3279,6 +3285,68 @@ alter table donet_cell_state disable row level security;</div>
                     <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Item</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: KELOLA / EDIT / HAPUS KATEGORI ==================== -->
+    <div id="category-manager-modal" class="fixed inset-0 bg-slate-900/60 z-[60] hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[88vh]">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between shrink-0">
+                <span class="font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                    <i class="fas fa-tags text-amber-600"></i>
+                    <span>Kelola Kategori Barang</span>
+                </span>
+                <button type="button" onclick="closeCategoryManagerModal()" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+            </div>
+            <div class="p-4 space-y-3 text-xs overflow-y-auto flex-1 bg-white">
+                <div class="bg-sky-50 border border-sky-200 rounded p-2.5 space-y-1.5">
+                    <label for="catmgr-new-input" class="block font-bold text-[11px] text-sky-900">Tambah Kategori Baru (Bebas Huruf Besar / Kecil)</label>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="catmgr-new-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomCategory('catmgr-new-input');}" placeholder="Contoh: V. Smart, Kartu Perdana, Aksesoris HP" class="flex-1 bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs font-semibold">
+                        <button type="button" onclick="addCustomCategory('catmgr-new-input')" class="ipos-btn-success px-3 py-1.5 rounded font-bold shrink-0">
+                            <i class="fas fa-plus mr-1"></i> Tambah
+                        </button>
+                    </div>
+                    <div class="text-[10.5px] text-slate-600">Format huruf (seperti Title Case) dipertahankan apa adanya. Nama yang sama meski beda kapital otomatis dicegah agar tidak ganda.</div>
+                </div>
+
+                <!-- Panel Konfirmasi Hapus Kategori -->
+                <div id="catmgr-delete-box" class="hidden bg-rose-50 border border-rose-300 rounded p-3 space-y-2">
+                    <div class="font-bold text-rose-900 flex items-center gap-1.5">
+                        <i class="fas fa-exclamation-triangle text-rose-600"></i>
+                        <span id="catmgr-delete-title">Hapus Kategori</span>
+                    </div>
+                    <div id="catmgr-delete-desc" class="text-[11px] text-rose-800"></div>
+                    <div id="catmgr-delete-mode-wrap" class="space-y-1.5 pt-1">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="catmgr-del-mode" value="clear" checked onchange="toggleCatMgrMoveSelect()" class="accent-rose-600">
+                            <span class="font-semibold text-slate-800">Kosongkan kategori pada semua barang terkait</span>
+                        </label>
+                        <label id="catmgr-del-move-label" class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="catmgr-del-mode" value="move" onchange="toggleCatMgrMoveSelect()" class="accent-rose-600">
+                            <span class="font-semibold text-slate-800">Pindahkan barang terkait ke kategori lain:</span>
+                        </label>
+                        <select id="catmgr-del-target" class="hidden w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold"></select>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" onclick="cancelDeleteCategoryPrompt()" class="ipos-btn px-3 py-1 rounded font-semibold">Batal</button>
+                        <button type="button" onclick="confirmDeleteCategoryAction()" class="ipos-btn-danger px-3 py-1 rounded font-bold">Ya, Hapus Kategori</button>
+                    </div>
+                </div>
+
+                <div class="border border-slate-300 rounded overflow-hidden">
+                    <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex items-center justify-between font-bold text-slate-700 text-[11px]">
+                        <span>Daftar Kategori (<span id="catmgr-count">0</span>)</span>
+                        <span class="font-normal text-slate-500">Otomatis sinkron ke Supabase &amp; semua filter</span>
+                    </div>
+                    <div id="catmgr-list" class="divide-y divide-slate-200 max-h-[44vh] overflow-y-auto bg-white">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                <button type="button" onclick="closeCategoryManagerModal()" class="ipos-btn px-4 py-1.5 rounded font-bold">Tutup</button>
+            </div>
         </div>
     </div>
 
@@ -4955,14 +5023,47 @@ alter table donet_cell_state disable row level security;</div>
             return ['Voucher Fisik', 'Kartu Perdana', 'Aksesoris HP', 'Jasa Servis'];
         }
 
+        function normalizeCategoryLabel(raw) {
+            return String(raw ?? '').trim().replace(/\s+/g, ' ');
+        }
+
+        function findCategoryIgnoreCase(list, name) {
+            const key = normalizeCategoryLabel(name).toLowerCase();
+            if (!key) return null;
+            return (list || []).find(c => normalizeCategoryLabel(c).toLowerCase() === key) || null;
+        }
+
         function ensureCategoriesIntegrity() {
-            if (!Array.isArray(appState.categories) || appState.categories.length === 0) {
+            if (!Array.isArray(appState.categories)) {
                 appState.categories = getDefaultCategoriesSeed();
             }
+            const seen = new Map();
+            const deduped = [];
+            appState.categories.forEach(raw => {
+                const c = normalizeCategoryLabel(raw);
+                if (!c) return;
+                const key = c.toLowerCase();
+                if (!seen.has(key)) {
+                    seen.set(key, c);
+                    deduped.push(c);
+                }
+            });
+            appState.categories = deduped;
             if (Array.isArray(appState.items)) {
                 appState.items.forEach(it => {
-                    if (it.category && !appState.categories.includes(it.category)) {
-                        appState.categories.push(it.category);
+                    if (!it) return;
+                    const c = normalizeCategoryLabel(it.category);
+                    if (!c) {
+                        it.category = '';
+                        return;
+                    }
+                    const key = c.toLowerCase();
+                    if (seen.has(key)) {
+                        it.category = seen.get(key);
+                    } else {
+                        seen.set(key, c);
+                        appState.categories.push(c);
+                        it.category = c;
                     }
                 });
             }
@@ -5342,7 +5443,7 @@ alter table donet_cell_state disable row level security;</div>
         async function logoutUser() {
             try {
                 if (typeof closeModal === 'function') {
-                    ['settings-modal', 'wallet-modal', 'item-modal', 'supplier-modal', 'customer-modal', 'ocr-scanner-modal', 'share-guide-modal'].forEach(id => closeModal(id));
+                    ['settings-modal', 'wallet-modal', 'item-modal', 'category-manager-modal', 'supplier-modal', 'customer-modal', 'ocr-scanner-modal', 'share-guide-modal'].forEach(id => closeModal(id));
                 }
             } catch (e) {}
             try { closeDbModal(); } catch (e) {}
@@ -8314,9 +8415,11 @@ alter table donet_cell_state disable row level security;</div>
             const seen = new Set();
             const result = [];
             const add = (raw) => {
-                const c = String(raw || '').trim();
-                if (!c || seen.has(c)) return;
-                seen.add(c);
+                const c = normalizeCategoryLabel(raw);
+                if (!c) return;
+                const key = c.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
                 result.push(c);
             };
             (appState.categories || []).forEach(add);
@@ -8491,13 +8594,21 @@ alter table donet_cell_state disable row level security;</div>
             document.getElementById('item-code').value = `${cat}-${rnd}`;
         }
 
+        let catMgrEditingIdx = -1;
+        let catMgrDeletingIdx = -1;
+
         function renderCustomCategoriesList() {
             const box = document.getElementById('custom-categories-list');
             if (!box) return;
-            box.innerHTML = appState.categories.map(c => `
+            const cats = appState.categories || [];
+            if (!cats.length) {
+                box.innerHTML = '<span class="text-[11px] text-slate-400 italic">Belum ada kategori.</span>';
+                return;
+            }
+            box.innerHTML = cats.map((c, idx) => `
                 <span class="inline-flex items-center gap-1 bg-white border border-sky-300 rounded px-2 py-0.5 text-[11px]">
-                    ${c}
-                    ${appState.categories.length > 1 ? `<button type="button" onclick="removeCustomCategory('${escJs(c)}')" class="text-red-600 font-bold ml-0.5">&times;</button>` : ''}
+                    <span>${esc(c)}</span>
+                    <button type="button" onclick="openCategoryManagerModal({ deleteIdx: ${idx} })" class="text-red-600 font-bold ml-0.5 hover:text-red-800" title="Hapus Kategori">&times;</button>
                 </span>
             `).join('');
         }
@@ -8509,27 +8620,41 @@ alter table donet_cell_state disable row level security;</div>
 
             const itemCatEl = document.getElementById('item-category');
             if (itemCatEl) {
-                const prev = selectedCategory || itemCatEl.value;
-                itemCatEl.innerHTML = catHtml;
-                if (prev && cats.includes(prev)) itemCatEl.value = prev;
+                const prev = selectedCategory !== null ? selectedCategory : itemCatEl.value;
+                const matched = findCategoryIgnoreCase(cats, prev);
+                const needsEmptyOption = cats.length === 0 || prev === '';
+                itemCatEl.innerHTML = (needsEmptyOption ? `<option value="">(Tanpa Kategori)</option>` : '') + catHtml;
+                if (prev === '') {
+                    itemCatEl.value = '';
+                } else if (matched) {
+                    itemCatEl.value = matched;
+                } else if (cats.length > 0) {
+                    itemCatEl.value = cats[0];
+                }
             }
 
             const posCatEl = document.getElementById('pos-quick-cat');
             if (posCatEl) {
                 const prev = posCatEl.value || 'ALL';
+                const matched = prev === 'ALL' ? 'ALL' : findCategoryIgnoreCase(cats, prev);
                 posCatEl.innerHTML = `<option value="ALL">Semua Kategori</option>` + catHtml;
-                if (prev === 'ALL' || cats.includes(prev)) posCatEl.value = prev;
+                posCatEl.value = matched || 'ALL';
             }
 
             const ksCatEl = document.getElementById('kartustok-filter-category');
             if (ksCatEl) {
                 const prev = ksCatEl.value || 'ALL';
+                const matched = prev === 'ALL' ? 'ALL' : findCategoryIgnoreCase(cats, prev);
                 ksCatEl.innerHTML = `<option value="ALL">Semua Kategori</option>` + catHtml;
-                if (prev === 'ALL' || cats.includes(prev)) ksCatEl.value = prev;
+                ksCatEl.value = matched || 'ALL';
             }
 
             populateMasterCategoryRangeFilters();
+            if (typeof populateReportCategoryOptions === 'function') populateReportCategoryOptions();
             renderCustomCategoriesList();
+            if (!document.getElementById('category-manager-modal')?.classList.contains('hidden')) {
+                renderCategoryManagerList();
+            }
         }
 
         function toggleNewCategoryBox() {
@@ -8554,32 +8679,277 @@ alter table donet_cell_state disable row level security;</div>
             }
         }
 
-        async function addCustomCategory() {
-            const inp = document.getElementById('new-category-input');
-            const val = (inp?.value || '').trim();
-            if (!val) return;
-            if (!appState.categories.includes(val)) {
-                appState.categories.push(val);
-                await saveAppState();
+        async function addCustomCategory(inputId = 'new-category-input') {
+            const inp = document.getElementById(inputId);
+            const val = normalizeCategoryLabel(inp?.value);
+            if (!val) {
+                showToast('Nama kategori tidak boleh kosong.', 'error');
+                inp?.focus();
+                return;
             }
-            inp.value = '';
+            ensureCategoriesIntegrity();
+            const existing = findCategoryIgnoreCase(appState.categories, val);
+            if (existing) {
+                if (inp) inp.value = '';
+                populateCategoryDropdowns(existing);
+                showToast(`Kategori "${existing}" sudah ada (dipilih otomatis).`, 'info');
+                return;
+            }
+            appState.categories.push(val);
+            if (inp) inp.value = '';
+            await saveAppState();
             populateCategoryDropdowns(val);
+            showToast(`Kategori "${val}" ditambahkan.`, 'success');
+        }
+
+        function countItemsInCategory(catName) {
+            const key = normalizeCategoryLabel(catName).toLowerCase();
+            if (!key) return 0;
+            return (appState.items || []).filter(it => it && normalizeCategoryLabel(it.category).toLowerCase() === key).length;
+        }
+
+        function openCategoryManagerModal(opts = {}) {
+            ensureCategoriesIntegrity();
+            catMgrEditingIdx = -1;
+            catMgrDeletingIdx = typeof opts.deleteIdx === 'number' ? opts.deleteIdx : -1;
+            renderCategoryManagerList();
+            document.getElementById('category-manager-modal')?.classList.remove('hidden');
+            if (catMgrDeletingIdx >= 0) {
+                showDeleteCategoryPromptByIdx(catMgrDeletingIdx);
+            } else {
+                cancelDeleteCategoryPrompt();
+                setTimeout(() => document.getElementById('catmgr-new-input')?.focus(), 50);
+            }
+        }
+
+        function closeCategoryManagerModal() {
+            catMgrEditingIdx = -1;
+            catMgrDeletingIdx = -1;
+            cancelDeleteCategoryPrompt();
+            closeModal('category-manager-modal');
+        }
+
+        function renderCategoryManagerList() {
+            const listEl = document.getElementById('catmgr-list');
+            const countEl = document.getElementById('catmgr-count');
+            const cats = appState.categories || [];
+            if (countEl) countEl.textContent = String(cats.length);
+            if (!listEl) return;
+
+            if (!cats.length) {
+                listEl.innerHTML = `<div class="p-4 text-center text-slate-400 italic">Belum ada kategori tersimpan. Tambahkan kategori baru di atas.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = cats.map((cat, idx) => {
+                const usedCount = countItemsInCategory(cat);
+                if (catMgrEditingIdx === idx) {
+                    return `
+                        <div class="px-3 py-2 bg-amber-50/70 flex items-center gap-2">
+                            <input type="text" id="catmgr-rename-input" value="${esc(cat)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditCategoryByIdx(${idx});}else if(event.key==='Escape'){event.preventDefault();cancelEditCategory();}" class="flex-1 bg-white border border-amber-400 rounded px-2 py-1 text-xs font-semibold text-slate-900">
+                            <button type="button" onclick="saveEditCategoryByIdx(${idx})" class="ipos-btn-success px-2.5 py-1 rounded text-[11px] font-bold shrink-0">Simpan</button>
+                            <button type="button" onclick="cancelEditCategory()" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold shrink-0">Batal</button>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50">
+                        <div class="min-w-0 flex items-center gap-2">
+                            <span class="font-semibold text-slate-800 truncate">${esc(cat)}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-600 shrink-0">${usedCount} barang</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="startEditCategoryByIdx(${idx})" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold text-sky-700" title="Edit / Rename Kategori">
+                                <i class="fas fa-edit mr-1"></i>Edit
+                            </button>
+                            <button type="button" onclick="showDeleteCategoryPromptByIdx(${idx})" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold text-rose-700" title="Hapus Kategori">
+                                <i class="fas fa-trash mr-1"></i>Hapus
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function startEditCategoryByIdx(idx) {
+            cancelDeleteCategoryPrompt();
+            catMgrEditingIdx = idx;
+            renderCategoryManagerList();
+            setTimeout(() => {
+                const inp = document.getElementById('catmgr-rename-input');
+                if (inp) { inp.focus(); inp.select(); }
+            }, 30);
+        }
+
+        function cancelEditCategory() {
+            catMgrEditingIdx = -1;
+            renderCategoryManagerList();
+        }
+
+        async function saveEditCategoryByIdx(idx) {
+            const cats = appState.categories || [];
+            const oldCat = cats[idx];
+            if (oldCat === undefined) return;
+            const inp = document.getElementById('catmgr-rename-input');
+            const newCat = normalizeCategoryLabel(inp?.value);
+            if (!newCat) {
+                showToast('Nama kategori baru tidak boleh kosong.', 'error');
+                inp?.focus();
+                return;
+            }
+            if (oldCat === newCat) {
+                catMgrEditingIdx = -1;
+                renderCategoryManagerList();
+                return;
+            }
+            const oldKey = normalizeCategoryLabel(oldCat).toLowerCase();
+            const newKey = newCat.toLowerCase();
+            const conflict = cats.find((c, i) => i !== idx && normalizeCategoryLabel(c).toLowerCase() === newKey);
+            if (conflict) {
+                showToast(`Kategori "${conflict}" sudah ada (pencocokan huruf besar/kecil sama).`, 'error');
+                inp?.focus();
+                return;
+            }
+
+            appState.categories[idx] = newCat;
+            let updatedItems = 0;
+            (appState.items || []).forEach(it => {
+                if (it && normalizeCategoryLabel(it.category).toLowerCase() === oldKey) {
+                    it.category = newCat;
+                    updatedItems++;
+                }
+            });
+
+            // Perbarui nilai filter dropdown aktif jika sedang memilih kategori lama
+            ['item-category', 'master-cat-from', 'master-cat-to', 'pos-quick-cat', 'kartustok-filter-category', 'rpt-category'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && normalizeCategoryLabel(el.value).toLowerCase() === oldKey) {
+                    const opt = Array.from(el.options || []).find(o => o.value === el.value);
+                    if (opt) opt.value = newCat;
+                    el.value = newCat;
+                }
+            });
+
+            catMgrEditingIdx = -1;
+            await saveAppState();
+            populateCategoryDropdowns(newCat);
+            renderCategoryManagerList();
+            showToast(`Kategori "${oldCat}" diubah menjadi "${newCat}" (${updatedItems} barang diperbarui).`, 'success');
+        }
+
+        function toggleCatMgrMoveSelect() {
+            const mode = document.querySelector('input[name="catmgr-del-mode"]:checked')?.value || 'clear';
+            const sel = document.getElementById('catmgr-del-target');
+            if (sel) sel.classList.toggle('hidden', mode !== 'move');
+        }
+
+        function showDeleteCategoryPromptByIdx(idx) {
+            const cats = appState.categories || [];
+            const cat = cats[idx];
+            if (cat === undefined) return;
+            catMgrEditingIdx = -1;
+            catMgrDeletingIdx = idx;
+            renderCategoryManagerList();
+
+            const box = document.getElementById('catmgr-delete-box');
+            const titleEl = document.getElementById('catmgr-delete-title');
+            const descEl = document.getElementById('catmgr-delete-desc');
+            const modeWrap = document.getElementById('catmgr-delete-mode-wrap');
+            const moveLbl = document.getElementById('catmgr-del-move-label');
+            const targetSel = document.getElementById('catmgr-del-target');
+            if (!box) return;
+
+            const usedCount = countItemsInCategory(cat);
+            const others = cats.filter((_, i) => i !== idx);
+            if (titleEl) titleEl.textContent = `Hapus Kategori "${cat}"`;
+
+            const clearRadio = document.querySelector('input[name="catmgr-del-mode"][value="clear"]');
+            if (clearRadio) clearRadio.checked = true;
+
+            if (usedCount > 0) {
+                if (descEl) descEl.textContent = `Terdapat ${usedCount} barang yang saat ini menggunakan kategori "${cat}". Pilih tindakan untuk barang tersebut:`;
+                if (modeWrap) modeWrap.classList.remove('hidden');
+                if (others.length > 0) {
+                    if (moveLbl) moveLbl.classList.remove('hidden');
+                    if (targetSel) {
+                        targetSel.innerHTML = others.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+                    }
+                } else {
+                    if (moveLbl) moveLbl.classList.add('hidden');
+                }
+                toggleCatMgrMoveSelect();
+            } else {
+                if (descEl) descEl.textContent = `Kategori "${cat}" belum dipakai barang apa pun dan aman dihapus permanen.`;
+                if (modeWrap) modeWrap.classList.add('hidden');
+                if (targetSel) targetSel.classList.add('hidden');
+            }
+            box.classList.remove('hidden');
+        }
+
+        function cancelDeleteCategoryPrompt() {
+            catMgrDeletingIdx = -1;
+            document.getElementById('catmgr-delete-box')?.classList.add('hidden');
+        }
+
+        async function confirmDeleteCategoryAction() {
+            const cats = appState.categories || [];
+            const idx = catMgrDeletingIdx;
+            const cat = cats[idx];
+            if (cat === undefined) {
+                cancelDeleteCategoryPrompt();
+                return;
+            }
+            const catKey = normalizeCategoryLabel(cat).toLowerCase();
+            const mode = document.querySelector('input[name="catmgr-del-mode"]:checked')?.value || 'clear';
+            const targetSel = document.getElementById('catmgr-del-target');
+            const others = cats.filter((_, i) => i !== idx);
+            const replacement = (mode === 'move' && targetSel?.value && others.includes(targetSel.value)) ? targetSel.value : '';
+
+            let affected = 0;
+            (appState.items || []).forEach(it => {
+                if (it && normalizeCategoryLabel(it.category).toLowerCase() === catKey) {
+                    it.category = replacement;
+                    affected++;
+                }
+            });
+
+            appState.categories.splice(idx, 1);
+
+            const itemCatEl = document.getElementById('item-category');
+            const nextSelected = (itemCatEl && normalizeCategoryLabel(itemCatEl.value).toLowerCase() === catKey)
+                ? replacement
+                : null;
+
+            cancelDeleteCategoryPrompt();
+            await saveAppState();
+            populateCategoryDropdowns(nextSelected);
+            renderCategoryManagerList();
+            showToast(
+                affected > 0
+                    ? (replacement
+                        ? `Kategori "${cat}" dihapus. ${affected} barang dipindahkan ke "${replacement}".`
+                        : `Kategori "${cat}" dihapus & kategori ${affected} barang dikosongkan.`)
+                    : `Kategori "${cat}" dihapus.`,
+                'info'
+            );
         }
 
         async function removeCustomCategory(cat) {
-            appState.categories = appState.categories.filter(c => c !== cat);
-            await saveAppState();
-            populateCategoryDropdowns();
+            const idx = (appState.categories || []).findIndex(c => normalizeCategoryLabel(c).toLowerCase() === normalizeCategoryLabel(cat).toLowerCase());
+            if (idx < 0) return;
+            openCategoryManagerModal({ deleteIdx: idx });
         }
 
         function openItemModal(idx = -1) {
-            populateCategoryDropdowns();
+            const itemCat = (idx >= 0 && appState.items[idx]) ? (appState.items[idx].category ?? '') : null;
+            populateCategoryDropdowns(itemCat);
+            document.getElementById('new-category-box')?.classList.add('hidden');
             document.getElementById('edit-item-index').value = idx;
             if (idx >= 0 && appState.items[idx]) {
                 const it = appState.items[idx];
                 document.getElementById('item-modal-title').textContent = `Edit Barang: ${it.code}`;
                 document.getElementById('item-code').value = it.code;
-                document.getElementById('item-category').value = it.category;
+                document.getElementById('item-category').value = it.category || '';
                 document.getElementById('item-name').value = it.name;
                 document.getElementById('item-unit').value = it.unit;
                 document.getElementById('item-stock').value = it.stock;
@@ -8779,7 +9149,16 @@ alter table donet_cell_state disable row level security;</div>
                         if (c && !itemsByCode.has(c)) itemsByCode.set(c, x);
                     });
                     const usedCodes = new Set(itemsByCode.keys());
-                    const newCats = new Set();
+                    const newCatsMap = new Map();
+                    const resolveCat = (raw) => {
+                        const clean = normalizeCategoryLabel(raw);
+                        if (!clean) return '';
+                        const ex = findCategoryIgnoreCase(appState.categories, clean);
+                        if (ex) return ex;
+                        const k = clean.toLowerCase();
+                        if (!newCatsMap.has(k)) newCatsMap.set(k, clean);
+                        return newCatsMap.get(k);
+                    };
                     const parsed = new Map(); // kunci utama: Kode Barang (atau Nama jika Kode kosong) -> baris terakhir menang
                     let skippedEmpty = 0, mergedInFile = 0;
 
@@ -8789,13 +9168,13 @@ alter table donet_cell_state disable row level security;</div>
                         const existingByCode = code ? (itemsByCode.get(code) || null) : null;
                         if (!name && !existingByCode) { skippedEmpty++; return; }
 
-                        const hasCategory = 'category' in r && String(r.category ?? '').trim() !== '';
+                        const hasCategory = 'category' in r && normalizeCategoryLabel(r.category) !== '';
                         const hasUnit = 'unit' in r && String(r.unit ?? '').trim() !== '';
                         const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
                         const hasPrice = 'price' in r && String(r.price ?? '').trim() !== '';
                         const hasWholesale = 'wholesale' in r && String(r.wholesale ?? '').trim() !== '';
 
-                        const category = hasCategory ? String(r.category).trim() : (appState.categories[0] || 'Umum');
+                        const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
                         const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
                         const obj = {
                             code,
@@ -8828,20 +9207,20 @@ alter table donet_cell_state disable row level security;</div>
                         }
                         if (existing) {
                             const nameChanged = obj.hasName && itemIoNameKey(existing.name) !== nk;
-                            if (obj.hasCategory && obj.category && !appState.categories.includes(obj.category)) {
-                                newCats.add(obj.category);
+                            if (obj.hasCategory && obj.category) {
+                                obj.category = resolveCat(obj.category);
                             }
                             toUpdate.push({ existing, obj, nameChanged });
                             return;
                         }
                         if (!obj.code) {
-                            const prefix = obj.category.slice(0, 3).toUpperCase();
+                            const prefix = (obj.category || 'BRG').slice(0, 3).toUpperCase();
                             let c;
                             do { c = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedCodes.has(c));
                             obj.code = c;
                         }
                         usedCodes.add(obj.code);
-                        if (!appState.categories.includes(obj.category)) newCats.add(obj.category);
+                        if (obj.category) obj.category = resolveCat(obj.category);
                         toAdd.push({
                             code: obj.code,
                             category: obj.category,
@@ -8858,6 +9237,7 @@ alter table donet_cell_state disable row level security;</div>
                         showToast('Tidak ada data yang bisa diimpor (baris kosong).', 'info');
                         return;
                     }
+                    const newCats = [...newCatsMap.values()];
                     const updatedNameCount = toUpdate.filter(u => u.nameChanged).length;
                     const msg = `Import dari "${file.name}":\n` +
                         `• Barang baru: ${toAdd.length}\n` +
@@ -8865,7 +9245,7 @@ alter table donet_cell_state disable row level security;</div>
                         (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
                         `• Dilewati (nama kosong): ${skippedEmpty}\n` +
                         `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
-                        (newCats.size ? `• Kategori baru: ${[...newCats].join(', ')}\n` : '') + `\nLanjutkan?`;
+                        (newCats.length ? `• Kategori baru: ${newCats.join(', ')}\n` : '') + `\nLanjutkan?`;
                     if (!confirm(msg)) { showToast('Import dibatalkan.', 'info'); return; }
 
                     newCats.forEach(c => appState.categories.push(c));
@@ -16076,13 +16456,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sel = document.getElementById('rpt-category');
             if (!sel) return;
             const prev = sel.value || '';
-            const cats = [...new Set([
-                ...(appState.categories || []),
-                ...((appState.items || []).map(i => i.category).filter(Boolean))
-            ])].sort((a, b) => a.localeCompare(b));
+            const cats = getMasterUniqueCategories().slice().sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
             sel.innerHTML = `<option value="">Semua Kategori</option>` +
                 cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-            sel.value = cats.includes(prev) ? prev : '';
+            const matched = findCategoryIgnoreCase(cats, prev);
+            sel.value = matched || '';
         }
 
         function populateRakitFilterOptions() {
@@ -18779,8 +19157,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (swRefreshing) return;
                 try {
-                    if (sessionStorage.getItem('donet_sw_reloaded_v26')) return;
-                    sessionStorage.setItem('donet_sw_reloaded_v26', '1');
+                    if (sessionStorage.getItem('donet_sw_reloaded_v27')) return;
+                    sessionStorage.setItem('donet_sw_reloaded_v27', '1');
                 } catch (_) {}
                 swRefreshing = true;
                 window.location.reload();
