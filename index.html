@@ -2110,12 +2110,12 @@
                         <div class="p-4 space-y-4 text-xs">
                             <div id="vf-form-box" class="border border-slate-300 rounded-lg p-3.5 bg-slate-50 space-y-3">
                                 <div class="font-bold text-sm text-cyan-900 border-b border-slate-300 pb-1.5 flex items-center justify-between gap-2">
-                                    <span>Form Perakitan Voucher Fisik (Multi-Item)</span>
-                                    <span class="text-[11px] font-mono text-slate-600">1 Nota = Banyak Voucher Jadi</span>
+                                    <span>Form Perakitan Voucher Fisik (Multi-Item &amp; Multi-Bahan Baku)</span>
+                                    <span class="text-[11px] font-mono text-slate-600">1 Nota = Banyak Baris Bahan Baku &amp; Produk Jadi</span>
                                 </div>
 
-                                <!-- 1. Header Nota & Keterangan -->
-                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-white border border-slate-200 rounded p-2.5">
+                                <!-- 1. Header Nota & Keterangan (Tanpa Bahan Baku Header) -->
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-white border border-slate-200 rounded p-2.5">
                                     <div>
                                         <label class="block font-bold mb-1">No. Nota Perakitan</label>
                                         <input type="text" id="vf-note-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-cyan-900 uppercase">
@@ -2126,72 +2126,50 @@
                                         <div id="vf-wallet-info" class="text-[10.5px] text-slate-600 mt-0.5 font-mono"></div>
                                     </div>
                                     <div>
-                                        <label class="block font-bold mb-1">Bahan Baku Voucher Zero (Kosong)</label>
-                                        <select id="vf-zero-item" onchange="onVoucherZeroChanged()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                        <div id="vf-zero-info" class="text-[10.5px] text-cyan-900 mt-0.5 font-mono font-semibold"></div>
-                                    </div>
-                                    <div>
                                         <label class="block font-bold mb-1">Keterangan / Catatan</label>
                                         <input type="text" id="vf-note" placeholder="Contoh: Perakitan etalase depan / shift pagi..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                                     </div>
                                 </div>
 
-                                <!-- 2. Form Input Item ke Keranjang -->
-                                <div class="bg-white border border-cyan-200 rounded p-2.5 space-y-2">
-                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                                        <div class="sm:col-span-3">
-                                            <label class="block font-bold mb-1">Kode Barang</label>
-                                            <input type="text" id="vf-target-code" placeholder="Ketik / scan kode + Enter" autocomplete="off" onkeydown="handleVoucherCodeKeydown(event)" onblur="syncVoucherTargetFromCode(false)" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold uppercase focus:outline-none focus:border-cyan-600">
-                                        </div>
-                                        <div class="sm:col-span-4">
-                                            <label class="block font-bold mb-1">Produk Voucher Jadi (Tujuan Stok)</label>
-                                            <select id="vf-target-item" onchange="syncVoucherCodeFromTarget()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                        </div>
-                                        <div class="sm:col-span-1">
-                                            <label class="block font-bold mb-1">Qty (PCS)</label>
-                                            <input type="number" id="vf-qty" min="1" step="1" value="5" onkeydown="if(event.key==='Enter'){event.preventDefault();addVoucherDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                                        </div>
-                                        <div class="sm:col-span-2">
-                                            <label class="block font-bold mb-1">Biaya Inject / PCS</label>
-                                            <input type="text" inputmode="decimal" data-money id="vf-inject-cost" data-min="0" value="18000" onkeydown="if(event.key==='Enter'){event.preventDefault();addVoucherDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                                        </div>
-                                        <div class="sm:col-span-2">
-                                            <button type="button" onclick="addVoucherDraftItem()" class="w-full ipos-btn-success py-1.5 px-3 rounded font-bold shadow-sm">
-                                                <i class="fas fa-plus mr-1"></i> Tambah Item
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
+                                <datalist id="vf-zero-datalist"></datalist>
+                                <datalist id="vf-target-datalist"></datalist>
 
-                                <!-- 3. Keranjang Multi-Item & Total Keseluruhan -->
-                                <div class="border border-slate-300 rounded bg-white overflow-x-auto max-h-60">
+                                <!-- 2. Tabel Input Multi-Item & Multi-Bahan Baku (Inline Editable) -->
+                                <div class="border border-slate-300 rounded bg-white overflow-x-auto max-h-[46vh]">
                                     <table class="w-full table-grid border-collapse">
                                         <thead>
                                             <tr>
-                                                <th class="text-left">Kode</th>
-                                                <th class="text-left">Nama Voucher</th>
-                                                <th class="text-right w-24">Qty</th>
-                                                <th class="text-right w-32">Biaya Inject</th>
-                                                <th class="text-right">Subtotal Modal</th>
-                                                <th class="text-center w-14">Aksi</th>
+                                                <th class="text-left min-w-[190px]">Bahan Baku (Kode Zero)</th>
+                                                <th class="text-left min-w-[200px]">Produk Jadi (Kode Voucher)</th>
+                                                <th class="text-right w-24">Qty (PCS)</th>
+                                                <th class="text-right min-w-[185px]">Biaya Inject / PCS</th>
+                                                <th class="text-right w-36">Subtotal Inject</th>
+                                                <th class="text-center w-12">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody id="vf-draft-tbody"></tbody>
                                     </table>
                                 </div>
 
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <button type="button" onclick="addVoucherDraftRow()" class="ipos-btn-success py-1.5 px-3 rounded font-bold shadow-sm">
+                                        <i class="fas fa-plus mr-1"></i> Tambah Baris Item
+                                    </button>
+                                    <span class="text-[11px] text-slate-500">Ketik / pilih kode Bahan Baku &amp; Produk Jadi di tiap baris. Biaya Inject terisi otomatis (Acuan = HPP Jadi &minus; HPP Zero) dan bisa diedit manual.</span>
+                                </div>
+
                                 <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
                                     <div class="md:col-span-8 bg-cyan-50 border border-cyan-200 rounded p-2.5 grid grid-cols-3 gap-2 text-center">
                                         <div>
-                                            <div class="text-[10.5px] text-slate-600 font-semibold">Total Qty Zero</div>
+                                            <div class="text-[10.5px] text-slate-600 font-semibold">Total Qty</div>
                                             <div id="vf-total-qty" class="font-mono font-extrabold text-slate-800 text-xs sm:text-sm">0 PCS</div>
                                         </div>
                                         <div>
-                                            <div class="text-[10.5px] text-slate-600 font-semibold">Total Biaya Inject</div>
+                                            <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Biaya Inject</div>
                                             <div id="vf-total-inject" class="font-mono font-extrabold text-amber-700 text-xs sm:text-sm">Rp 0</div>
                                         </div>
                                         <div>
-                                            <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Modal</div>
+                                            <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Modal (HPP)</div>
                                             <div id="vf-grand-total" class="font-mono font-extrabold text-cyan-900 text-xs sm:text-sm">Rp 0</div>
                                         </div>
                                     </div>
@@ -2525,6 +2503,247 @@
                     </div>
                 </div>
             </div>
+
+            <!-- HOST SETORAN TOKO & KAS LACI (TERISOLASI TOTAL DARI KAS UTAMA / SALDO / STOK) -->
+            <div id="rpt-setoran-host" class="hidden space-y-4 text-xs">
+                <!-- PANE A: SETORAN TOKO -->
+                <div id="setoran-toko-pane" class="hidden space-y-4">
+                    <div class="bg-amber-50 border-2 border-amber-400 text-amber-950 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div class="flex items-center gap-2 font-extrabold text-xs sm:text-sm">
+                            <i class="fas fa-exclamation-triangle text-amber-600 text-base"></i>
+                            <span>Hanya Pencatatan &ndash; Tidak Mempengaruhi Kas Utama / Saldo</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-amber-200/80 text-amber-950 font-mono text-[11px] font-bold">Tabel Khusus: setoran_toko</span>
+                    </div>
+
+                    <div class="ipos-panel rounded-lg overflow-hidden">
+                        <div class="ipos-panel-header px-4 py-2 flex items-center justify-between">
+                            <span class="font-bold text-slate-800"><i class="fas fa-money-bill-wave text-emerald-700 mr-1.5"></i> Form Setoran Toko</span>
+                            <span class="text-[11px] text-slate-500">Hitung pecahan uang fisik setoran toko</span>
+                        </div>
+                        <div class="p-4 bg-white space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                                <div>
+                                    <label class="block font-bold mb-1">Nomor Setoran</label>
+                                    <input type="text" id="str-nomor" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-sky-900 uppercase">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Toko / Cabang</label>
+                                    <select id="str-toko" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Tanggal Setoran</label>
+                                    <input type="date" id="str-tanggal" onchange="onSetoranDateChanged('toko')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Jam Setoran</label>
+                                    <input type="time" id="str-jam" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Petugas / Kasir</label>
+                                    <input type="text" id="str-kasir" placeholder="Nama petugas..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                                <div class="lg:col-span-7 border border-slate-300 rounded overflow-hidden">
+                                    <table class="w-full table-grid border-collapse">
+                                        <thead>
+                                            <tr>
+                                                <th class="text-left">Pecahan</th>
+                                                <th class="text-right w-36">Jumlah Lembar / Koin</th>
+                                                <th class="text-right w-40">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="str-denom-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="lg:col-span-5 space-y-3">
+                                    <div class="bg-emerald-50 border-2 border-emerald-400 rounded-lg p-3.5 text-center">
+                                        <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-900">Total Setoran</div>
+                                        <div id="str-grand-total" class="font-mono font-extrabold text-2xl sm:text-3xl text-emerald-700 mt-1">Rp 0</div>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold mb-1">Catatan (Opsional)</label>
+                                        <textarea id="str-catatan" rows="3" placeholder="Catatan setoran shift / brankas..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"></textarea>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" onclick="saveSetoranToko()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-save"></i> Simpan Setoran
+                                        </button>
+                                        <button type="button" onclick="resetSetoranTokoForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-undo"></i> Reset Form
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ipos-panel rounded-lg overflow-hidden">
+                        <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slate-800"><i class="fas fa-history text-sky-700 mr-1.5"></i> Riwayat Setoran Toko</span>
+                            <button type="button" onclick="exportSetoranExcel('toko')" class="ipos-btn px-3 py-1 rounded font-bold text-emerald-800 flex items-center gap-1.5">
+                                <i class="fas fa-file-excel text-emerald-600"></i> Export ke Excel
+                            </button>
+                        </div>
+                        <div class="p-3 bg-white space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end bg-slate-50 border border-slate-200 rounded p-2.5">
+                                <label class="flex flex-col gap-0.5 font-semibold">Dari Tanggal
+                                    <input type="date" id="str-filter-from" onchange="renderSetoranTokoHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal">
+                                </label>
+                                <label class="flex flex-col gap-0.5 font-semibold">Sampai Tanggal
+                                    <input type="date" id="str-filter-to" onchange="renderSetoranTokoHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal">
+                                </label>
+                                <label class="flex flex-col gap-0.5 font-semibold">Filter Toko
+                                    <select id="str-filter-toko" onchange="renderSetoranTokoHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal"></select>
+                                </label>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="resetSetoranFilters('toko')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset Filter</button>
+                                    <button type="button" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat Ulang</button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto border border-slate-300 rounded max-h-[50vh]">
+                                <table class="w-full table-grid border-collapse">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-left">Nomor</th>
+                                            <th class="text-left">Tanggal &amp; Jam Setoran</th>
+                                            <th class="text-left">Toko</th>
+                                            <th class="text-left">Kasir</th>
+                                            <th class="text-right">Total Setoran</th>
+                                            <th class="text-left">Catatan</th>
+                                            <th class="text-center w-24">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="str-history-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE B: KAS LACI -->
+                <div id="kas-laci-pane" class="hidden space-y-4">
+                    <div class="bg-amber-50 border-2 border-amber-400 text-amber-950 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div class="flex items-center gap-2 font-extrabold text-xs sm:text-sm">
+                            <i class="fas fa-exclamation-triangle text-amber-600 text-base"></i>
+                            <span>Hanya Pencatatan &ndash; Tidak Mempengaruhi Kas Utama / Saldo</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-amber-200/80 text-amber-950 font-mono text-[11px] font-bold">Tabel Khusus: kas_laci</span>
+                    </div>
+
+                    <div class="ipos-panel rounded-lg overflow-hidden">
+                        <div class="ipos-panel-header px-4 py-2 flex items-center justify-between">
+                            <span class="font-bold text-slate-800"><i class="fas fa-cash-register text-indigo-700 mr-1.5"></i> Form Hitung Kas Laci</span>
+                            <span class="text-[11px] text-slate-500">Hitung fisik uang tunai di laci kasir</span>
+                        </div>
+                        <div class="p-4 bg-white space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                                <div>
+                                    <label class="block font-bold mb-1">Nomor Hitung</label>
+                                    <input type="text" id="kcl-nomor" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-indigo-900 uppercase">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Toko / Cabang</label>
+                                    <select id="kcl-toko" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Tanggal</label>
+                                    <input type="date" id="kcl-tanggal" onchange="onSetoranDateChanged('laci')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Jam</label>
+                                    <input type="time" id="kcl-jam" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Petugas / Kasir</label>
+                                    <input type="text" id="kcl-kasir" placeholder="Nama petugas..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                                <div class="lg:col-span-7 border border-slate-300 rounded overflow-hidden">
+                                    <table class="w-full table-grid border-collapse">
+                                        <thead>
+                                            <tr>
+                                                <th class="text-left">Pecahan</th>
+                                                <th class="text-right w-36">Jumlah Lembar / Koin</th>
+                                                <th class="text-right w-40">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="kcl-denom-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="lg:col-span-5 space-y-3">
+                                    <div class="bg-indigo-50 border-2 border-indigo-400 rounded-lg p-3.5 text-center">
+                                        <div class="text-[11px] font-bold uppercase tracking-wide text-indigo-900">Total Kas Laci</div>
+                                        <div id="kcl-grand-total" class="font-mono font-extrabold text-2xl sm:text-3xl text-indigo-700 mt-1">Rp 0</div>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold mb-1">Catatan (Opsional)</label>
+                                        <textarea id="kcl-catatan" rows="3" placeholder="Catatan hitung kas laci..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"></textarea>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" onclick="saveKasLaci()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-save"></i> Simpan Hitung Kas Laci
+                                        </button>
+                                        <button type="button" onclick="resetKasLaciForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-undo"></i> Reset Form
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ipos-panel rounded-lg overflow-hidden">
+                        <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slate-800"><i class="fas fa-history text-indigo-700 mr-1.5"></i> Riwayat Hitung Kas Laci</span>
+                            <button type="button" onclick="exportSetoranExcel('laci')" class="ipos-btn px-3 py-1 rounded font-bold text-emerald-800 flex items-center gap-1.5">
+                                <i class="fas fa-file-excel text-emerald-600"></i> Export ke Excel
+                            </button>
+                        </div>
+                        <div class="p-3 bg-white space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end bg-slate-50 border border-slate-200 rounded p-2.5">
+                                <label class="flex flex-col gap-0.5 font-semibold">Dari Tanggal
+                                    <input type="date" id="kcl-filter-from" onchange="renderKasLaciHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal">
+                                </label>
+                                <label class="flex flex-col gap-0.5 font-semibold">Sampai Tanggal
+                                    <input type="date" id="kcl-filter-to" onchange="renderKasLaciHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal">
+                                </label>
+                                <label class="flex flex-col gap-0.5 font-semibold">Filter Toko
+                                    <select id="kcl-filter-toko" onchange="renderKasLaciHistory()" class="bg-white border border-slate-300 rounded px-2 py-1 font-normal"></select>
+                                </label>
+                                <label class="flex flex-col gap-0.5 font-semibold">Cari Kasir / Catatan
+                                    <input type="text" id="kcl-filter-q" oninput="renderKasLaciHistory()" placeholder="Nama kasir / catatan..." class="bg-white border border-slate-300 rounded px-2 py-1 font-normal">
+                                </label>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="resetSetoranFilters('laci')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset</button>
+                                    <button type="button" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat</button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto border border-slate-300 rounded max-h-[50vh]">
+                                <table class="w-full table-grid border-collapse">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-left">Nomor</th>
+                                            <th class="text-left">Tanggal &amp; Jam</th>
+                                            <th class="text-left">Toko</th>
+                                            <th class="text-left">Kasir</th>
+                                            <th class="text-right">Total Kas Laci</th>
+                                            <th class="text-left">Catatan</th>
+                                            <th class="text-center w-24">Status</th>
+                                            <th class="text-center w-24">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="kcl-history-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
 
                 <!-- ==================== MENU 12: PETUNJUK DAN PENGUNAAN ==================== -->
@@ -2804,13 +3023,70 @@
                         <label class="block font-bold mb-1">Supabase Anon Public Key</label>
                         <input type="password" id="set-sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono">
                     </div>
-                    <div id="sql-schema-box" class="hidden bg-slate-900 text-emerald-300 p-2.5 rounded font-mono text-[10.5px] overflow-x-auto whitespace-pre-wrap">create table if not exists donet_cell_state (
-  id text primary key,
-  payload jsonb,
-  version bigint not null default 1,
-  updated_at timestamptz default now()
+                    <div id="sql-schema-box" class="hidden bg-slate-900 text-emerald-300 p-2.5 rounded font-mono text-[10.5px] overflow-x-auto whitespace-pre-wrap max-h-64">-- SKEMA DATABASE LENGKAP (Supabase & PostgreSQL Laragon)
+CREATE TABLE IF NOT EXISTS donet_cell_state (
+  id TEXT PRIMARY KEY,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  version BIGINT NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-alter table donet_cell_state disable row level security;</div>
+CREATE INDEX IF NOT EXISTS idx_donet_cell_state_updated_at ON donet_cell_state (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS setoran_toko (
+  id BIGSERIAL PRIMARY KEY,
+  nomor_setoran TEXT NOT NULL UNIQUE,
+  tenant_id TEXT NOT NULL DEFAULT 'DEFAULT',
+  toko TEXT NOT NULL,
+  tanggal DATE NOT NULL,
+  jam TIME NOT NULL,
+  waktu_setoran TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  kasir TEXT NOT NULL,
+  rincian_pecahan JSONB NOT NULL DEFAULT '[]'::jsonb,
+  total_setoran BIGINT NOT NULL DEFAULT 0 CHECK (total_setoran >= 0),
+  catatan TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_setoran_toko_tanggal ON setoran_toko (tanggal DESC, jam DESC);
+CREATE INDEX IF NOT EXISTS idx_setoran_toko_toko ON setoran_toko (toko);
+CREATE INDEX IF NOT EXISTS idx_setoran_toko_tenant_tgl ON setoran_toko (tenant_id, tanggal DESC);
+
+CREATE TABLE IF NOT EXISTS kas_laci (
+  id BIGSERIAL PRIMARY KEY,
+  nomor_hitung TEXT NOT NULL UNIQUE,
+  tenant_id TEXT NOT NULL DEFAULT 'DEFAULT',
+  toko TEXT NOT NULL,
+  tanggal DATE NOT NULL,
+  jam TIME NOT NULL,
+  waktu_hitung TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  kasir TEXT NOT NULL,
+  rincian_pecahan JSONB NOT NULL DEFAULT '[]'::jsonb,
+  total_kas_laci BIGINT NOT NULL DEFAULT 0 CHECK (total_kas_laci >= 0),
+  catatan TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Tersimpan',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_kas_laci_tanggal ON kas_laci (tanggal DESC, jam DESC);
+CREATE INDEX IF NOT EXISTS idx_kas_laci_toko ON kas_laci (toko);
+CREATE INDEX IF NOT EXISTS idx_kas_laci_tenant_tgl ON kas_laci (tenant_id, tanggal DESC);
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    ALTER TABLE donet_cell_state ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE setoran_toko ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE kas_laci ENABLE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS "donet_cell_state_all_access" ON donet_cell_state;
+    CREATE POLICY "donet_cell_state_all_access" ON donet_cell_state FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+    DROP POLICY IF EXISTS "setoran_toko_all_access" ON setoran_toko;
+    CREATE POLICY "setoran_toko_all_access" ON setoran_toko FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+    DROP POLICY IF EXISTS "kas_laci_all_access" ON kas_laci;
+    CREATE POLICY "kas_laci_all_access" ON kas_laci FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+  ELSE
+    ALTER TABLE donet_cell_state DISABLE ROW LEVEL SECURITY;
+    ALTER TABLE setoran_toko DISABLE ROW LEVEL SECURITY;
+    ALTER TABLE kas_laci DISABLE ROW LEVEL SECURITY;
+  END IF;
+END $$;</div>
                     <div class="flex flex-wrap justify-between gap-2 pt-2">
                         <button type="button" onclick="showSqlSchemaHelp()" class="ipos-btn px-3 py-1.5 rounded font-semibold">Lihat SQL Tabel</button>
                         <div class="flex gap-2">
@@ -4565,7 +4841,7 @@ alter table donet_cell_state disable row level security;</div>
 
     <!-- ==================== MODAL EDIT NOTA PERAKITAN VOUCHER ==================== -->
     <div id="vf-edit-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
+        <div class="ipos-panel rounded-lg w-full max-w-5xl overflow-hidden shadow-2xl">
             <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-cyan-50">
                 <span class="font-bold text-xs sm:text-sm text-cyan-950">
                     <i class="fas fa-edit mr-1.5 text-cyan-700"></i> Edit Perakitan : <span id="vfe-title-note" class="font-mono">-</span>
@@ -4574,7 +4850,7 @@ alter table donet_cell_state disable row level security;</div>
             </div>
             <div class="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
                 <input type="hidden" id="vfe-edit-index" value="-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 border border-slate-200 rounded p-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded p-2.5">
                     <div>
                         <label class="block font-bold mb-1">No. Nota Perakitan (Terkunci)</label>
                         <input type="text" id="vfe-note-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-cyan-900 uppercase">
@@ -4584,54 +4860,21 @@ alter table donet_cell_state disable row level security;</div>
                         <select id="vfe-source-wallet" onchange="updateVoucherEditHeaderInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
                         <div id="vfe-wallet-info" class="text-[10.5px] text-slate-600 mt-0.5 font-mono"></div>
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block font-bold mb-1">Bahan Baku Voucher Zero (Kosong)</label>
-                        <select id="vfe-zero-item" onchange="onVoucherEditZeroChanged()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                        <div id="vfe-zero-info" class="text-[10.5px] text-cyan-900 mt-0.5 font-mono font-semibold"></div>
-                    </div>
-                    <div class="sm:col-span-2">
+                    <div>
                         <label class="block font-bold mb-1">Keterangan / Catatan</label>
                         <input type="text" id="vfe-note" placeholder="Keterangan nota perakitan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
 
-                <div class="bg-white border border-cyan-200 rounded p-2.5 space-y-2">
-                    <div class="font-bold text-cyan-900">Tambah Item Voucher Jadi ke Nota:</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-3">
-                            <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
-                            <input type="text" id="vfe-target-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleVoucherEditCodeKeydown(event)" onblur="syncVoucherEditTargetFromCode(false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold uppercase">
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-semibold mb-0.5">Produk Voucher Jadi</label>
-                            <select id="vfe-target-item" onchange="syncVoucherEditCodeFromTarget()" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold"></select>
-                        </div>
-                        <div class="sm:col-span-1">
-                            <label class="block text-[11px] font-semibold mb-0.5">Qty</label>
-                            <input type="number" id="vfe-qty" min="1" step="1" value="5" onkeydown="if(event.key==='Enter'){event.preventDefault();addVoucherEditDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Inject / PCS</label>
-                            <input type="text" inputmode="decimal" data-money id="vfe-inject-cost" data-min="0" value="18000" onkeydown="if(event.key==='Enter'){event.preventDefault();addVoucherEditDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="button" onclick="addVoucherEditDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
-                                <i class="fas fa-plus mr-1"></i> Tambah
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-56">
+                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-[45vh]">
                     <table class="w-full table-grid border-collapse">
                         <thead>
                             <tr>
-                                <th class="text-left">Kode</th>
-                                <th class="text-left">Nama Voucher Jadi</th>
-                                <th class="text-right w-24">Qty</th>
-                                <th class="text-right w-32">Biaya Inject</th>
-                                <th class="text-right">HPP Baru</th>
-                                <th class="text-right">Subtotal Modal</th>
+                                <th class="text-left min-w-[180px]">Bahan Baku (Kode Zero)</th>
+                                <th class="text-left min-w-[190px]">Produk Jadi (Kode Voucher)</th>
+                                <th class="text-right w-20">Qty</th>
+                                <th class="text-right min-w-[180px]">Biaya Inject / PCS</th>
+                                <th class="text-right w-32">Subtotal Inject</th>
                                 <th class="text-center w-12">Hps</th>
                             </tr>
                         </thead>
@@ -4639,17 +4882,24 @@ alter table donet_cell_state disable row level security;</div>
                     </table>
                 </div>
 
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="addVoucherEditDraftRow()" class="ipos-btn-success py-1.5 px-3 rounded font-bold shadow-sm">
+                        <i class="fas fa-plus mr-1"></i> Tambah Baris Item
+                    </button>
+                    <span class="text-[11px] text-slate-500">Edit Bahan Baku, Produk Jadi, Qty, atau Biaya Inject langsung per baris.</span>
+                </div>
+
                 <div class="bg-cyan-50 border border-cyan-200 rounded p-2.5 grid grid-cols-3 gap-2 text-center">
                     <div>
-                        <div class="text-[10.5px] text-slate-600 font-semibold">Total Qty Zero</div>
+                        <div class="text-[10.5px] text-slate-600 font-semibold">Total Qty</div>
                         <div id="vfe-total-qty" class="font-mono font-extrabold text-slate-800 text-xs sm:text-sm">0 PCS</div>
                     </div>
                     <div>
-                        <div class="text-[10.5px] text-slate-600 font-semibold">Total Biaya Inject</div>
+                        <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Biaya Inject</div>
                         <div id="vfe-total-inject" class="font-mono font-extrabold text-amber-700 text-xs sm:text-sm">Rp 0</div>
                     </div>
                     <div>
-                        <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Modal</div>
+                        <div class="text-[10.5px] text-slate-600 font-semibold">Grand Total Modal (HPP)</div>
                         <div id="vfe-grand-total" class="font-mono font-extrabold text-cyan-900 text-xs sm:text-sm">Rp 0</div>
                     </div>
                 </div>
@@ -4669,6 +4919,22 @@ alter table donet_cell_state disable row level security;</div>
                         <i class="fas fa-save mr-1"></i> Simpan
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DETAIL RINCIAN PECAHAN (SETORAN TOKO & KAS LACI) ==================== -->
+    <div id="setoran-detail-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-lg overflow-hidden shadow-2xl">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-slate-50">
+                <span id="setoran-detail-title" class="font-bold text-xs sm:text-sm text-slate-800">
+                    <i class="fas fa-receipt mr-1.5 text-emerald-700"></i> Detail Rincian Pecahan
+                </span>
+                <button type="button" onclick="closeModal('setoran-detail-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+            </div>
+            <div id="setoran-detail-body" class="p-4 space-y-3 text-xs max-h-[80vh] overflow-y-auto bg-white"></div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end text-xs">
+                <button type="button" onclick="closeModal('setoran-detail-modal')" class="ipos-btn px-4 py-1.5 rounded font-bold">Tutup</button>
             </div>
         </div>
     </div>
@@ -7740,7 +8006,7 @@ alter table donet_cell_state disable row level security;</div>
                 case 'cetakvoucher':
                     return [
                         [
-                            g(C.cyan, 'fa-sim-card', 'Rakit Voucher', () => document.getElementById('vf-zero-item')?.focus(), true),
+                            g(C.cyan, 'fa-sim-card', 'Rakit Voucher', () => document.getElementById('vf-row-0-zero')?.focus(), true),
                             g(C.purple, 'fa-tags', 'Daftar Harga', () => switchTab('masterdata', 'daftarharga')),
                             g(C.amber, 'fa-print', 'Opname Voucher', () => switchTab('masterdata', 'opnamecetak')),
                             g(C.indigo, 'fa-clipboard-list', 'Kartu Stok', () => switchTab('masterdata', 'kartustok'))
@@ -7779,7 +8045,8 @@ alter table donet_cell_state disable row level security;</div>
                             g(C.orange, 'fa-sim-card', 'Lap. Perakitan', () => switchReportSubTab('rakit_voucher'), grpId === 'perakitan'),
                             g(C.orange, 'fa-file-invoice-dollar', 'Lap. Hutang', () => switchReportSubTab('hutang_beredar'), grpId === 'hutang'),
                             g(C.orange, 'fa-hand-holding-usd', 'Lap. Piutang', () => switchReportSubTab('piutang_beredar'), grpId === 'piutang'),
-                            g(C.orange, 'fa-balance-scale', 'Laba / Rugi', () => switchReportSubTab('lr_rugi_laba'), grpId === 'labarugi')
+                            g(C.orange, 'fa-balance-scale', 'Laba / Rugi', () => switchReportSubTab('lr_rugi_laba'), grpId === 'labarugi'),
+                            g(C.orange, 'fa-money-bill-wave', 'Setoran', () => switchReportSubTab('setoran_toko'), grpId === 'setoran')
                         ],
                         [
                             g(C.blue, 'fa-file-excel', 'Export Excel', () => exportReportExcel())
@@ -7893,7 +8160,9 @@ alter table donet_cell_state disable row level security;</div>
                         { key: 'hutang_ledger', label: 'Buku Besar Hutang', fn: () => switchTab('laporan', 'hutang_ledger') },
                         { key: 'piutang_beredar', label: 'Lap. Piutang Beredar', fn: () => switchTab('laporan', 'piutang_beredar') },
                         { key: 'piutang_ledger', label: 'Buku Besar Piutang', fn: () => switchTab('laporan', 'piutang_ledger') },
-                        { key: 'lr_rugi_laba', label: 'Laba / Rugi', fn: () => switchTab('laporan', 'lr_rugi_laba') }
+                        { key: 'lr_rugi_laba', label: 'Laba / Rugi', fn: () => switchTab('laporan', 'lr_rugi_laba') },
+                        { key: 'setoran_toko', label: 'Setoran -> Setoran Toko', fn: () => switchTab('laporan', 'setoran_toko') },
+                        { key: 'kas_laci', label: 'Setoran -> Kas Laci', fn: () => switchTab('laporan', 'kas_laci') }
                     ];
                 case 'pengaturan': {
                     const items = [{ key: 'general', label: 'Profil Toko', fn: () => openSettingsModal('general') }];
@@ -14104,11 +14373,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         // =========================================================================
-        // 9. PEMBUATAN VOUCHER FISIK (MULTI-ITEM PER NOTA, KODE BARANG, FIFO, EDIT/HAPUS & CETAK) & MUTASI SUMBER DANA
+        // 9. PEMBUATAN VOUCHER FISIK (MULTI-BAHAN BAKU PER BARIS, INLINE EDIT, FIFO, EDIT/HAPUS & CETAK) & MUTASI SUMBER DANA
         // =========================================================================
         let vfDraftItems = [];
         let vfeDraftItems = [];
         let selectedVfIndex = -1;
+
+        function createEmptyVoucherDraftRow() {
+            return {
+                zeroCode: '',
+                zeroRaw: '',
+                targetCode: '',
+                targetRaw: '',
+                qty: 1,
+                injectCost: 0,
+                injectManual: false
+            };
+        }
+
+        function findVoucherItemByInput(raw) {
+            const txt = String(raw || '').trim();
+            if (!txt) return null;
+            const items = appState.items || [];
+            const upper = txt.toUpperCase();
+            let hit = items.find(i => String(i.code || '').trim().toUpperCase() === upper);
+            if (hit) return hit;
+            if (txt.includes(' - ')) {
+                const prefixCode = txt.split(' - ')[0].trim().toUpperCase();
+                hit = items.find(i => String(i.code || '').trim().toUpperCase() === prefixCode);
+                if (hit) return hit;
+            }
+            const lower = txt.toLowerCase();
+            return items.find(i => String(i.name || '').trim().toLowerCase() === lower) || null;
+        }
 
         function generateRktNoteNo() {
             const d = new Date();
@@ -14148,7 +14445,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (!v || (excludeVoucherId && v.id === excludeVoucherId)) return;
                 const subs = Array.isArray(v.items) && v.items.length
                     ? v.items
-                    : [{ targetCode: v.targetCode, targetName: v.targetName, qty: v.qty, newHpp: v.qty ? (Number(v.totalModal) || 0) / Number(v.qty) : fallbackCost }];
+                    : [{ zeroCode: v.zeroCode, targetCode: v.targetCode, targetName: v.targetName, qty: v.qty, newHpp: v.qty ? (Number(v.totalModal) || 0) / Number(v.qty) : fallbackCost }];
                 subs.forEach(s => {
                     const q = Number(s.qty) || 0;
                     if (!q) return;
@@ -14156,7 +14453,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         inLots.push({ ts: Date.parse(v.date) || 0, qty: q, unitCost: Math.max(0, Number(s.newHpp) || fallbackCost) });
                         totalIn += q;
                     }
-                    if (v.zeroCode === zeroCode) totalOut += q;
+                    const rowZero = s.zeroCode || v.zeroCode;
+                    if (rowZero === zeroCode) totalOut += q;
                 });
             });
 
@@ -14213,50 +14511,87 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return layers;
         }
 
-        function previewVoucherFifoAllocation(zeroCode, draftItems, layerOpts = {}) {
-            const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            const fallbackCost = Math.max(0, Number(zeroIt && zeroIt.cost) || 0);
-            const layers = buildZeroFifoLayers(zeroCode, layerOpts).map(l => ({ ...l }));
+        function previewMultiZeroFifoAllocation(draftItems, opts = {}) {
+            const excludeVoucherId = opts && opts.excludeVoucherId ? String(opts.excludeVoucherId) : '';
+            const stockOverrides = (opts && opts.stockOverrides) || {};
+            const layersByZero = {};
+            const zeroUsageMap = {};
+            const getLayers = (zeroCode) => {
+                if (!zeroCode) return [];
+                if (!layersByZero[zeroCode]) {
+                    const layerOpts = { excludeVoucherId };
+                    if (stockOverrides[zeroCode] !== undefined) layerOpts.stockOverride = stockOverrides[zeroCode];
+                    layersByZero[zeroCode] = buildZeroFifoLayers(zeroCode, layerOpts).map(l => ({ ...l }));
+                }
+                return layersByZero[zeroCode];
+            };
 
             let totalQty = 0, totalInject = 0, totalZeroCost = 0, grandTotal = 0;
             const allocated = (draftItems || []).map(row => {
-                const qty = Math.max(1, Number(row.qty) || 1);
-                const injectCost = Math.max(0, Number(row.injectCost) || 0);
-                let need = qty;
+                const zeroIt = row.zeroCode ? (appState.items || []).find(i => i.code === row.zeroCode) : null;
+                const targetIt = row.targetCode ? (appState.items || []).find(i => i.code === row.targetCode) : null;
+                const qty = Math.max(1, Math.floor(Number(row.qty) || 1));
+                const fallbackZeroCost = Math.max(0, Number(zeroIt && zeroIt.cost) || 0);
                 let zeroCost = 0;
-                while (need > 0 && layers.length > 0) {
-                    const take = Math.min(layers[0].qty, need);
-                    zeroCost += take * layers[0].unitCost;
-                    layers[0].qty -= take;
-                    need -= take;
-                    if (layers[0].qty <= 0) layers.shift();
+                if (zeroIt) {
+                    const layers = getLayers(zeroIt.code);
+                    let need = qty;
+                    while (need > 0 && layers.length > 0) {
+                        const take = Math.min(layers[0].qty, need);
+                        zeroCost += take * layers[0].unitCost;
+                        layers[0].qty -= take;
+                        need -= take;
+                        if (layers[0].qty <= 0) layers.shift();
+                    }
+                    if (need > 0) zeroCost += need * fallbackZeroCost;
+                    zeroUsageMap[zeroIt.code] = (zeroUsageMap[zeroIt.code] || 0) + qty;
                 }
-                if (need > 0) zeroCost += need * fallbackCost;
 
-                const zeroUnitCost = qty > 0 ? zeroCost / qty : fallbackCost;
-                const injectSub = qty * injectCost;
+                const zeroUnitCost = zeroIt && qty > 0 ? Math.round(zeroCost / qty) : fallbackZeroCost;
+                const targetMasterHpp = targetIt ? Math.max(0, Number(targetIt.cost) || 0) : null;
+                const refInjectCost = (zeroIt && targetIt) ? Math.max(0, Math.round(targetMasterHpp - zeroUnitCost)) : null;
+
+                let injectCost = Math.max(0, Number(row.injectCost) || 0);
+                if (!row.injectManual && refInjectCost !== null) {
+                    injectCost = refInjectCost;
+                }
+
+                const injectSub = Math.round(qty * injectCost);
                 const subtotalModal = Math.round(zeroCost + injectSub);
                 const newHpp = Math.round(zeroUnitCost + injectCost);
 
-                totalQty += qty;
-                totalInject += injectSub;
-                totalZeroCost += zeroCost;
-                grandTotal += subtotalModal;
+                const hasValidPair = !!(zeroIt && targetIt);
+                if (hasValidPair || row.zeroCode || row.targetCode) {
+                    totalQty += qty;
+                    totalInject += injectSub;
+                    totalZeroCost += Math.round(zeroCost);
+                    grandTotal += subtotalModal;
+                }
 
                 return {
                     ...row,
+                    zeroIt,
+                    targetIt,
+                    zeroCode: zeroIt ? zeroIt.code : (row.zeroCode || ''),
+                    zeroName: zeroIt ? zeroIt.name : '',
+                    targetCode: targetIt ? targetIt.code : (row.targetCode || ''),
+                    targetName: targetIt ? targetIt.name : '',
                     qty,
                     injectCost,
-                    zeroUnitCost: Math.round(zeroUnitCost),
+                    refInjectCost,
+                    targetMasterHpp,
+                    zeroUnitCost,
                     zeroCost: Math.round(zeroCost),
-                    injectSub: Math.round(injectSub),
+                    injectSub,
                     newHpp,
                     subtotalModal
                 };
             });
+
             return {
                 allocated,
-                remainingLayers: layers,
+                remainingLayersByZero: layersByZero,
+                zeroUsageMap,
                 totalQty,
                 totalInject: Math.round(totalInject),
                 totalZeroCost: Math.round(totalZeroCost),
@@ -14264,22 +14599,60 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             };
         }
 
-        function updateVoucherHeaderInfo() {
-            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
-            const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
-            const zeroInfo = document.getElementById('vf-zero-info');
-            const walletInfo = document.getElementById('vf-wallet-info');
-
-            const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            if (zeroInfo) {
-                if (zeroIt) {
-                    const layers = buildZeroFifoLayers(zeroCode);
-                    const fifoFront = layers.length ? layers[0].unitCost : (Number(zeroIt.cost) || 0);
-                    zeroInfo.textContent = `Stok tersedia: ${formatNum(zeroIt.stock)} ${zeroIt.unit || 'PCS'} • HPP FIFO Zero: Rp ${formatRp(fifoFront)}/PCS`;
-                } else {
-                    zeroInfo.textContent = '';
-                }
+        function buildVoucherCmpIndicatorHtml(it) {
+            if (!it || !it.zeroIt || !it.targetIt || it.refInjectCost === null) {
+                return '<span class="text-slate-400">Pilih Bahan Baku &amp; Produk Jadi</span>';
             }
+            const diff = Math.round(it.injectCost - it.refInjectCost);
+            if (diff < 0) {
+                return `<span class="text-emerald-700 font-bold">Lebih murah Rp ${formatRp(Math.abs(diff))}/pcs dari beli jadi</span>`;
+            }
+            if (diff === 0) {
+                return '<span class="text-slate-500 font-semibold">Sama dengan HPP beli jadi</span>';
+            }
+            return `<span class="text-rose-600 font-bold">Lebih mahal Rp ${formatRp(diff)}/pcs dari beli jadi</span>`;
+        }
+
+        function buildVoucherItemInfoHtml(it, kind, rawTyped) {
+            if (kind === 'zero') {
+                if (it.zeroIt) {
+                    return `<span class="text-cyan-900 font-semibold">${esc(it.zeroIt.name)}</span> &bull; <span class="font-mono text-slate-600">HPP Zero: Rp ${formatRp(it.zeroUnitCost)} (Stok: ${formatNum(it.zeroIt.stock)})</span>`;
+                }
+                if ((rawTyped || '').trim()) {
+                    return `<span class="text-rose-600 font-semibold">Kode "${esc(rawTyped.trim())}" tidak ditemukan</span>`;
+                }
+                return '<span class="text-slate-400">Ketik / pilih kode Bahan Baku Zero</span>';
+            }
+            if (it.targetIt) {
+                return `<span class="text-slate-800 font-semibold">${esc(it.targetIt.name)}</span> &bull; <span class="font-mono text-slate-600">HPP Jadi: Rp ${formatRp(it.targetIt.cost || 0)}</span>`;
+            }
+            if ((rawTyped || '').trim()) {
+                return `<span class="text-rose-600 font-semibold">Kode "${esc(rawTyped.trim())}" tidak ditemukan</span>`;
+            }
+            return '<span class="text-slate-400">Ketik / pilih kode Produk Voucher Jadi</span>';
+        }
+
+        function populateVoucherDatalists() {
+            const zeroDl = document.getElementById('vf-zero-datalist');
+            const targetDl = document.getElementById('vf-target-datalist');
+            const items = appState.items || [];
+            if (zeroDl) {
+                const isZeroItem = i => /zero|kosong/i.test(i.category || '') || /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '');
+                const sortedZeroFirst = [...items.filter(isZeroItem), ...items.filter(i => !isZeroItem(i))];
+                zeroDl.innerHTML = sortedZeroFirst.map(i =>
+                    `<option value="${esc(i.code)}">${esc(i.code)} - ${esc(i.name)} (Stok: ${formatNum(i.stock)}, HPP: ${formatRp(i.cost)})</option>`
+                ).join('');
+            }
+            if (targetDl) {
+                targetDl.innerHTML = items.map(i =>
+                    `<option value="${esc(i.code)}">${esc(i.code)} - ${esc(i.name)} (HPP: ${formatRp(i.cost)}, Stok: ${formatNum(i.stock)})</option>`
+                ).join('');
+            }
+        }
+
+        function updateVoucherHeaderInfo() {
+            const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
+            const walletInfo = document.getElementById('vf-wallet-info');
             if (walletInfo) {
                 if (srcWallet && appState.wallets[srcWallet] !== undefined) {
                     const bal = Number(appState.wallets[srcWallet]) || 0;
@@ -14291,116 +14664,64 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
-        function syncVoucherCodeFromTarget() {
-            const targetSel = document.getElementById('vf-target-item');
-            const codeEl = document.getElementById('vf-target-code');
-            if (!targetSel || !codeEl) return;
-            codeEl.value = targetSel.value || '';
-        }
-
-        function syncVoucherTargetFromCode(fromEnter = false) {
-            const codeEl = document.getElementById('vf-target-code');
-            const targetSel = document.getElementById('vf-target-item');
-            if (!codeEl || !targetSel) return false;
-            const raw = codeEl.value.trim().toUpperCase();
-            if (!raw) return false;
-            const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
-            if (matched) {
-                targetSel.value = matched.code;
-                codeEl.value = matched.code;
-                if (fromEnter) {
-                    const q = document.getElementById('vf-qty');
-                    if (q) { q.focus(); q.select?.(); }
-                }
-                return true;
-            }
-            if (fromEnter) showToast(`Kode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
-            return false;
-        }
-
-        function handleVoucherCodeKeydown(ev) {
-            if (ev.key === 'Enter') {
-                ev.preventDefault();
-                syncVoucherTargetFromCode(true);
-            }
-        }
-
-        function onVoucherZeroChanged() {
-            updateVoucherHeaderInfo();
-            renderVoucherDraftTable();
-        }
-
         function populateVoucherAssemblyForm() {
             const noteEl = document.getElementById('vf-note-no');
-            const zeroSel = document.getElementById('vf-zero-item');
-            const targetSel = document.getElementById('vf-target-item');
-            if (!zeroSel || !targetSel) return;
-
             if (noteEl) noteEl.value = generateRktNoteNo();
-            const prevZero = zeroSel.value;
-            const prevTarget = targetSel.value;
-            const opts = (appState.items || []).map(i => `<option value="${esc(i.code)}">${esc(i.code)} - ${esc(i.name)} (Stok: ${i.stock})</option>`).join('');
-            zeroSel.innerHTML = opts;
-            targetSel.innerHTML = opts;
-
-            if (prevZero && (appState.items || []).some(i => i.code === prevZero)) zeroSel.value = prevZero;
-            if (prevTarget && (appState.items || []).some(i => i.code === prevTarget)) targetSel.value = prevTarget;
-            else if (appState.items.length > 1) targetSel.selectedIndex = 1;
-
-            syncVoucherCodeFromTarget();
+            populateVoucherDatalists();
+            if (!Array.isArray(vfDraftItems) || !vfDraftItems.length) {
+                vfDraftItems = [createEmptyVoucherDraftRow()];
+            }
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
         }
 
-        function addVoucherDraftItem() {
-            const codeEl = document.getElementById('vf-target-code');
-            if (codeEl && codeEl.value.trim()) {
-                const typed = codeEl.value.trim().toUpperCase();
-                const selVal = document.getElementById('vf-target-item')?.value || '';
-                if (typed !== selVal.toUpperCase()) {
-                    if (!syncVoucherTargetFromCode(false)) {
-                        showToast(`Kode barang "${typed}" tidak ditemukan.`, 'error');
-                        codeEl.focus();
-                        return;
-                    }
-                }
-            }
+        function getVoucherEditSimOptions() {
+            const idx = Number(document.getElementById('vfe-edit-index')?.value ?? -1);
+            const rawOld = (appState.voucherProductions || [])[idx];
+            if (!rawOld) return {};
+            const old = normalizeVoucherNote(rawOld);
+            const stockOverrides = {};
+            const oldByZero = {};
+            (old.items || []).forEach(it => {
+                const zc = it.zeroCode || old.zeroCode;
+                if (zc) oldByZero[zc] = (oldByZero[zc] || 0) + (Number(it.qty) || 0);
+            });
+            Object.entries(oldByZero).forEach(([zc, q]) => {
+                const zIt = (appState.items || []).find(i => i.code === zc);
+                if (zIt) stockOverrides[zc] = (Number(zIt.stock) || 0) + q;
+            });
+            return { excludeVoucherId: old.id, stockOverrides };
+        }
 
-            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
-            const targetCode = document.getElementById('vf-target-item')?.value || '';
-            const qty = Math.max(0, Math.floor(Number(document.getElementById('vf-qty')?.value) || 0));
-            const injectCost = Math.max(0, Number(document.getElementById('vf-inject-cost')?.value) || 0);
-
-            const targetIt = (appState.items || []).find(i => i.code === targetCode);
-            if (!targetIt) { showToast('Pilih produk voucher jadi terlebih dahulu!', 'error'); return; }
-            if (targetCode === zeroCode) { showToast('Produk tujuan tidak boleh sama dengan bahan baku Voucher Zero!', 'error'); return; }
-            if (qty <= 0) { showToast('Qty perakitan minimal 1 PCS!', 'error'); document.getElementById('vf-qty')?.focus(); return; }
-
-            const existingRow = vfDraftItems.find(x => x.targetCode === targetIt.code && x.injectCost === injectCost);
-            if (existingRow) {
-                existingRow.qty += qty;
-                existingRow.targetName = targetIt.name;
-            } else {
-                vfDraftItems.push({
-                    targetCode: targetIt.code,
-                    targetName: targetIt.name,
-                    qty,
-                    injectCost
-                });
-            }
-
-            renderVoucherDraftTable();
-            if (codeEl) { codeEl.value = ''; codeEl.focus(); }
+        function getVoucherSimForPrefix(prefix) {
+            const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
+            const opts = prefix === 'vfe' ? getVoucherEditSimOptions() : {};
+            return previewMultiZeroFifoAllocation(list, opts);
         }
 
         function updateVoucherDraftSummaryDom(prefix, sim) {
             const tbody = document.getElementById(`${prefix}-draft-tbody`);
+            const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
             if (tbody && sim && Array.isArray(sim.allocated)) {
                 sim.allocated.forEach((it, idx) => {
+                    const row = list[idx] || {};
+                    const zInfo = tbody.querySelector(`[data-${prefix}-zero-info="${idx}"]`);
+                    if (zInfo) zInfo.innerHTML = buildVoucherItemInfoHtml(it, 'zero', row.zeroRaw);
+                    const tInfo = tbody.querySelector(`[data-${prefix}-target-info="${idx}"]`);
+                    if (tInfo) tInfo.innerHTML = buildVoucherItemInfoHtml(it, 'target', row.targetRaw);
+                    const cmpEl = tbody.querySelector(`[data-${prefix}-cmp="${idx}"]`);
+                    if (cmpEl) cmpEl.innerHTML = buildVoucherCmpIndicatorHtml(it);
                     const subEl = tbody.querySelector(`[data-${prefix}-sub="${idx}"]`);
-                    if (subEl) subEl.textContent = formatRp(it.subtotalModal);
-                    const hppEl = tbody.querySelector(`[data-${prefix}-hpp="${idx}"]`);
-                    if (hppEl) hppEl.textContent = formatRp(it.newHpp);
+                    if (subEl) subEl.textContent = formatRp(it.injectSub);
+                    const subModEl = tbody.querySelector(`[data-${prefix}-submodal="${idx}"]`);
+                    if (subModEl) subModEl.textContent = `Modal: Rp ${formatRp(it.subtotalModal)} • HPP: Rp ${formatRp(it.newHpp)}`;
+                    if (!row.injectManual && it.refInjectCost !== null) {
+                        const injInp = document.getElementById(`${prefix}-row-${idx}-inject`);
+                        if (injInp && document.activeElement !== injInp) {
+                            injInp.value = formatRp(it.injectCost);
+                            injInp.dataset.rawValue = String(it.injectCost);
+                        }
+                    }
                 });
             }
             const qtyEl = document.getElementById(`${prefix}-total-qty`);
@@ -14411,31 +14732,141 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (totEl) totEl.textContent = `Rp ${formatRp(sim.grandTotal)}`;
         }
 
+        function updateVoucherRowCode(prefix, idx, kind, rawVal, commitNormalize = false, inputEl = null) {
+            const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
+            const row = list[idx];
+            if (!row) return;
+            const matched = findVoucherItemByInput(rawVal);
+            if (kind === 'zero') {
+                const prevCode = row.zeroCode;
+                row.zeroRaw = rawVal;
+                row.zeroCode = matched ? matched.code : '';
+                if (row.zeroCode !== prevCode && row.zeroCode && row.targetCode) {
+                    row.injectManual = false;
+                }
+                if (commitNormalize && matched && inputEl) {
+                    inputEl.value = matched.code;
+                    row.zeroRaw = matched.code;
+                }
+            } else {
+                const prevCode = row.targetCode;
+                row.targetRaw = rawVal;
+                row.targetCode = matched ? matched.code : '';
+                if (row.targetCode !== prevCode && row.zeroCode && row.targetCode) {
+                    row.injectManual = false;
+                }
+                if (commitNormalize && matched && inputEl) {
+                    inputEl.value = matched.code;
+                    row.targetRaw = matched.code;
+                }
+            }
+
+            const sim = getVoucherSimForPrefix(prefix);
+            const simRow = sim.allocated[idx];
+            if (simRow && !row.injectManual && simRow.refInjectCost !== null) {
+                row.injectCost = simRow.refInjectCost;
+                const injInp = document.getElementById(`${prefix}-row-${idx}-inject`);
+                if (injInp) {
+                    injInp.value = formatRp(row.injectCost);
+                    injInp.dataset.rawValue = String(row.injectCost);
+                }
+            }
+            updateVoucherDraftSummaryDom(prefix, sim);
+        }
+
+        function updateVoucherRowNumeric(prefix, idx, field, rawVal, commitRender = false, inputEl = null) {
+            const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
+            const row = list[idx];
+            if (!row) return;
+            if (field === 'qty') {
+                const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
+                if (inputEl && !commitRender && digits !== String(rawVal ?? '')) {
+                    inputEl.value = digits;
+                }
+                const parsed = parseInt(digits, 10);
+                row.qty = parsed > 0 ? parsed : 1;
+                if (commitRender && inputEl) {
+                    inputEl.value = String(row.qty);
+                }
+            } else if (field === 'injectCost') {
+                const parsed = typeof parseMoneyInput === 'function' ? parseMoneyInput(rawVal) : (Number(String(rawVal || '').replace(/\./g, '').replace(',', '.')) || 0);
+                row.injectCost = Math.max(0, parsed);
+                row.injectManual = true;
+            }
+            const sim = getVoucherSimForPrefix(prefix);
+            updateVoucherDraftSummaryDom(prefix, sim);
+        }
+
+        function addVoucherDraftRow(focusNew = true) {
+            vfDraftItems.push(createEmptyVoucherDraftRow());
+            const idx = vfDraftItems.length - 1;
+            renderVoucherDraftTable();
+            if (focusNew) {
+                setTimeout(() => {
+                    const el = document.getElementById(`vf-row-${idx}-zero`);
+                    if (el) { el.focus(); el.select?.(); }
+                }, 0);
+            }
+        }
+
+        function removeVoucherDraftRow(idx) {
+            vfDraftItems.splice(idx, 1);
+            if (!vfDraftItems.length) vfDraftItems.push(createEmptyVoucherDraftRow());
+            renderVoucherDraftTable();
+        }
+
+        function addVoucherEditDraftRow(focusNew = true) {
+            vfeDraftItems.push(createEmptyVoucherDraftRow());
+            const idx = vfeDraftItems.length - 1;
+            renderVoucherEditDraftTable();
+            if (focusNew) {
+                setTimeout(() => {
+                    const el = document.getElementById(`vfe-row-${idx}-zero`);
+                    if (el) { el.focus(); el.select?.(); }
+                }, 0);
+            }
+        }
+
+        function removeVoucherEditDraftRow(idx) {
+            vfeDraftItems.splice(idx, 1);
+            if (!vfeDraftItems.length) vfeDraftItems.push(createEmptyVoucherDraftRow());
+            renderVoucherEditDraftTable();
+        }
+
         function handleVoucherRowInputKeydown(ev, prefix, idx, field) {
             const list = prefix === 'vfe' ? vfeDraftItems : vfDraftItems;
             const total = Array.isArray(list) ? list.length : 0;
             if (ev.key === 'Enter') {
                 ev.preventDefault();
-                if (field === 'qty') {
-                    const nextEl = document.getElementById(`${prefix}-row-${idx}-inject`);
-                    if (nextEl) { nextEl.focus(); setTimeout(() => nextEl.select?.(), 0); }
+                if (field === 'zero') {
+                    const el = document.getElementById(`${prefix}-row-${idx}-target`);
+                    if (el) { el.focus(); setTimeout(() => el.select?.(), 0); }
+                } else if (field === 'target') {
+                    const el = document.getElementById(`${prefix}-row-${idx}-qty`);
+                    if (el) { el.focus(); setTimeout(() => el.select?.(), 0); }
+                } else if (field === 'qty') {
+                    const el = document.getElementById(`${prefix}-row-${idx}-inject`);
+                    if (el) { el.focus(); setTimeout(() => el.select?.(), 0); }
                 } else {
-                    const nextRowQty = document.getElementById(`${prefix}-row-${idx + 1}-qty`);
-                    if (nextRowQty) {
-                        nextRowQty.focus();
-                        setTimeout(() => nextRowQty.select?.(), 0);
+                    const nextRowZero = document.getElementById(`${prefix}-row-${idx + 1}-zero`);
+                    if (nextRowZero) {
+                        nextRowZero.focus();
+                        setTimeout(() => nextRowZero.select?.(), 0);
+                    } else if (prefix === 'vfe') {
+                        addVoucherEditDraftRow(true);
                     } else {
-                        const codeEl = document.getElementById(`${prefix}-target-code`);
-                        if (codeEl) { codeEl.focus(); codeEl.select?.(); }
+                        addVoucherDraftRow(true);
                     }
                 }
             } else if (ev.key === 'ArrowDown') {
+                if (field === 'zero' || field === 'target') return; // biarkan datalist dropdown bekerja
                 ev.preventDefault();
                 if (idx + 1 < total) {
                     const targetEl = document.getElementById(`${prefix}-row-${idx + 1}-${field}`);
                     if (targetEl) { targetEl.focus(); setTimeout(() => targetEl.select?.(), 0); }
                 }
             } else if (ev.key === 'ArrowUp') {
+                if (field === 'zero' || field === 'target') return;
                 ev.preventDefault();
                 if (idx - 1 >= 0) {
                     const targetEl = document.getElementById(`${prefix}-row-${idx - 1}-${field}`);
@@ -14444,102 +14875,156 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
-        function updateVoucherDraftItem(idx, field, rawVal, commitRender = false, inputEl = null) {
-            if (!vfDraftItems[idx]) return;
-            if (field === 'qty') {
-                const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
-                if (inputEl && !commitRender && digits !== String(rawVal ?? '')) {
-                    inputEl.value = digits;
-                }
-                const parsed = parseInt(digits, 10);
-                vfDraftItems[idx].qty = parsed > 0 ? parsed : 1;
-                if (commitRender && inputEl) {
-                    inputEl.value = String(vfDraftItems[idx].qty);
-                }
-            } else if (field === 'injectCost') {
-                vfDraftItems[idx].injectCost = Math.max(0, Number(rawVal) || 0);
-            }
-
-            if (commitRender) {
-                renderVoucherDraftTable();
-                return;
-            }
-            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
-            const sim = previewVoucherFifoAllocation(zeroCode, vfDraftItems);
-            updateVoucherDraftSummaryDom('vf', sim);
-        }
-
-        function removeVoucherDraftItem(idx) {
-            vfDraftItems.splice(idx, 1);
-            renderVoucherDraftTable();
+        function buildVoucherDraftRowHtml(prefix, it, row, idx) {
+            const removeFn = prefix === 'vfe' ? 'removeVoucherEditDraftRow' : 'removeVoucherDraftRow';
+            const zeroDisplay = row.zeroRaw !== undefined && row.zeroRaw !== '' ? row.zeroRaw : (it.zeroCode || '');
+            const targetDisplay = row.targetRaw !== undefined && row.targetRaw !== '' ? row.targetRaw : (it.targetCode || '');
+            return `
+                <tr class="align-top">
+                    <td>
+                        <input type="text" list="vf-zero-datalist" autocomplete="off" id="${prefix}-row-${idx}-zero"
+                            value="${esc(zeroDisplay)}" placeholder="Kode Bahan Baku..."
+                            oninput="updateVoucherRowCode('${prefix}', ${idx}, 'zero', this.value, false, this)"
+                            onchange="updateVoucherRowCode('${prefix}', ${idx}, 'zero', this.value, true, this)"
+                            onblur="updateVoucherRowCode('${prefix}', ${idx}, 'zero', this.value, true, this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, '${prefix}', ${idx}, 'zero')"
+                            class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase focus:outline-none focus:border-cyan-600">
+                        <div data-${prefix}-zero-info="${idx}" class="text-[10px] leading-tight mt-1">${buildVoucherItemInfoHtml(it, 'zero', zeroDisplay)}</div>
+                    </td>
+                    <td>
+                        <input type="text" list="vf-target-datalist" autocomplete="off" id="${prefix}-row-${idx}-target"
+                            value="${esc(targetDisplay)}" placeholder="Kode Produk Jadi..."
+                            oninput="updateVoucherRowCode('${prefix}', ${idx}, 'target', this.value, false, this)"
+                            onchange="updateVoucherRowCode('${prefix}', ${idx}, 'target', this.value, true, this)"
+                            onblur="updateVoucherRowCode('${prefix}', ${idx}, 'target', this.value, true, this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, '${prefix}', ${idx}, 'target')"
+                            class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase focus:outline-none focus:border-cyan-600">
+                        <div data-${prefix}-target-info="${idx}" class="text-[10px] leading-tight mt-1">${buildVoucherItemInfoHtml(it, 'target', targetDisplay)}</div>
+                    </td>
+                    <td class="text-right">
+                        <input type="text" inputmode="numeric" id="${prefix}-row-${idx}-qty" value="${it.qty}"
+                            onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)"
+                            oninput="updateVoucherRowNumeric('${prefix}', ${idx}, 'qty', this.value, false, this)"
+                            onchange="updateVoucherRowNumeric('${prefix}', ${idx}, 'qty', this.value, true, this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, '${prefix}', ${idx}, 'qty')"
+                            class="w-20 text-right bg-white border border-slate-300 rounded px-1.5 py-1 font-mono font-bold focus:outline-none focus:border-cyan-600">
+                    </td>
+                    <td class="text-right">
+                        <input type="text" inputmode="decimal" data-money id="${prefix}-row-${idx}-inject" value="${it.injectCost}"
+                            onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)"
+                            oninput="updateVoucherRowNumeric('${prefix}', ${idx}, 'injectCost', this.value, false, this)"
+                            onchange="updateVoucherRowNumeric('${prefix}', ${idx}, 'injectCost', this.value, true, this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, '${prefix}', ${idx}, 'inject')"
+                            class="w-36 text-right bg-white border border-slate-300 rounded px-1.5 py-1 font-mono font-bold focus:outline-none focus:border-cyan-600">
+                        <div data-${prefix}-cmp="${idx}" class="text-[10px] leading-tight mt-1 text-right">${buildVoucherCmpIndicatorHtml(it)}</div>
+                    </td>
+                    <td class="text-right">
+                        <div data-${prefix}-sub="${idx}" class="font-mono font-bold text-amber-800">${formatRp(it.injectSub)}</div>
+                        <div data-${prefix}-submodal="${idx}" class="text-[10px] font-mono text-slate-500 mt-0.5">Modal: Rp ${formatRp(it.subtotalModal)} &bull; HPP: Rp ${formatRp(it.newHpp)}</div>
+                    </td>
+                    <td class="text-center">
+                        <button type="button" onclick="${removeFn}(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5 py-0.5" title="Hapus baris">&times;</button>
+                    </td>
+                </tr>
+            `;
         }
 
         function renderVoucherDraftTable() {
             const tbody = document.getElementById('vf-draft-tbody');
-            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
-            const sim = previewVoucherFifoAllocation(zeroCode, vfDraftItems);
-
+            const sim = getVoucherSimForPrefix('vf');
             if (tbody) {
-                if (!sim.allocated.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-slate-400">Belum ada item di nota. Pilih produk lalu klik <b>+ Tambah Item</b>.</td></tr>';
-                } else {
-                    tbody.innerHTML = sim.allocated.map((it, idx) => `
-                        <tr>
-                            <td class="font-mono font-bold text-slate-700">${esc(it.targetCode)}</td>
-                            <td class="font-semibold">${esc(it.targetName)}</td>
-                            <td class="text-right">
-                                <input type="text" inputmode="numeric" id="vf-row-${idx}-qty" value="${it.qty}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherDraftItem(${idx}, 'qty', this.value, false, this)" onchange="updateVoucherDraftItem(${idx}, 'qty', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vf', ${idx}, 'qty')" class="w-20 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
-                            </td>
-                            <td class="text-right">
-                                <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-inject" value="${it.injectCost}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherDraftItem(${idx}, 'injectCost', this.value, false, this)" onchange="updateVoucherDraftItem(${idx}, 'injectCost', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vf', ${idx}, 'inject')" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
-                            </td>
-                            <td data-vf-sub="${idx}" class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
-                            <td class="text-center">
-                                <button type="button" onclick="removeVoucherDraftItem(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5" title="Hapus item">&times;</button>
-                            </td>
-                        </tr>
-                    `).join('');
-                    if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
-                }
+                tbody.innerHTML = sim.allocated.map((it, idx) =>
+                    buildVoucherDraftRowHtml('vf', it, vfDraftItems[idx] || {}, idx)
+                ).join('');
+                if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
             }
-
             updateVoucherDraftSummaryDom('vf', sim);
         }
 
+        function validateVoucherDraftRows(rows) {
+            const nonBlank = (rows || []).filter(r =>
+                String(r.zeroCode || r.zeroRaw || '').trim() || String(r.targetCode || r.targetRaw || '').trim()
+            );
+            if (!nonBlank.length) {
+                return { ok: false, msg: 'Isi minimal 1 baris Bahan Baku dan Produk Jadi terlebih dahulu!' };
+            }
+            for (let i = 0; i < nonBlank.length; i++) {
+                const r = nonBlank[i];
+                const zeroIt = findVoucherItemByInput(r.zeroCode || r.zeroRaw);
+                const targetIt = findVoucherItemByInput(r.targetCode || r.targetRaw);
+                if (!zeroIt) {
+                    return { ok: false, msg: `Baris ${i + 1}: Bahan Baku Voucher Zero belum valid / tidak ditemukan di Master Data.` };
+                }
+                if (!targetIt) {
+                    return { ok: false, msg: `Baris ${i + 1}: Produk Voucher Jadi belum valid / tidak ditemukan di Master Data.` };
+                }
+                if (zeroIt.code === targetIt.code) {
+                    return { ok: false, msg: `Baris ${i + 1}: Produk Jadi (${targetIt.code}) tidak boleh sama dengan Bahan Baku (${zeroIt.code})!` };
+                }
+                if ((Number(r.qty) || 0) <= 0) {
+                    return { ok: false, msg: `Baris ${i + 1}: Qty perakitan minimal 1 PCS!` };
+                }
+                r.zeroCode = zeroIt.code;
+                r.targetCode = targetIt.code;
+            }
+            return { ok: true, rows: nonBlank };
+        }
+
         async function processVoucherAssembly() {
-            if (!vfDraftItems.length) {
-                showToast('Tambahkan minimal 1 item ke keranjang nota terlebih dahulu!', 'error');
+            const check = validateVoucherDraftRows(vfDraftItems);
+            if (!check.ok) {
+                showToast(check.msg, 'error');
                 return;
             }
 
-            const zeroCode = document.getElementById('vf-zero-item')?.value || '';
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || '').trim();
-            const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            if (!zeroIt) { showToast('Bahan baku Voucher Zero tidak ditemukan!', 'error'); return; }
+            const sim = previewMultiZeroFifoAllocation(check.rows);
 
-            const sim = previewVoucherFifoAllocation(zeroCode, vfDraftItems);
-            if ((Number(zeroIt.stock) || 0) < sim.totalQty) {
-                showToast(`Stok bahan baku ${zeroIt.name} tidak cukup (tersedia ${formatNum(zeroIt.stock)} PCS, butuh ${formatNum(sim.totalQty)} PCS)!`, 'error');
-                return;
+            // Akumulasi kebutuhan Qty per kode Bahan Baku Zero & validasi kecukupan stok
+            for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
+                const zeroIt = (appState.items || []).find(i => i.code === zCode);
+                const avail = Number(zeroIt?.stock) || 0;
+                if (!zeroIt || avail < needQty) {
+                    showToast(`Stok Bahan Baku "${zeroIt?.name || zCode}" tidak cukup (tersedia ${formatNum(avail)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
+                    return;
+                }
             }
             if (sim.totalInject > 0 && !confirmIfInsufficient(srcWallet, sim.totalInject)) return;
 
-            zeroIt.stock = Math.max(0, (Number(zeroIt.stock) || 0) - sim.totalQty);
-            if (sim.remainingLayers.length > 0) {
-                zeroIt.cost = Math.round(sim.remainingLayers[0].unitCost);
+            // Potong stok setiap Bahan Baku Zero & perbarui HPP FIFO-nya
+            const nowIso = new Date().toISOString();
+            let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
+            if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
+                rktId = generateRktNoteNo();
+            }
+            if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
+
+            const zeroMetaList = [];
+            for (const [zCode, usedQty] of Object.entries(sim.zeroUsageMap)) {
+                const zeroIt = (appState.items || []).find(i => i.code === zCode);
+                if (!zeroIt) continue;
+                zeroIt.stock = Math.max(0, (Number(zeroIt.stock) || 0) - usedQty);
+                const remLayers = sim.remainingLayersByZero[zCode] || [];
+                if (remLayers.length > 0) {
+                    zeroIt.cost = Math.round(remLayers[0].unitCost);
+                }
+                zeroMetaList.push({ code: zeroIt.code, name: zeroIt.name, qty: usedQty });
+                appState.stockLedger.unshift({
+                    date: nowIso,
+                    ref: rktId,
+                    code: zeroIt.code,
+                    name: zeroIt.name,
+                    type: 'PERAKITAN VOUCHER',
+                    inQty: 0,
+                    outQty: usedQty,
+                    balance: zeroIt.stock
+                });
             }
 
             if (appState.wallets[srcWallet] !== undefined) {
                 appState.wallets[srcWallet] -= sim.totalInject;
             }
-
-            let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
-            if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
-                rktId = generateRktNoteNo();
-            }
-            const nowIso = new Date().toISOString();
-            if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
 
             const savedItems = [];
             sim.allocated.forEach(row => {
@@ -14549,14 +15034,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 targetIt.stock = (Number(targetIt.stock) || 0) + row.qty;
                 targetIt.cost = row.newHpp;
                 savedItems.push({
+                    zeroCode: row.zeroCode,
+                    zeroName: row.zeroName,
                     targetCode: targetIt.code,
                     targetName: targetIt.name,
                     qty: row.qty,
                     injectCost: row.injectCost,
+                    refInjectCost: row.refInjectCost,
                     zeroUnitCost: row.zeroUnitCost,
                     zeroCost: row.zeroCost,
                     prevHpp,
                     newHpp: row.newHpp,
+                    subtotalInject: row.injectSub,
                     subtotalModal: row.subtotalModal
                 });
                 appState.stockLedger.unshift({
@@ -14571,24 +15060,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 });
             });
 
-            appState.stockLedger.unshift({
-                date: nowIso,
-                ref: rktId,
-                code: zeroIt.code,
-                name: zeroIt.name,
-                type: 'PERAKITAN VOUCHER',
-                inQty: 0,
-                outQty: sim.totalQty,
-                balance: zeroIt.stock
-            });
-
             if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
             appState.voucherProductions.unshift({
                 id: rktId,
                 date: nowIso,
                 user: (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
-                zeroCode: zeroIt.code,
-                zeroName: zeroIt.name,
+                zeroCode: zeroMetaList.map(z => z.code).join(', '),
+                zeroName: zeroMetaList.map(z => z.name).join(', '),
                 sourceWallet: srcWallet,
                 note,
                 totalQty: sim.totalQty,
@@ -14599,35 +15077,40 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
             selectedVfIndex = 0;
 
-            vfDraftItems = [];
+            vfDraftItems = [createEmptyVoucherDraftRow()];
             const noteInput = document.getElementById('vf-note');
             if (noteInput) noteInput.value = '';
-            const codeInput = document.getElementById('vf-target-code');
-            if (codeInput) codeInput.value = '';
 
             await saveAppState();
-            showToast(`Nota ${rktId} selesai! ${savedItems.length} jenis voucher (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
+            showToast(`Nota ${rktId} selesai! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
         }
 
         function normalizeVoucherNote(v) {
             if (!v) return null;
             if (Array.isArray(v.items) && v.items.length) {
-                const totalQty = Number(v.totalQty) || v.items.reduce((s, x) => s + (Number(x.qty) || 0), 0);
-                const totalModal = Number(v.totalModal) || v.items.reduce((s, x) => s + (Number(x.subtotalModal) || 0), 0);
-                const totalInject = Number(v.totalInject) || v.items.reduce((s, x) => s + ((Number(x.qty) || 0) * (Number(x.injectCost) || 0)), 0);
+                const normItems = v.items.map(it => ({
+                    ...it,
+                    zeroCode: it.zeroCode || v.zeroCode || '',
+                    zeroName: it.zeroName || v.zeroName || ''
+                }));
+                const totalQty = Number(v.totalQty) || normItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+                const totalModal = Number(v.totalModal) || normItems.reduce((s, x) => s + (Number(x.subtotalModal) || 0), 0);
+                const totalInject = Number(v.totalInject) || normItems.reduce((s, x) => s + ((Number(x.qty) || 0) * (Number(x.injectCost) || 0)), 0);
+                const uniqZeroCodes = [...new Set(normItems.map(x => x.zeroCode).filter(Boolean))];
+                const uniqZeroNames = [...new Set(normItems.map(x => x.zeroName || x.zeroCode).filter(Boolean))];
                 return {
                     id: v.id || '-',
                     date: v.date || '',
                     user: v.user || 'ADMIN',
-                    zeroCode: v.zeroCode || '',
-                    zeroName: v.zeroName || '',
+                    zeroCode: v.zeroCode || uniqZeroCodes.join(', '),
+                    zeroName: v.zeroName || uniqZeroNames.join(', '),
                     sourceWallet: v.sourceWallet || '',
                     note: v.note || '',
                     totalQty,
                     totalInject,
                     totalZeroCost: Number(v.totalZeroCost) || Math.max(0, totalModal - totalInject),
                     totalModal,
-                    items: v.items
+                    items: normItems
                 };
             }
             const qty = Number(v.qty) || 0;
@@ -14645,6 +15128,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 totalZeroCost: totalModal,
                 totalModal,
                 items: [{
+                    zeroCode: v.zeroCode || '',
+                    zeroName: v.zeroName || '',
                     targetCode: v.targetCode || '-',
                     targetName: v.targetName || '-',
                     qty,
@@ -14652,26 +15137,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     zeroUnitCost: qty > 0 ? Math.round(totalModal / qty) : 0,
                     zeroCost: totalModal,
                     newHpp: qty > 0 ? Math.round(totalModal / qty) : 0,
+                    subtotalInject: 0,
                     subtotalModal: totalModal
                 }]
             };
         }
 
         function startNewVoucherAssembly() {
-            vfDraftItems = [];
+            vfDraftItems = [createEmptyVoucherDraftRow()];
             const noteNoEl = document.getElementById('vf-note-no');
             if (noteNoEl) noteNoEl.value = generateRktNoteNo();
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = '';
-            const codeEl = document.getElementById('vf-target-code');
-            if (codeEl) codeEl.value = '';
             renderVoucherDraftTable();
             updateVoucherHeaderInfo();
             const formBox = document.getElementById('vf-form-box');
             if (formBox && typeof formBox.scrollIntoView === 'function') {
                 formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
-            setTimeout(() => document.getElementById('vf-target-code')?.focus(), 120);
+            setTimeout(() => document.getElementById('vf-row-0-zero')?.focus(), 120);
         }
 
         function selectVoucherHistoryRow(idx) {
@@ -14737,9 +15221,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             tbody.innerHTML = list.map((raw, idx) => {
                 const v = normalizeVoucherNote(raw);
                 const isSelected = idx === selectedVfIndex;
-                const itemPills = v.items.map(it =>
-                    `<span class="inline-block bg-slate-100 border border-slate-300 rounded px-1.5 py-0.2 mr-1 mb-0.5 text-[11px]">${esc(it.targetName || it.targetCode)} (<b>${formatNum(it.qty)}</b>)</span>`
-                ).join('');
+                const itemPills = v.items.map(it => {
+                    const zTag = it.zeroCode ? `<span class="text-cyan-800 font-mono">${esc(it.zeroCode)}</span> &rarr; ` : '';
+                    return `<span class="inline-block bg-slate-100 border border-slate-300 rounded px-1.5 py-0.2 mr-1 mb-0.5 text-[11px]">${zTag}${esc(it.targetName || it.targetCode)} (<b>${formatNum(it.qty)}</b>)</span>`;
+                }).join('');
                 const walletName = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
                 const zeroTitle = v.zeroName || v.zeroCode || '-';
                 const tglShort = v.date ? String(v.date).slice(0, 10) : '-';
@@ -14776,24 +15261,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const body = document.getElementById('vf-detail-body');
             if (!v || !body) return;
             selectedVfIndex = idx;
-            const zeroItem = (appState.items || []).find(i => i.code === v.zeroCode);
-            const zeroLabel = v.zeroCode ? `${v.zeroCode}${v.zeroName || zeroItem?.name ? ' - ' + (v.zeroName || zeroItem.name) : ''}` : '-';
             const walletLabel = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
 
             body.innerHTML = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded p-2.5">
                     <div><span class="text-slate-500">No. Nota:</span> <b class="font-mono text-cyan-900">${esc(v.id)}</b></div>
                     <div><span class="text-slate-500">Waktu:</span> <b class="font-mono">${v.date ? new Date(v.date).toLocaleString('id-ID') : '-'}</b></div>
-                    <div><span class="text-slate-500">Voucher Zero:</span> <b>${esc(zeroLabel)}</b></div>
                     <div><span class="text-slate-500">Sumber Saldo:</span> <b>${esc(walletLabel)}</b></div>
-                    <div class="sm:col-span-2"><span class="text-slate-500">Keterangan:</span> <b>${esc(v.note || '-')}</b></div>
+                    <div><span class="text-slate-500">Keterangan:</span> <b>${esc(v.note || '-')}</b></div>
                 </div>
                 <div class="overflow-x-auto border border-slate-300 rounded">
                     <table class="w-full table-grid border-collapse">
                         <thead>
                             <tr>
-                                <th class="text-left">Kode</th>
-                                <th class="text-left">Nama Voucher Jadi</th>
+                                <th class="text-left">Bahan Baku Zero</th>
+                                <th class="text-left">Produk Voucher Jadi</th>
                                 <th class="text-right">Qty</th>
                                 <th class="text-right">HPP Zero</th>
                                 <th class="text-right">Biaya Inject</th>
@@ -14804,8 +15286,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <tbody>
                             ${v.items.map(it => `
                                 <tr>
-                                    <td class="font-mono font-bold">${esc(it.targetCode || '-')}</td>
-                                    <td class="font-semibold">${esc(it.targetName || '-')}</td>
+                                    <td class="text-[11px]"><span class="font-mono font-bold text-cyan-900">${esc(it.zeroCode || '-')}</span>${it.zeroName ? ` - ${esc(it.zeroName)}` : ''}</td>
+                                    <td class="font-semibold"><span class="font-mono font-bold">${esc(it.targetCode || '-')}</span> - ${esc(it.targetName || '-')}</td>
                                     <td class="text-right font-mono">${formatNum(it.qty)}</td>
                                     <td class="text-right font-mono">${formatRp(it.zeroUnitCost || 0)}</td>
                                     <td class="text-right font-mono">${formatRp(it.injectCost || 0)}</td>
@@ -14817,7 +15299,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     </table>
                 </div>
                 <div class="grid grid-cols-3 gap-2 bg-cyan-50 border border-cyan-200 rounded p-2.5 text-center">
-                    <div><div class="text-[10.5px] text-slate-600">Total Qty Zero</div><div class="font-mono font-extrabold">${formatNum(v.totalQty)} PCS</div></div>
+                    <div><div class="text-[10.5px] text-slate-600">Total Qty</div><div class="font-mono font-extrabold">${formatNum(v.totalQty)} PCS</div></div>
                     <div><div class="text-[10.5px] text-slate-600">Total Biaya Inject</div><div class="font-mono font-extrabold text-amber-700">Rp ${formatRp(v.totalInject)}</div></div>
                     <div><div class="text-[10.5px] text-slate-600">Grand Total Modal</div><div class="font-mono font-extrabold text-cyan-900">Rp ${formatRp(v.totalModal)}</div></div>
                 </div>
@@ -14825,39 +15307,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('vf-detail-modal')?.classList.remove('hidden');
         }
 
-        function getVoucherEditSimOptions(zeroCode) {
-            const idx = Number(document.getElementById('vfe-edit-index')?.value ?? -1);
-            const rawOld = (appState.voucherProductions || [])[idx];
-            if (!rawOld) return {};
-            const old = normalizeVoucherNote(rawOld);
-            const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            const stockAfterRollback = zeroIt
-                ? (zeroCode === old.zeroCode ? (Number(zeroIt.stock) || 0) + old.totalQty : (Number(zeroIt.stock) || 0))
-                : 0;
-            return { excludeVoucherId: old.id, stockOverride: stockAfterRollback };
-        }
-
         function updateVoucherEditHeaderInfo() {
             const idx = Number(document.getElementById('vfe-edit-index')?.value ?? -1);
             const rawOld = (appState.voucherProductions || [])[idx];
             const old = rawOld ? normalizeVoucherNote(rawOld) : null;
-            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
             const srcWallet = document.getElementById('vfe-source-wallet')?.value || '';
-            const zeroInfo = document.getElementById('vfe-zero-info');
             const walletInfo = document.getElementById('vfe-wallet-info');
-
-            const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            if (zeroInfo) {
-                if (zeroIt) {
-                    const simOpts = getVoucherEditSimOptions(zeroCode);
-                    const availStock = simOpts.stockOverride !== undefined ? simOpts.stockOverride : (Number(zeroIt.stock) || 0);
-                    const layers = buildZeroFifoLayers(zeroCode, simOpts);
-                    const fifoFront = layers.length ? layers[0].unitCost : (Number(zeroIt.cost) || 0);
-                    zeroInfo.textContent = `Stok tersedia (pasca-rollback): ${formatNum(availStock)} ${zeroIt.unit || 'PCS'} • HPP FIFO Zero: Rp ${formatRp(fifoFront)}/PCS`;
-                } else {
-                    zeroInfo.textContent = '';
-                }
-            }
             if (walletInfo) {
                 if (srcWallet && appState.wallets[srcWallet] !== undefined) {
                     const curBal = Number(appState.wallets[srcWallet]) || 0;
@@ -14870,68 +15325,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
-        function syncVoucherEditCodeFromTarget() {
-            const targetSel = document.getElementById('vfe-target-item');
-            const codeEl = document.getElementById('vfe-target-code');
-            if (!targetSel || !codeEl) return;
-            codeEl.value = targetSel.value || '';
-        }
-
-        function syncVoucherEditTargetFromCode(fromEnter = false) {
-            const codeEl = document.getElementById('vfe-target-code');
-            const targetSel = document.getElementById('vfe-target-item');
-            if (!codeEl || !targetSel) return false;
-            const raw = codeEl.value.trim().toUpperCase();
-            if (!raw) return false;
-            const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
-            if (matched) {
-                targetSel.value = matched.code;
-                codeEl.value = matched.code;
-                if (fromEnter) {
-                    const q = document.getElementById('vfe-qty');
-                    if (q) { q.focus(); q.select?.(); }
-                }
-                return true;
-            }
-            if (fromEnter) showToast(`Kode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
-            return false;
-        }
-
-        function handleVoucherEditCodeKeydown(ev) {
-            if (ev.key === 'Enter') {
-                ev.preventDefault();
-                syncVoucherEditTargetFromCode(true);
-            }
-        }
-
-        function onVoucherEditZeroChanged() {
-            updateVoucherEditHeaderInfo();
-            renderVoucherEditDraftTable();
-        }
-
         function openVoucherAssemblyEdit(idx) {
             const raw = (appState.voucherProductions || [])[idx];
             const v = normalizeVoucherNote(raw);
             if (!v) return;
             selectedVfIndex = idx;
+            populateVoucherDatalists();
 
             document.getElementById('vfe-edit-index').value = idx;
             document.getElementById('vfe-title-note').textContent = v.id;
             document.getElementById('vfe-note-no').value = v.id;
             document.getElementById('vfe-note').value = v.note || '';
 
-            const zeroSel = document.getElementById('vfe-zero-item');
-            const targetSel = document.getElementById('vfe-target-item');
             const walletSel = document.getElementById('vfe-source-wallet');
-            const opts = (appState.items || []).map(i => `<option value="${esc(i.code)}">${esc(i.code)} - ${esc(i.name)} (Stok: ${i.stock})</option>`).join('');
-            if (zeroSel) {
-                zeroSel.innerHTML = opts;
-                if (v.zeroCode && (appState.items || []).some(i => i.code === v.zeroCode)) zeroSel.value = v.zeroCode;
-            }
-            if (targetSel) {
-                targetSel.innerHTML = opts;
-                if (appState.items.length > 1) targetSel.selectedIndex = 1;
-            }
             if (walletSel) {
                 walletSel.innerHTML = (appState.walletList || []).map(w =>
                     `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
@@ -14942,118 +15348,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             vfeDraftItems = v.items.map(it => ({
-                targetCode: it.targetCode,
-                targetName: it.targetName,
+                zeroCode: it.zeroCode || v.zeroCode || '',
+                zeroRaw: it.zeroCode || v.zeroCode || '',
+                targetCode: it.targetCode || '',
+                targetRaw: it.targetCode || '',
                 qty: Number(it.qty) || 1,
-                injectCost: Number(it.injectCost) || 0
+                injectCost: Number(it.injectCost) || 0,
+                injectManual: true
             }));
+            if (!vfeDraftItems.length) vfeDraftItems = [createEmptyVoucherDraftRow()];
 
-            syncVoucherEditCodeFromTarget();
             updateVoucherEditHeaderInfo();
             renderVoucherEditDraftTable();
             document.getElementById('vf-edit-modal')?.classList.remove('hidden');
         }
 
-        function addVoucherEditDraftItem() {
-            const codeEl = document.getElementById('vfe-target-code');
-            if (codeEl && codeEl.value.trim()) {
-                const typed = codeEl.value.trim().toUpperCase();
-                const selVal = document.getElementById('vfe-target-item')?.value || '';
-                if (typed !== selVal.toUpperCase()) {
-                    if (!syncVoucherEditTargetFromCode(false)) {
-                        showToast(`Kode barang "${typed}" tidak ditemukan.`, 'error');
-                        codeEl.focus();
-                        return;
-                    }
-                }
-            }
-
-            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
-            const targetCode = document.getElementById('vfe-target-item')?.value || '';
-            const qty = Math.max(0, Math.floor(Number(document.getElementById('vfe-qty')?.value) || 0));
-            const injectCost = Math.max(0, Number(document.getElementById('vfe-inject-cost')?.value) || 0);
-
-            const targetIt = (appState.items || []).find(i => i.code === targetCode);
-            if (!targetIt) { showToast('Pilih produk voucher jadi terlebih dahulu!', 'error'); return; }
-            if (targetCode === zeroCode) { showToast('Produk tujuan tidak boleh sama dengan bahan baku Voucher Zero!', 'error'); return; }
-            if (qty <= 0) { showToast('Qty perakitan minimal 1 PCS!', 'error'); document.getElementById('vfe-qty')?.focus(); return; }
-
-            const existingRow = vfeDraftItems.find(x => x.targetCode === targetIt.code && x.injectCost === injectCost);
-            if (existingRow) {
-                existingRow.qty += qty;
-                existingRow.targetName = targetIt.name;
-            } else {
-                vfeDraftItems.push({
-                    targetCode: targetIt.code,
-                    targetName: targetIt.name,
-                    qty,
-                    injectCost
-                });
-            }
-            renderVoucherEditDraftTable();
-            if (codeEl) { codeEl.value = ''; codeEl.focus(); }
-        }
-
-        function updateVoucherEditDraftItem(idx, field, rawVal, commitRender = false, inputEl = null) {
-            if (!vfeDraftItems[idx]) return;
-            if (field === 'qty') {
-                const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
-                if (inputEl && !commitRender && digits !== String(rawVal ?? '')) {
-                    inputEl.value = digits;
-                }
-                const parsed = parseInt(digits, 10);
-                vfeDraftItems[idx].qty = parsed > 0 ? parsed : 1;
-                if (commitRender && inputEl) {
-                    inputEl.value = String(vfeDraftItems[idx].qty);
-                }
-            } else if (field === 'injectCost') {
-                vfeDraftItems[idx].injectCost = Math.max(0, Number(rawVal) || 0);
-            }
-
-            if (commitRender) {
-                renderVoucherEditDraftTable();
-                return;
-            }
-            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
-            const sim = previewVoucherFifoAllocation(zeroCode, vfeDraftItems, getVoucherEditSimOptions(zeroCode));
-            updateVoucherDraftSummaryDom('vfe', sim);
-        }
-
-        function removeVoucherEditDraftItem(idx) {
-            vfeDraftItems.splice(idx, 1);
-            renderVoucherEditDraftTable();
-        }
-
         function renderVoucherEditDraftTable() {
             const tbody = document.getElementById('vfe-draft-tbody');
-            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
-            const sim = previewVoucherFifoAllocation(zeroCode, vfeDraftItems, getVoucherEditSimOptions(zeroCode));
-
+            const sim = getVoucherSimForPrefix('vfe');
             if (tbody) {
-                if (!sim.allocated.length) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-slate-400">Daftar item kosong. Tambahkan minimal 1 item di atas.</td></tr>';
-                } else {
-                    tbody.innerHTML = sim.allocated.map((it, idx) => `
-                        <tr>
-                            <td class="font-mono font-bold text-slate-700">${esc(it.targetCode)}</td>
-                            <td class="font-semibold">${esc(it.targetName)}</td>
-                            <td class="text-right">
-                                <input type="text" inputmode="numeric" id="vfe-row-${idx}-qty" value="${it.qty}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherEditDraftItem(${idx}, 'qty', this.value, false, this)" onchange="updateVoucherEditDraftItem(${idx}, 'qty', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vfe', ${idx}, 'qty')" class="w-20 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
-                            </td>
-                            <td class="text-right">
-                                <input type="text" inputmode="decimal" data-money id="vfe-row-${idx}-inject" value="${it.injectCost}" onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)" oninput="updateVoucherEditDraftItem(${idx}, 'injectCost', this.value, false, this)" onchange="updateVoucherEditDraftItem(${idx}, 'injectCost', this.value, true, this)" onkeydown="handleVoucherRowInputKeydown(event, 'vfe', ${idx}, 'inject')" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold focus:outline-none focus:border-cyan-600">
-                            </td>
-                            <td data-vfe-hpp="${idx}" class="text-right font-mono font-bold text-emerald-700">${formatRp(it.newHpp)}</td>
-                            <td data-vfe-sub="${idx}" class="text-right font-mono font-bold text-cyan-900">${formatRp(it.subtotalModal)}</td>
-                            <td class="text-center">
-                                <button type="button" onclick="removeVoucherEditDraftItem(${idx})" class="text-red-600 hover:text-red-800 font-bold px-1.5" title="Hapus item">&times;</button>
-                            </td>
-                        </tr>
-                    `).join('');
-                    if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
-                }
+                tbody.innerHTML = sim.allocated.map((it, idx) =>
+                    buildVoucherDraftRowHtml('vfe', it, vfeDraftItems[idx] || {}, idx)
+                ).join('');
+                if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
             }
-
             updateVoucherDraftSummaryDom('vfe', sim);
         }
 
@@ -15061,24 +15379,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const idx = Number(document.getElementById('vfe-edit-index')?.value ?? -1);
             const rawOld = (appState.voucherProductions || [])[idx];
             if (!rawOld) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
-            if (!vfeDraftItems.length) { showToast('Daftar item nota tidak boleh kosong! Gunakan tombol Hapus bila ingin menghapus nota.', 'error'); return; }
+            const check = validateVoucherDraftRows(vfeDraftItems);
+            if (!check.ok) { showToast(check.msg, 'error'); return; }
 
             const oldNote = normalizeVoucherNote(rawOld);
-            const zeroCode = document.getElementById('vfe-zero-item')?.value || '';
             const srcWallet = document.getElementById('vfe-source-wallet')?.value || '';
             const note = (document.getElementById('vfe-note')?.value || '').trim();
-            const newZeroIt = (appState.items || []).find(i => i.code === zeroCode);
-            const oldZeroIt = (appState.items || []).find(i => i.code === oldNote.zeroCode);
-            if (!newZeroIt) { showToast('Bahan baku Voucher Zero tidak ditemukan!', 'error'); return; }
 
             // Validasi kecukupan stok Voucher Jadi agar rollback + penerapan item edit tidak pernah membuat stok minus
             const oldByTarget = {};
+            const oldByZero = {};
             oldNote.items.forEach(it => {
                 const c = it.targetCode || ((appState.items || []).find(x => x.name === it.targetName)?.code) || '';
                 if (c) oldByTarget[c] = (oldByTarget[c] || 0) + (Number(it.qty) || 0);
+                const zc = it.zeroCode || oldNote.zeroCode || '';
+                if (zc) oldByZero[zc] = (oldByZero[zc] || 0) + (Number(it.qty) || 0);
             });
             const newByTarget = {};
-            vfeDraftItems.forEach(it => {
+            check.rows.forEach(it => {
                 if (it.targetCode) newByTarget[it.targetCode] = (newByTarget[it.targetCode] || 0) + (Number(it.qty) || 0);
             });
             for (const [code, oldQ] of Object.entries(oldByTarget)) {
@@ -15091,15 +15409,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            // Simulasi FIFO pasca-rollback untuk validasi stok Voucher Zero & saldo inject
-            const zeroStockAfterRollback = (newZeroIt.code === oldNote.zeroCode)
-                ? (Number(newZeroIt.stock) || 0) + oldNote.totalQty
-                : (Number(newZeroIt.stock) || 0);
-            const sim = previewVoucherFifoAllocation(zeroCode, vfeDraftItems, { excludeVoucherId: oldNote.id, stockOverride: zeroStockAfterRollback });
+            // Simulasi FIFO multi-zero pasca-rollback untuk validasi stok Bahan Baku & saldo inject
+            const stockOverrides = {};
+            Object.entries(oldByZero).forEach(([zc, q]) => {
+                const zIt = (appState.items || []).find(i => i.code === zc);
+                if (zIt) stockOverrides[zc] = (Number(zIt.stock) || 0) + q;
+            });
+            const sim = previewMultiZeroFifoAllocation(check.rows, { excludeVoucherId: oldNote.id, stockOverrides });
 
-            if (zeroStockAfterRollback < sim.totalQty) {
-                showToast(`Stok bahan baku ${newZeroIt.name} pasca-rollback tidak cukup (tersedia ${formatNum(zeroStockAfterRollback)} PCS, butuh ${formatNum(sim.totalQty)} PCS)!`, 'error');
-                return;
+            for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
+                const zIt = (appState.items || []).find(i => i.code === zCode);
+                const postRollbackZeroStock = stockOverrides[zCode] !== undefined ? stockOverrides[zCode] : (Number(zIt?.stock) || 0);
+                if (!zIt || postRollbackZeroStock < needQty) {
+                    showToast(`Stok bahan baku ${zIt?.name || zCode} pasca-rollback tidak cukup (tersedia ${formatNum(postRollbackZeroStock)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
+                    return;
+                }
             }
 
             const curWalletBal = (appState.wallets[srcWallet] !== undefined) ? (Number(appState.wallets[srcWallet]) || 0) : 0;
@@ -15110,10 +15434,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            // 1. Rollback nota versi lama
-            if (oldZeroIt) {
-                oldZeroIt.stock = (Number(oldZeroIt.stock) || 0) + oldNote.totalQty;
-            }
+            // 1. Rollback nota versi lama (semua bahan baku zero & produk jadi)
+            Object.entries(oldByZero).forEach(([zc, q]) => {
+                const zIt = (appState.items || []).find(i => i.code === zc);
+                if (zIt) zIt.stock = (Number(zIt.stock) || 0) + q;
+            });
             if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
                 appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
             }
@@ -15130,22 +15455,41 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.voucherProductions.splice(idx, 1);
             appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && r.type === 'PERAKITAN VOUCHER'));
 
-            if (oldZeroIt && oldZeroIt.code !== newZeroIt.code) {
-                const oldZeroLayers = buildZeroFifoLayers(oldZeroIt.code);
-                if (oldZeroLayers.length > 0) oldZeroIt.cost = Math.round(oldZeroLayers[0].unitCost);
-            }
+            Object.keys(oldByZero).forEach(zc => {
+                const zIt = (appState.items || []).find(i => i.code === zc);
+                if (zIt) {
+                    const layers = buildZeroFifoLayers(zc);
+                    if (layers.length > 0) zIt.cost = Math.round(layers[0].unitCost);
+                }
+            });
 
             // 2. Terapkan hasil edit FIFO & saldo baru di atas state pasca-rollback
-            const finalSim = previewVoucherFifoAllocation(zeroCode, vfeDraftItems);
-            newZeroIt.stock = Math.max(0, (Number(newZeroIt.stock) || 0) - finalSim.totalQty);
-            if (finalSim.remainingLayers.length > 0) {
-                newZeroIt.cost = Math.round(finalSim.remainingLayers[0].unitCost);
+            const finalSim = previewMultiZeroFifoAllocation(check.rows);
+            const ledgerDate = oldNote.date || new Date().toISOString();
+            const zeroMetaList = [];
+            for (const [zCode, usedQty] of Object.entries(finalSim.zeroUsageMap)) {
+                const zIt = (appState.items || []).find(i => i.code === zCode);
+                if (!zIt) continue;
+                zIt.stock = Math.max(0, (Number(zIt.stock) || 0) - usedQty);
+                const remLayers = finalSim.remainingLayersByZero[zCode] || [];
+                if (remLayers.length > 0) zIt.cost = Math.round(remLayers[0].unitCost);
+                zeroMetaList.push({ code: zIt.code, name: zIt.name, qty: usedQty });
+                appState.stockLedger.unshift({
+                    date: ledgerDate,
+                    ref: oldNote.id,
+                    code: zIt.code,
+                    name: zIt.name,
+                    type: 'PERAKITAN VOUCHER',
+                    inQty: 0,
+                    outQty: usedQty,
+                    balance: zIt.stock
+                });
             }
+
             if (appState.wallets[srcWallet] !== undefined) {
                 appState.wallets[srcWallet] -= finalSim.totalInject;
             }
 
-            const ledgerDate = oldNote.date || new Date().toISOString();
             const savedItems = [];
             finalSim.allocated.forEach(row => {
                 const targetIt = (appState.items || []).find(i => i.code === row.targetCode);
@@ -15155,14 +15499,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 targetIt.stock = (Number(targetIt.stock) || 0) + row.qty;
                 targetIt.cost = row.newHpp;
                 savedItems.push({
+                    zeroCode: row.zeroCode,
+                    zeroName: row.zeroName,
                     targetCode: targetIt.code,
                     targetName: targetIt.name,
                     qty: row.qty,
                     injectCost: row.injectCost,
+                    refInjectCost: row.refInjectCost,
                     zeroUnitCost: row.zeroUnitCost,
                     zeroCost: row.zeroCost,
                     prevHpp,
                     newHpp: row.newHpp,
+                    subtotalInject: row.injectSub,
                     subtotalModal: row.subtotalModal
                 });
                 appState.stockLedger.unshift({
@@ -15177,25 +15525,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 });
             });
 
-            appState.stockLedger.unshift({
-                date: ledgerDate,
-                ref: oldNote.id,
-                code: newZeroIt.code,
-                name: newZeroIt.name,
-                type: 'PERAKITAN VOUCHER',
-                inQty: 0,
-                outQty: finalSim.totalQty,
-                balance: newZeroIt.stock
-            });
-
             // Timpa data nota pada indeks yang sama tanpa membuat No. Nota baru
             appState.voucherProductions.splice(idx, 0, {
                 id: oldNote.id,
                 date: oldNote.date || ledgerDate,
                 updatedAt: new Date().toISOString(),
                 user: oldNote.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
-                zeroCode: newZeroIt.code,
-                zeroName: newZeroIt.name,
+                zeroCode: zeroMetaList.map(z => z.code).join(', '),
+                zeroName: zeroMetaList.map(z => z.name).join(', '),
                 sourceWallet: srcWallet,
                 note,
                 totalQty: finalSim.totalQty,
@@ -15217,12 +15554,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const oldNote = normalizeVoucherNote(raw);
 
             const rollbackByTarget = {};
+            const rollbackByZero = {};
             oldNote.items.forEach(it => {
                 const c = it.targetCode || ((appState.items || []).find(x => x.name === it.targetName)?.code) || '';
                 if (!rollbackByTarget[c || it.targetName]) {
                     rollbackByTarget[c || it.targetName] = { code: c, name: it.targetName || c, qty: 0, prevHpp: it.prevHpp };
                 }
                 rollbackByTarget[c || it.targetName].qty += (Number(it.qty) || 0);
+                const zc = it.zeroCode || oldNote.zeroCode || '';
+                if (zc) rollbackByZero[zc] = (rollbackByZero[zc] || 0) + (Number(it.qty) || 0);
             });
 
             // Validasi ketat agar stok Voucher Jadi & FIFO tidak minus saat ditarik kembali
@@ -15237,7 +15577,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            if (!confirm(`Hapus Nota Perakitan ${oldNote.id}?\n\n• Mengembalikan ${formatNum(oldNote.totalQty)} PCS Voucher Zero (${oldNote.zeroName || oldNote.zeroCode})\n• Mengembalikan saldo inject Rp ${formatRp(oldNote.totalInject)}\n• Menarik kembali stok Voucher Jadi hasil nota ini.`)) {
+            if (!confirm(`Hapus Nota Perakitan ${oldNote.id}?\n\n• Mengembalikan ${formatNum(oldNote.totalQty)} PCS Bahan Baku Voucher Zero (${oldNote.zeroName || oldNote.zeroCode})\n• Mengembalikan saldo inject Rp ${formatRp(oldNote.totalInject)}\n• Menarik kembali stok Voucher Jadi hasil nota ini.`)) {
                 return;
             }
 
@@ -15245,13 +15585,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.voucherProductions.splice(idx, 1);
             appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && r.type === 'PERAKITAN VOUCHER'));
 
-            // 2. Kembalikan stok Voucher Zero & pulihkan HPP FIFO-nya
-            const zeroIt = (appState.items || []).find(i => i.code === oldNote.zeroCode);
-            if (zeroIt) {
-                zeroIt.stock = (Number(zeroIt.stock) || 0) + oldNote.totalQty;
-                const restoredLayers = buildZeroFifoLayers(zeroIt.code);
-                if (restoredLayers.length > 0) zeroIt.cost = Math.round(restoredLayers[0].unitCost);
-            }
+            // 2. Kembalikan stok semua Bahan Baku Voucher Zero & pulihkan HPP FIFO-nya
+            Object.entries(rollbackByZero).forEach(([zc, q]) => {
+                const zeroIt = (appState.items || []).find(i => i.code === zc);
+                if (zeroIt) {
+                    zeroIt.stock = (Number(zeroIt.stock) || 0) + q;
+                    const restoredLayers = buildZeroFifoLayers(zeroIt.code);
+                    if (restoredLayers.length > 0) zeroIt.cost = Math.round(restoredLayers[0].unitCost);
+                }
+            });
 
             // 3. Kembalikan saldo inject
             if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
@@ -15282,8 +15624,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const raw = (appState.voucherProductions || [])[idx];
             if (!raw) { showToast('Nota perakitan tidak ditemukan untuk dicetak!', 'error'); return; }
             const v = normalizeVoucherNote(raw);
-            const zeroItem = (appState.items || []).find(i => i.code === v.zeroCode);
-            const zeroLabel = v.zeroCode ? `${v.zeroCode}${v.zeroName || zeroItem?.name ? ' - ' + (v.zeroName || zeroItem.name) : ''}` : '-';
             const walletLabel = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
 
             lastDocPreview = { kind: 'voucher_assembly', docType: 'PERAKITAN', data: v };
@@ -15295,8 +15635,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rowsHtml = v.items.map((it, i) => `
                 <tr class="border-b border-slate-300">
                     <td class="py-1 px-2 text-center border-r border-slate-300">${i + 1}</td>
-                    <td class="py-1 px-2 font-mono font-bold border-r border-slate-300">${esc(it.targetCode || '-')}</td>
-                    <td class="py-1 px-2 border-r border-slate-300">${esc(it.targetName || '-')}</td>
+                    <td class="py-1 px-2 border-r border-slate-300"><span class="font-mono font-bold">${esc(it.zeroCode || '-')}</span>${it.zeroName ? ` - ${esc(it.zeroName)}` : ''}</td>
+                    <td class="py-1 px-2 border-r border-slate-300"><span class="font-mono font-bold">${esc(it.targetCode || '-')}</span> - ${esc(it.targetName || '-')}</td>
                     <td class="py-1 px-2 text-center font-mono border-r border-slate-300">${formatNum(it.qty)}</td>
                     <td class="py-1 px-2 text-right font-mono border-r border-slate-300">${formatRp(it.zeroUnitCost || 0)}</td>
                     <td class="py-1 px-2 text-right font-mono border-r border-slate-300">${formatRp(it.injectCost || 0)}</td>
@@ -15324,12 +15664,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
                     <div class="grid grid-cols-2 gap-3 mb-3 bg-slate-50 p-2.5 rounded border border-slate-300 text-[11px]">
                         <div>
-                            <div>Bahan Baku Zero: <b>${esc(zeroLabel)}</b></div>
                             <div>Sumber Saldo: <b>${esc(walletLabel)}</b></div>
+                            <div>Keterangan: <b>${esc(v.note || '-')}</b></div>
                         </div>
                         <div class="text-right">
                             <div>Waktu: <b class="font-mono">${v.date ? new Date(v.date).toLocaleString('id-ID') : '-'}</b></div>
-                            <div>Keterangan: <b>${esc(v.note || '-')}</b></div>
+                            <div>Petugas: <b>${esc(v.user || 'ADMIN')}</b></div>
                         </div>
                     </div>
 
@@ -15337,8 +15677,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <thead>
                             <tr class="bg-slate-200 border-b border-slate-400 font-bold">
                                 <th class="py-1 px-2 text-center border-r border-slate-400 w-8">No</th>
-                                <th class="py-1 px-2 text-left border-r border-slate-400">Kode</th>
-                                <th class="py-1 px-2 text-left border-r border-slate-400">Nama Voucher Jadi</th>
+                                <th class="py-1 px-2 text-left border-r border-slate-400">Bahan Baku Zero</th>
+                                <th class="py-1 px-2 text-left border-r border-slate-400">Produk Voucher Jadi</th>
                                 <th class="py-1 px-2 text-center border-r border-slate-400 w-12">Qty</th>
                                 <th class="py-1 px-2 text-right border-r border-slate-400">HPP Zero</th>
                                 <th class="py-1 px-2 text-right border-r border-slate-400">Inject</th>
@@ -16196,6 +16536,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     { id: 'lr_analisa_detail', label: 'Analisa Laba Jual Detail' },
                     { id: 'lr_rugi_laba', label: 'Laporan Rugi / Laba' }
                 ]
+            },
+            {
+                id: 'setoran',
+                label: 'Setoran',
+                icon: 'fa-money-bill-wave',
+                subs: [
+                    { id: 'setoran_toko', label: 'Setoran Toko' },
+                    { id: 'kas_laci', label: 'Kas Laci' }
+                ]
             }
         ];
 
@@ -16284,7 +16633,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             ],
             lr_rugi_laba: [
                 { id: 'rekap', label: 'Laporan Rugi / Laba Usaha' }
-            ]
+            ],
+            setoran_toko: [],
+            kas_laci: []
         };
 
         const REPORT_LEGACY_MAP = {
@@ -16294,7 +16645,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             perakitan: 'rakit_voucher',
             hutang: 'hutang_beredar',
             piutang: 'piutang_beredar',
-            labarugi: 'lr_rugi_laba'
+            labarugi: 'lr_rugi_laba',
+            setoran: 'setoran_toko'
         };
 
         const REPORT_KEYS = REPORT_GROUPS.flatMap(g => g.subs.map(s => s.id));
@@ -16484,7 +16836,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const prev = zSel.value || '';
                 const zeroMap = new Map();
                 (appState.items || []).filter(i => /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '')).forEach(i => zeroMap.set(i.code, i.name));
-                notes.forEach(v => { if (v.zeroCode) zeroMap.set(v.zeroCode, v.zeroName || zeroMap.get(v.zeroCode) || v.zeroCode); });
+                notes.forEach(v => {
+                    (v.items || []).forEach(it => {
+                        const zc = it.zeroCode || v.zeroCode;
+                        if (zc && !String(zc).includes(',')) zeroMap.set(zc, it.zeroName || zeroMap.get(zc) || zc);
+                    });
+                });
                 zSel.innerHTML = `<option value="">Semua Voucher Zero</option>` +
                     [...zeroMap.entries()].map(([c, n]) => `<option value="${esc(c)}">${esc(c)} - ${esc(n)}</option>`).join('');
                 zSel.value = zeroMap.has(prev) ? prev : '';
@@ -17256,7 +17613,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (!v || !rptInRange(v.date)) return false;
                 if (rktNoQ && !rptMatchText(v.id, rktNoQ)) return false;
                 if (fWallet && v.sourceWallet !== fWallet) return false;
-                if (fZero && v.zeroCode !== fZero) return false;
+                if (fZero && !(v.items || []).some(it => (it.zeroCode || v.zeroCode) === fZero)) return false;
                 if (fUser && (v.user || 'ADMIN') !== fUser) return false;
                 if (fTarget && !(v.items || []).some(it => it.targetCode === fTarget)) return false;
                 return true;
@@ -17266,6 +17623,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const rows = [];
                 let sQty = 0, sZero = 0, sInj = 0, sMod = 0;
                 notes.forEach(v => (v.items || []).forEach(it => {
+                    const rowZeroCode = it.zeroCode || v.zeroCode || '';
+                    if (fZero && rowZeroCode !== fZero) return;
                     if (fTarget && it.targetCode !== fTarget) return;
                     const q = Number(it.qty) || 0;
                     const zU = Number(it.zeroUnitCost) || 0;
@@ -17273,7 +17632,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const hpp = Number(it.newHpp) || (zU + iU);
                     const subM = Number(it.subtotalModal) || q * hpp;
                     sQty += q; sZero += q * zU; sInj += q * iU; sMod += subM;
-                    rows.push([rptFmtDay(v.date), v.id, v.user || 'ADMIN', v.zeroName || v.zeroCode, getWalletNameById(v.sourceWallet), it.targetCode || '-', it.targetName || '-', q, zU, iU, hpp, subM]);
+                    rows.push([rptFmtDay(v.date), v.id, v.user || 'ADMIN', it.zeroName || rowZeroCode || v.zeroName || '-', getWalletNameById(v.sourceWallet), it.targetCode || '-', it.targetName || '-', q, zU, iU, hpp, subM]);
                 }));
                 return {
                     title: 'Laporan Perakitan Voucher (Detail)',
@@ -17700,8 +18059,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function openReportPrintPreview() {
-            if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger') {
-                showToast('Gunakan sub-menu Laporan Hutang/Piutang Beredar atau Total untuk preview cetak tabel formal.', 'info');
+            if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
+                showToast('Gunakan sub-menu Laporan formal untuk preview cetak tabel laporan.', 'info');
                 return;
             }
             if (!currentReportData) renderReport();
@@ -17719,8 +18078,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function printCurrentReport() {
-            if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger') {
-                showToast('Gunakan sub-menu Laporan Hutang/Piutang Beredar atau Total untuk mencetak laporan.', 'info');
+            if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
+                showToast('Gunakan sub-menu Laporan formal untuk mencetak laporan.', 'info');
                 return;
             }
             if (!currentReportData) renderReport();
@@ -17735,6 +18094,531 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             switchTab('dashboard');
         }
 
+        // =========================================================================
+        // LAPORAN -> SETORAN (SETORAN TOKO & KAS LACI) — TERISOLASI TOTAL DARI KAS UTAMA / SALDO / STOK
+        // =========================================================================
+        const SETORAN_DENOMS = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500];
+        let setoranTokoCounts = {};
+        let kasLaciCounts = {};
+        let setoranTokoRecordsCache = null;
+        let kasLaciRecordsCache = null;
+        let setoranTokoInitDone = false;
+        let kasLaciInitDone = false;
+        let setoranSupabaseSyncedAt = 0;
+
+        function getSetoranStorageKey(kind) {
+            const dbKey = typeof activeDatabaseName === 'string' && activeDatabaseName ? activeDatabaseName : 'DONET';
+            return kind === 'toko' ? `donet_setoran_toko_${dbKey}` : `donet_kas_laci_${dbKey}`;
+        }
+
+        function getLocalSetoranRecords(kind) {
+            const cached = kind === 'toko' ? setoranTokoRecordsCache : kasLaciRecordsCache;
+            if (Array.isArray(cached)) return cached;
+            let list = [];
+            try {
+                const raw = localStorage.getItem(getSetoranStorageKey(kind));
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) list = parsed;
+                }
+            } catch (_) {}
+            if (kind === 'toko') setoranTokoRecordsCache = list;
+            else kasLaciRecordsCache = list;
+            return list;
+        }
+
+        function saveLocalSetoranRecords(kind, records) {
+            const arr = Array.isArray(records) ? records : [];
+            if (kind === 'toko') setoranTokoRecordsCache = arr;
+            else kasLaciRecordsCache = arr;
+            try {
+                localStorage.setItem(getSetoranStorageKey(kind), JSON.stringify(arr));
+            } catch (_) {}
+        }
+
+        function getSetoranStoreOptions() {
+            const list = ['Bintarojaya 2'];
+            const cfgName = String(appState?.settings?.storeName || '').trim();
+            if (cfgName && !list.some(x => x.toLowerCase() === cfgName.toLowerCase())) {
+                list.push(cfgName);
+            }
+            if (!list.some(x => x.toLowerCase() === 'pusat / toko utama')) {
+                list.push('Pusat / Toko Utama');
+            }
+            return list;
+        }
+
+        function populateSetoranStoreDropdowns() {
+            const stores = getSetoranStoreOptions();
+            ['str-toko', 'kcl-toko'].forEach(id => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const prev = sel.value;
+                sel.innerHTML = stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+                sel.value = stores.includes(prev) ? prev : stores[0];
+            });
+            ['str-filter-toko', 'kcl-filter-toko'].forEach(id => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const prev = sel.value;
+                sel.innerHTML = `<option value="">Semua Toko</option>` + stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+                sel.value = stores.includes(prev) ? prev : '';
+            });
+        }
+
+        function getCurrentTimeHHMM() {
+            const d = new Date();
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function generateSetoranDocNo(kind, dateIso) {
+            const prefix = kind === 'toko' ? 'STR' : 'KCL';
+            const dayStr = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayIsoDate();
+            const ymd = dayStr.replace(/-/g, '');
+            const re = new RegExp(`^${prefix}-${ymd}-(\\d+)`);
+            const records = getLocalSetoranRecords(kind);
+            let maxSeq = 0;
+            records.forEach(r => {
+                const docNo = String((kind === 'toko' ? r.nomor_setoran : r.nomor_hitung) || '').trim().toUpperCase();
+                const m = re.exec(docNo);
+                if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+            });
+            return `${prefix}-${ymd}-${String(maxSeq + 1).padStart(3, '0')}`;
+        }
+
+        function renderDenomCalculatorRows(kind) {
+            const isToko = kind === 'toko';
+            const tbody = document.getElementById(isToko ? 'str-denom-tbody' : 'kcl-denom-tbody');
+            const counts = isToko ? setoranTokoCounts : kasLaciCounts;
+            if (!tbody) return;
+            tbody.innerHTML = SETORAN_DENOMS.map(d => {
+                const qty = Math.max(0, parseInt(counts[d], 10) || 0);
+                const sub = d * qty;
+                return `
+                    <tr>
+                        <td class="font-mono font-bold text-slate-800">Rp ${formatRp(d)}</td>
+                        <td class="text-right">
+                            <input type="text" inputmode="numeric" id="${isToko ? 'str' : 'kcl'}-denom-${d}" value="${qty || ''}" placeholder="0"
+                                onfocus="const t=this;setTimeout(()=>t.select&&t.select(),0)"
+                                oninput="onSetoranDenomInput('${kind}', ${d}, this.value, this)"
+                                class="w-28 text-right bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold focus:outline-none focus:border-emerald-600">
+                        </td>
+                        <td id="${isToko ? 'str' : 'kcl'}-sub-${d}" class="text-right font-mono font-bold text-slate-800">Rp ${formatRp(sub)}</td>
+                    </tr>
+                `;
+            }).join('');
+            updateSetoranDenomTotals(kind);
+        }
+
+        function onSetoranDenomInput(kind, denom, rawVal, inputEl) {
+            const digits = String(rawVal ?? '').replace(/[^0-9]/g, '');
+            if (inputEl && digits !== String(rawVal ?? '')) inputEl.value = digits;
+            const qty = digits ? parseInt(digits, 10) : 0;
+            const counts = kind === 'toko' ? setoranTokoCounts : kasLaciCounts;
+            counts[denom] = qty;
+            updateSetoranDenomTotals(kind);
+        }
+
+        function updateSetoranDenomTotals(kind) {
+            const isToko = kind === 'toko';
+            const counts = isToko ? setoranTokoCounts : kasLaciCounts;
+            let total = 0;
+            SETORAN_DENOMS.forEach(d => {
+                const qty = Math.max(0, parseInt(counts[d], 10) || 0);
+                const sub = d * qty;
+                total += sub;
+                const subEl = document.getElementById(`${isToko ? 'str' : 'kcl'}-sub-${d}`);
+                if (subEl) subEl.textContent = `Rp ${formatRp(sub)}`;
+            });
+            const totEl = document.getElementById(isToko ? 'str-grand-total' : 'kcl-grand-total');
+            if (totEl) totEl.textContent = `Rp ${formatRp(total)}`;
+            return total;
+        }
+
+        function onSetoranDateChanged(kind) {
+            const isToko = kind === 'toko';
+            const tgl = document.getElementById(isToko ? 'str-tanggal' : 'kcl-tanggal')?.value || getTodayIsoDate();
+            const numEl = document.getElementById(isToko ? 'str-nomor' : 'kcl-nomor');
+            if (numEl) numEl.value = generateSetoranDocNo(kind, tgl);
+        }
+
+        function resetSetoranTokoForm() {
+            setoranTokoCounts = {};
+            populateSetoranStoreDropdowns();
+            const today = getTodayIsoDate();
+            const tglEl = document.getElementById('str-tanggal');
+            const jamEl = document.getElementById('str-jam');
+            const kasirEl = document.getElementById('str-kasir');
+            const numEl = document.getElementById('str-nomor');
+            const catEl = document.getElementById('str-catatan');
+            if (tglEl) tglEl.value = today;
+            if (jamEl) jamEl.value = getCurrentTimeHHMM();
+            if (kasirEl) kasirEl.value = (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN';
+            if (numEl) numEl.value = generateSetoranDocNo('toko', today);
+            if (catEl) catEl.value = '';
+            renderDenomCalculatorRows('toko');
+        }
+
+        function resetKasLaciForm() {
+            kasLaciCounts = {};
+            populateSetoranStoreDropdowns();
+            const today = getTodayIsoDate();
+            const tglEl = document.getElementById('kcl-tanggal');
+            const jamEl = document.getElementById('kcl-jam');
+            const kasirEl = document.getElementById('kcl-kasir');
+            const numEl = document.getElementById('kcl-nomor');
+            const catEl = document.getElementById('kcl-catatan');
+            if (tglEl) tglEl.value = today;
+            if (jamEl) jamEl.value = getCurrentTimeHHMM();
+            if (kasirEl) kasirEl.value = (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN';
+            if (numEl) numEl.value = generateSetoranDocNo('laci', today);
+            if (catEl) catEl.value = '';
+            renderDenomCalculatorRows('laci');
+        }
+
+        function buildSetoranBreakdownArray(counts) {
+            return SETORAN_DENOMS.map(d => {
+                const qty = Math.max(0, parseInt(counts[d], 10) || 0);
+                return { pecahan: d, jumlah: qty, subtotal: d * qty };
+            });
+        }
+
+        async function syncSetoranFromSupabase(showMsg = false) {
+            if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+            try {
+                const [resToko, resLaci] = await Promise.all([
+                    supabaseClient.from('setoran_toko').select('*').order('tanggal', { ascending: false }).order('jam', { ascending: false }).limit(500),
+                    supabaseClient.from('kas_laci').select('*').order('tanggal', { ascending: false }).order('jam', { ascending: false }).limit(500)
+                ]);
+                if (!resToko.error && Array.isArray(resToko.data)) {
+                    const localToko = getLocalSetoranRecords('toko');
+                    const mapT = new Map();
+                    resToko.data.forEach(r => mapT.set(r.nomor_setoran, r));
+                    localToko.forEach(r => { if (r && r.nomor_setoran && !mapT.has(r.nomor_setoran)) mapT.set(r.nomor_setoran, r); });
+                    saveLocalSetoranRecords('toko', [...mapT.values()]);
+                }
+                if (!resLaci.error && Array.isArray(resLaci.data)) {
+                    const localLaci = getLocalSetoranRecords('laci');
+                    const mapL = new Map();
+                    resLaci.data.forEach(r => mapL.set(r.nomor_hitung, r));
+                    localLaci.forEach(r => { if (r && r.nomor_hitung && !mapL.has(r.nomor_hitung)) mapL.set(r.nomor_hitung, r); });
+                    saveLocalSetoranRecords('laci', [...mapL.values()]);
+                }
+                setoranSupabaseSyncedAt = Date.now();
+                onSetoranDateChanged('toko');
+                onSetoranDateChanged('laci');
+                renderSetoranTokoHistory();
+                renderKasLaciHistory();
+                if (showMsg) showToast('Riwayat Setoran Toko & Kas Laci diperbarui dari Supabase!', 'success');
+            } catch (err) {
+                if (showMsg) showToast('Gagal memuat dari Supabase: ' + (err?.message || err), 'error');
+            }
+        }
+
+        async function saveSetoranToko() {
+            const tanggal = document.getElementById('str-tanggal')?.value || getTodayIsoDate();
+            const jam = document.getElementById('str-jam')?.value || getCurrentTimeHHMM();
+            const toko = document.getElementById('str-toko')?.value || 'Bintarojaya 2';
+            const kasir = (document.getElementById('str-kasir')?.value || '').trim() || 'ADMIN';
+            const catatan = (document.getElementById('str-catatan')?.value || '').trim();
+            const nomor = generateSetoranDocNo('toko', tanggal);
+            const breakdown = buildSetoranBreakdownArray(setoranTokoCounts);
+            const totalSetoran = breakdown.reduce((s, x) => s + x.subtotal, 0);
+
+            if (totalSetoran <= 0) {
+                showToast('Masukkan minimal 1 pecahan uang dengan Total Setoran > Rp 0!', 'error');
+                return;
+            }
+
+            const jamSql = jam.length === 5 ? `${jam}:00` : jam;
+            const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
+            const rec = {
+                nomor_setoran: nomor,
+                tenant_id: (typeof activeDatabaseName === 'string' && activeDatabaseName) ? activeDatabaseName : 'DEFAULT',
+                toko,
+                tanggal,
+                jam: jamSql,
+                waktu_setoran: waktuIso,
+                kasir,
+                rincian_pecahan: breakdown,
+                total_setoran: totalSetoran,
+                catatan,
+                created_at: new Date().toISOString()
+            };
+
+            const existing = getLocalSetoranRecords('toko');
+            saveLocalSetoranRecords('toko', [rec, ...existing]);
+
+            let sbErrMsg = '';
+            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                const { error } = await supabaseClient.from('setoran_toko').insert([rec]);
+                if (error) sbErrMsg = error.message || 'Gagal insert ke tabel setoran_toko';
+            }
+
+            resetSetoranTokoForm();
+            renderSetoranTokoHistory();
+            if (sbErrMsg) {
+                showToast(`Setoran ${nomor} tersimpan lokal, namun Supabase error: ${sbErrMsg}`, 'error');
+            } else {
+                showToast(`Setoran Toko ${nomor} (Rp ${formatRp(totalSetoran)}) tersimpan tanpa mengubah Kas Utama!`, 'success');
+            }
+        }
+
+        async function saveKasLaci() {
+            const tanggal = document.getElementById('kcl-tanggal')?.value || getTodayIsoDate();
+            const jam = document.getElementById('kcl-jam')?.value || getCurrentTimeHHMM();
+            const toko = document.getElementById('kcl-toko')?.value || 'Bintarojaya 2';
+            const kasir = (document.getElementById('kcl-kasir')?.value || '').trim() || 'ADMIN';
+            const catatan = (document.getElementById('kcl-catatan')?.value || '').trim();
+            const nomor = generateSetoranDocNo('laci', tanggal);
+            const breakdown = buildSetoranBreakdownArray(kasLaciCounts);
+            const totalKasLaci = breakdown.reduce((s, x) => s + x.subtotal, 0);
+
+            if (totalKasLaci <= 0) {
+                showToast('Masukkan minimal 1 pecahan uang dengan Total Kas Laci > Rp 0!', 'error');
+                return;
+            }
+
+            const jamSql = jam.length === 5 ? `${jam}:00` : jam;
+            const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
+            const rec = {
+                nomor_hitung: nomor,
+                tenant_id: (typeof activeDatabaseName === 'string' && activeDatabaseName) ? activeDatabaseName : 'DEFAULT',
+                toko,
+                tanggal,
+                jam: jamSql,
+                waktu_hitung: waktuIso,
+                kasir,
+                rincian_pecahan: breakdown,
+                total_kas_laci: totalKasLaci,
+                catatan,
+                status: 'Tersimpan',
+                created_at: new Date().toISOString()
+            };
+
+            const existing = getLocalSetoranRecords('laci');
+            saveLocalSetoranRecords('laci', [rec, ...existing]);
+
+            let sbErrMsg = '';
+            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                const { error } = await supabaseClient.from('kas_laci').insert([rec]);
+                if (error) sbErrMsg = error.message || 'Gagal insert ke tabel kas_laci';
+            }
+
+            resetKasLaciForm();
+            renderKasLaciHistory();
+            if (sbErrMsg) {
+                showToast(`Hitung Kas Laci ${nomor} tersimpan lokal, namun Supabase error: ${sbErrMsg}`, 'error');
+            } else {
+                showToast(`Hitung Kas Laci ${nomor} (Rp ${formatRp(totalKasLaci)}) tersimpan tanpa mengubah Kas Utama!`, 'success');
+            }
+        }
+
+        function getFilteredSetoranRecords(kind) {
+            const isToko = kind === 'toko';
+            const from = document.getElementById(isToko ? 'str-filter-from' : 'kcl-filter-from')?.value || '';
+            const to = document.getElementById(isToko ? 'str-filter-to' : 'kcl-filter-to')?.value || '';
+            const toko = document.getElementById(isToko ? 'str-filter-toko' : 'kcl-filter-toko')?.value || '';
+            const q = !isToko ? (document.getElementById('kcl-filter-q')?.value || '').trim().toLowerCase() : '';
+
+            return getLocalSetoranRecords(kind).filter(r => {
+                const tgl = String(r.tanggal || '').slice(0, 10);
+                if (from && tgl < from) return false;
+                if (to && tgl > to) return false;
+                if (toko && r.toko !== toko) return false;
+                if (q && !String(r.kasir || '').toLowerCase().includes(q) && !String(r.catatan || '').toLowerCase().includes(q) && !String(r.nomor_hitung || '').toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a, b) => {
+                const ka = `${a.tanggal || ''}T${a.jam || '00:00:00'}`;
+                const kb = `${b.tanggal || ''}T${b.jam || '00:00:00'}`;
+                return kb.localeCompare(ka);
+            });
+        }
+
+        function resetSetoranFilters(kind) {
+            const p = kind === 'toko' ? 'str' : 'kcl';
+            ['filter-from', 'filter-to', 'filter-toko', 'filter-q'].forEach(s => {
+                const el = document.getElementById(`${p}-${s}`);
+                if (el) el.value = '';
+            });
+            if (kind === 'toko') renderSetoranTokoHistory();
+            else renderKasLaciHistory();
+        }
+
+        function renderSetoranTokoHistory() {
+            const tbody = document.getElementById('str-history-tbody');
+            if (!tbody) return;
+            const list = getFilteredSetoranRecords('toko');
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada pencatatan Setoran Toko pada filter ini.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map(r => `
+                <tr>
+                    <td class="font-mono font-bold text-sky-900 whitespace-nowrap">${esc(r.nomor_setoran)}</td>
+                    <td class="font-mono whitespace-nowrap">${esc(rptFmtDay(r.tanggal))} <span class="text-slate-500">${esc(String(r.jam || '').slice(0, 5))}</span></td>
+                    <td class="font-semibold">${esc(r.toko)}</td>
+                    <td>${esc(r.kasir)}</td>
+                    <td class="text-right font-mono font-bold text-emerald-700 whitespace-nowrap">Rp ${formatRp(r.total_setoran)}</td>
+                    <td class="text-[11px] text-slate-600">${esc(r.catatan || '-')}</td>
+                    <td class="text-center">
+                        <button type="button" onclick="openSetoranDetailModal('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2.5 py-0.5 rounded text-[11px] font-bold text-sky-800">
+                            <i class="fas fa-eye mr-1"></i> Detail
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderKasLaciHistory() {
+            const tbody = document.getElementById('kcl-history-tbody');
+            if (!tbody) return;
+            const list = getFilteredSetoranRecords('laci');
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">Belum ada pencatatan Hitung Kas Laci pada filter ini.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map(r => `
+                <tr>
+                    <td class="font-mono font-bold text-indigo-900 whitespace-nowrap">${esc(r.nomor_hitung)}</td>
+                    <td class="font-mono whitespace-nowrap">${esc(rptFmtDay(r.tanggal))} <span class="text-slate-500">${esc(String(r.jam || '').slice(0, 5))}</span></td>
+                    <td class="font-semibold">${esc(r.toko)}</td>
+                    <td>${esc(r.kasir)}</td>
+                    <td class="text-right font-mono font-bold text-indigo-700 whitespace-nowrap">Rp ${formatRp(r.total_kas_laci)}</td>
+                    <td class="text-[11px] text-slate-600">${esc(r.catatan || '-')}</td>
+                    <td class="text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${esc(r.status || 'Tersimpan')}</span></td>
+                    <td class="text-center">
+                        <button type="button" onclick="openSetoranDetailModal('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-2.5 py-0.5 rounded text-[11px] font-bold text-indigo-800">
+                            <i class="fas fa-eye mr-1"></i> Detail
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openSetoranDetailModal(kind, docNo) {
+            const isToko = kind === 'toko';
+            const rec = getLocalSetoranRecords(kind).find(r => (isToko ? r.nomor_setoran : r.nomor_hitung) === docNo);
+            const body = document.getElementById('setoran-detail-body');
+            const title = document.getElementById('setoran-detail-title');
+            if (!rec || !body) return;
+            if (title) {
+                title.innerHTML = `<i class="fas fa-receipt mr-1.5 ${isToko ? 'text-emerald-700' : 'text-indigo-700'}"></i> Detail Rincian Pecahan (${esc(docNo)})`;
+            }
+            const totalVal = isToko ? rec.total_setoran : rec.total_kas_laci;
+            const breakdown = Array.isArray(rec.rincian_pecahan) ? rec.rincian_pecahan : [];
+            body.innerHTML = `
+                <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded px-2.5 py-1.5 text-[11px] font-bold">
+                    <i class="fas fa-info-circle mr-1"></i> Hanya Pencatatan &ndash; Tidak Mempengaruhi Kas Utama / Saldo
+                </div>
+                <div class="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded p-2.5">
+                    <div><span class="text-slate-500">Nomor:</span> <b class="font-mono">${esc(docNo)}</b></div>
+                    <div><span class="text-slate-500">Waktu:</span> <b class="font-mono">${esc(rptFmtDay(rec.tanggal))} ${esc(String(rec.jam || '').slice(0, 5))}</b></div>
+                    <div><span class="text-slate-500">Toko:</span> <b>${esc(rec.toko)}</b></div>
+                    <div><span class="text-slate-500">Petugas / Kasir:</span> <b>${esc(rec.kasir)}</b></div>
+                    <div class="col-span-2"><span class="text-slate-500">Catatan:</span> <b>${esc(rec.catatan || '-')}</b></div>
+                </div>
+                <table class="w-full table-grid border-collapse">
+                    <thead>
+                        <tr>
+                            <th class="text-left">Pecahan</th>
+                            <th class="text-right">Jumlah Lembar / Koin</th>
+                            <th class="text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${breakdown.map(b => `
+                            <tr>
+                                <td class="font-mono font-bold">Rp ${formatRp(b.pecahan)}</td>
+                                <td class="text-right font-mono">${formatNum(b.jumlah)}</td>
+                                <td class="text-right font-mono font-bold">Rp ${formatRp(b.subtotal)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-slate-100 font-extrabold">
+                            <td colspan="2" class="text-right">${isToko ? 'TOTAL SETORAN' : 'TOTAL KAS LACI'}</td>
+                            <td class="text-right font-mono text-sm ${isToko ? 'text-emerald-700' : 'text-indigo-700'}">Rp ${formatRp(totalVal)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            `;
+            document.getElementById('setoran-detail-modal')?.classList.remove('hidden');
+        }
+
+        function exportSetoranExcel(kind) {
+            const isToko = kind === 'toko';
+            const list = getFilteredSetoranRecords(kind);
+            if (!list.length) {
+                showToast('Tidak ada data untuk diekspor pada filter saat ini.', 'error');
+                return;
+            }
+            const title = isToko ? 'Riwayat Setoran Toko' : 'Riwayat Hitung Kas Laci';
+            const header = [
+                'Nomor', 'Tanggal', 'Jam', 'Toko', 'Kasir',
+                isToko ? 'Total Setoran' : 'Total Kas Laci',
+                'Catatan',
+                ...SETORAN_DENOMS.map(d => `Qty ${formatRp(d)}`)
+            ];
+            const aoa = [[title], ['Hanya Pencatatan - Tidak Mempengaruhi Kas Utama / Saldo'], [], header];
+            list.forEach(r => {
+                const mapB = {};
+                (Array.isArray(r.rincian_pecahan) ? r.rincian_pecahan : []).forEach(b => { mapB[b.pecahan] = Number(b.jumlah) || 0; });
+                aoa.push([
+                    isToko ? r.nomor_setoran : r.nomor_hitung,
+                    String(r.tanggal || '').slice(0, 10),
+                    String(r.jam || '').slice(0, 5),
+                    r.toko || '',
+                    r.kasir || '',
+                    Number(isToko ? r.total_setoran : r.total_kas_laci) || 0,
+                    r.catatan || '',
+                    ...SETORAN_DENOMS.map(d => mapB[d] || 0)
+                ]);
+            });
+            const fname = `${isToko ? 'Setoran_Toko' : 'Kas_Laci'}_${getTodayIsoDate()}`;
+            if (typeof XLSX !== 'undefined') {
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 31));
+                XLSX.writeFile(wb, fname + '.xlsx');
+            } else {
+                const csv = aoa.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+                a.download = fname + '.csv';
+                a.click();
+            }
+        }
+
+        function renderSetoranView(subTab) {
+            const isToko = subTab === 'setoran_toko';
+            document.getElementById('setoran-toko-pane')?.classList.toggle('hidden', !isToko);
+            document.getElementById('kas-laci-pane')?.classList.toggle('hidden', isToko);
+            populateSetoranStoreDropdowns();
+
+            if (isToko && !setoranTokoInitDone) {
+                resetSetoranTokoForm();
+                setoranTokoInitDone = true;
+            } else if (isToko) {
+                onSetoranDateChanged('toko');
+                renderDenomCalculatorRows('toko');
+            }
+            if (!isToko && !kasLaciInitDone) {
+                resetKasLaciForm();
+                kasLaciInitDone = true;
+            } else if (!isToko) {
+                onSetoranDateChanged('laci');
+                renderDenomCalculatorRows('laci');
+            }
+
+            if (isToko) renderSetoranTokoHistory();
+            else renderKasLaciHistory();
+
+            if (Date.now() - setoranSupabaseSyncedAt > 15000) {
+                syncSetoranFromSupabase(false);
+            }
+        }
+
         function renderReport() {
             const view = document.getElementById('view-laporan');
             if (!view || view.classList.contains('hidden')) return;
@@ -17742,12 +18626,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderReportTopBar();
 
             const isLedger = activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger';
-            document.getElementById('rpt-3panel-wrap')?.classList.toggle('hidden', isLedger);
-            document.getElementById('rpt-standard-output')?.classList.toggle('hidden', isLedger);
+            const isSetoran = activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci';
+            document.getElementById('rpt-3panel-wrap')?.classList.toggle('hidden', isLedger || isSetoran);
+            document.getElementById('rpt-standard-output')?.classList.toggle('hidden', isLedger || isSetoran);
             document.getElementById('rpt-debt-ledger-host')?.classList.toggle('hidden', !isLedger);
+            document.getElementById('rpt-setoran-host')?.classList.toggle('hidden', !isSetoran);
 
             if (isLedger) {
                 switchUpSubTab(activeReportTab === 'hutang_ledger' ? 'utang' : 'piutang');
+                return;
+            }
+            if (isSetoran) {
+                renderSetoranView(activeReportTab);
                 return;
             }
 
@@ -17796,6 +18686,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function renderTransactionsTable() { renderReport(); }
 
         function exportReportExcel() {
+            if (activeReportTab === 'setoran_toko') {
+                exportSetoranExcel('toko');
+                return;
+            }
+            if (activeReportTab === 'kas_laci') {
+                exportSetoranExcel('laci');
+                return;
+            }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger') {
                 showToast('Buka sub-menu Laporan Beredar atau Total untuk ekspor ke Excel.', 'info');
                 return;
@@ -19157,8 +20055,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (swRefreshing) return;
                 try {
-                    if (sessionStorage.getItem('donet_sw_reloaded_v27')) return;
-                    sessionStorage.setItem('donet_sw_reloaded_v27', '1');
+                    if (sessionStorage.getItem('donet_sw_reloaded_v28')) return;
+                    sessionStorage.setItem('donet_sw_reloaded_v28', '1');
                 } catch (_) {}
                 swRefreshing = true;
                 window.location.reload();
@@ -19235,10 +20133,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             { id: 'sret-form-item', placeholder: 'Ketik nama / kode barang...' },
             { id: 'sc-sparepart-item', placeholder: 'Cari sparepart / jasa saja...' },
             { id: 'se-sparepart-item', placeholder: 'Cari sparepart / jasa saja...' },
-            { id: 'vf-zero-item', placeholder: 'Ketik nama / kode Voucher Zero...' },
-            { id: 'vf-target-item', placeholder: 'Ketik nama / kode Voucher Jadi...' },
-            { id: 'vfe-zero-item', placeholder: 'Ketik nama / kode Voucher Zero...' },
-            { id: 'vfe-target-item', placeholder: 'Ketik nama / kode Voucher Jadi...' },
             { id: 'kartustok-filter-item', placeholder: 'Cari / pilih item...' }
         ];
         const enhancedSelectSyncMap = new Map();
