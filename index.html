@@ -914,6 +914,51 @@
             .ipos-sidebar-item.active, .ipos-sidebar-item.mobile-expanded { background:rgba(220,232,248,.18) !important; border-left-color:#DCE8F8 !important; }
             .ipos-sidebar > div:last-child { background:#0F294A !important; }
         }
+
+        /* ===== FULL-TAB FORM WORKSPACE (PO, Pembelian, Penjualan, Retur, Stok Opname, Master) ===== */
+        #mdi-form-tabs-host .ipos-panel,
+        .ipos-fulltab-panel {
+            background: #f8fafc !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        #mdi-form-tabs-host .ipos-panel-header,
+        .ipos-fulltab-header {
+            background: linear-gradient(180deg, #1E5AA8 0%, #163E73 100%) !important;
+            border-bottom: 1px solid #0F294A !important;
+            color: #ffffff !important;
+            border-radius: 0 !important;
+        }
+        #mdi-form-tabs-host .ipos-panel-header span,
+        #mdi-form-tabs-host .ipos-panel-header h2,
+        .ipos-fulltab-header span,
+        .ipos-fulltab-header h2 {
+            color: #ffffff !important;
+        }
+        #mdi-form-tabs-host .ipos-panel-header i,
+        .ipos-fulltab-header i {
+            color: #DCE8F8 !important;
+        }
+        #mdi-form-tabs-host .ipos-panel-header button,
+        .ipos-fulltab-header button {
+            color: #E2EDF8 !important;
+        }
+        #mdi-form-tabs-host .ipos-panel-header button:hover,
+        .ipos-fulltab-header button:hover {
+            color: #ffffff !important;
+        }
+        #mdi-form-tabs-host .table-grid thead th,
+        #mpane-opname .table-grid thead th {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col text-slate-800">
@@ -1507,11 +1552,11 @@
 
                 <!-- ==================== MENU 2: MASTER DATA ==================== -->
                 <section id="view-masterdata" class="hidden p-3 sm:p-4 max-w-7xl mx-auto">
-                    <div class="ipos-panel rounded-lg overflow-hidden">
-                        <div class="ipos-panel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div id="view-masterdata-panel" class="ipos-panel rounded-lg overflow-hidden">
+                        <div id="view-masterdata-header" class="ipos-panel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
                             <div class="flex items-center gap-2">
                                 <i class="fas fa-database text-blue-700"></i>
-                                <h2 class="font-bold text-sm text-slate-800">Master Data Barang, Supplier, Pelanggan & Kartu Stok</h2>
+                                <h2 id="view-masterdata-title" class="font-bold text-sm text-slate-800">Master Data Barang, Supplier, Pelanggan & Kartu Stok</h2>
                             </div>
                             <div class="flex sm:hidden flex-wrap gap-1.5 text-xs">
                                 <button type="button" onclick="switchMasterSubTab('items')" id="msub-items" class="ipos-tab active px-3 py-1 rounded-t font-bold">Daftar Barang & Harga</button>
@@ -1524,7 +1569,7 @@
                             </div>
                         </div>
 
-                        <div class="p-4 text-xs space-y-3">
+                        <div id="view-masterdata-body" class="p-4 text-xs space-y-3">
                             <!-- SUB 1: ITEMS -->
                             <div id="mpane-items" class="space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1608,21 +1653,52 @@
                                 </div>
                             </div>
 
-                            <!-- SUB 4: KARTU STOK -->
-                            <div id="mpane-opname" class="hidden space-y-2.5">
-                                <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Hitung stok fisik di rak, isi kolom <b>Stok Fisik</b>, lalu simpan. Stok sistem otomatis disesuaikan, tercatat di Kartu Stok, dan selisihnya masuk Laba Rugi (kurang = kerugian, lebih = keuntungan). Kolom yang dikosongkan tidak diubah.</div>
-                                <div class="flex flex-wrap gap-2 items-end text-xs">
-                                    <input type="text" id="opname-search" oninput="renderStockOpname()" placeholder="Cari kode / nama barang..." class="bg-white border border-slate-300 rounded px-2.5 py-1.5 w-52">
-                                    <select id="opname-cat" onchange="renderStockOpname()" class="bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                    <input type="text" id="opname-note" placeholder="Catatan (mis. opname akhir bulan)" class="bg-white border border-slate-300 rounded px-2.5 py-1.5 w-56">
-                                    <button type="button" onclick="opnameFillSystem()" class="ipos-btn px-3 py-1.5 rounded font-bold">Isi = Stok Sistem</button>
-                                    <button type="button" onclick="opnameClear()" class="ipos-btn px-3 py-1.5 rounded font-bold">Kosongkan</button>
-                                    <button type="button" onclick="saveStockOpname()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold"><i class="fas fa-save mr-1"></i> Simpan Opname</button>
+                            <!-- SUB 4: STOK OPNAME -->
+                            <div id="mpane-opname" class="hidden flex-1 min-h-0 flex flex-col h-full bg-slate-50 overflow-y-auto">
+                                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
+                                    <div class="shrink-0 space-y-2">
+                                        <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Hitung stok fisik di rak, isi kolom <b>Stok Fisik</b>, lalu simpan. Stok sistem otomatis disesuaikan, tercatat di Kartu Stok, dan selisihnya masuk Laba Rugi (kurang = kerugian, lebih = keuntungan). Kolom yang dikosongkan tidak diubah.</div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs bg-white border border-slate-300 rounded p-2">
+                                            <div class="sm:col-span-4">
+                                                <input type="text" id="opname-search" oninput="renderStockOpname()" placeholder="Cari kode / nama barang..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                            </div>
+                                            <div class="sm:col-span-3">
+                                                <select id="opname-cat" onchange="renderStockOpname()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                                            </div>
+                                            <div class="sm:col-span-5">
+                                                <input type="text" id="opname-note" placeholder="Catatan (mis. opname akhir bulan)" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                            </div>
+                                        </div>
+                                        <details class="border border-slate-300 rounded bg-white">
+                                            <summary class="px-2.5 py-1.5 font-bold text-xs text-slate-700 cursor-pointer select-none"><i class="fas fa-history mr-1 text-sky-700"></i> Riwayat Stok Opname</summary>
+                                            <div id="opname-history" class="p-2 pt-1 space-y-1 text-xs max-h-40 overflow-y-auto border-t border-slate-200"></div>
+                                        </details>
+                                    </div>
+                                    <div class="flex-1 min-h-[200px] overflow-auto border border-slate-300 rounded bg-white">
+                                        <table class="w-full table-grid border-collapse text-xs">
+                                            <thead>
+                                                <tr>
+                                                    <th class="text-left">Kode</th>
+                                                    <th class="text-left">Nama Barang</th>
+                                                    <th class="text-left">Satuan</th>
+                                                    <th class="text-right">Stok Sistem</th>
+                                                    <th class="text-right">Stok Fisik</th>
+                                                    <th class="text-right">Selisih</th>
+                                                    <th class="text-right">Nilai Selisih</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="opname-tbody"></tbody>
+                                        </table>
+                                    </div>
                                 </div>
-                                <div class="overflow-auto max-h-[50vh] border border-slate-300 rounded"><table class="w-full table-grid border-collapse text-xs"><thead><tr><th class="text-left">Kode</th><th class="text-left">Nama Barang</th><th class="text-left">Satuan</th><th class="text-right">Stok Sistem</th><th class="text-right">Stok Fisik</th><th class="text-right">Selisih</th><th class="text-right">Nilai Selisih</th></tr></thead><tbody id="opname-tbody"></tbody></table></div>
-                                <div id="opname-summary" class="text-xs font-bold"></div>
-                                <div class="font-bold text-xs mt-2">Riwayat Stok Opname</div>
-                                <div id="opname-history" class="space-y-1 text-xs"></div>
+                                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                                    <div id="opname-summary" class="text-xs font-bold text-slate-800"></div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="opnameFillSystem()" class="ipos-btn px-3 py-1.5 rounded font-bold">Isi = Stok Sistem</button>
+                                        <button type="button" onclick="opnameClear()" class="ipos-btn px-3 py-1.5 rounded font-bold">Kosongkan</button>
+                                        <button type="button" onclick="saveStockOpname()" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow"><i class="fas fa-save mr-1"></i> Simpan Opname</button>
+                                    </div>
+                                </div>
                             </div>
                             <div id="mpane-opnamecetak" class="hidden space-y-2.5">
                                 <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Lembar hitung stok khusus <b>kategori voucher (awalan V)</b>. Seluruh item terpilih otomatis disusun agar muat dalam <b>1 lembar A4</b> (tidak pernah terpecah menjadi 2 lembar). Kolom: <b>Kode Voucher</b>, <b>Stok Sistem</b> (otomatis), <b>Stok Fisik</b> dan <b>Selisih</b> (dikosongkan untuk ditulis tangan). Pilih posisi <b>Atas</b>/<b>Bawah</b> (1/2 A4) atau <b>Penuh</b> (1 halaman A4).</div>
@@ -3154,59 +3230,64 @@
         </div>
     </footer>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT SUMBER DANA ==================== -->
-    <div id="wallet-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
-                <span id="wallet-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-wallet mr-1.5 text-teal-600"></i> Tambah Sumber Dana Baru</span>
-                <button onclick="closeModal('wallet-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT SUMBER DANA ==================== -->
+    <div id="wallet-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="wallet-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-wallet mr-1.5"></i> Tambah Sumber Dana Baru</span>
+                <button type="button" onclick="closeModal('wallet-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveWalletAccount(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveWalletAccount(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-wallet-id" value="">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1">Kode Akun Unik</label>
-                        <input type="text" id="wallet-code-input" required placeholder="Contoh: REK_BCA" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1">Kode Akun Unik</label>
+                            <input type="text" id="wallet-code-input" required placeholder="Contoh: REK_BCA" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Jenis Sumber Dana</label>
+                            <select id="wallet-type-input" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                                <option value="TUNAI">KAS TUNAI / LACI</option>
+                                <option value="BANK">REKENING BANK / EDC</option>
+                                <option value="SERVER">SERVER PULSA / PPOB</option>
+                                <option value="EWALLET">E-WALLET (DANA/OVO/DLL)</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Jenis Sumber Dana</label>
-                        <select id="wallet-type-input" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                            <option value="TUNAI">KAS TUNAI / LACI</option>
-                            <option value="BANK">REKENING BANK / EDC</option>
-                            <option value="SERVER">SERVER PULSA / PPOB</option>
-                            <option value="EWALLET">E-WALLET (DANA/OVO/DLL)</option>
-                        </select>
+                        <label class="block font-bold mb-1">Nama Sumber Dana / Rekening</label>
+                        <input type="text" id="wallet-name-input" required placeholder="Contoh: Rekening BCA Bisnis / Saldo DANA" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
                     </div>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Nama Sumber Dana / Rekening</label>
-                    <input type="text" id="wallet-name-input" required placeholder="Contoh: Rekening BCA Bisnis / Saldo DANA" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1">Saldo Saat Ini (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="wallet-balance-input" value="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-emerald-800">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Warna Kartu</label>
+                            <select id="wallet-color-input" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                <option value="teal">Teal / Hijau Laut</option>
+                                <option value="emerald">Emerald / Hijau Kas</option>
+                                <option value="blue">Biru Bank</option>
+                                <option value="sky">Biru Langit</option>
+                                <option value="purple">Ungu Server</option>
+                                <option value="orange">Oranye</option>
+                                <option value="rose">Merah Muda</option>
+                            </select>
+                        </div>
+                    </div>
                     <div>
-                        <label class="block font-bold mb-1">Saldo Saat Ini (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="wallet-balance-input" value="0" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-emerald-800">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Warna Kartu</label>
-                        <select id="wallet-color-input" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                            <option value="teal">Teal / Hijau Laut</option>
-                            <option value="emerald">Emerald / Hijau Kas</option>
-                            <option value="blue">Biru Bank</option>
-                            <option value="sky">Biru Langit</option>
-                            <option value="purple">Ungu Server</option>
-                            <option value="orange">Oranye</option>
-                            <option value="rose">Merah Muda</option>
-                        </select>
+                        <label class="block font-bold mb-1">Keterangan / No. Rekening</label>
+                        <input type="text" id="wallet-desc-input" placeholder="No. Rekening atau catatan penggunaan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Keterangan / No. Rekening</label>
-                    <input type="text" id="wallet-desc-input" placeholder="No. Rekening atau catatan penggunaan..." class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="closeModal('wallet-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Sumber Dana</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-wallet mr-1 text-sky-700"></i> Master Akun Sumber Dana</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('wallet-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Sumber Dana</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -3515,91 +3596,95 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT PESANAN PEMBELIAN (PO MULTI-ITEM) ==================== -->
-    <div id="po-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-amber-50">
-                <span id="po-modal-title" class="font-bold text-xs sm:text-sm text-amber-950"><i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Tambah Pesanan Pembelian (PO)</span>
-                <button onclick="closeModal('po-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT PESANAN PEMBELIAN (PO MULTI-ITEM) ==================== -->
+    <div id="po-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="po-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Pembelian (PO)</span>
+                <button type="button" onclick="closeModal('po-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="savePoRecord(event)" class="p-4 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+            <form onsubmit="savePoRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-po-index" value="-1">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Pesanan (PO)</label>
-                        <input type="text" id="po-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
+                    <div class="shrink-0 bg-white border border-slate-300 rounded p-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">No. Pesanan (PO)</label>
+                                <input type="text" id="po-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Tanggal PO</label>
+                                <input type="date" id="po-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Status PO</label>
+                                <select id="po-form-status" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold">
+                                    <option value="DIPESAN">DIPESAN (Menunggu Kirim)</option>
+                                    <option value="SELESAI">SELESAI (Sudah Diterima)</option>
+                                    <option value="BATAL">DIBATALKAN</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">Pilih Supplier</label>
+                                <select id="po-form-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Catatan / Syarat Kirim PO</label>
+                                <input type="text" id="po-form-note" placeholder="Keterangan tambahan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1">
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Tanggal PO</label>
-                        <input type="date" id="po-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+
+                    <!-- Baris Tambah Produk ke Daftar PO -->
+                    <div class="shrink-0 bg-amber-50/90 border border-amber-200 rounded p-2.5 space-y-1.5">
+                        <div class="font-bold text-amber-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Daftar Pesanan (PO):</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
+                                <input type="text" id="po-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'po')" onblur="syncTxItemFromCode('po', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-semibold mb-0.5">Pilih Barang</label>
+                                <select id="po-form-item" onchange="syncPoItemCost()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-semibold"></select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Qty</label>
+                                <input type="number" id="po-form-qty" min="1" value="10" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Est. Harga (Rp)</label>
+                                <input type="text" inputmode="decimal" data-money id="po-form-cost" data-min="0" value="10000" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" onclick="addPoDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
+                                    <i class="fas fa-plus"></i> Tambah
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Status PO</label>
-                        <select id="po-form-status" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                            <option value="DIPESAN">DIPESAN (Menunggu Kirim)</option>
-                            <option value="SELESAI">SELESAI (Sudah Diterima)</option>
-                            <option value="BATAL">DIBATALKAN</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Pilih Supplier</label>
-                        <select id="po-form-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Catatan / Syarat Kirim PO</label>
-                        <input type="text" id="po-form-note" placeholder="Keterangan tambahan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+
+                    <!-- Tabel Daftar Item PO -->
+                    <div class="flex-1 min-h-[180px] overflow-auto border border-slate-300 rounded bg-white">
+                        <table class="w-full table-grid border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="w-10 text-center">No</th>
+                                    <th class="w-28 text-left">Kode</th>
+                                    <th class="text-left">Nama Barang</th>
+                                    <th class="w-20 text-center">Qty</th>
+                                    <th class="w-28 text-right">Est. Harga</th>
+                                    <th class="w-28 text-right">Subtotal</th>
+                                    <th class="w-10 text-center">Hps</th>
+                                </tr>
+                            </thead>
+                            <tbody id="po-draft-items-tbody"></tbody>
+                        </table>
                     </div>
                 </div>
 
-                <!-- Baris Tambah Produk ke Daftar PO -->
-                <div class="bg-amber-50/80 border border-amber-200 rounded p-2.5 space-y-2">
-                    <div class="font-bold text-amber-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Daftar Pesanan (PO):</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
-                            <input type="text" id="po-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'po')" onblur="syncTxItemFromCode('po', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold uppercase">
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-semibold mb-0.5">Pilih Barang</label>
-                            <select id="po-form-item" onchange="syncPoItemCost()" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold"></select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Qty</label>
-                            <input type="number" id="po-form-qty" min="1" value="10" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Est. Harga (Rp)</label>
-                            <input type="text" inputmode="decimal" data-money id="po-form-cost" data-min="0" value="10000" onkeydown="if(event.key==='Enter'){event.preventDefault();addPoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="button" onclick="addPoDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
-                                <i class="fas fa-plus"></i> Tambah
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tabel Daftar Item PO -->
-                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-52">
-                    <table class="w-full table-grid border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="w-10 text-center">No</th>
-                                <th class="w-28 text-left">Kode</th>
-                                <th class="text-left">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
-                                <th class="w-28 text-right">Est. Harga</th>
-                                <th class="w-28 text-right">Subtotal</th>
-                                <th class="w-10 text-center">Hps</th>
-                            </tr>
-                        </thead>
-                        <tbody id="po-draft-items-tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
                     <div class="text-xs font-bold text-slate-800">
                         Total Item: <span id="po-draft-total-qty" class="font-mono text-amber-800">0</span> PCS &bull;
                         Grand Total PO: <span id="po-draft-grand-total" class="font-mono text-sm text-blue-900">0</span>
@@ -3609,114 +3694,120 @@ END $$;</div>
                             <i class="fas fa-eye mr-1"></i> Preview & Print
                         </button>
                         <button type="button" onclick="closeModal('po-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan PO</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan PO</button>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT PEMBELIAN STOK (MULTI-ITEM) ==================== -->
-    <div id="purchase-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-indigo-50">
-                <span id="purchase-modal-title" class="font-bold text-xs sm:text-sm text-indigo-950"><i class="fas fa-file-invoice mr-1.5 text-indigo-600"></i> Tambah Transaksi Pembelian</span>
-                <button onclick="closeModal('purchase-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT PEMBELIAN STOK (MULTI-ITEM) ==================== -->
+    <div id="purchase-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="purchase-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian</span>
+                <button type="button" onclick="closeModal('purchase-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="submitPurchaseStock(event)" class="p-4 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+            <form onsubmit="submitPurchaseStock(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-purchase-index" value="-1">
                 <input type="hidden" id="buy-linked-po-id" value="">
 
-                <!-- Panel Tarik Data Dari Pesanan Pembelian (PO) -->
-                <div class="bg-amber-50 border border-amber-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 text-amber-950 font-semibold">
-                        <i class="fas fa-clipboard-check text-amber-600"></i>
-                        <span>Tarik Data dari Pesanan (PO):</span>
-                    </div>
-                    <div class="flex flex-1 sm:flex-initial items-center gap-1.5 min-w-[260px]">
-                        <select id="buy-import-po-select" class="flex-1 bg-white border border-amber-300 rounded px-2 py-1 font-semibold text-slate-800">
-                            <option value="">-- Pilih No. PO / Supplier --</option>
-                        </select>
-                        <button type="button" onclick="applySelectedPoToPurchaseForm()" class="ipos-btn px-2.5 py-1 rounded font-bold text-amber-900 border-amber-400 bg-amber-100 hover:bg-amber-200 shrink-0">
-                            <i class="fas fa-file-import mr-1"></i> Muat PO
-                        </button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Faktur Beli</label>
-                        <input type="text" id="buy-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Tanggal Beli</label>
-                        <input type="date" id="buy-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Pilih Supplier</label>
-                        <select id="buy-item-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Mode Pembayaran</label>
-                        <select id="buy-pay-mode" onchange="applyPayMode('buy')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="UTANG">Utang (Tempo)</option></select>
-                        <label id="buy-pay-label" class="block font-bold mb-1 mt-1.5">Sumber Dana (Kas Tunai)</label>
-                        <select id="buy-item-source" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Jatuh Tempo (Aktif jika mode Utang)</label>
-                        <input type="date" id="buy-due-date" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                </div>
-
-                <!-- Baris Tambah Produk ke Daftar Pembelian -->
-                <div class="bg-indigo-50/80 border border-indigo-200 rounded p-2.5 space-y-2">
-                    <div class="font-bold text-indigo-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Faktur Pembelian:</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
-                            <input type="text" id="buy-item-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'buy')" onblur="syncTxItemFromCode('buy', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold uppercase">
+                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
+                    <!-- Panel Tarik Data Dari Pesanan Pembelian (PO) -->
+                    <div class="shrink-0 bg-amber-50 border border-amber-300 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 text-amber-950 font-semibold">
+                            <i class="fas fa-clipboard-check text-amber-600"></i>
+                            <span>Tarik Data dari Pesanan (PO):</span>
                         </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-semibold mb-0.5">Pilih Item Barang</label>
-                            <select id="buy-item-select" onchange="syncPurchaseItemCost()" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold"></select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Qty Masuk</label>
-                            <input type="number" id="buy-item-qty" min="1" value="10" onkeydown="if(event.key==='Enter'){event.preventDefault();addPurchaseDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Harga Beli (Rp)</label>
-                            <input type="text" inputmode="decimal" data-money id="buy-item-cost" data-min="0" value="18000" onkeydown="if(event.key==='Enter'){event.preventDefault();addPurchaseDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="button" onclick="addPurchaseDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
-                                <i class="fas fa-plus"></i> Tambah
+                        <div class="flex flex-1 sm:flex-initial items-center gap-1.5 min-w-[260px]">
+                            <select id="buy-import-po-select" class="flex-1 bg-white border border-amber-300 rounded px-2 py-1 font-semibold text-slate-800">
+                                <option value="">-- Pilih No. PO / Supplier --</option>
+                            </select>
+                            <button type="button" onclick="applySelectedPoToPurchaseForm()" class="ipos-btn px-2.5 py-1 rounded font-bold text-amber-900 border-amber-400 bg-amber-100 hover:bg-amber-200 shrink-0">
+                                <i class="fas fa-file-import mr-1"></i> Muat PO
                             </button>
                         </div>
                     </div>
+
+                    <div class="shrink-0 bg-white border border-slate-300 rounded p-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">No. Faktur Beli</label>
+                                <input type="text" id="buy-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Tanggal Beli</label>
+                                <input type="date" id="buy-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Pilih Supplier</label>
+                                <select id="buy-item-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">Mode Pembayaran</label>
+                                <select id="buy-pay-mode" onchange="applyPayMode('buy')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="UTANG">Utang (Tempo)</option></select>
+                            </div>
+                            <div>
+                                <label id="buy-pay-label" class="block font-bold mb-0.5">Sumber Dana (Kas Tunai)</label>
+                                <select id="buy-item-source" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Jatuh Tempo (Aktif jika mode Utang)</label>
+                                <input type="date" id="buy-due-date" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Baris Tambah Produk ke Daftar Pembelian -->
+                    <div class="shrink-0 bg-indigo-50/90 border border-indigo-200 rounded p-2.5 space-y-1.5">
+                        <div class="font-bold text-indigo-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Faktur Pembelian:</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
+                                <input type="text" id="buy-item-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'buy')" onblur="syncTxItemFromCode('buy', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-semibold mb-0.5">Pilih Item Barang</label>
+                                <select id="buy-item-select" onchange="syncPurchaseItemCost()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-semibold"></select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Qty Masuk</label>
+                                <input type="number" id="buy-item-qty" min="1" value="10" onkeydown="if(event.key==='Enter'){event.preventDefault();addPurchaseDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Harga Beli (Rp)</label>
+                                <input type="text" inputmode="decimal" data-money id="buy-item-cost" data-min="0" value="18000" onkeydown="if(event.key==='Enter'){event.preventDefault();addPurchaseDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" onclick="addPurchaseDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
+                                    <i class="fas fa-plus"></i> Tambah
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Daftar Item Pembelian -->
+                    <div class="flex-1 min-h-[180px] overflow-auto border border-slate-300 rounded bg-white">
+                        <table class="w-full table-grid border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="w-10 text-center">No</th>
+                                    <th class="w-28 text-left">Kode</th>
+                                    <th class="text-left">Nama Barang</th>
+                                    <th class="w-20 text-center">Qty</th>
+                                    <th class="w-28 text-right">Harga Beli</th>
+                                    <th class="w-28 text-right">Subtotal</th>
+                                    <th class="w-10 text-center">Hps</th>
+                                </tr>
+                            </thead>
+                            <tbody id="buy-draft-items-tbody"></tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <!-- Tabel Daftar Item Pembelian -->
-                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-52">
-                    <table class="w-full table-grid border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="w-10 text-center">No</th>
-                                <th class="w-28 text-left">Kode</th>
-                                <th class="text-left">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
-                                <th class="w-28 text-right">Harga Beli</th>
-                                <th class="w-28 text-right">Subtotal</th>
-                                <th class="w-10 text-center">Hps</th>
-                            </tr>
-                        </thead>
-                        <tbody id="buy-draft-items-tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
                     <div class="text-xs font-bold text-slate-800">
                         Total Qty: <span id="buy-draft-total-qty" class="font-mono text-indigo-800">0</span> PCS &bull;
                         Grand Total Beli: <span id="buy-draft-grand-total" class="font-mono text-sm text-blue-900">0</span>
@@ -3787,100 +3878,105 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT MASTER ITEM ==================== -->
-    <div id="item-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+    <!-- ==================== FORM TAB: TAMBAH / EDIT MASTER ITEM ==================== -->
+    <div id="item-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
                 <span id="item-modal-title" class="font-bold text-xs sm:text-sm">Tambah Item Barang Baru</span>
-                <button onclick="closeModal('item-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+                <button type="button" onclick="closeModal('item-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveMasterItem(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveMasterItem(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-item-index" value="-1">
-                <!-- Export / Import Data Barang (hanya saat tambah baru) -->
-                <div id="item-io-box" class="bg-emerald-50 border border-emerald-200 rounded p-2.5 space-y-1.5">
-                    <div class="font-bold text-[11px] text-emerald-900"><i class="fas fa-file-excel mr-1"></i> Input Massal via Excel / CSV</div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="downloadItemTemplate()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-slate-700"><i class="fas fa-download mr-1"></i> Unduh Template</button>
-                        <button type="button" onclick="exportItemsToExcel()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-sky-800"><i class="fas fa-file-export mr-1"></i> Export Data Barang</button>
-                        <button type="button" onclick="document.getElementById('item-import-file').click()" class="ipos-btn-success px-2.5 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import Excel/CSV</button>
-                        <input type="file" id="item-import-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importItemsFromFile(event)">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <!-- Export / Import Data Barang (hanya saat tambah baru) -->
+                    <div id="item-io-box" class="bg-emerald-50 border border-emerald-200 rounded p-2.5 space-y-1.5">
+                        <div class="font-bold text-[11px] text-emerald-900"><i class="fas fa-file-excel mr-1"></i> Input Massal via Excel / CSV</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="downloadItemTemplate()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-slate-700"><i class="fas fa-download mr-1"></i> Unduh Template</button>
+                            <button type="button" onclick="exportItemsToExcel()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-sky-800"><i class="fas fa-file-export mr-1"></i> Export Data Barang</button>
+                            <button type="button" onclick="document.getElementById('item-import-file').click()" class="ipos-btn-success px-2.5 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import Excel/CSV</button>
+                            <input type="file" id="item-import-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importItemsFromFile(event)">
+                        </div>
+                        <div class="text-[10px] text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir. Patokan utama: <b>Kode Barang</b> — jika Kode sama, Nama Barang &amp; Harga ikut diperbarui (tidak dibuat ganda). Kode kosong = cocokkan nama / dibuat otomatis.</div>
                     </div>
-                    <div class="text-[10px] text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir. Patokan utama: <b>Kode Barang</b> — jika Kode sama, Nama Barang &amp; Harga ikut diperbarui (tidak dibuat ganda). Kode kosong = cocokkan nama / dibuat otomatis.</div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1 flex items-center justify-between">
-                            <span>Kode Item / Barcode</span>
-                            <button type="button" onclick="fillAutoGeneratedItemCode()" class="text-[10.5px] text-sky-700 hover:underline font-semibold">
-                                <i class="fas fa-magic mr-0.5"></i> Generate
-                            </button>
-                        </label>
-                        <input type="text" id="item-code" placeholder="Kosongkan = Auto By Sistem" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
-                        <div class="text-[10px] text-slate-500 mt-0.5">Bisa ketik manual atau biarkan kosong untuk otomatis.</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 flex items-center justify-between">
+                                <span>Kode Item / Barcode</span>
+                                <button type="button" onclick="fillAutoGeneratedItemCode()" class="text-[10.5px] text-sky-700 hover:underline font-semibold">
+                                    <i class="fas fa-magic mr-0.5"></i> Generate
+                                </button>
+                            </label>
+                            <input type="text" id="item-code" placeholder="Kosongkan = Auto By Sistem" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                            <div class="text-[10px] text-slate-500 mt-0.5">Bisa ketik manual atau biarkan kosong untuk otomatis.</div>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Kategori / Jenis</label>
+                            <div class="flex gap-1">
+                                <select id="item-category" class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold">
+                                    <!-- Populated dynamically -->
+                                </select>
+                                <button type="button" onclick="toggleNewCategoryBox()" class="ipos-btn px-2 py-1.5 rounded font-bold text-sky-700 shrink-0" title="Tambah Kategori Cepat">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                                <button type="button" onclick="openCategoryManagerModal()" class="ipos-btn px-2 py-1.5 rounded font-bold text-amber-700 shrink-0 flex items-center gap-0.5" title="Kelola / Edit / Hapus Kategori" aria-label="Kelola / Hapus Kategori">
+                                    <i class="fas fa-edit"></i><i class="fas fa-trash text-[10px] text-rose-600"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Panel Inline Tambah Kategori Cepat -->
+                    <div id="new-category-box" class="hidden bg-sky-50 border border-sky-200 rounded p-2.5 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-[11px] text-sky-900"><i class="fas fa-tags mr-1"></i> Tambah Kategori Cepat:</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="openCategoryManagerModal()" class="text-[10.5px] font-bold text-amber-700 hover:underline">Kelola / Edit / Hapus</button>
+                                <button type="button" onclick="toggleNewCategoryBox()" class="text-slate-400 hover:text-red-600 font-bold">&times;</button>
+                            </div>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="new-category-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomCategory();}" placeholder="Contoh: V. Smart, Kartu Perdana, Sparepart HP" class="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold">
+                            <button type="button" onclick="addCustomCategory()" class="ipos-btn-success px-2.5 py-1 rounded text-xs font-bold shrink-0">Tambah</button>
+                        </div>
+                        <div id="custom-categories-list" class="flex flex-wrap gap-1 pt-1">
+                            <!-- Rendered dynamically -->
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Kategori / Jenis</label>
-                        <div class="flex gap-1">
-                            <select id="item-category" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1.5 font-semibold">
-                                <!-- Populated dynamically -->
-                            </select>
-                            <button type="button" onclick="toggleNewCategoryBox()" class="ipos-btn px-2 py-1.5 rounded font-bold text-sky-700 shrink-0" title="Tambah Kategori Cepat">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                            <button type="button" onclick="openCategoryManagerModal()" class="ipos-btn px-2 py-1.5 rounded font-bold text-amber-700 shrink-0 flex items-center gap-0.5" title="Kelola / Edit / Hapus Kategori" aria-label="Kelola / Hapus Kategori">
-                                <i class="fas fa-edit"></i><i class="fas fa-trash text-[10px] text-rose-600"></i>
-                            </button>
+                        <label class="block font-bold mb-1">Nama Item / Barang</label>
+                        <input type="text" id="item-name" required placeholder="Voucher Telkomsel 3GB / 5 Hari" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Satuan</label>
+                            <input type="text" id="item-unit" value="PCS" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Stok Awal</label>
+                            <input type="number" id="item-stock" value="0" min="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Harga Pokok (HPP)</label>
+                            <input type="text" inputmode="decimal" data-money id="item-cost" value="10000" data-min="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1 text-blue-900">Harga Jual Umum / Eceran (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="item-price" value="13000" data-min="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-800">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-emerald-900">Harga Jual Grosir / Reseller (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="item-wholesale-price" value="12000" data-min="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-emerald-800">
                         </div>
                     </div>
                 </div>
-                <!-- Panel Inline Tambah Kategori Cepat -->
-                <div id="new-category-box" class="hidden bg-sky-50 border border-sky-200 rounded p-2.5 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-[11px] text-sky-900"><i class="fas fa-tags mr-1"></i> Tambah Kategori Cepat:</span>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="openCategoryManagerModal()" class="text-[10.5px] font-bold text-amber-700 hover:underline">Kelola / Edit / Hapus</button>
-                            <button type="button" onclick="toggleNewCategoryBox()" class="text-slate-400 hover:text-red-600 font-bold">&times;</button>
-                        </div>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-box mr-1 text-sky-700"></i> Master Data Barang</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('item-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Item</button>
                     </div>
-                    <div class="flex gap-1.5">
-                        <input type="text" id="new-category-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomCategory();}" placeholder="Contoh: V. Smart, Kartu Perdana, Sparepart HP" class="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold">
-                        <button type="button" onclick="addCustomCategory()" class="ipos-btn-success px-2.5 py-1 rounded text-xs font-bold shrink-0">Tambah</button>
-                    </div>
-                    <div id="custom-categories-list" class="flex flex-wrap gap-1 pt-1">
-                        <!-- Rendered dynamically -->
-                    </div>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Nama Item / Barang</label>
-                    <input type="text" id="item-name" required placeholder="Voucher Telkomsel 3GB / 5 Hari" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="grid grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Satuan</label>
-                        <input type="text" id="item-unit" value="PCS" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 uppercase">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Stok Awal</label>
-                        <input type="number" id="item-stock" value="0" min="0" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Harga Pokok (HPP)</label>
-                        <input type="text" inputmode="decimal" data-money id="item-cost" value="10000" data-min="0" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1 text-blue-900">Harga Jual Umum / Eceran (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="item-price" value="13000" data-min="0" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-800">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1 text-emerald-900">Harga Jual Grosir / Reseller (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="item-wholesale-price" value="12000" data-min="0" required class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-emerald-800">
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('item-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Item</button>
                 </div>
             </form>
         </div>
@@ -3948,83 +4044,93 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT MASTER SUPPLIER ==================== -->
-    <div id="supplier-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+    <!-- ==================== FORM TAB: TAMBAH / EDIT MASTER SUPPLIER ==================== -->
+    <div id="supplier-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
                 <span id="supplier-modal-title" class="font-bold text-xs sm:text-sm">Tambah Data Supplier</span>
-                <button onclick="closeModal('supplier-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+                <button type="button" onclick="closeModal('supplier-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveMasterSupplier(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveMasterSupplier(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-supplier-index" value="-1">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1">Kode Supplier</label>
-                        <input type="text" id="sup-code" required placeholder="SUP-001" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1">Kode Supplier</label>
+                            <input type="text" id="sup-code" required placeholder="SUP-001" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">No. Telepon / WA</label>
+                            <input type="text" id="sup-phone" placeholder="08123456789" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">No. Telepon / WA</label>
-                        <input type="text" id="sup-phone" placeholder="08123456789" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        <label class="block font-bold mb-1">Nama Supplier / Distributor</label>
+                        <input type="text" id="sup-name" required placeholder="CV. Mitra Seluler Nusantara" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Alamat / Kota</label>
+                        <input type="text" id="sup-address" placeholder="Jl. Raya Pusat Grosir No. 12" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Keterangan Produk</label>
+                        <input type="text" id="sup-note" placeholder="Distributor Voucher Telkomsel & Indosat" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Nama Supplier / Distributor</label>
-                    <input type="text" id="sup-name" required placeholder="CV. Mitra Seluler Nusantara" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Alamat / Kota</label>
-                    <input type="text" id="sup-address" placeholder="Jl. Raya Pusat Grosir No. 12" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Keterangan Produk</label>
-                    <input type="text" id="sup-note" placeholder="Distributor Voucher Telkomsel & Indosat" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('supplier-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Supplier</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-truck mr-1 text-sky-700"></i> Master Data Supplier</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('supplier-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Supplier</button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT MASTER PELANGGAN ==================== -->
-    <div id="customer-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+    <!-- ==================== FORM TAB: TAMBAH / EDIT MASTER PELANGGAN ==================== -->
+    <div id="customer-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
                 <span id="customer-modal-title" class="font-bold text-xs sm:text-sm">Tambah Data Pelanggan</span>
-                <button onclick="closeModal('customer-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+                <button type="button" onclick="closeModal('customer-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveMasterCustomer(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveMasterCustomer(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-customer-index" value="-1">
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1">Kode Pelanggan</label>
-                        <input type="text" id="cust-code" required placeholder="PLG-001" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1">Kode Pelanggan</label>
+                            <input type="text" id="cust-code" required placeholder="PLG-001" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Grup Pelanggan</label>
+                            <select id="cust-group" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                <option value="UMUM">UMUM (Retail)</option>
+                                <option value="RESELLER">KONTER RESELLER</option>
+                                <option value="VIP">PELANGGAN TETAP</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Grup Pelanggan</label>
-                        <select id="cust-group" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                            <option value="UMUM">UMUM (Retail)</option>
-                            <option value="RESELLER">KONTER RESELLER</option>
-                            <option value="VIP">PELANGGAN TETAP</option>
-                        </select>
+                        <label class="block font-bold mb-1">Nama Pelanggan / Konter</label>
+                        <input type="text" id="cust-name" required placeholder="Bpk. Budi / Berkah Cell" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">No. HP / WhatsApp</label>
+                        <input type="text" id="cust-phone" placeholder="081298765432" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Alamat / Catatan Rekening</label>
+                        <input type="text" id="cust-address" placeholder="Dusun Krajan / Sering transfer BRI" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Nama Pelanggan / Konter</label>
-                    <input type="text" id="cust-name" required placeholder="Bpk. Budi / Berkah Cell" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">No. HP / WhatsApp</label>
-                    <input type="text" id="cust-phone" placeholder="081298765432" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Alamat / Catatan Rekening</label>
-                    <input type="text" id="cust-address" placeholder="Dusun Krajan / Sering transfer BRI" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('customer-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Pelanggan</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-users mr-1 text-sky-700"></i> Master Data Pelanggan</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('customer-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Pelanggan</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -4548,50 +4654,55 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: CATAT UTANG / PIUTANG MANUAL ==================== -->
-    <div id="debt-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
-                <span class="font-bold text-xs sm:text-sm"><i class="fas fa-hand-holding-usd mr-1.5 text-amber-600"></i> Catat Utang / Piutang Manual</span>
-                <button onclick="closeModal('debt-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: CATAT UTANG / PIUTANG MANUAL ==================== -->
+    <div id="debt-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span class="font-bold text-xs sm:text-sm"><i class="fas fa-hand-holding-usd mr-1.5"></i> Catat Utang / Piutang Manual</span>
+                <button type="button" onclick="closeModal('debt-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveManualDebtRecord(event)" class="p-4 space-y-3 text-xs">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Jenis Catatan</label>
-                        <select id="debt-type-input" onchange="onDebtTypeChange()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-bold">
-                            <option value="PIUTANG">PIUTANG (Pelanggan Kasbon)</option>
-                            <option value="UTANG">UTANG (Utang Toko / Supplier)</option>
-                        </select>
+            <form onsubmit="saveManualDebtRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Jenis Catatan</label>
+                            <select id="debt-type-input" onchange="onDebtTypeChange()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-bold">
+                                <option value="PIUTANG">PIUTANG (Pelanggan Kasbon)</option>
+                                <option value="UTANG">UTANG (Utang Toko / Supplier)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Jatuh Tempo</label>
+                            <input type="date" id="debt-due-input" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Jatuh Tempo</label>
-                        <input type="date" id="debt-due-input" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        <label id="debt-party-label" class="block font-bold mb-1">Pelanggan (Data Pelanggan)</label>
+                        <select id="debt-party-select" onchange="onDebtPartyChange()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        <input type="text" id="debt-party-input" oninput="updateDebtPartyInfo()" placeholder="Ketik nama pihak baru..." class="hidden mt-1.5 w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                        <div id="debt-party-info" class="hidden mt-1.5 bg-amber-50 border border-amber-200 rounded p-2 space-y-0.5"></div>
                     </div>
-                </div>
-                <div>
-                    <label id="debt-party-label" class="block font-bold mb-1">Pelanggan (Data Pelanggan)</label>
-                    <select id="debt-party-select" onchange="onDebtPartyChange()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    <input type="text" id="debt-party-input" oninput="updateDebtPartyInfo()" placeholder="Ketik nama pihak baru..." class="hidden mt-1.5 w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                    <div id="debt-party-info" class="hidden mt-1.5 bg-amber-50 border border-amber-200 rounded p-2 space-y-0.5"></div>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Nominal (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="debt-amount-input" data-min="100" required oninput="updateDebtPartyInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pengaruh ke Saldo</label>
+                            <select id="debt-wallet-effect" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
+                    </div>
                     <div>
-                        <label class="block font-bold mb-1">Nominal (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="debt-amount-input" data-min="100" required oninput="updateDebtPartyInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Pengaruh ke Saldo</label>
-                        <select id="debt-wallet-effect" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        <label class="block font-bold mb-1">Keterangan</label>
+                        <input type="text" id="debt-desc-input" required placeholder="Rincian kasbon / utang..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Keterangan</label>
-                    <input type="text" id="debt-desc-input" required placeholder="Rincian kasbon / utang..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="closeModal('debt-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Catatan</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-book mr-1 text-sky-700"></i> Pencatatan Utang / Piutang Manual</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('debt-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Catatan</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -4739,221 +4850,244 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: DEPOSIT SALDO AGEN ==================== -->
-    <div id="deposit-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-sky-50">
-                <span class="font-bold text-xs sm:text-sm text-sky-950"><i class="fas fa-coins mr-1.5 text-amber-500"></i> Deposit / TopUp Saldo Agen</span>
-                <button onclick="closeModal('deposit-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: DEPOSIT SALDO AGEN ==================== -->
+    <div id="deposit-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span class="font-bold text-xs sm:text-sm"><i class="fas fa-coins mr-1.5"></i> Deposit / TopUp Saldo Agen</span>
+                <button type="button" onclick="closeModal('deposit-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="submitDepositWallet(event)" class="p-4 space-y-3 text-xs">
-                <div>
-                    <label class="block font-bold mb-1">Tujuan Akun Saldo</label>
-                    <select id="dep-target-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+            <form onsubmit="submitDepositWallet(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div>
+                        <label class="block font-bold mb-1">Tujuan Akun Saldo</label>
+                        <select id="dep-target-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold mb-1">Nominal Deposit (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="dep-amount" data-min="1000" value="5000000" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-sm">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Sumber Dana Deposit</label>
+                            <select id="dep-source-type" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Catatan / No. Referensi</label>
+                        <input type="text" id="dep-note" placeholder="Contoh: TopUp saldo DANA / SeaBank" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Nominal Deposit (Rp)</label>
-                    <input type="text" inputmode="decimal" data-money id="dep-amount" data-min="1000" value="5000000" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-sm">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Sumber Dana Deposit</label>
-                    <select id="dep-source-type" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Catatan / No. Referensi</label>
-                    <input type="text" id="dep-note" placeholder="Contoh: TopUp saldo DANA / SeaBank" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="closeModal('deposit-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-success px-4 py-1.5 rounded font-bold shadow">Proses Deposit</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-wallet mr-1 text-sky-700"></i> Mutasi Deposit Saldo</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('deposit-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-success px-4 py-1.5 rounded font-bold shadow">Proses Deposit</button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT RETUR PEMBELIAN ==================== -->
-    <div id="return-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-rose-50">
-                <span id="return-modal-title" class="font-bold text-xs sm:text-sm text-rose-950"><i class="fas fa-undo-alt mr-1.5 text-rose-600"></i> Tambah Retur Pembelian</span>
-                <button onclick="closeModal('return-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT RETUR PEMBELIAN ==================== -->
+    <div id="return-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="return-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-undo-alt mr-1.5"></i> Tambah Retur Pembelian</span>
+                <button type="button" onclick="closeModal('return-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="savePurchaseReturnRecord(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="savePurchaseReturnRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-return-index" value="-1">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Retur Beli</label>
-                        <input type="text" id="ret-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">No. Retur Beli</label>
+                            <input type="text" id="ret-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Tanggal Retur</label>
+                            <input type="date" id="ret-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pilih Supplier</label>
+                            <select id="ret-form-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Tanggal Retur</label>
-                        <input type="date" id="ret-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        <label class="block font-bold mb-1">Barang yang Diretur</label>
+                        <select id="ret-form-item" onchange="syncReturnItemCost()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
                     </div>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Pilih Supplier</label>
-                    <select id="ret-form-supplier" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Barang yang Diretur</label>
-                    <select id="ret-form-item" onchange="syncReturnItemCost()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Qty Retur</label>
+                            <input type="number" id="ret-form-qty" min="1" value="1" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Harga Retur Satuan (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="ret-form-cost" data-min="0" value="10000" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pengembalian Dana Masuk Ke</label>
+                            <select id="ret-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
+                    </div>
                     <div>
-                        <label class="block font-bold mb-1">Qty Retur</label>
-                        <input type="number" id="ret-form-qty" min="1" value="1" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Harga Retur Satuan (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="ret-form-cost" data-min="0" value="10000" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        <label class="block font-bold mb-1">Alasan Retur</label>
+                        <input type="text" id="ret-form-reason" required placeholder="Contoh: Voucher gagal gosok / Barang cacat pabrik" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Pengembalian Dana Masuk Ke</label>
-                    <select id="ret-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Alasan Retur</label>
-                    <input type="text" id="ret-form-reason" required placeholder="Contoh: Voucher gagal gosok / Barang cacat pabrik" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="closeModal('return-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Retur</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-undo-alt mr-1 text-sky-700"></i> Transaksi Retur Pembelian</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('return-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Retur</button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT CASHBACK PEMBELIAN ==================== -->
-    <div id="cashback-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-emerald-50">
-                <span id="cashback-modal-title" class="font-bold text-xs sm:text-sm text-emerald-950"><i class="fas fa-hand-holding-usd mr-1.5 text-emerald-600"></i> Tambah Cashback Pembelian</span>
-                <button onclick="closeModal('cashback-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT CASHBACK PEMBELIAN ==================== -->
+    <div id="cashback-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="cashback-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-hand-holding-usd mr-1.5"></i> Tambah Cashback Pembelian</span>
+                <button type="button" onclick="closeModal('cashback-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="savePurchaseCashbackRecord(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="savePurchaseCashbackRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-cashback-index" value="-1">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Cashback</label>
-                        <input type="text" id="cb-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">No. Cashback</label>
+                            <input type="text" id="cb-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Tanggal Cashback Cair</label>
+                            <input type="date" id="cb-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pilih Supplier</label>
+                            <select id="cb-form-supplier" onchange="fillCashbackInvoiceOptions()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Faktur Pembelian Terkait <span class="font-normal text-slate-500">(opsional)</span></label>
+                            <select id="cb-form-invoice" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Nominal Cashback (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="cb-form-amount" data-min="1" required placeholder="Isi sesuai yang benar-benar diterima" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Cashback Masuk Ke</label>
+                            <select id="cb-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Tanggal Cashback Cair</label>
-                        <input type="date" id="cb-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        <label class="block font-bold mb-1">Keterangan</label>
+                        <input type="text" id="cb-form-note" placeholder="Contoh: Cashback target bulan Oktober / Bonus pembelian" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Pilih Supplier</label>
-                    <select id="cb-form-supplier" onchange="fillCashbackInvoiceOptions()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Faktur Pembelian Terkait <span class="font-normal text-slate-500">(opsional)</span></label>
-                    <select id="cb-form-invoice" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Nominal Cashback (Rp)</label>
-                    <input type="text" inputmode="decimal" data-money id="cb-form-amount" data-min="1" required placeholder="Isi sesuai yang benar-benar diterima" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Cashback Masuk Ke</label>
-                    <select id="cb-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Keterangan</label>
-                    <input type="text" id="cb-form-note" placeholder="Contoh: Cashback target bulan Oktober / Bonus pembelian" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="closeModal('cashback-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Cashback</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-hand-holding-usd mr-1 text-sky-700"></i> Pencatatan Cashback Pembelian</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('cashback-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Cashback</button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT PESANAN PENJUALAN (SO MULTI-ITEM) ==================== -->
-    <div id="so-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-amber-50">
-                <span id="so-modal-title" class="font-bold text-xs sm:text-sm text-amber-950"><i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Tambah Pesanan Penjualan (SO)</span>
-                <button onclick="closeModal('so-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT PESANAN PENJUALAN (SO MULTI-ITEM) ==================== -->
+    <div id="so-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="so-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)</span>
+                <button type="button" onclick="closeModal('so-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveSoRecord(event)" class="p-4 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+            <form onsubmit="saveSoRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-so-index" value="-1">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Pesanan (SO)</label>
-                        <input type="text" id="so-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
+                    <div class="shrink-0 bg-white border border-slate-300 rounded p-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">No. Pesanan (SO)</label>
+                                <input type="text" id="so-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Tanggal SO</label>
+                                <input type="date" id="so-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Status SO</label>
+                                <select id="so-form-status" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold">
+                                    <option value="DIPESAN">DIPESAN (Menunggu Kirim)</option>
+                                    <option value="SELESAI">SELESAI (Sudah Diproses)</option>
+                                    <option value="BATAL">DIBATALKAN</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">Pilih Pelanggan</label>
+                                <select id="so-form-customer" onchange="syncSoItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Catatan / Syarat Kirim SO</label>
+                                <input type="text" id="so-form-note" placeholder="Keterangan tambahan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1">
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Tanggal SO</label>
-                        <input type="date" id="so-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+
+                    <div class="shrink-0 bg-amber-50/90 border border-amber-200 rounded p-2.5 space-y-1.5">
+                        <div class="font-bold text-amber-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Daftar Pesanan (SO):</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
+                                <input type="text" id="so-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'so')" onblur="syncTxItemFromCode('so', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-semibold mb-0.5">Pilih Barang</label>
+                                <select id="so-form-item" onchange="syncSoItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-semibold"></select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Qty</label>
+                                <input type="number" id="so-form-qty" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addSoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Harga Jual (Rp)</label>
+                                <input type="text" inputmode="decimal" data-money id="so-form-price" data-min="0" value="0" onkeydown="if(event.key==='Enter'){event.preventDefault();addSoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" onclick="addSoDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
+                                    <i class="fas fa-plus"></i> Tambah
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Status SO</label>
-                        <select id="so-form-status" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                            <option value="DIPESAN">DIPESAN (Menunggu Kirim)</option>
-                            <option value="SELESAI">SELESAI (Sudah Diproses)</option>
-                            <option value="BATAL">DIBATALKAN</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Pilih Pelanggan</label>
-                        <select id="so-form-customer" onchange="syncSoItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Catatan / Syarat Kirim SO</label>
-                        <input type="text" id="so-form-note" placeholder="Keterangan tambahan..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+
+                    <div class="flex-1 min-h-[180px] overflow-auto border border-slate-300 rounded bg-white">
+                        <table class="w-full table-grid border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="w-10 text-center">No</th>
+                                    <th class="w-28 text-left">Kode</th>
+                                    <th class="text-left">Nama Barang</th>
+                                    <th class="w-20 text-center">Qty</th>
+                                    <th class="w-28 text-right">Harga Jual</th>
+                                    <th class="w-28 text-right">Subtotal</th>
+                                    <th class="w-10 text-center">Hps</th>
+                                </tr>
+                            </thead>
+                            <tbody id="so-draft-items-tbody"></tbody>
+                        </table>
                     </div>
                 </div>
 
-                <div class="bg-amber-50/80 border border-amber-200 rounded p-2.5 space-y-2">
-                    <div class="font-bold text-amber-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Daftar Pesanan (SO):</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
-                            <input type="text" id="so-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'so')" onblur="syncTxItemFromCode('so', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold uppercase">
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-semibold mb-0.5">Pilih Barang</label>
-                            <select id="so-form-item" onchange="syncSoItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold"></select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Qty</label>
-                            <input type="number" id="so-form-qty" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addSoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Harga Jual (Rp)</label>
-                            <input type="text" inputmode="decimal" data-money id="so-form-price" data-min="0" value="0" onkeydown="if(event.key==='Enter'){event.preventDefault();addSoDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="button" onclick="addSoDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
-                                <i class="fas fa-plus"></i> Tambah
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-52">
-                    <table class="w-full table-grid border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="w-10 text-center">No</th>
-                                <th class="w-28 text-left">Kode</th>
-                                <th class="text-left">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
-                                <th class="w-28 text-right">Harga Jual</th>
-                                <th class="w-28 text-right">Subtotal</th>
-                                <th class="w-10 text-center">Hps</th>
-                            </tr>
-                        </thead>
-                        <tbody id="so-draft-items-tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
                     <div class="text-xs font-bold text-slate-800">
                         Total Item: <span id="so-draft-total-qty" class="font-mono text-amber-800">0</span> PCS &bull;
                         Grand Total SO: <span id="so-draft-grand-total" class="font-mono text-sm text-blue-900">0</span>
@@ -4963,115 +5097,121 @@ END $$;</div>
                             <i class="fas fa-eye mr-1"></i> Preview & Print
                         </button>
                         <button type="button" onclick="closeModal('so-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan SO</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan SO</button>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT PENJUALAN (MULTI-ITEM) ==================== -->
-    <div id="sale-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-emerald-50">
-                <span id="sale-modal-title" class="font-bold text-xs sm:text-sm text-emerald-950"><i class="fas fa-file-invoice-dollar mr-1.5 text-emerald-600"></i> Tambah Transaksi Penjualan</span>
-                <button onclick="closeModal('sale-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT PENJUALAN (MULTI-ITEM) ==================== -->
+    <div id="sale-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="sale-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan</span>
+                <button type="button" onclick="closeModal('sale-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveSaleRecord(event)" class="p-4 space-y-3 text-xs max-h-[85vh] overflow-y-auto">
+            <form onsubmit="saveSaleRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-sale-index" value="-1">
                 <input type="hidden" id="sale-linked-so-id" value="">
 
-                <div class="bg-amber-50 border border-amber-300 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 text-amber-950 font-semibold">
-                        <i class="fas fa-clipboard-check text-amber-600"></i>
-                        <span>Tarik Data dari Pesanan (SO):</span>
-                    </div>
-                    <div class="flex flex-1 sm:flex-initial items-center gap-1.5 min-w-[260px]">
-                        <select id="sale-import-so-select" class="flex-1 bg-white border border-amber-300 rounded px-2 py-1 font-semibold text-slate-800">
-                            <option value="">-- Pilih No. SO / Pelanggan --</option>
-                        </select>
-                        <button type="button" onclick="applySelectedSoToSaleForm()" class="ipos-btn px-2.5 py-1 rounded font-bold text-amber-900 border-amber-400 bg-amber-100 hover:bg-amber-200 shrink-0">
-                            <i class="fas fa-file-import mr-1"></i> Muat SO
-                        </button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Faktur Jual</label>
-                        <input type="text" id="sale-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Tanggal Jual</label>
-                        <input type="date" id="sale-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Pilih Pelanggan</label>
-                        <select id="sale-form-customer" onchange="syncSaleItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">Mode Pembayaran</label>
-                        <select id="sale-pay-mode" onchange="applyPayMode('sale')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="UTANG">Utang (Tempo)</option></select>
-                        <label id="sale-pay-label" class="block font-bold mb-1 mt-1.5">Masuk Ke (Kas Tunai)</label>
-                        <div class="flex gap-1">
-                            <select id="sale-form-payment" class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                            <button type="button" onclick="openSalesTransferScan('faktur')" class="ipos-btn px-2.5 py-1.5 rounded font-bold text-sky-800 shrink-0 flex items-center gap-1" title="Scan Bukti Transfer Pelanggan"><i class="fas fa-camera"></i> Scan</button>
+                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
+                    <div class="shrink-0 bg-amber-50 border border-amber-300 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 text-amber-950 font-semibold">
+                            <i class="fas fa-clipboard-check text-amber-600"></i>
+                            <span>Tarik Data dari Pesanan (SO):</span>
                         </div>
-                        <div id="sale-transfer-proof-badge" class="hidden mt-1"></div>
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Jatuh Tempo (Aktif jika mode Utang / Kasbon)</label>
-                        <input type="date" id="sale-due-date" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                    </div>
-                </div>
-
-                <div class="bg-emerald-50/80 border border-emerald-200 rounded p-2.5 space-y-2">
-                    <div class="font-bold text-emerald-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Faktur Penjualan:</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
-                            <input type="text" id="sale-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'sale')" onblur="syncTxItemFromCode('sale', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold uppercase">
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-semibold mb-0.5">Pilih Item Barang</label>
-                            <select id="sale-form-item" onchange="syncSaleItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-semibold"></select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Qty Keluar</label>
-                            <input type="number" id="sale-form-qty" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addSaleDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-semibold mb-0.5">Harga Jual (Rp)</label>
-                            <input type="text" inputmode="decimal" data-money id="sale-form-price" data-min="0" value="0" onkeydown="if(event.key==='Enter'){event.preventDefault();addSaleDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-mono font-bold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="button" onclick="addSaleDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
-                                <i class="fas fa-plus"></i> Tambah
+                        <div class="flex flex-1 sm:flex-initial items-center gap-1.5 min-w-[260px]">
+                            <select id="sale-import-so-select" class="flex-1 bg-white border border-amber-300 rounded px-2 py-1 font-semibold text-slate-800">
+                                <option value="">-- Pilih No. SO / Pelanggan --</option>
+                            </select>
+                            <button type="button" onclick="applySelectedSoToSaleForm()" class="ipos-btn px-2.5 py-1 rounded font-bold text-amber-900 border-amber-400 bg-amber-100 hover:bg-amber-200 shrink-0">
+                                <i class="fas fa-file-import mr-1"></i> Muat SO
                             </button>
                         </div>
                     </div>
+
+                    <div class="shrink-0 bg-white border border-slate-300 rounded p-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">No. Faktur Jual</label>
+                                <input type="text" id="sale-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Tanggal Jual</label>
+                                <input type="date" id="sale-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Pilih Pelanggan</label>
+                                <select id="sale-form-customer" onchange="syncSaleItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                                <label class="block font-bold mb-0.5">Mode Pembayaran</label>
+                                <select id="sale-pay-mode" onchange="applyPayMode('sale')" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="UTANG">Utang (Tempo)</option></select>
+                            </div>
+                            <div>
+                                <label id="sale-pay-label" class="block font-bold mb-0.5">Masuk Ke (Kas Tunai)</label>
+                                <div class="flex gap-1">
+                                    <select id="sale-form-payment" class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2.5 py-1 font-semibold"></select>
+                                    <button type="button" onclick="openSalesTransferScan('faktur')" class="ipos-btn px-2.5 py-1 rounded font-bold text-sky-800 shrink-0 flex items-center gap-1" title="Scan Bukti Transfer Pelanggan"><i class="fas fa-camera"></i> Scan</button>
+                                </div>
+                                <div id="sale-transfer-proof-badge" class="hidden mt-1"></div>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-0.5">Jatuh Tempo (Aktif jika mode Utang / Kasbon)</label>
+                                <input type="date" id="sale-due-date" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1 font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="shrink-0 bg-emerald-50/90 border border-emerald-200 rounded p-2.5 space-y-1.5">
+                        <div class="font-bold text-emerald-950"><i class="fas fa-cart-plus mr-1"></i> Tambah Produk ke Faktur Penjualan:</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Kode Barang</label>
+                                <input type="text" id="sale-form-code" placeholder="Kode + Enter" autocomplete="off" onkeydown="handleTxItemCodeKeydown(event, 'sale')" onblur="syncTxItemFromCode('sale', false)" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold uppercase">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-semibold mb-0.5">Pilih Item Barang</label>
+                                <select id="sale-form-item" onchange="syncSaleItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-semibold"></select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Qty Keluar</label>
+                                <input type="number" id="sale-form-qty" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addSaleDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-semibold mb-0.5">Harga Jual (Rp)</label>
+                                <input type="text" inputmode="decimal" data-money id="sale-form-price" data-min="0" value="0" onkeydown="if(event.key==='Enter'){event.preventDefault();addSaleDraftItem();}" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" onclick="addSaleDraftItem()" class="w-full ipos-btn-success py-1.5 px-2 rounded font-bold shadow-sm">
+                                    <i class="fas fa-plus"></i> Tambah
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-h-[180px] overflow-auto border border-slate-300 rounded bg-white">
+                        <table class="w-full table-grid border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="w-10 text-center">No</th>
+                                    <th class="w-28 text-left">Kode</th>
+                                    <th class="text-left">Nama Barang</th>
+                                    <th class="w-20 text-center">Qty</th>
+                                    <th class="w-28 text-right">Harga Jual</th>
+                                    <th class="w-28 text-right">Subtotal</th>
+                                    <th class="w-10 text-center">Hps</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sale-draft-items-tbody"></tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-52">
-                    <table class="w-full table-grid border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="w-10 text-center">No</th>
-                                <th class="w-28 text-left">Kode</th>
-                                <th class="text-left">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
-                                <th class="w-28 text-right">Harga Jual</th>
-                                <th class="w-28 text-right">Subtotal</th>
-                                <th class="w-10 text-center">Hps</th>
-                            </tr>
-                        </thead>
-                        <tbody id="sale-draft-items-tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
                     <div class="text-xs font-bold text-slate-800">
                         Total Qty: <span id="sale-draft-total-qty" class="font-mono text-emerald-800">0</span> PCS &bull;
                         Grand Total Jual: <span id="sale-draft-grand-total" class="font-mono text-sm text-blue-900">0</span>
@@ -5088,57 +5228,62 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: TAMBAH / EDIT RETUR PENJUALAN ==================== -->
-    <div id="sret-form-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-rose-50">
-                <span id="sret-modal-title" class="font-bold text-xs sm:text-sm text-rose-950"><i class="fas fa-undo-alt mr-1.5 text-rose-600"></i> Tambah Retur Penjualan</span>
-                <button onclick="closeModal('sret-form-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+    <!-- ==================== FORM TAB: TAMBAH / EDIT RETUR PENJUALAN ==================== -->
+    <div id="sret-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
+            <div class="ipos-panel-header ipos-fulltab-header px-4 py-2 flex items-center justify-between shrink-0">
+                <span id="sret-modal-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-undo-alt mr-1.5"></i> Tambah Retur Penjualan</span>
+                <button type="button" onclick="closeModal('sret-form-modal')" class="font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveSalesReturnRecord(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveSalesReturnRecord(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-sret-index" value="-1">
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block font-bold mb-1">No. Retur Jual</label>
-                        <input type="text" id="sret-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">No. Retur Jual</label>
+                            <input type="text" id="sret-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Tanggal Retur</label>
+                            <input type="date" id="sret-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pilih Pelanggan</label>
+                            <select id="sret-form-customer" onchange="syncSretItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Tanggal Retur</label>
-                        <input type="date" id="sret-form-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        <label class="block font-bold mb-1">Barang yang Diretur</label>
+                        <select id="sret-form-item" onchange="syncSretItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
                     </div>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Pilih Pelanggan</label>
-                    <select id="sret-form-customer" onchange="syncSretItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Barang yang Diretur</label>
-                    <select id="sret-form-item" onchange="syncSretItemPrice()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Qty Retur</label>
+                            <input type="number" id="sret-form-qty" min="1" value="1" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Harga Retur Satuan (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="sret-form-price" data-min="0" value="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Pengembalian Dana Keluar Dari</label>
+                            <select id="sret-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                        </div>
+                    </div>
                     <div>
-                        <label class="block font-bold mb-1">Qty Retur</label>
-                        <input type="number" id="sret-form-qty" min="1" value="1" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Harga Retur Satuan (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="sret-form-price" data-min="0" value="0" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        <label class="block font-bold mb-1">Alasan Retur</label>
+                        <input type="text" id="sret-form-reason" required placeholder="Contoh: Voucher tidak aktif / Barang cacat" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Pengembalian Dana Keluar Dari</label>
-                    <select id="sret-form-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Alasan Retur</label>
-                    <input type="text" id="sret-form-reason" required placeholder="Contoh: Voucher tidak aktif / Barang cacat" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                </div>
-                <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
-                    <button type="button" onclick="previewSretFromModal()" class="ipos-btn px-3 py-1.5 rounded font-bold text-emerald-800">
-                        <i class="fas fa-eye mr-1"></i> Preview & Print
-                    </button>
-                    <button type="button" onclick="closeModal('sret-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Retur</button>
+                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-undo-alt mr-1 text-sky-700"></i> Transaksi Retur Penjualan</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="previewSretFromModal()" class="ipos-btn px-3 py-1.5 rounded font-bold text-emerald-800">
+                            <i class="fas fa-eye mr-1"></i> Preview & Print
+                        </button>
+                        <button type="button" onclick="closeModal('sret-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Retur</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -7665,11 +7810,11 @@ END $$;</div>
 
             if (target.kind === 'form') {
                 if (viewsShell) viewsShell.className = 'hidden';
-                if (formsHost) formsHost.className = 'flex flex-col flex-1 h-full min-h-0 overflow-hidden';
+                if (formsHost) formsHost.className = 'flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-slate-50';
                 globalTabs.forEach(t => {
                     if (t.kind === 'form' && t.paneEl) {
                         t.paneEl.className = (t.id === target.id)
-                            ? 'flex flex-col flex-1 h-full overflow-y-auto p-3 sm:p-4'
+                            ? 'w-full h-full flex flex-col flex-1 min-h-0 bg-slate-50 overflow-hidden'
                             : 'hidden';
                     }
                 });
@@ -7681,7 +7826,12 @@ END $$;</div>
                 globalTabs.forEach(t => {
                     if (t.kind === 'form' && t.paneEl) t.paneEl.className = 'hidden';
                 });
-                if (viewsShell) viewsShell.className = 'flex flex-col flex-1 h-full overflow-y-auto';
+                const isOpnameView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'opname';
+                if (viewsShell) {
+                    viewsShell.className = isOpnameView
+                        ? 'flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-slate-50'
+                        : 'flex flex-col flex-1 h-full overflow-y-auto';
+                }
 
                 const viewId = target.viewId;
                 activeRibbonTab = target.ribbonTab || viewId;
@@ -7749,13 +7899,11 @@ END $$;</div>
             paneEl.innerHTML = tplHtml;
             const panel = paneEl.querySelector('.ipos-panel');
             if (panel) {
-                panel.classList.remove('max-w-md', 'max-w-lg', 'max-w-3xl', 'shadow-2xl');
-                panel.classList.add('mx-auto', 'shadow-sm', 'w-full');
-                const isWide = ['po-form-modal', 'purchase-form-modal', 'so-form-modal', 'sale-form-modal'].includes(modalId);
-                panel.classList.add(isWide ? 'max-w-4xl' : 'max-w-xl');
+                panel.classList.remove('max-w-md', 'max-w-lg', 'max-w-3xl', 'max-w-4xl', 'max-w-xl', 'mx-auto', 'rounded-lg', 'shadow-2xl', 'shadow-sm');
+                panel.classList.add('ipos-fulltab-panel', 'w-full', 'h-full', 'flex', 'flex-col', 'flex-1', 'min-h-0', 'bg-slate-50');
             }
             const formEl = paneEl.querySelector('form');
-            if (formEl) formEl.classList.remove('max-h-[85vh]', 'overflow-y-auto');
+            if (formEl) formEl.classList.remove('max-h-[85vh]');
             host.appendChild(paneEl);
 
             const tabObj = {
@@ -9414,6 +9562,33 @@ END $$;</div>
             });
             document.getElementById(`mpane-${sub}`)?.classList.remove('hidden');
             document.getElementById(`msub-${sub}`)?.classList.add('active');
+
+            const sec = document.getElementById('view-masterdata');
+            const panel = document.getElementById('view-masterdata-panel');
+            const hdr = document.getElementById('view-masterdata-header');
+            const ttl = document.getElementById('view-masterdata-title');
+            const body = document.getElementById('view-masterdata-body');
+            if (sec && panel && hdr && body) {
+                const isOpname = sub === 'opname';
+                sec.className = isOpname
+                    ? (sec.classList.contains('hidden') ? 'hidden' : 'w-full h-full flex flex-col bg-slate-50 overflow-hidden')
+                    : (sec.classList.contains('hidden') ? 'hidden p-3 sm:p-4 max-w-7xl mx-auto w-full' : 'p-3 sm:p-4 max-w-7xl mx-auto w-full');
+                panel.className = isOpname
+                    ? 'ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50'
+                    : 'ipos-panel rounded-lg overflow-hidden';
+                hdr.className = isOpname
+                    ? 'ipos-panel-header ipos-fulltab-header px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0'
+                    : 'ipos-panel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2';
+                body.className = isOpname
+                    ? 'flex-1 min-h-0 flex flex-col text-xs overflow-hidden bg-slate-50'
+                    : 'p-4 text-xs space-y-3';
+                if (ttl) {
+                    ttl.textContent = isOpname
+                        ? 'Stok Opname (Hitung Stok Fisik vs Stok Sistem)'
+                        : 'Master Data Barang, Supplier, Pelanggan & Kartu Stok';
+                }
+            }
+
             if (sub === 'kartustok') renderStockLedgerTable();
             if (sub === 'opname') renderStockOpname();
             if (sub === 'opnamecetak') renderOpnameCetak(true);
