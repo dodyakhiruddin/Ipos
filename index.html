@@ -3967,13 +3967,40 @@ END $$;</div>
                 <input type="hidden" id="edit-item-index" value="-1">
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
                     <!-- Export / Import Data Barang (hanya saat tambah baru) -->
-                    <div id="item-io-box" class="bg-emerald-50 border border-emerald-200 rounded p-2.5 space-y-1.5">
-                        <div class="font-bold text-[11px] text-emerald-900"><i class="fas fa-file-excel mr-1"></i> Input Massal via Excel / CSV</div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="downloadItemTemplate()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-slate-700"><i class="fas fa-download mr-1"></i> Unduh Template</button>
-                            <button type="button" onclick="exportItemsToExcel()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-sky-800"><i class="fas fa-file-export mr-1"></i> Export Data Barang</button>
-                            <button type="button" onclick="document.getElementById('item-import-file').click()" class="ipos-btn-success px-2.5 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import Excel/CSV</button>
-                            <input type="file" id="item-import-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importItemsFromFile(event)">
+                    <div id="item-io-box" class="bg-emerald-50 border border-emerald-200 rounded p-2.5 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <div class="font-bold text-[11px] text-emerald-900"><i class="fas fa-file-excel mr-1"></i> Input Massal via Excel / CSV</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="downloadItemTemplate()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-slate-700"><i class="fas fa-download mr-1"></i> Unduh Template</button>
+                                <button type="button" onclick="exportItemsToExcel()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-sky-800"><i class="fas fa-file-export mr-1"></i> Export Data Barang</button>
+                            </div>
+                        </div>
+                        <div class="bg-white/80 border border-emerald-200 rounded p-2 space-y-1.5 text-[11px]">
+                            <div class="grid grid-cols-[95px_1fr] items-center gap-2">
+                                <label for="item-import-filename" class="font-bold text-slate-700">Nama File :</label>
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="item-import-filename" readonly placeholder="Belum ada file dipilih (.xlsx / .xls / .csv)" class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded px-2 py-1 text-[11px] text-slate-700">
+                                    <button type="button" onclick="document.getElementById('item-import-file').click()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-bold text-emerald-800 shrink-0"><i class="fas fa-folder-open mr-1"></i> Pilih File</button>
+                                    <input type="file" id="item-import-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleItemImportFileSelect(event)">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-[95px_1fr] items-center gap-2">
+                                <label for="item-import-worksheet" class="font-bold text-slate-700">Worksheet :</label>
+                                <select id="item-import-worksheet" disabled onchange="onItemImportSheetOrHeaderChange()" class="w-full bg-white disabled:bg-slate-100 disabled:text-slate-400 border border-slate-300 rounded px-2 py-1 text-[11px] font-semibold">
+                                    <option value="">-- Pilih File Terlebih Dahulu --</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-[95px_1fr] items-center gap-2">
+                                <label for="item-import-header" class="font-bold text-slate-700">Import Header :</label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700">
+                                    <input type="checkbox" id="item-import-header" disabled onchange="onItemImportSheetOrHeaderChange()" class="rounded border-slate-300">
+                                    <span class="text-[10.5px]">Ikutkan baris 1 sebagai data (tidak dicentang = lewati baris 1)</span>
+                                </label>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-100">
+                                <div id="item-import-preview" class="text-[10.5px] text-slate-600">Pilih file Excel untuk melihat daftar worksheet dan preview baris.</div>
+                                <button type="button" id="item-import-run-btn" disabled onclick="importItemsFromFile()" class="ipos-btn-success disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import / Proses</button>
+                            </div>
                         </div>
                         <div class="text-[10px] text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir. Patokan utama: <b>Kode Barang</b> — jika Kode sama, Nama Barang &amp; Harga ikut diperbarui (tidak dibuat ganda). Kode kosong = cocokkan nama / dibuat otomatis.</div>
                     </div>
@@ -10280,6 +10307,7 @@ END $$;</div>
                 document.getElementById('item-wholesale-price').value = 12000;
             }
             document.getElementById('item-io-box')?.classList.toggle('hidden', idx >= 0);
+            if (idx < 0 && typeof resetItemImportState === 'function') resetItemImportState();
         }
 
         async function saveMasterItem(e) {
@@ -10429,160 +10457,318 @@ END $$;</div>
             return map[k] || null; // kolom No dan Stok diabaikan
         }
 
-        function importItemsFromFile(ev) {
+        const itemImportState = {
+            workbook: null,
+            fileName: '',
+            sheetList: [],
+            selectedSheet: '',
+            importHeader: false,
+            parsedRows: []
+        };
+
+        function resetItemImportState() {
+            itemImportState.workbook = null;
+            itemImportState.fileName = '';
+            itemImportState.sheetList = [];
+            itemImportState.selectedSheet = '';
+            itemImportState.importHeader = false;
+            itemImportState.parsedRows = [];
+
+            const fileEl = document.getElementById('item-import-file');
+            const nameEl = document.getElementById('item-import-filename');
+            const sheetEl = document.getElementById('item-import-worksheet');
+            const headerEl = document.getElementById('item-import-header');
+            const previewEl = document.getElementById('item-import-preview');
+            const runBtn = document.getElementById('item-import-run-btn');
+
+            if (fileEl) fileEl.value = '';
+            if (nameEl) nameEl.value = '';
+            if (sheetEl) {
+                sheetEl.innerHTML = '<option value="">-- Pilih File Terlebih Dahulu --</option>';
+                sheetEl.disabled = true;
+            }
+            if (headerEl) {
+                headerEl.checked = false;
+                headerEl.disabled = true;
+            }
+            if (previewEl) previewEl.textContent = 'Pilih file Excel untuk melihat daftar worksheet dan preview baris.';
+            if (runBtn) runBtn.disabled = true;
+        }
+
+        function handleItemImportFileSelect(ev) {
             const input = ev.target;
             const file = input.files && input.files[0];
             if (!file) return;
             if (!itemIoCheckLib()) { input.value = ''; return; }
             const reader = new FileReader();
-            reader.onerror = () => { showToast('Gagal membaca file.', 'error'); input.value = ''; };
-            reader.onload = async (e) => {
+            reader.onerror = () => { showToast('Gagal membaca file.', 'error'); resetItemImportState(); };
+            reader.onload = (e) => {
                 try {
                     const wb = XLSX.read(e.target.result, { type: 'array' });
-                    const sheetName = wb.SheetNames.find(n => n.toLowerCase() === 'data barang') || wb.SheetNames[0];
-                    const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
-                    if (!raw.length) { showToast('File kosong atau tidak ada baris data.', 'error'); return; }
-
-                    const rows = raw.map(r => {
-                        const o = {};
-                        Object.keys(r).forEach(h => { const key = itemIoKey(h); if (key) o[key] = r[h]; });
-                        return o;
-                    });
-                    if (!rows.some(r => 'name' in r || 'code' in r)) {
-                        showToast('Kolom "Kode" / "Nama Item" tidak ditemukan. Gunakan template dari tombol "Unduh Template".', 'error');
+                    const sheetList = Array.isArray(wb.SheetNames) ? [...wb.SheetNames] : [];
+                    if (!sheetList.length) {
+                        showToast('File Excel tidak memiliki worksheet.', 'error');
+                        resetItemImportState();
                         return;
                     }
 
-                    ensureCategoriesIntegrity();
-                    const items = appState.items;
-                    const itemsByCode = new Map();
-                    items.forEach(x => {
-                        const c = String(x.code ?? '').trim().toUpperCase();
-                        if (c && !itemsByCode.has(c)) itemsByCode.set(c, x);
-                    });
-                    const usedCodes = new Set(itemsByCode.keys());
-                    const newCatsMap = new Map();
-                    const resolveCat = (raw) => {
-                        const clean = normalizeCategoryLabel(raw);
-                        if (!clean) return '';
-                        const ex = findCategoryIgnoreCase(appState.categories, clean);
-                        if (ex) return ex;
-                        const k = clean.toLowerCase();
-                        if (!newCatsMap.has(k)) newCatsMap.set(k, clean);
-                        return newCatsMap.get(k);
-                    };
-                    const parsed = new Map(); // kunci utama: Kode Barang (atau Nama jika Kode kosong) -> baris terakhir menang
-                    let skippedEmpty = 0, mergedInFile = 0;
+                    itemImportState.workbook = wb;
+                    itemImportState.fileName = file.name;
+                    itemImportState.sheetList = sheetList;
+                    itemImportState.selectedSheet = sheetList[0];
 
-                    rows.forEach(r => {
-                        const code = String(r.code ?? '').trim().toUpperCase();
-                        const name = String(r.name ?? '').trim().replace(/\s+/g, ' ');
-                        const existingByCode = code ? (itemsByCode.get(code) || null) : null;
-                        if (!name && !existingByCode) { skippedEmpty++; return; }
+                    const nameEl = document.getElementById('item-import-filename');
+                    const sheetEl = document.getElementById('item-import-worksheet');
+                    const headerEl = document.getElementById('item-import-header');
+                    const runBtn = document.getElementById('item-import-run-btn');
 
-                        const hasCategory = 'category' in r && normalizeCategoryLabel(r.category) !== '';
-                        const hasUnit = 'unit' in r && String(r.unit ?? '').trim() !== '';
-                        const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
-                        const hasPrice = 'price' in r && String(r.price ?? '').trim() !== '';
-                        const hasWholesale = 'wholesale' in r && String(r.wholesale ?? '').trim() !== '';
-
-                        const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
-                        const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
-                        const obj = {
-                            code,
-                            name,
-                            category,
-                            unit: hasUnit ? String(r.unit).trim().toUpperCase() : 'PCS',
-                            cost: hasCost ? Math.max(0, itemIoNum(r.cost)) : 0,
-                            price,
-                            wholesalePrice: hasWholesale ? Math.max(0, itemIoNum(r.wholesale)) : price,
-                            hasName: !!name,
-                            hasCategory,
-                            hasUnit,
-                            hasCost,
-                            hasPrice,
-                            hasWholesale
-                        };
-                        const key = code ? `C:${code}` : `N:${itemIoNameKey(name)}`;
-                        if (parsed.has(key)) mergedInFile++;
-                        parsed.set(key, obj);
-                    });
-
-                    const toAdd = [], toUpdate = [];
-                    parsed.forEach(obj => {
-                        const nk = itemIoNameKey(obj.name);
-                        let existing = null;
-                        if (obj.code) {
-                            existing = itemsByCode.get(obj.code) || null; // patokan utama: Kode Barang
-                        } else {
-                            existing = items.find(x => itemIoNameKey(x.name) === nk) || null; // tanpa kode: cocokkan via nama
+                    if (nameEl) nameEl.value = file.name;
+                    if (sheetEl) {
+                        sheetEl.innerHTML = '';
+                        if (sheetList.length > 1) {
+                            const allOpt = document.createElement('option');
+                            allOpt.value = '__ALL__';
+                            allOpt.textContent = '-- Semua Sheet (Gabung Semua) --';
+                            sheetEl.appendChild(allOpt);
                         }
-                        if (existing) {
-                            const nameChanged = obj.hasName && itemIoNameKey(existing.name) !== nk;
-                            if (obj.hasCategory && obj.category) {
-                                obj.category = resolveCat(obj.category);
-                            }
-                            toUpdate.push({ existing, obj, nameChanged });
-                            return;
-                        }
-                        if (!obj.code) {
-                            const prefix = (obj.category || 'BRG').slice(0, 3).toUpperCase();
-                            let c;
-                            do { c = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedCodes.has(c));
-                            obj.code = c;
-                        }
-                        usedCodes.add(obj.code);
-                        if (obj.category) obj.category = resolveCat(obj.category);
-                        toAdd.push({
-                            code: obj.code,
-                            category: obj.category,
-                            name: obj.name,
-                            unit: obj.unit,
-                            stock: 0,
-                            cost: obj.cost,
-                            price: obj.price,
-                            wholesalePrice: obj.wholesalePrice
+                        sheetList.forEach(name => {
+                            const opt = document.createElement('option');
+                            opt.value = name;
+                            opt.textContent = name;
+                            sheetEl.appendChild(opt);
                         });
-                    });
-
-                    if (!toAdd.length && !toUpdate.length) {
-                        showToast('Tidak ada data yang bisa diimpor (baris kosong).', 'info');
-                        return;
+                        sheetEl.value = itemImportState.selectedSheet;
+                        sheetEl.disabled = false;
                     }
-                    const newCats = [...newCatsMap.values()];
-                    const updatedNameCount = toUpdate.filter(u => u.nameChanged).length;
-                    const msg = `Import dari "${file.name}":\n` +
-                        `• Barang baru: ${toAdd.length}\n` +
-                        `• Kode barang sama → data & harga diperbarui: ${toUpdate.length}` +
-                        (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
-                        `• Dilewati (nama kosong): ${skippedEmpty}\n` +
-                        `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
-                        (newCats.length ? `• Kategori baru: ${newCats.join(', ')}\n` : '') + `\nLanjutkan?`;
-                    if (!confirm(msg)) { showToast('Import dibatalkan.', 'info'); return; }
+                    if (headerEl) {
+                        headerEl.checked = false;
+                        headerEl.disabled = false;
+                        itemImportState.importHeader = false;
+                    }
+                    if (runBtn) runBtn.disabled = false;
 
-                    newCats.forEach(c => appState.categories.push(c));
-                    toUpdate.forEach(({ existing, obj }) => {
-                        if (obj.hasName) existing.name = obj.name;
-                        if (obj.hasCategory) existing.category = obj.category;
-                        if (obj.hasUnit) existing.unit = obj.unit;
-                        if (obj.hasCost) existing.cost = obj.cost;
-                        if (obj.hasPrice) existing.price = obj.price;
-                        if (obj.hasWholesale) existing.wholesalePrice = obj.wholesalePrice;
-                        else if (existing.wholesalePrice === undefined) existing.wholesalePrice = existing.price;
-                    });
-                    toAdd.forEach(o => items.unshift(o));
-
-                    closeModal('item-modal');
-                    await saveAppState();
-                    showToast(`Import selesai: ${toAdd.length} barang baru, ${toUpdate.length} barang diperbarui${updatedNameCount ? ` (${updatedNameCount} ganti nama)` : ''}.`, 'success');
+                    parseSelectedItemImportSheets();
                 } catch (err) {
                     console.error(err);
-                    showToast('Gagal memproses file: ' + (err.message || err), 'error');
-                } finally {
-                    input.value = '';
+                    showToast('Gagal membaca struktur workbook: ' + (err.message || err), 'error');
+                    resetItemImportState();
                 }
             };
             reader.readAsArrayBuffer(file);
+        }
+
+        function parseSingleItemSheet(ws, importHeader, fallbackColMap) {
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            if (!aoa.length) return { rows: [], colMap: fallbackColMap };
+
+            const headerKeys = (aoa[0] || []).map(h => itemIoKey(h));
+            const hasRecognizedHeader = headerKeys.some(k => k === 'name' || k === 'code');
+            const defaultCols = [null, 'code', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
+            const colMap = hasRecognizedHeader ? headerKeys : (fallbackColMap || defaultCols);
+
+            const startIdx = importHeader ? 0 : 1;
+            const rows = [];
+            for (let i = startIdx; i < aoa.length; i++) {
+                const arr = aoa[i];
+                if (!Array.isArray(arr) || arr.every(c => String(c ?? '').trim() === '')) continue;
+                const o = {};
+                colMap.forEach((key, colIdx) => {
+                    if (key) o[key] = arr[colIdx] !== undefined ? arr[colIdx] : '';
+                });
+                rows.push(o);
+            }
+            return { rows, colMap };
+        }
+
+        function parseSelectedItemImportSheets() {
+            const wb = itemImportState.workbook;
+            const sheetEl = document.getElementById('item-import-worksheet');
+            const headerEl = document.getElementById('item-import-header');
+            const previewEl = document.getElementById('item-import-preview');
+            const runBtn = document.getElementById('item-import-run-btn');
+            if (!wb || !sheetEl) return [];
+
+            const selectedSheet = sheetEl.value || itemImportState.sheetList[0] || '';
+            const importHeader = !!(headerEl && headerEl.checked);
+            itemImportState.selectedSheet = selectedSheet;
+            itemImportState.importHeader = importHeader;
+
+            let rows = [];
+            if (selectedSheet === '__ALL__') {
+                let sharedColMap = null;
+                wb.SheetNames.forEach(sName => {
+                    const ws = wb.Sheets[sName];
+                    if (!ws) return;
+                    const res = parseSingleItemSheet(ws, importHeader, sharedColMap);
+                    if (!sharedColMap && res.colMap) sharedColMap = res.colMap;
+                    rows = rows.concat(res.rows);
+                });
+            } else {
+                const ws = wb.Sheets[selectedSheet];
+                if (ws) rows = parseSingleItemSheet(ws, importHeader, null).rows;
+            }
+
+            itemImportState.parsedRows = rows;
+            const sheetLabel = selectedSheet === '__ALL__'
+                ? `Semua Sheet (${wb.SheetNames.length} sheet)`
+                : `Sheet "${selectedSheet}"`;
+            if (previewEl) {
+                previewEl.textContent = rows.length
+                    ? `Preview ${sheetLabel}: ${rows.length} baris siap diproses (${importHeader ? 'baris 1 ikut diimpor' : 'baris 1 dilewati'}).`
+                    : `Preview ${sheetLabel}: Tidak ada baris data.`;
+            }
+            if (runBtn) runBtn.disabled = !rows.length;
+            return rows;
+        }
+
+        function onItemImportSheetOrHeaderChange() {
+            parseSelectedItemImportSheets();
+        }
+
+        async function importItemsFromFile() {
+            if (!itemIoCheckLib()) return;
+            if (!itemImportState.workbook) {
+                showToast('Pilih file Excel / CSV terlebih dahulu.', 'info');
+                return;
+            }
+            try {
+                const rows = parseSelectedItemImportSheets();
+                if (!rows.length) { showToast('Worksheet kosong atau tidak ada baris data.', 'error'); return; }
+                if (!rows.some(r => 'name' in r || 'code' in r)) {
+                    showToast('Kolom "Kode" / "Nama Item" tidak ditemukan. Gunakan template dari tombol "Unduh Template".', 'error');
+                    return;
+                }
+
+                ensureCategoriesIntegrity();
+                const items = appState.items;
+                const itemsByCode = new Map();
+                items.forEach(x => {
+                    const c = String(x.code ?? '').trim().toUpperCase();
+                    if (c && !itemsByCode.has(c)) itemsByCode.set(c, x);
+                });
+                const usedCodes = new Set(itemsByCode.keys());
+                const newCatsMap = new Map();
+                const resolveCat = (raw) => {
+                    const clean = normalizeCategoryLabel(raw);
+                    if (!clean) return '';
+                    const ex = findCategoryIgnoreCase(appState.categories, clean);
+                    if (ex) return ex;
+                    const k = clean.toLowerCase();
+                    if (!newCatsMap.has(k)) newCatsMap.set(k, clean);
+                    return newCatsMap.get(k);
+                };
+                const parsed = new Map(); // kunci utama: Kode Barang (atau Nama jika Kode kosong) -> baris terakhir menang
+                let skippedEmpty = 0, mergedInFile = 0;
+
+                rows.forEach(r => {
+                    const code = String(r.code ?? '').trim().toUpperCase();
+                    const name = String(r.name ?? '').trim().replace(/\s+/g, ' ');
+                    const existingByCode = code ? (itemsByCode.get(code) || null) : null;
+                    if (!name && !existingByCode) { skippedEmpty++; return; }
+
+                    const hasCategory = 'category' in r && normalizeCategoryLabel(r.category) !== '';
+                    const hasUnit = 'unit' in r && String(r.unit ?? '').trim() !== '';
+                    const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
+                    const hasPrice = 'price' in r && String(r.price ?? '').trim() !== '';
+                    const hasWholesale = 'wholesale' in r && String(r.wholesale ?? '').trim() !== '';
+
+                    const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
+                    const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
+                    const obj = {
+                        code,
+                        name,
+                        category,
+                        unit: hasUnit ? String(r.unit).trim().toUpperCase() : 'PCS',
+                        cost: hasCost ? Math.max(0, itemIoNum(r.cost)) : 0,
+                        price,
+                        wholesalePrice: hasWholesale ? Math.max(0, itemIoNum(r.wholesale)) : price,
+                        hasName: !!name,
+                        hasCategory,
+                        hasUnit,
+                        hasCost,
+                        hasPrice,
+                        hasWholesale
+                    };
+                    const key = code ? `C:${code}` : `N:${itemIoNameKey(name)}`;
+                    if (parsed.has(key)) mergedInFile++;
+                    parsed.set(key, obj);
+                });
+
+                const toAdd = [], toUpdate = [];
+                parsed.forEach(obj => {
+                    const nk = itemIoNameKey(obj.name);
+                    let existing = null;
+                    if (obj.code) {
+                        existing = itemsByCode.get(obj.code) || null; // patokan utama: Kode Barang
+                    } else {
+                        existing = items.find(x => itemIoNameKey(x.name) === nk) || null; // tanpa kode: cocokkan via nama
+                    }
+                    if (existing) {
+                        const nameChanged = obj.hasName && itemIoNameKey(existing.name) !== nk;
+                        if (obj.hasCategory && obj.category) {
+                            obj.category = resolveCat(obj.category);
+                        }
+                        toUpdate.push({ existing, obj, nameChanged });
+                        return;
+                    }
+                    if (!obj.code) {
+                        const prefix = (obj.category || 'BRG').slice(0, 3).toUpperCase();
+                        let c;
+                        do { c = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedCodes.has(c));
+                        obj.code = c;
+                    }
+                    usedCodes.add(obj.code);
+                    if (obj.category) obj.category = resolveCat(obj.category);
+                    toAdd.push({
+                        code: obj.code,
+                        category: obj.category,
+                        name: obj.name,
+                        unit: obj.unit,
+                        stock: 0,
+                        cost: obj.cost,
+                        price: obj.price,
+                        wholesalePrice: obj.wholesalePrice
+                    });
+                });
+
+                if (!toAdd.length && !toUpdate.length) {
+                    showToast('Tidak ada data yang bisa diimpor (baris kosong).', 'info');
+                    return;
+                }
+                const newCats = [...newCatsMap.values()];
+                const updatedNameCount = toUpdate.filter(u => u.nameChanged).length;
+                const sheetInfo = itemImportState.selectedSheet === '__ALL__'
+                    ? `Semua Sheet (${itemImportState.sheetList.length})`
+                    : itemImportState.selectedSheet;
+                const msg = `Import dari "${itemImportState.fileName}" [${sheetInfo}]:\n` +
+                    `• Barang baru: ${toAdd.length}\n` +
+                    `• Kode barang sama → data & harga diperbarui: ${toUpdate.length}` +
+                    (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
+                    `• Dilewati (nama kosong): ${skippedEmpty}\n` +
+                    `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
+                    (newCats.length ? `• Kategori baru: ${newCats.join(', ')}\n` : '') + `\nLanjutkan?`;
+                if (!confirm(msg)) { showToast('Import dibatalkan.', 'info'); return; }
+
+                newCats.forEach(c => appState.categories.push(c));
+                toUpdate.forEach(({ existing, obj }) => {
+                    if (obj.hasName) existing.name = obj.name;
+                    if (obj.hasCategory) existing.category = obj.category;
+                    if (obj.hasUnit) existing.unit = obj.unit;
+                    if (obj.hasCost) existing.cost = obj.cost;
+                    if (obj.hasPrice) existing.price = obj.price;
+                    if (obj.hasWholesale) existing.wholesalePrice = obj.wholesalePrice;
+                    else if (existing.wholesalePrice === undefined) existing.wholesalePrice = existing.price;
+                });
+                toAdd.forEach(o => items.unshift(o));
+
+                resetItemImportState();
+                closeModal('item-modal');
+                await saveAppState();
+                showToast(`Import selesai: ${toAdd.length} barang baru, ${toUpdate.length} barang diperbarui${updatedNameCount ? ` (${updatedNameCount} ganti nama)` : ''}.`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal memproses file: ' + (err.message || err), 'error');
+            }
         }
 
         // =========================================================================
