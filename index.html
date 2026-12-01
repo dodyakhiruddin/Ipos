@@ -1652,7 +1652,8 @@
 
                             <!-- SUB 2: SUPPLIERS -->
                             <div id="mpane-suppliers" class="hidden space-y-2.5">
-                                <div class="flex justify-end">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <button type="button" onclick="openOpeningDebtFromMaster('UTANG')" class="ipos-btn px-3 py-1.5 rounded font-bold text-amber-900 border-amber-300 shadow-sm"><i class="fas fa-coins mr-1 text-amber-600"></i> Input Saldo Awal Hutang</button>
                                     <button type="button" onclick="openSupplierModal(-1)" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shadow"><i class="fas fa-plus mr-1"></i> Tambah Supplier</button>
                                 </div>
                                 <div class="overflow-x-auto border border-slate-300 rounded max-h-[58vh]">
@@ -1674,7 +1675,8 @@
 
                             <!-- SUB 3: CUSTOMERS -->
                             <div id="mpane-customers" class="hidden space-y-2.5">
-                                <div class="flex justify-end">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <button type="button" onclick="openOpeningDebtFromMaster('PIUTANG')" class="ipos-btn px-3 py-1.5 rounded font-bold text-sky-900 border-sky-300 shadow-sm"><i class="fas fa-coins mr-1 text-sky-600"></i> Input Saldo Awal Piutang</button>
                                     <button type="button" onclick="openCustomerModal(-1)" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shadow"><i class="fas fa-plus mr-1"></i> Tambah Pelanggan</button>
                                 </div>
                                 <div class="overflow-x-auto border border-slate-300 rounded max-h-[58vh]">
@@ -3167,8 +3169,9 @@
                             <button onclick="switchAccSubTab('biaya')" id="acc-tab-biaya" class="ipos-tab px-3 py-1 rounded-t font-bold">Biaya Operasional</button>
                             <button onclick="switchAccSubTab('neraca')" id="acc-tab-neraca" class="ipos-tab px-3 py-1 rounded-t font-bold">Neraca</button>
                             <button onclick="switchAccSubTab('saldoawal')" id="acc-tab-saldoawal" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal</button>
+                            <button onclick="switchAccSubTab('saldoawal_hp')" id="acc-tab-saldoawal_hp" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal H/P</button>
                         </div>
-                        <div class="hidden sm:block text-xs font-bold text-slate-700">Periode Laporan Akuntansi:</div>
+                        <div id="acc-period-label" class="hidden sm:block text-xs font-bold text-slate-700">Periode Laporan Akuntansi:</div>
                         <select id="acc-period" onchange="renderAccounting()" class="bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
                             <option value="HARI_INI">Hari Ini</option>
                             <option value="BULAN_INI" selected>Bulan Ini</option>
@@ -3176,6 +3179,122 @@
                         </select>
                     </div>
                     <div id="acc-body" class="space-y-3 text-xs"></div>
+
+                    <!-- SUB-TAB: INPUT SALDO AWAL HUTANG & PIUTANG -->
+                    <div id="acc-saldoawal-hp-pane" class="hidden space-y-3 text-xs">
+                        <div class="bg-sky-50 border border-sky-200 rounded-lg p-3 text-[11.5px] text-slate-700 flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-sky-950 mb-0.5"><i class="fas fa-shield-alt text-sky-700 mr-1"></i> Pencatatan Terisolasi: Saldo Awal Hutang Suplayer &amp; Piutang Pelanggan</div>
+                                <div>Data yang disimpan <b>HANYA</b> masuk ke daftar tagihan (<b>Lap. Hutang Beredar</b>, <b>Lap. Piutang</b>, dan <b>Buku Besar &amp; Pelunasan</b>) serta menambah saldo akun Hutang/Piutang di Akuntansi dengan lawan akun <b>Modal / Ekuitas Saldo Awal</b>. Tidak mengubah Penjualan, Pembelian, Stok Barang, Saldo Kas/Dompet, maupun Laba/Rugi.</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="switchTab('laporan', 'hutang_beredar')" class="ipos-btn px-2.5 py-1 rounded font-semibold text-rose-800"><i class="fas fa-file-invoice-dollar mr-1"></i> Lap. Hutang</button>
+                                <button type="button" onclick="switchTab('laporan', 'piutang_beredar')" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-hand-holding-usd mr-1"></i> Lap. Piutang</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="ipos-panel rounded-lg p-3 border-l-4 border-l-rose-500">
+                                <div class="font-bold text-slate-500 uppercase text-[10px]">Saldo Awal Hutang Suplayer (Sisa)</div>
+                                <div id="sahp-sum-utang" class="text-lg font-extrabold font-mono text-rose-700 mt-1">0</div>
+                                <div id="sahp-sum-utang-sub" class="text-[10.5px] text-slate-500 mt-0.5">Total awal: 0 &bull; 0 entri</div>
+                            </div>
+                            <div class="ipos-panel rounded-lg p-3 border-l-4 border-l-sky-500">
+                                <div class="font-bold text-slate-500 uppercase text-[10px]">Saldo Awal Piutang Pelanggan (Sisa)</div>
+                                <div id="sahp-sum-piutang" class="text-lg font-extrabold font-mono text-sky-700 mt-1">0</div>
+                                <div id="sahp-sum-piutang-sub" class="text-[10.5px] text-slate-500 mt-0.5">Total awal: 0 &bull; 0 entri</div>
+                            </div>
+                            <div class="ipos-panel rounded-lg p-3 border-l-4 border-l-indigo-500">
+                                <div class="font-bold text-slate-500 uppercase text-[10px]">Lawan Akun: Modal / Ekuitas Saldo Awal</div>
+                                <div id="sahp-sum-ekuitas" class="text-lg font-extrabold font-mono text-indigo-800 mt-1">0</div>
+                                <div class="text-[10.5px] text-slate-500 mt-0.5">Piutang Awal &minus; Hutang Awal (tanpa pengaruh Laba/Rugi)</div>
+                            </div>
+                        </div>
+
+                        <div class="ipos-panel rounded-lg overflow-hidden">
+                            <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                                <span id="sahp-form-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-plus-circle text-sky-700 mr-1.5"></i> Form Input Saldo Awal Hutang &amp; Piutang</span>
+                                <span class="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">Lawan Akun: Modal / Ekuitas Saldo Awal</span>
+                            </div>
+                            <form id="sahp-form" onsubmit="saveOpeningDebtEntry(event)" class="p-3 sm:p-4 space-y-3">
+                                <input type="hidden" id="sahp-edit-id" value="">
+                                <div id="sahp-edit-banner" class="hidden bg-amber-50 border border-amber-300 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-amber-950">
+                                    <div><i class="fas fa-edit mr-1 text-amber-700"></i> <span id="sahp-edit-banner-text" class="font-bold">Sedang mengedit entri saldo awal</span></div>
+                                    <button type="button" onclick="resetSahpForm()" class="ipos-btn px-2.5 py-1 rounded font-bold text-amber-900">Batal Edit</button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div>
+                                        <label class="block font-bold mb-1">Jenis Saldo Awal</label>
+                                        <select id="sahp-type" onchange="onSahpTypeChange()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-bold">
+                                            <option value="UTANG">Hutang Suplayer</option>
+                                            <option value="PIUTANG">Piutang Pelanggan</option>
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-1 lg:col-span-2">
+                                        <div class="flex items-center justify-between gap-2 mb-1">
+                                            <label id="sahp-party-label" class="block font-bold">Nama Suplayer (Master Data)</label>
+                                            <button type="button" onclick="openMasterFromSahp()" class="text-[10.5px] font-bold text-sky-700 hover:underline">+ Kelola Master Data</button>
+                                        </div>
+                                        <select id="sahp-party" onchange="updateSahpPartyInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold mb-1">Tanggal Jatuh Tempo</label>
+                                        <input type="date" id="sahp-due-date" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+                                    <div>
+                                        <label class="block font-bold mb-1">Nominal Saldo Awal (Rp)</label>
+                                        <input type="text" inputmode="decimal" data-money data-min="1" id="sahp-amount" required oninput="updateSahpPartyInfo()" placeholder="0" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-900">
+                                    </div>
+                                    <div class="sm:col-span-1 lg:col-span-3">
+                                        <label class="block font-bold mb-1">Catatan</label>
+                                        <input type="text" id="sahp-note" placeholder="Contoh: Sisa nota lama sebelum pakai aplikasi..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                    </div>
+                                </div>
+                                <div id="sahp-party-info" class="hidden bg-slate-50 border border-slate-200 rounded p-2.5 text-[11px] space-y-0.5"></div>
+                                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                                    <button type="button" onclick="resetSahpForm()" class="ipos-btn px-3 py-1.5 rounded font-semibold">Reset Form</button>
+                                    <button type="submit" id="sahp-submit-btn" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow"><i class="fas fa-save mr-1"></i> Simpan Saldo Awal</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="ipos-panel rounded-lg overflow-hidden">
+                            <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold text-xs sm:text-sm"><i class="fas fa-list-alt text-sky-700 mr-1.5"></i> Daftar Entri Saldo Awal Hutang &amp; Piutang</span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="sahp-filter-type" onchange="renderSahpTableAndSummary()" class="bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold">
+                                        <option value="ALL">Semua Jenis</option>
+                                        <option value="UTANG">Hutang Suplayer</option>
+                                        <option value="PIUTANG">Piutang Pelanggan</option>
+                                    </select>
+                                    <input type="text" id="sahp-search" oninput="renderSahpTableAndSummary()" placeholder="Cari suplayer / pelanggan / catatan..." class="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs w-48 sm:w-60">
+                                </div>
+                            </div>
+                            <div class="p-3">
+                                <div class="overflow-x-auto border border-slate-300 rounded max-h-[48vh]">
+                                    <table class="w-full table-grid border-collapse">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-32 text-left">No. Ref</th>
+                                                <th class="w-32 text-center">Jenis</th>
+                                                <th class="text-left">Suplayer / Pelanggan</th>
+                                                <th class="w-24 text-center">Jatuh Tempo</th>
+                                                <th class="w-28 text-right">Saldo Awal</th>
+                                                <th class="w-28 text-right">Dibayar</th>
+                                                <th class="w-28 text-right">Sisa Tagihan</th>
+                                                <th class="text-left">Catatan</th>
+                                                <th class="w-24 text-center">Status</th>
+                                                <th class="w-32 text-center">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sahp-tbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 </div>
@@ -7866,7 +7985,8 @@ END $$;</div>
                     labarugi: { id: 'akuntansi-labarugi', title: 'Laba Rugi' },
                     biaya: { id: 'akuntansi-biaya', title: 'Biaya Ops' },
                     neraca: { id: 'akuntansi-neraca', title: 'Neraca' },
-                    saldoawal: { id: 'akuntansi-saldoawal', title: 'Saldo Awal' }
+                    saldoawal: { id: 'akuntansi-saldoawal', title: 'Saldo Awal' },
+                    saldoawal_hp: { id: 'akuntansi-saldoawal-hp', title: 'Saldo Awal Hutang & Piutang' }
                 };
                 const m = map[sub] || map.ringkasan;
                 return { id: m.id, viewId: 'akuntansi', subOpt: sub, title: m.title, ribbonTab: 'akuntansi' };
@@ -9017,7 +9137,8 @@ END $$;</div>
                             g(C.blue, 'fa-balance-scale', 'Laba Rugi', () => switchAccSubTab('labarugi'), activeSubState.akuntansi === 'labarugi'),
                             g(C.rose, 'fa-receipt', 'Biaya Ops', () => switchAccSubTab('biaya'), activeSubState.akuntansi === 'biaya'),
                             g(C.indigo, 'fa-landmark', 'Neraca', () => switchAccSubTab('neraca'), activeSubState.akuntansi === 'neraca'),
-                            g(C.amber, 'fa-coins', 'Saldo Awal', () => switchAccSubTab('saldoawal'), activeSubState.akuntansi === 'saldoawal')
+                            g(C.amber, 'fa-coins', 'Saldo Awal', () => switchAccSubTab('saldoawal'), activeSubState.akuntansi === 'saldoawal'),
+                            g(C.orange, 'fa-file-invoice-dollar', 'Saldo Awal H/P', () => switchAccSubTab('saldoawal_hp'), activeSubState.akuntansi === 'saldoawal_hp')
                         ]),
                         grp('Dompet', [
                             g(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'))
@@ -9187,7 +9308,8 @@ END $$;</div>
                         { key: 'labarugi', label: 'Laba Rugi', fn: () => switchTab('akuntansi', 'labarugi') },
                         { key: 'biaya', label: 'Biaya Ops', fn: () => switchTab('akuntansi', 'biaya') },
                         { key: 'neraca', label: 'Neraca', fn: () => switchTab('akuntansi', 'neraca') },
-                        { key: 'saldoawal', label: 'Saldo Awal', fn: () => switchTab('akuntansi', 'saldoawal') }
+                        { key: 'saldoawal', label: 'Saldo Awal', fn: () => switchTab('akuntansi', 'saldoawal') },
+                        { key: 'saldoawal_hp', label: 'Saldo Awal Hutang & Piutang', fn: () => switchTab('akuntansi', 'saldoawal_hp') }
                     ];
                 case 'laporan':
                     return [
@@ -17423,10 +17545,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             tbody.innerHTML = filtered.map(x => {
                 const rem = Math.max(0, x.totalAmount - x.paidAmount);
                 const partyBal = getPartyDebtBalance(x.type, x.party);
+                const isOb = Boolean(x.isOpeningBalance);
+                const editFn = isOb ? `openOpeningDebtEditFromAnywhere('${escJs(x.id)}')` : `openDebtEditModal('${escJs(x.id)}')`;
+                const delBtn = isOb
+                    ? `<button type="button" onclick="deleteOpeningDebtEntry('${escJs(x.id)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600 ml-1" title="Hapus Saldo Awal"><i class="fas fa-trash"></i></button>`
+                    : (isAdm ? `<button type="button" onclick="deleteDebtRecord('${escJs(x.id)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600 ml-1" title="Hapus (Admin)"><i class="fas fa-trash"></i></button>` : '');
                 return `
                     <tr>
                         <td class="font-mono text-[11px]">${new Date(x.date).toLocaleDateString('id-ID')}</td>
-                        <td class="font-mono font-bold">${esc(x.id)}</td>
+                        <td class="font-mono font-bold">${esc(x.id)}${isOb ? '<div><span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9.5px] font-bold">SALDO AWAL</span></div>' : ''}</td>
                         <td class="font-semibold">${esc(x.party)}${partyBal.sisa > 0 ? `<div class="text-[10px] font-normal text-slate-500">Total sisa ${x.type === 'PIUTANG' ? 'piutang' : 'utang'}: <b class="font-mono text-red-700">${formatRp(partyBal.sisa)}</b> (${partyBal.n} dok.)</div>` : ''}</td>
                         <td>${esc(x.description)}${Array.isArray(x.payments) && x.payments.length ? `<div class="text-[10px] text-slate-500 mt-0.5">Cicilan: ${x.payments.map(p => `${new Date(p.date).toLocaleDateString('id-ID')} ${formatRp(p.amount)}${p.wallet ? ' (' + esc(getWalletNameById(p.wallet)) + ')' : ''}`).join(' &bull; ')}</div>` : ''}</td>
                         <td class="text-center font-mono">${esc(x.dueDate || '-')}</td>
@@ -17436,8 +17563,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${x.status === 'LUNAS' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${x.status}</span></td>
                         <td class="text-center whitespace-nowrap">
                             ${rem > 0 ? `<button type="button" onclick="openDebtPayModal('${escJs(x.id)}')" class="ipos-btn-success px-2 py-0.5 rounded text-[11px] font-bold">Bayar</button>` : '<span class="text-slate-400">Selesai</span>'}
-                            <button type="button" onclick="openDebtEditModal('${escJs(x.id)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-sky-800 ml-1" title="Edit Catatan"><i class="fas fa-edit mr-0.5"></i>Edit</button>
-                            ${isAdm ? `<button type="button" onclick="deleteDebtRecord('${escJs(x.id)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600 ml-1" title="Hapus (Admin)"><i class="fas fa-trash"></i></button>` : ''}
+                            <button type="button" onclick="${editFn}" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-sky-800 ml-1" title="${isOb ? 'Edit Saldo Awal' : 'Edit Catatan'}"><i class="fas fa-edit mr-0.5"></i>Edit</button>
+                            ${delBtn}
                         </td>
                     </tr>
                 `;
@@ -17775,12 +17902,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return `<div class="ipos-panel rounded-lg overflow-hidden"><div class="ipos-panel-header px-4 py-2 text-xs font-bold">${title}</div><div class="p-3">${inner}</div></div>`;
         }
         function accDebtTotals() {
-            let piu = 0, utg = 0;
+            let piu = 0, utg = 0, saPiuAwal = 0, saUtgAwal = 0, saPiuSisa = 0, saUtgSisa = 0;
             (appState.debtsReceivables || []).forEach(d => {
-                const r = Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0));
-                if (d.type === 'PIUTANG') piu += r; else utg += r;
+                const tot = Number(d.totalAmount) || 0;
+                const paid = Math.min(tot, Number(d.paidAmount) || 0);
+                const r = Math.max(0, tot - paid);
+                if (d.type === 'PIUTANG') {
+                    piu += r;
+                    if (d.isOpeningBalance) { saPiuAwal += tot; saPiuSisa += r; }
+                } else {
+                    utg += r;
+                    if (d.isOpeningBalance) { saUtgAwal += tot; saUtgSisa += r; }
+                }
             });
-            return { piu, utg };
+            return { piu, utg, saPiuAwal, saUtgAwal, saPiuSisa, saUtgSisa, ekuitasSaldoAwal: saPiuAwal - saUtgAwal };
         }
         function accProfit() {
             const trx = (appState.transactions || []).filter(t => accInRange(t.date));
@@ -17801,18 +17936,36 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function renderAccounting() {
             const body = document.getElementById('acc-body');
+            const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
+            const perLbl = document.getElementById('acc-period-label');
+            const perSel = document.getElementById('acc-period');
             if (!body) return;
-            ['ringkasan', 'kas', 'labarugi', 'biaya', 'neraca', 'saldoawal'].forEach(k => document.getElementById('acc-tab-' + k)?.classList.toggle('active', k === accSub));
+            ['ringkasan', 'kas', 'labarugi', 'biaya', 'neraca', 'saldoawal', 'saldoawal_hp'].forEach(k => document.getElementById('acc-tab-' + k)?.classList.toggle('active', k === accSub));
+            const isSahp = accSub === 'saldoawal_hp';
+            body.classList.toggle('hidden', isSahp);
+            if (sahpPane) sahpPane.classList.toggle('hidden', !isSahp);
+            if (perLbl) perLbl.classList.toggle('sm:hidden', isSahp || accSub === 'saldoawal');
+            if (perSel) perSel.classList.toggle('hidden', isSahp || accSub === 'saldoawal');
+
             const wl = appState.walletList || [];
             const totalKas = wl.reduce((a, w) => a + (Number(appState.wallets[w.id]) || 0), 0);
             const stok = Number(getTotalPhysicalStockAssetValue()) || 0;
-            const { piu, utg } = accDebtTotals();
+            const { piu, utg, saPiuAwal, saUtgAwal, saPiuSisa, saUtgSisa, ekuitasSaldoAwal } = accDebtTotals();
             const harta = totalKas + stok + piu;
             const pl = accProfit();
             const red = v => v < 0 ? 'text-red-700' : 'text-emerald-700';
+
+            if (isSahp) {
+                initSahpFormIfNeeded();
+                populateSahpPartyOptions(true);
+                renderSahpTableAndSummary();
+                return;
+            }
+
             let h = '';
             if (accSub === 'ringkasan') {
                 const card = (t, v, c) => `<div class="ipos-panel rounded-lg p-3 border-l-4 ${c}"><div class="font-bold text-slate-500 uppercase text-[10px]">${t}</div><div class="text-lg font-extrabold font-mono mt-1">${formatRp(v)}</div></div>`;
+                const hasSaHp = saPiuAwal > 0 || saUtgAwal > 0;
                 h = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     ${card('Total Kas & Dompet', totalKas, 'border-l-emerald-500')}
                     ${card('Nilai Persediaan', stok, 'border-l-amber-500')}
@@ -17821,7 +17974,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 </div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     ${accPanel('Saldo per Dompet', wl.map(w => accRow(esc(w.name), formatRp(Number(appState.wallets[w.id]) || 0))).join('') + accRow('TOTAL', formatRp(totalKas), '', true))}
-                    ${accPanel('Hasil Usaha (periode terpilih)', accRow('Pendapatan', formatRp(pl.pendapatan)) + accRow('HPP / Modal', `(${formatRp(pl.cogs)})`, 'text-red-700') + accRow('Biaya Operasional', `(${formatRp(pl.biaya)})`, 'text-red-700') + accRow(pl.bersih >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH', formatRp(pl.bersih), red(pl.bersih), true) + accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), '', true))}
+                    ${accPanel('Hasil Usaha (periode terpilih)', accRow('Pendapatan', formatRp(pl.pendapatan)) + accRow('HPP / Modal', `(${formatRp(pl.cogs)})`, 'text-red-700') + accRow('Biaya Operasional', `(${formatRp(pl.biaya)})`, 'text-red-700') + accRow(pl.bersih >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH', formatRp(pl.bersih), red(pl.bersih), true) + (hasSaHp ? accRow('Modal / Ekuitas Saldo Awal (H/P)', formatRp(ekuitasSaldoAwal), red(ekuitasSaldoAwal)) : '') + accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), '', true))}
                 </div>`;
             } else if (accSub === 'kas') {
                 const only = document.getElementById('acc-kas-filter')?.value || 'ALL';
@@ -17863,10 +18016,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ${pl.exps.sort((a, b) => rptTs(b.date) - rptTs(a.date)).map(x => `<tr><td class="font-mono">${rptFmtDay(x.date)}</td><td>${esc(x.category)}</td><td>${esc(x.desc)}</td><td>${esc(getWalletNameById(x.wallet))}</td><td class="text-right font-mono text-red-700">${formatRp(x.amount)}</td><td class="text-center">${adm ? `<button onclick="deleteExpense('${escJs(x.id)}')" class="ipos-btn px-1.5 py-0.5 rounded text-red-600" title="Hapus (Admin)"><i class="fas fa-trash"></i></button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-center text-slate-400 py-3">Belum ada biaya pada periode ini.</td></tr>'}
                     <tr class="font-extrabold"><td colspan="4" class="text-right">TOTAL BIAYA</td><td class="text-right font-mono">${formatRp(pl.biaya)}</td><td></td></tr></tbody></table></div>`);
             } else if (accSub === 'neraca') {
+                const hasSaHp = saPiuAwal > 0 || saUtgAwal > 0;
+                const modalLain = (harta - utg) - ekuitasSaldoAwal;
+                const piuLabel = saPiuSisa > 0 ? `Piutang Pelanggan <span class="text-[10.5px] font-normal text-slate-500">(termasuk Saldo Awal: Rp ${formatRp(saPiuSisa)})</span>` : 'Piutang Pelanggan';
+                const utgLabel = saUtgSisa > 0 ? `Utang Supplier <span class="text-[10.5px] font-normal text-slate-500">(termasuk Saldo Awal: Rp ${formatRp(saUtgSisa)})</span>` : 'Utang Supplier';
+                const modalRows = hasSaHp
+                    ? accRow(`Modal / Ekuitas Saldo Awal (H/P) <span class="text-[10.5px] font-normal text-slate-500">(Piutang Awal Rp ${formatRp(saPiuAwal)} &minus; Hutang Awal Rp ${formatRp(saUtgAwal)})</span>`, formatRp(ekuitasSaldoAwal), red(ekuitasSaldoAwal)) +
+                      accRow('Modal Usaha &amp; Akumulasi Laba Lainnya', formatRp(modalLain), red(modalLain)) +
+                      accRow('Total Modal Bersih (Harta - Utang)', formatRp(harta - utg), red(harta - utg), true)
+                    : accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), red(harta - utg));
                 h = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    ${accPanel('HARTA (Aset)', wl.map(w => accRow('Kas/Dompet: ' + esc(w.name), formatRp(Number(appState.wallets[w.id]) || 0))).join('') + accRow('Persediaan Barang', formatRp(stok)) + accRow('Piutang Pelanggan', formatRp(piu)) + accRow('TOTAL HARTA', formatRp(harta), '', true))}
-                    ${accPanel('KEWAJIBAN & MODAL', accRow('Utang Supplier', formatRp(utg)) + accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), red(harta - utg)) + accRow('TOTAL KEWAJIBAN + MODAL', formatRp(harta), '', true))}
-                </div><div class="text-[11px] text-slate-500">Neraca sederhana: Harta = Utang + Modal. Modal bersih sudah mencakup modal awal dan akumulasi laba yang masih di usaha.</div>`;
+                    ${accPanel('HARTA (Aset)', wl.map(w => accRow('Kas/Dompet: ' + esc(w.name), formatRp(Number(appState.wallets[w.id]) || 0))).join('') + accRow('Persediaan Barang', formatRp(stok)) + accRow(piuLabel, formatRp(piu)) + accRow('TOTAL HARTA', formatRp(harta), '', true))}
+                    ${accPanel('KEWAJIBAN & MODAL', accRow(utgLabel, formatRp(utg)) + modalRows + accRow('TOTAL KEWAJIBAN + MODAL', formatRp(harta), '', true))}
+                </div><div class="text-[11px] text-slate-500">Neraca sederhana: Harta = Utang + Modal. Entri Saldo Awal Hutang &amp; Piutang dicatat dengan lawan akun <b>Modal / Ekuitas Saldo Awal</b> dan tidak memengaruhi Laba/Rugi.</div>`;
             }
             if (accSub === 'saldoawal') {
                 const ob = appState.openingBalances || { date: '', wallets: {} };
@@ -17885,9 +18047,344 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <div class="overflow-auto border border-slate-300 rounded"><table class="w-full table-grid border-collapse"><thead><tr><th class="text-left">Dompet</th><th class="text-right">Saldo Sekarang</th><th class="text-right">Total Masuk</th><th class="text-right">Total Keluar</th><th class="text-right">Perkiraan Saldo Awal</th><th class="text-right">Saldo Awal Tercatat</th></tr></thead><tbody>${rows}
                     <tr class="font-extrabold"><td colspan="4" class="text-right">TOTAL</td><td class="text-right font-mono">${formatRp(tEst)}</td><td class="text-right font-mono">${formatRp(tOpen)}</td></tr></tbody></table></div>
                     <div class="flex flex-wrap justify-end gap-2 mt-2"><button onclick="fillOpeningEstimate()" class="ipos-btn px-3 py-1.5 rounded font-bold"><i class="fas fa-magic mr-1"></i> Isi dengan Perkiraan</button><button onclick="saveOpeningBalances()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold"><i class="fas fa-save mr-1"></i> Simpan Saldo Awal</button></div>
-                    <div class="text-[11px] text-slate-500 mt-2">Piutang/utang awal: catat lewat menu Laporan &gt; Laporan Hutang / Piutang &gt; Buku Besar &amp; Pelunasan &gt; Catat Manual dengan pilihan "tidak mengubah saldo dompet".</div>`);
+                    <div class="text-[11px] text-slate-600 mt-2 flex flex-wrap items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded p-2"><span>Untuk mencatat <b>Saldo Awal Hutang Suplayer &amp; Piutang Pelanggan</b> tanpa merusak Penjualan, Pembelian, Stok, atau Laba/Rugi, gunakan tab <b>Saldo Awal H/P</b>.</span><button type="button" onclick="switchAccSubTab('saldoawal_hp')" class="ipos-btn px-2.5 py-1 rounded font-bold text-sky-900 shrink-0"><i class="fas fa-file-invoice-dollar mr-1"></i> Input Saldo Awal H/P</button></div>`);
             }
             body.innerHTML = h;
+        }
+
+        // ---------- Input Saldo Awal Hutang & Piutang (Terisolasi dari Penjualan, Pembelian, Stok & Laba/Rugi) ----------
+        function initSahpFormIfNeeded() {
+            const dueEl = document.getElementById('sahp-due-date');
+            if (dueEl && !dueEl.value) {
+                dueEl.value = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+            }
+        }
+
+        function openOpeningDebtFromMaster(defaultType = 'UTANG') {
+            switchAccSubTab('saldoawal_hp');
+            setTimeout(() => {
+                resetSahpForm(defaultType === 'PIUTANG' ? 'PIUTANG' : 'UTANG');
+                document.getElementById('sahp-party-ac')?.focus();
+            }, 30);
+        }
+
+        function openMasterFromSahp() {
+            const type = document.getElementById('sahp-type')?.value || 'UTANG';
+            if (type === 'PIUTANG') openCustomerModal(-1);
+            else openSupplierModal(-1);
+        }
+
+        function onSahpTypeChange() {
+            populateSahpPartyOptions(false);
+            updateSahpPartyInfo();
+        }
+
+        function populateSahpPartyOptions(preserveSelection = false, forceName = null) {
+            const typeEl = document.getElementById('sahp-type');
+            const sel = document.getElementById('sahp-party');
+            const lbl = document.getElementById('sahp-party-label');
+            if (!typeEl || !sel) return;
+            const type = typeEl.value === 'PIUTANG' ? 'PIUTANG' : 'UTANG';
+            const isP = type === 'PIUTANG';
+            if (lbl) lbl.textContent = isP ? 'Nama Pelanggan (Master Data)' : 'Nama Suplayer (Master Data)';
+
+            const prevVal = forceName !== null ? forceName : (preserveSelection ? sel.value : '');
+            const rawList = (isP ? appState.customers : appState.suppliers) || [];
+            const list = rawList.filter(c => c && c.name && !(isP && /^UMUM\b/i.test(c.name)));
+            const hasPrevInList = Boolean(prevVal) && list.some(c => c.name === prevVal);
+
+            let optsHtml = `<option value="">-- Pilih ${isP ? 'Pelanggan' : 'Suplayer'} dari Master Data --</option>` +
+                list.map(c => {
+                    const b = getPartyDebtBalance(type, c.name);
+                    return `<option value="${esc(c.name)}">${esc(c.code)} - ${esc(c.name)}${b.sisa > 0 ? ' (Sisa: Rp ' + formatRp(b.sisa) + ')' : ''}</option>`;
+                }).join('');
+            if (prevVal && !hasPrevInList) {
+                optsHtml += `<option value="${esc(prevVal)}">${esc(prevVal)} (Data Lama)</option>`;
+            }
+            sel.innerHTML = optsHtml;
+            sel.value = prevVal && [...sel.options].some(o => o.value === prevVal) ? prevVal : '';
+            if (typeof sel._acSync === 'function') sel._acSync();
+            updateSahpPartyInfo();
+        }
+
+        function updateSahpPartyInfo() {
+            const box = document.getElementById('sahp-party-info');
+            const typeEl = document.getElementById('sahp-type');
+            const sel = document.getElementById('sahp-party');
+            if (!box || !typeEl || !sel) return;
+            const type = typeEl.value === 'PIUTANG' ? 'PIUTANG' : 'UTANG';
+            const party = sel.value || '';
+            if (!party) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            const editId = document.getElementById('sahp-edit-id')?.value || '';
+            const editingRec = editId ? (appState.debtsReceivables || []).find(d => d.id === editId) : null;
+            const word = type === 'PIUTANG' ? 'piutang' : 'hutang';
+            const b = getPartyDebtBalance(type, party);
+            const editOldRem = (editingRec && editingRec.type === type && String(editingRec.party || '').trim().toLowerCase() === party.trim().toLowerCase())
+                ? Math.max(0, (Number(editingRec.totalAmount) || 0) - (Number(editingRec.paidAmount) || 0))
+                : 0;
+            const addAmt = Number(document.getElementById('sahp-amount')?.value) || 0;
+            const paidOnEdit = editingRec ? Math.min(addAmt, Number(editingRec.paidAmount) || 0) : 0;
+            const nextRem = Math.max(0, addAmt - paidOnEdit);
+            const projected = Math.max(0, b.sisa - editOldRem) + nextRem;
+
+            box.innerHTML = `
+                <div class="flex justify-between"><span>Sisa ${word} saat ini (${esc(party)}):</span><b class="font-mono">Rp ${formatRp(b.sisa)}${b.n ? ' (' + b.n + ' dok.)' : ''}</b></div>
+                ${addAmt > 0 ? `<div class="flex justify-between"><span>Proyeksi total sisa ${word} setelah disimpan:</span><b class="font-mono text-indigo-800">Rp ${formatRp(projected)}</b></div>` : ''}`;
+            box.classList.remove('hidden');
+        }
+
+        function resetSahpForm(defaultType = null) {
+            const editIdEl = document.getElementById('sahp-edit-id');
+            const typeEl = document.getElementById('sahp-type');
+            const partySel = document.getElementById('sahp-party');
+            const partyAc = document.getElementById('sahp-party-ac');
+            const dueEl = document.getElementById('sahp-due-date');
+            const amtEl = document.getElementById('sahp-amount');
+            const noteEl = document.getElementById('sahp-note');
+            const banner = document.getElementById('sahp-edit-banner');
+            const titleEl = document.getElementById('sahp-form-title');
+            const submitBtn = document.getElementById('sahp-submit-btn');
+
+            if (editIdEl) editIdEl.value = '';
+            if (typeEl) {
+                typeEl.disabled = false;
+                if (defaultType === 'UTANG' || defaultType === 'PIUTANG') typeEl.value = defaultType;
+            }
+            if (partySel) partySel.disabled = false;
+            if (partyAc) partyAc.disabled = false;
+            if (dueEl) dueEl.value = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+            if (amtEl) amtEl.value = '';
+            if (noteEl) noteEl.value = '';
+            if (banner) banner.classList.add('hidden');
+            if (titleEl) titleEl.innerHTML = '<i class="fas fa-plus-circle text-sky-700 mr-1.5"></i> Form Input Saldo Awal Hutang &amp; Piutang';
+            if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan Saldo Awal';
+            populateSahpPartyOptions(false);
+        }
+
+        function editOpeningDebtEntry(id) {
+            const rec = (appState.debtsReceivables || []).find(d => d.id === id && d.isOpeningBalance);
+            if (!rec) { showToast('Entri saldo awal tidak ditemukan.', 'error'); return; }
+
+            const editIdEl = document.getElementById('sahp-edit-id');
+            const typeEl = document.getElementById('sahp-type');
+            const partySel = document.getElementById('sahp-party');
+            const partyAc = document.getElementById('sahp-party-ac');
+            const dueEl = document.getElementById('sahp-due-date');
+            const amtEl = document.getElementById('sahp-amount');
+            const noteEl = document.getElementById('sahp-note');
+            const banner = document.getElementById('sahp-edit-banner');
+            const bannerTxt = document.getElementById('sahp-edit-banner-text');
+            const titleEl = document.getElementById('sahp-form-title');
+            const submitBtn = document.getElementById('sahp-submit-btn');
+
+            const hasPay = (Number(rec.paidAmount) || 0) > 0 || (Array.isArray(rec.payments) && rec.payments.length > 0);
+            if (editIdEl) editIdEl.value = rec.id;
+            if (typeEl) {
+                typeEl.value = rec.type === 'PIUTANG' ? 'PIUTANG' : 'UTANG';
+                typeEl.disabled = hasPay;
+            }
+            populateSahpPartyOptions(false, rec.party || '');
+            if (partySel) partySel.disabled = hasPay;
+            if (partyAc) partyAc.disabled = hasPay;
+            if (dueEl) dueEl.value = rec.dueDate || '';
+            if (amtEl) amtEl.value = Number(rec.totalAmount) || 0;
+            if (noteEl) {
+                noteEl.value = rec.openingNote !== undefined
+                    ? rec.openingNote
+                    : String(rec.description || '').replace(/^\[Saldo Awal\]\s*/i, '');
+            }
+            if (banner) banner.classList.remove('hidden');
+            if (bannerTxt) {
+                bannerTxt.textContent = `Mengedit ${rec.id} (${rec.party})` + (hasPay ? ' — Jenis & Pihak dikunci karena sudah ada cicilan' : '');
+            }
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit text-amber-600 mr-1.5"></i> Edit Saldo Awal: ${esc(rec.id)}`;
+            if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan Perubahan';
+            updateSahpPartyInfo();
+            document.getElementById('sahp-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function openOpeningDebtEditFromAnywhere(id) {
+            switchAccSubTab('saldoawal_hp');
+            setTimeout(() => editOpeningDebtEntry(id), 30);
+        }
+
+        async function saveOpeningDebtEntry(e) {
+            e.preventDefault();
+            const editId = (document.getElementById('sahp-edit-id')?.value || '').trim();
+            const type = document.getElementById('sahp-type')?.value === 'PIUTANG' ? 'PIUTANG' : 'UTANG';
+            const party = (document.getElementById('sahp-party')?.value || '').trim();
+            const dueDate = (document.getElementById('sahp-due-date')?.value || '').trim();
+            const amount = Number(document.getElementById('sahp-amount')?.value) || 0;
+            const rawNote = (document.getElementById('sahp-note')?.value || '').trim();
+
+            if (!party) {
+                showToast(`Pilih ${type === 'PIUTANG' ? 'Pelanggan' : 'Suplayer'} dari Master Data terlebih dahulu!`, 'error');
+                document.getElementById('sahp-party-ac')?.focus();
+                return;
+            }
+            if (!dueDate) {
+                showToast('Tanggal jatuh tempo wajib diisi!', 'error');
+                document.getElementById('sahp-due-date')?.focus();
+                return;
+            }
+            if (amount <= 0) {
+                showToast('Nominal saldo awal harus lebih dari 0!', 'error');
+                document.getElementById('sahp-amount')?.focus();
+                return;
+            }
+
+            const defaultLabel = type === 'UTANG' ? 'Saldo Awal Hutang Suplayer' : 'Saldo Awal Piutang Pelanggan';
+            const desc = rawNote ? `[Saldo Awal] ${rawNote}` : defaultLabel;
+            const masterList = (type === 'PIUTANG' ? appState.customers : appState.suppliers) || [];
+            const masterObj = masterList.find(m => m && m.name === party);
+
+            if (!Array.isArray(appState.debtsReceivables)) appState.debtsReceivables = [];
+
+            if (editId) {
+                const rec = appState.debtsReceivables.find(d => d.id === editId && d.isOpeningBalance);
+                if (!rec) { showToast('Entri saldo awal tidak ditemukan.', 'error'); return; }
+                const paid = Math.max(0, Number(rec.paidAmount) || 0);
+                if (amount < paid && !confirm(`Nominal Saldo Awal baru (Rp ${formatRp(amount)}) lebih kecil dari yang Sudah Dibayar (Rp ${formatRp(paid)}).\nSisa tagihan akan menjadi Rp 0 dan status menjadi LUNAS. Lanjutkan?`)) {
+                    return;
+                }
+                const hasPay = paid > 0 || (Array.isArray(rec.payments) && rec.payments.length > 0);
+                if (!hasPay) {
+                    rec.type = type;
+                    rec.party = party;
+                    rec.partyCode = masterObj?.code || '';
+                }
+                rec.dueDate = dueDate;
+                rec.totalAmount = amount;
+                rec.openingNote = rawNote;
+                rec.description = desc;
+                rec.status = paid >= amount ? 'LUNAS' : 'BELUM_LUNAS';
+                rec.initWallet = 'NONE';
+                rec.manual = true;
+                rec.isOpeningBalance = true;
+                rec.contraAccount = 'MODAL_SALDO_AWAL';
+                rec.updatedAt = new Date().toISOString();
+
+                resetSahpForm(type);
+                await saveAppState();
+                showToast(`Entri Saldo Awal ${rec.id} berhasil diperbarui!`, 'success');
+                return;
+            }
+
+            const newId = generateInvoiceId(type === 'PIUTANG' ? 'SAP' : 'SAU');
+            appState.debtsReceivables.unshift({
+                id: newId,
+                type,
+                date: new Date().toISOString(),
+                dueDate,
+                party,
+                partyCode: masterObj?.code || '',
+                openingNote: rawNote,
+                description: desc,
+                totalAmount: amount,
+                paidAmount: 0,
+                status: 'BELUM_LUNAS',
+                payments: [],
+                manual: true,
+                initWallet: 'NONE',
+                isOpeningBalance: true,
+                contraAccount: 'MODAL_SALDO_AWAL'
+            });
+
+            resetSahpForm(type);
+            await saveAppState();
+            showToast(`Saldo awal ${type === 'PIUTANG' ? 'Piutang Pelanggan' : 'Hutang Suplayer'} (${newId}) berhasil disimpan!`, 'success');
+        }
+
+        async function deleteOpeningDebtEntry(id) {
+            const rec = (appState.debtsReceivables || []).find(d => d.id === id && d.isOpeningBalance);
+            if (!rec) { showToast('Entri saldo awal tidak ditemukan.', 'error'); return; }
+            const word = rec.type === 'PIUTANG' ? 'Piutang Pelanggan' : 'Hutang Suplayer';
+            const nPay = Array.isArray(rec.payments) ? rec.payments.length : 0;
+            let msg = `Hapus entri Saldo Awal ${word} (${rec.id})?\n\nPihak: ${rec.party}\nNominal Saldo Awal: Rp ${formatRp(rec.totalAmount)}\nSudah Dibayar: Rp ${formatRp(rec.paidAmount || 0)}`;
+            if (nPay > 0) {
+                msg += `\n\nPerhatian: ${nPay} pembayaran/cicilan pada entri ini akan dibatalkan dan saldo dompetnya dikembalikan.`;
+            } else {
+                msg += `\n\nTagihan akan dihapus dari daftar hutang/piutang dan saldo akun Akuntansi disesuaikan kembali tanpa mengubah Penjualan, Pembelian, Stok, atau Laba/Rugi.`;
+            }
+            if (!confirm(msg)) return;
+            const r = removeLinkedDebt(id);
+            if (document.getElementById('sahp-edit-id')?.value === id) {
+                resetSahpForm();
+            }
+            await saveAppState();
+            const extra = r.unknownPaid > 0 ? ` Catatan: pembayaran Rp ${formatRp(r.unknownPaid)} tidak tercatat dompetnya, cek manual.` : '';
+            showToast(`Entri Saldo Awal ${word} ${id} dihapus.${extra}`, 'info');
+        }
+
+        function renderSahpTableAndSummary() {
+            const allEntries = (appState.debtsReceivables || []).filter(d => d && d.isOpeningBalance);
+            const utangEntries = allEntries.filter(d => d.type === 'UTANG');
+            const piutangEntries = allEntries.filter(d => d.type === 'PIUTANG');
+
+            const sumUtangAwal = utangEntries.reduce((s, d) => s + (Number(d.totalAmount) || 0), 0);
+            const sumUtangSisa = utangEntries.reduce((s, d) => s + Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0)), 0);
+            const sumPiuAwal = piutangEntries.reduce((s, d) => s + (Number(d.totalAmount) || 0), 0);
+            const sumPiuSisa = piutangEntries.reduce((s, d) => s + Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0)), 0);
+            const netEkuitas = sumPiuAwal - sumUtangAwal;
+
+            const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setText('sahp-sum-utang', formatRp(sumUtangSisa));
+            setText('sahp-sum-utang-sub', `Total awal: Rp ${formatRp(sumUtangAwal)} • ${utangEntries.length} entri`);
+            setText('sahp-sum-piutang', formatRp(sumPiuSisa));
+            setText('sahp-sum-piutang-sub', `Total awal: Rp ${formatRp(sumPiuAwal)} • ${piutangEntries.length} entri`);
+            const ekEl = document.getElementById('sahp-sum-ekuitas');
+            if (ekEl) {
+                ekEl.textContent = formatRp(netEkuitas);
+                ekEl.className = `text-lg font-extrabold font-mono mt-1 ${netEkuitas < 0 ? 'text-rose-700' : 'text-indigo-800'}`;
+            }
+
+            const tbody = document.getElementById('sahp-tbody');
+            if (!tbody) return;
+            const filterType = document.getElementById('sahp-filter-type')?.value || 'ALL';
+            const q = (document.getElementById('sahp-search')?.value || '').trim().toLowerCase();
+
+            const filtered = allEntries.filter(d => {
+                if (filterType !== 'ALL' && d.type !== filterType) return false;
+                if (q) {
+                    const hay = `${d.id} ${d.party} ${d.description} ${d.openingNote || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="10" class="text-center text-slate-400 py-5">Belum ada entri Saldo Awal Hutang &amp; Piutang. Gunakan form di atas untuk menambahkan.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(d => {
+                const tot = Number(d.totalAmount) || 0;
+                const paid = Number(d.paidAmount) || 0;
+                const rem = Math.max(0, tot - paid);
+                const isP = d.type === 'PIUTANG';
+                const noteTxt = d.openingNote !== undefined ? (d.openingNote || '-') : String(d.description || '-');
+                return `
+                    <tr>
+                        <td class="font-mono font-bold text-[11px]">${esc(d.id)}</td>
+                        <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${isP ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}">${isP ? 'Piutang Pelanggan' : 'Hutang Suplayer'}</span></td>
+                        <td class="font-semibold">${esc(d.party)}</td>
+                        <td class="text-center font-mono">${esc(d.dueDate || '-')}</td>
+                        <td class="text-right font-mono">${formatRp(tot)}</td>
+                        <td class="text-right font-mono text-emerald-700">${formatRp(paid)}</td>
+                        <td class="text-right font-mono font-bold text-red-700">${formatRp(rem)}</td>
+                        <td>${esc(noteTxt)}</td>
+                        <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.status === 'LUNAS' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${d.status}</span></td>
+                        <td class="text-center whitespace-nowrap">
+                            <button type="button" onclick="editOpeningDebtEntry('${escJs(d.id)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-sky-800" title="Edit Entri Saldo Awal"><i class="fas fa-edit mr-0.5"></i>Edit</button>
+                            <button type="button" onclick="deleteOpeningDebtEntry('${escJs(d.id)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-red-600 ml-1" title="Hapus Entri Saldo Awal"><i class="fas fa-trash mr-0.5"></i>Hapus</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function fillOpeningEstimate() {
@@ -22292,6 +22789,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // ---------- Searchable Autocomplete untuk Pelanggan, Supplier & Master Data ----------
         const SEARCHABLE_SELECT_IDS = [
             { id: 'debt-party-select', placeholder: 'Ketik nama atau kode...' },
+            { id: 'sahp-party', placeholder: 'Cari / pilih dari Master Data...' },
             { id: 'pos-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'so-form-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'sale-form-customer', placeholder: 'Cari / pilih pelanggan...' },
@@ -22558,6 +23056,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             arrowBtn.addEventListener('mousedown', (ev) => {
                 ev.preventDefault();
+                if (inp.disabled || sel.disabled) return;
                 if (isOpen) closeDropdown(true);
                 else {
                     inp.focus();
