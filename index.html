@@ -3579,12 +3579,20 @@ END $$;</div>
             <div class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
                     <div id="settings-pane-backup" class="space-y-3">
-                        <div class="bg-sky-50 border border-sky-200 rounded p-3 flex items-center justify-between gap-3">
-                            <div>
+                        <div class="bg-sky-50 border border-sky-200 rounded p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="min-w-0">
                                 <div class="font-bold text-sky-950">Export Backup Database Lokal (JSON)</div>
                                 <div class="text-[11px] text-slate-600">Unduh seluruh data transaksi, stok, dan laporan ke file JSON.</div>
+                                <div id="backup-folder-status" class="mt-1.5 text-[11px] text-slate-700 flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex items-center gap-1.5 text-slate-600"><i class="fas fa-folder text-slate-400"></i> <span>Folder Backup: <span class="italic">Belum dipilih (unduhan standar browser)</span></span></span>
+                                </div>
                             </div>
-                            <button type="button" onclick="downloadBackupJSON()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shrink-0"><i class="fas fa-download mr-1"></i> Unduh JSON</button>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button type="button" id="btn-pick-backup-folder" onclick="selectBackupFolder()" class="ipos-btn px-3 py-1.5 rounded font-semibold shrink-0"><i class="fas fa-folder-open mr-1 text-amber-600"></i> Pilih Folder Backup</button>
+                                <button type="button" id="btn-save-backup-folder" onclick="saveBackupToFolder()" class="hidden ipos-btn-success px-3 py-1.5 rounded font-bold shrink-0"><i class="fas fa-save mr-1"></i> Simpan ke Folder</button>
+                                <button type="button" id="btn-download-backup-json" onclick="downloadBackupJSON()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shrink-0"><i class="fas fa-download mr-1"></i> Unduh JSON</button>
+                                <button type="button" id="btn-reset-backup-folder" onclick="resetBackupFolder()" class="hidden ipos-btn px-2.5 py-1.5 rounded font-semibold text-rose-700 shrink-0" title="Hapus atau ganti lokasi folder backup"><i class="fas fa-undo mr-1"></i> Reset Folder</button>
+                            </div>
                         </div>
 
                         <div class="bg-emerald-50 border border-emerald-300 rounded p-3 space-y-2">
@@ -20399,6 +20407,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 cancelTutupBukuConfirm();
                 cancelKosongkanTanpaSaldoConfirm();
                 renderSnapshotPanel();
+                initBackupFolderUI();
             } else if (tab === 'database') {
                 selectedDbCandidate = activeDatabaseName;
                 cancelDbForm();
@@ -20655,13 +20664,256 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             else showToast('Sinkronisasi gagal: ' + r.error, 'error');
         }
 
-        function downloadBackupJSON() {
-            if (!requireAdmin('Mengunduh backup')) return;
+        const BACKUP_DIR_HANDLE_KEY = '__backup_dir_handle__';
+        let backupDirHandle = null;
+        let backupDirLoaded = false;
+
+        function isDirectoryPickerSupported() {
+            return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+        }
+
+        async function saveBackupDirHandleToIndexedDB(handle) {
+            try {
+                const db = await openIndexedDB();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    tx.objectStore(STORE_NAME).put({
+                        id: BACKUP_DIR_HANDLE_KEY,
+                        handle: handle || null,
+                        folderName: handle ? handle.name : '',
+                        updatedAt: new Date().toISOString()
+                    });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+                return true;
+            } catch (e) {
+                console.warn('Gagal menyimpan handle folder backup ke IndexedDB:', e);
+                return false;
+            }
+        }
+
+        async function loadBackupDirHandleFromIndexedDB() {
+            try {
+                const db = await openIndexedDB();
+                const rec = await new Promise((resolve) => {
+                    const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(BACKUP_DIR_HANDLE_KEY);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+                backupDirHandle = (rec && rec.handle) ? rec.handle : null;
+            } catch (e) {
+                console.warn('Gagal membaca handle folder backup dari IndexedDB:', e);
+                backupDirHandle = null;
+            }
+            backupDirLoaded = true;
+            return backupDirHandle;
+        }
+
+        async function deleteBackupDirHandleFromIndexedDB() {
+            try {
+                const db = await openIndexedDB();
+                await new Promise((resolve) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    tx.objectStore(STORE_NAME).delete(BACKUP_DIR_HANDLE_KEY);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                });
+            } catch (e) {
+                console.warn('Gagal menghapus handle folder backup dari IndexedDB:', e);
+            }
+        }
+
+        async function verifyBackupFolderPermission(handle, requestIfNeeded = false) {
+            if (!handle) return false;
+            const opts = { mode: 'readwrite' };
+            try {
+                if (typeof handle.queryPermission === 'function') {
+                    const perm = await handle.queryPermission(opts);
+                    if (perm === 'granted') return true;
+                }
+                if (requestIfNeeded && typeof handle.requestPermission === 'function') {
+                    const reqPerm = await handle.requestPermission(opts);
+                    return reqPerm === 'granted';
+                }
+                return false;
+            } catch (e) {
+                console.warn('Gagal memverifikasi izin folder backup:', e);
+                return false;
+            }
+        }
+
+        function getBackupFolderFilename() {
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `backup-donet-kasir-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+        }
+
+        function renderBackupFolderUI() {
+            const statusEl = document.getElementById('backup-folder-status');
+            const btnSaveFolder = document.getElementById('btn-save-backup-folder');
+            const btnReset = document.getElementById('btn-reset-backup-folder');
+            const supported = isDirectoryPickerSupported();
+
+            if (statusEl) {
+                if (backupDirHandle && supported) {
+                    statusEl.innerHTML = `<span class="inline-flex items-center gap-1.5 bg-white border border-sky-300 text-sky-950 px-2 py-0.5 rounded shadow-2xs"><i class="fas fa-folder-open text-amber-500"></i> <span>Folder Backup: <b id="backup-folder-name">${esc(backupDirHandle.name)}</b></span></span>`;
+                } else if (!supported) {
+                    statusEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded"><i class="fas fa-exclamation-circle text-amber-600"></i> <span>Folder Backup: Browser tidak mendukung pemilihan folder lokal (otomatis unduhan standar)</span></span>`;
+                } else {
+                    statusEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-slate-600"><i class="fas fa-folder text-slate-400"></i> <span>Folder Backup: <span class="italic">Belum dipilih (unduhan standar browser)</span></span></span>`;
+                }
+            }
+
+            if (btnSaveFolder) {
+                btnSaveFolder.classList.toggle('hidden', !(backupDirHandle && supported));
+            }
+            if (btnReset) {
+                btnReset.classList.toggle('hidden', !backupDirHandle);
+            }
+        }
+
+        async function initBackupFolderUI() {
+            if (!backupDirLoaded) {
+                await loadBackupDirHandleFromIndexedDB();
+            }
+            renderBackupFolderUI();
+        }
+
+        async function selectBackupFolder() {
+            if (!requireAdmin('Memilih folder backup')) return;
+            if (!isDirectoryPickerSupported()) {
+                showToast('Browser ini tidak mendukung pemilihan folder lokal (showDirectoryPicker). Backup menggunakan unduhan standar.', 'info');
+                renderBackupFolderUI();
+                return;
+            }
+            try {
+                const dirHandle = await window.showDirectoryPicker({
+                    id: 'donet-kasir-backup',
+                    mode: 'readwrite'
+                });
+                if (!dirHandle) return;
+                const granted = await verifyBackupFolderPermission(dirHandle, true);
+                if (!granted) {
+                    showToast('Izin tulis ke folder backup belum diberikan.', 'error');
+                    return;
+                }
+                backupDirHandle = dirHandle;
+                backupDirLoaded = true;
+                const savedOk = await saveBackupDirHandleToIndexedDB(dirHandle);
+                renderBackupFolderUI();
+                if (savedOk) {
+                    showToast(`Folder backup aktif: "${dirHandle.name}"`, 'success');
+                } else {
+                    showToast(`Folder "${dirHandle.name}" aktif untuk sesi ini, tetapi gagal disimpan ke IndexedDB.`, 'info');
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                if (err && (err.name === 'SecurityError' || /cross.?origin|frame/i.test(String(err.message || '')))) {
+                    showToast('Pemilihan folder lokal diblokir di mode frame/preview ini. Gunakan unduhan standar atau buka aplikasi di tab utama.', 'error');
+                    return;
+                }
+                console.error('Gagal memilih folder backup:', err);
+                showToast('Gagal memilih folder backup: ' + (err?.message || 'Terjadi kesalahan'), 'error');
+            }
+        }
+
+        async function resetBackupFolder() {
+            if (!requireAdmin('Mereset folder backup')) return;
+            backupDirHandle = null;
+            backupDirLoaded = true;
+            await deleteBackupDirHandleFromIndexedDB();
+            renderBackupFolderUI();
+            showToast('Lokasi folder backup direset. Backup kembali menggunakan unduhan standar.', 'info');
+        }
+
+        function triggerStandardBackupDownload() {
             const blob = new Blob([JSON.stringify(getSanitizedStateForExport(), null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
+            a.href = url;
             a.download = `Backup_${activeDatabaseName}_${getTodayIsoDate()}.json`;
+            document.body.appendChild(a);
             a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function writeBackupToSelectedFolder(fallbackToStandard = true) {
+            if (!backupDirLoaded) await loadBackupDirHandleFromIndexedDB();
+            if (!backupDirHandle || !isDirectoryPickerSupported()) {
+                if (fallbackToStandard) {
+                    triggerStandardBackupDownload();
+                    return { ok: true, mode: 'download' };
+                }
+                return { ok: false, reason: 'no-folder' };
+            }
+
+            try {
+                const hasPerm = await verifyBackupFolderPermission(backupDirHandle, true);
+                if (!hasPerm) {
+                    if (fallbackToStandard) {
+                        showToast('Izin akses folder backup ditolak. Menjalankan unduhan standar...', 'info');
+                        triggerStandardBackupDownload();
+                        return { ok: true, mode: 'download-fallback' };
+                    }
+                    showToast('Izin akses ke folder backup ditolak.', 'error');
+                    return { ok: false, reason: 'permission-denied' };
+                }
+
+                const filename = getBackupFolderFilename();
+                const jsonContent = JSON.stringify(getSanitizedStateForExport(), null, 2);
+                const fileHandle = await backupDirHandle.getFileHandle(filename, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(jsonContent);
+                await writable.close();
+
+                showToast(`Backup berhasil disimpan ke folder "${backupDirHandle.name}" (${filename})`, 'success');
+                return { ok: true, mode: 'folder', filename };
+            } catch (err) {
+                console.error('Gagal menulis backup ke folder lokal:', err);
+                if (err && err.name === 'NotFoundError') {
+                    const oldName = backupDirHandle?.name || '';
+                    backupDirHandle = null;
+                    await deleteBackupDirHandleFromIndexedDB();
+                    renderBackupFolderUI();
+                    if (fallbackToStandard) {
+                        showToast(`Folder "${oldName}" tidak ditemukan lagi. Menjalankan unduhan standar...`, 'error');
+                        triggerStandardBackupDownload();
+                        return { ok: true, mode: 'download-fallback' };
+                    }
+                    showToast(`Folder "${oldName}" tidak ditemukan lagi. Silakan pilih folder baru.`, 'error');
+                    return { ok: false, reason: 'not-found' };
+                }
+                if (fallbackToStandard) {
+                    showToast('Gagal menulis ke folder backup, menjalankan unduhan standar...', 'info');
+                    triggerStandardBackupDownload();
+                    return { ok: true, mode: 'download-fallback' };
+                }
+                showToast('Gagal menyimpan backup ke folder: ' + (err?.message || 'Error'), 'error');
+                return { ok: false, reason: 'write-error' };
+            }
+        }
+
+        async function saveBackupToFolder() {
+            if (!requireAdmin('Menyimpan backup ke folder')) return;
+            if (!backupDirLoaded) await loadBackupDirHandleFromIndexedDB();
+            if (!isDirectoryPickerSupported() || !backupDirHandle) {
+                triggerStandardBackupDownload();
+                showToast('Folder backup belum dipilih atau tidak didukung. Mengunduh lewat browser standar.', 'info');
+                return;
+            }
+            await writeBackupToSelectedFolder(true);
+        }
+
+        async function downloadBackupJSON() {
+            if (!requireAdmin('Mengunduh backup')) return;
+            if (!backupDirLoaded) await loadBackupDirHandleFromIndexedDB();
+            if (backupDirHandle && isDirectoryPickerSupported()) {
+                await writeBackupToSelectedFolder(true);
+                return;
+            }
+            triggerStandardBackupDownload();
         }
 
         let pendingImportedState = null;
@@ -21900,6 +22152,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isExplicitlyLoggedOut = !!(savedSess && savedSess.loggedOut === true);
             await step('shared', loadSharedProofFromCache);
             await step('pwa', updatePwaInstallUI);
+            await step('backup-dir', loadBackupDirHandleFromIndexedDB);
             await step('load', loadDatabaseForActiveTenant);
             if (!isExplicitlyLoggedOut) {
                 const preferredUser = (savedSess && savedSess.dbName === activeDatabaseName && savedSess.username) ? savedSess.username : '';
