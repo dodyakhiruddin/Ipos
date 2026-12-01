@@ -7926,6 +7926,7 @@ END $$;</div>
             document.getElementById('ribbon-help-btn')?.classList.toggle('ring-2', activeRibbonTab === 'petunjuk');
 
             renderMdiTabs(activeTabId);
+            if (typeof syncCloseBar === 'function') syncCloseBar();
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
         }
         function openGlobalViewTab(viewId, subOpt = null) {
@@ -8714,12 +8715,35 @@ END $$;</div>
         }
 
         // ---------- Tombol Tutup: bilah tetap di kanan bawah area kerja (selalu terlihat) ----------
+        function closeActiveTab() {
+            const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            let id = cur && cur.id ? cur.id : (typeof activeTabId === 'string' ? activeTabId : '');
+            if (!id) {
+                const sec = [...document.querySelectorAll('main section[id^="view-"]')].find(x => !x.classList.contains('hidden'));
+                if (sec) id = sec.id.replace('view-', '');
+            }
+            if (!id || id === 'dashboard') return;
+            if (cur && cur.closable === false) return;
+            if (typeof closeMdiTab === 'function') {
+                closeMdiTab({ stopPropagation() {} }, id);
+            } else if (typeof closeGlobalTab === 'function') {
+                closeGlobalTab(id);
+            }
+        }
         function closeCurrentTab() {
-            const sec = [...document.querySelectorAll('main section[id^="view-"]')].find(x => !x.classList.contains('hidden'));
-            if (!sec) return;
-            const id = sec.id.replace('view-', '');
-            if (id === 'dashboard') return;
-            closeMdiTab({ stopPropagation() {} }, id);
+            closeActiveTab();
+        }
+        function syncCloseBar() {
+            const bar = document.getElementById('close-bar');
+            if (!bar) return;
+            const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (cur) {
+                bar.style.display = (cur.kind === 'view' && cur.id !== 'dashboard' && cur.closable !== false) ? 'flex' : 'none';
+                return;
+            }
+            const ws = document.querySelector('main .ipos-workspace');
+            const sec = ws ? [...ws.querySelectorAll('section[id^="view-"]')].find(x => !x.classList.contains('hidden')) : null;
+            bar.style.display = sec && sec.id !== 'view-dashboard' ? 'flex' : 'none';
         }
         function initCloseButtons() {
             const main = document.querySelector('main');
@@ -8729,15 +8753,10 @@ END $$;</div>
             bar.id = 'close-bar';
             bar.className = 'shrink-0 flex justify-end px-3 py-1.5 border-t border-slate-300 bg-slate-100';
             bar.style.display = 'none';
-            bar.innerHTML = '<button type="button" class="ipos-btn px-5 py-1.5 rounded text-xs font-bold"><i class="fas fa-times mr-1"></i> Tutup</button>';
-            bar.firstChild.onclick = closeCurrentTab;
+            bar.innerHTML = '<button type="button" onclick="closeActiveTab()" class="ipos-btn px-5 py-1.5 rounded text-xs font-bold"><i class="fas fa-times mr-1"></i> Tutup</button>';
             ws.after(bar);
-            const sync = () => {
-                const sec = [...ws.querySelectorAll('section[id^="view-"]')].find(x => !x.classList.contains('hidden'));
-                bar.style.display = sec && sec.id !== 'view-dashboard' ? 'flex' : 'none';
-            };
-            new MutationObserver(sync).observe(ws, { attributes: true, attributeFilter: ['class'], subtree: true });
-            sync();
+            new MutationObserver(syncCloseBar).observe(ws, { attributes: true, attributeFilter: ['class'], subtree: true });
+            syncCloseBar();
             const row = id => `<div class="flex justify-end pt-1 pb-2" data-close-row><button type="button" onclick="closeModal('${id}')" class="ipos-btn px-4 py-1.5 rounded text-xs font-bold"><i class="fas fa-times mr-1"></i> Tutup</button></div>`;
             ['item-picker-modal'].forEach(id => {
                 const panel = document.getElementById(id)?.firstElementChild;
