@@ -503,15 +503,15 @@
             flex-shrink: 0;
         }
 
-        /* Dropdown Sub-Menu Ribbon (misal Setoran -> Setoran Toko / Kas Laci) */
+        /* Dropdown Sub-Menu Ribbon (Laporan & Setoran) */
         #desktop-ribbon-dropdown {
             position: fixed;
             z-index: 9998;
-            min-width: 190px;
+            min-width: 225px;
             background: #FFFFFF;
-            border: 1px solid #7FAEE8;
+            border: 1px solid #CBD5E1;
             border-radius: 4px;
-            box-shadow: 0 8px 22px rgba(15, 41, 74, 0.22);
+            box-shadow: 0 6px 18px rgba(15, 41, 74, 0.2);
             padding: 4px 0;
             font-size: 12px;
         }
@@ -525,16 +525,23 @@
             gap: 8px;
             color: #0F294A;
             font-weight: 500;
-            transition: background-color 0.1s ease, color 0.1s ease;
+            transition: background-color 0.08s ease, color 0.08s ease;
         }
         .ipos-rib-dd-item:hover {
-            background: #E6F0FC;
-            color: #1251A8;
+            background: #0078D7;
+            color: #FFFFFF;
+        }
+        .ipos-rib-dd-item:hover i {
+            color: #FFFFFF !important;
         }
         .ipos-rib-dd-item.active {
             background: #DCE8F8;
             color: #0F294A;
             font-weight: 700;
+        }
+        .ipos-rib-dd-item.active:hover {
+            background: #0078D7;
+            color: #FFFFFF;
         }
 
         /* Baris 3: MDI Tab Bar (Halaman Aktif) */
@@ -2698,19 +2705,17 @@
             </div>
         </section>
 
-        <!-- ==================== MENU 10: LAPORAN (GAYA IPOS 5: 7 IKON DOKUMEN BIRU + LAYOUT 3 PANEL) ==================== -->
+        <!-- ==================== MENU 10: LAPORAN (GAYA IPOS 5: SUB-RIBBON DROPDOWN + LAYOUT 3 PANEL) ==================== -->
         <section id="view-laporan" class="hidden p-3 sm:p-4 max-w-7xl mx-auto space-y-3">
-            <!-- Bar Ikon Dokumen Sejajar + Dropdown Interaktif -->
-            <div class="ipos-panel rounded-lg p-2 bg-gradient-to-b from-[#f8fbff] to-[#e6f0fa]">
-                <div class="flex items-center justify-between gap-2 px-1 pb-1.5 mb-1.5 border-b border-[#c5d7e8]">
-                    <div class="flex items-center gap-2">
-                        <i class="fas fa-file-alt text-blue-700"></i>
-                        <h2 class="font-bold text-xs sm:text-sm text-[#0F294A]">Pusat Laporan &amp; Utang Piutang</h2>
-                        <span id="rpt-active-crumb" class="text-[11px] font-bold text-blue-900 bg-blue-100 border border-blue-300 rounded px-2 py-0.5">Laporan Master &rsaquo; Daftar Item</span>
-                    </div>
+            <!-- Header Judul Laporan Aktif & Breadcrumb -->
+            <div class="ipos-panel rounded-lg px-3 py-2 bg-gradient-to-b from-[#f8fbff] to-[#e6f0fa] flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-file-alt text-blue-700"></i>
+                    <h2 id="rpt-active-title" class="font-bold text-xs sm:text-sm text-[#0F294A]">Daftar Item</h2>
                 </div>
-                <div id="rpt-top-icon-bar" class="flex flex-wrap items-stretch gap-1.5 relative">
-                    <!-- Diisi dinamis oleh renderReportTopBar() -->
+                <div class="flex items-center gap-1.5 text-[11px] font-bold text-blue-900 bg-white/90 border border-[#A9C2E0] rounded px-2.5 py-0.5">
+                    <i class="fas fa-folder-open text-[#1967D2] text-[10px]"></i>
+                    <span id="rpt-active-crumb">Laporan Master &rsaquo; Daftar Item</span>
                 </div>
             </div>
 
@@ -5325,7 +5330,7 @@ END $$;</div>
     </div>
 
     <!-- FLOATING DROPDOWN SUB-MENU RIBBON -->
-    <div id="desktop-ribbon-dropdown" class="hidden"></div>
+    <div id="desktop-ribbon-dropdown" class="hidden z-50"></div>
 
     <!-- TOAST NOTIFICATION CONTAINER -->
     <div id="toast-container" class="fixed bottom-8 right-4 z-[80] space-y-2 pointer-events-none"></div>
@@ -8645,7 +8650,8 @@ END $$;</div>
             }).join('');
             const rect = btn.getBoundingClientRect();
             dd.classList.remove('hidden');
-            const ddW = Math.max(190, dd.offsetWidth || 190);
+            dd.classList.add('z-50');
+            const ddW = Math.max(225, dd.offsetWidth || 225);
             const left = Math.max(8, Math.min(rect.left, window.innerWidth - ddW - 8));
             dd.style.left = left + 'px';
             dd.style.top = (rect.bottom + 2) + 'px';
@@ -8813,21 +8819,27 @@ END $$;</div>
                     ];
                 case 'laporan': {
                     const grpId = typeof getReportGroupBySub === 'function' ? (getReportGroupBySub(activeReportTab)?.id || 'master') : 'master';
+                    const rptDd = (gId, fallbackIc) => {
+                        const grpObj = typeof REPORT_GROUPS !== 'undefined' ? REPORT_GROUPS.find(x => x.id === gId) : null;
+                        return (grpObj?.subs || []).map(s => ({
+                            id: s.id,
+                            label: s.label,
+                            ic: s.ic || fallbackIc,
+                            fn: () => switchReportSubTab(s.id)
+                        }));
+                    };
                     return [
                         grp('Laporan Transaksi', [
-                            g(C.blue, 'fa-database', 'Lap. Master', () => switchReportSubTab('master_items'), grpId === 'master'),
-                            g(C.sky, 'fa-file-invoice', 'Lap. Pembelian', () => switchReportSubTab('beli_faktur'), grpId === 'pembelian'),
-                            g(C.emerald, 'fa-cash-register', 'Lap. Penjualan', () => switchReportSubTab('jual_faktur'), grpId === 'penjualan'),
-                            g(C.cyan, 'fa-sim-card', 'Lap. Perakitan', () => switchReportSubTab('rakit_voucher'), grpId === 'perakitan')
+                            g(C.blue, 'fa-database', 'Lap. Master', null, grpId === 'master', rptDd('master', 'fa-database')),
+                            g(C.sky, 'fa-file-invoice', 'Lap. Pembelian', null, grpId === 'pembelian', rptDd('pembelian', 'fa-file-invoice')),
+                            g(C.emerald, 'fa-cash-register', 'Lap. Penjualan', null, grpId === 'penjualan', rptDd('penjualan', 'fa-cash-register')),
+                            g(C.cyan, 'fa-sim-card', 'Lap. Perakitan', null, grpId === 'perakitan', rptDd('perakitan', 'fa-sim-card'))
                         ]),
                         grp('Hutang, Piutang & Laba', [
-                            g(C.amber, 'fa-file-invoice-dollar', 'Lap. Hutang', () => switchReportSubTab('hutang_beredar'), grpId === 'hutang'),
-                            g(C.purple, 'fa-hand-holding-usd', 'Lap. Piutang', () => switchReportSubTab('piutang_beredar'), grpId === 'piutang'),
-                            g(C.indigo, 'fa-balance-scale', 'Laba / Rugi', () => switchReportSubTab('lr_rugi_laba'), grpId === 'labarugi'),
-                            g(C.teal, 'fa-money-bill-wave', 'Setoran', null, grpId === 'setoran', [
-                                { id: 'setoran_toko', label: 'Setoran Toko', ic: 'fa-store', fn: () => switchTab('laporan', 'setoran_toko') },
-                                { id: 'kas_laci', label: 'Kas Laci', ic: 'fa-cash-register', fn: () => switchTab('laporan', 'kas_laci') }
-                            ])
+                            g(C.amber, 'fa-file-invoice-dollar', 'Lap. Hutang', null, grpId === 'hutang', rptDd('hutang', 'fa-file-invoice-dollar')),
+                            g(C.purple, 'fa-hand-holding-usd', 'Lap. Piutang', null, grpId === 'piutang', rptDd('piutang', 'fa-hand-holding-usd')),
+                            g(C.indigo, 'fa-balance-scale', 'Laba / Rugi', null, grpId === 'labarugi', rptDd('labarugi', 'fa-balance-scale')),
+                            g(C.teal, 'fa-money-bill-wave', 'Setoran', null, grpId === 'setoran', rptDd('setoran', 'fa-money-bill-wave'))
                         ]),
                         grp('Ekspor', [
                             g(C.emerald, 'fa-file-excel', 'Export Excel', () => exportReportExcel())
@@ -8891,7 +8903,7 @@ END $$;</div>
                 }
                 return `<button type="button" ${clickAttr} class="ipos-rib-btn ${item.active ? 'active' : ''}" title="${esc(item.label)}">
                     <span class="ipos-rib-ico" style="background:${item.bg}"><i class="fas ${item.ic}"></i></span>
-                    <span class="ipos-rib-lbl">${esc(item.label)}${hasDd ? ' <i class="fas fa-caret-down text-[9px] ml-0.5"></i>' : ''}</span>
+                    <span class="ipos-rib-lbl">${esc(item.label)}${hasDd ? '&nbsp;<span class="text-[10px] leading-none">▾</span>' : ''}</span>
                 </button>`;
             };
             bar.innerHTML = groups.map((rawGrp, gIdx) => {
@@ -8970,7 +8982,11 @@ END $$;</div>
                     ];
                 case 'laporan':
                     return [
-                        { key: 'master_items', label: 'Lap. Master (Daftar Item)', fn: () => switchTab('laporan', 'master_items') },
+                        { key: 'master_items', label: 'Lap. Master: Daftar Item', fn: () => switchTab('laporan', 'master_items') },
+                        { key: 'master_items_full', label: 'Lap. Master: Daftar Item Lengkap', fn: () => switchTab('laporan', 'master_items_full') },
+                        { key: 'master_suppliers', label: 'Lap. Master: Daftar Supplier', fn: () => switchTab('laporan', 'master_suppliers') },
+                        { key: 'master_customers', label: 'Lap. Master: Daftar Pelanggan', fn: () => switchTab('laporan', 'master_customers') },
+                        { key: 'master_sales', label: 'Lap. Master: Daftar Sales', fn: () => switchTab('laporan', 'master_sales') },
                         { key: 'beli_faktur', label: 'Lap. Pembelian', fn: () => switchTab('laporan', 'beli_faktur') },
                         { key: 'jual_faktur', label: 'Lap. Penjualan', fn: () => switchTab('laporan', 'jual_faktur') },
                         { key: 'rakit_voucher', label: 'Lap. Perakitan Voucher', fn: () => switchTab('laporan', 'rakit_voucher') },
@@ -17465,7 +17481,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 label: 'Laporan Master',
                 icon: 'fa-database',
                 subs: [
-                    { id: 'master_items', label: 'Daftar Item' }
+                    { id: 'master_items', label: 'Daftar Item', ic: 'fa-boxes' },
+                    { id: 'master_items_full', label: 'Daftar Item Lengkap', ic: 'fa-list-alt' },
+                    { id: 'master_suppliers', label: 'Daftar Supplier', ic: 'fa-truck' },
+                    { id: 'master_customers', label: 'Daftar Pelanggan', ic: 'fa-users' },
+                    { id: 'master_sales', label: 'Daftar Sales', ic: 'fa-user-tie' }
                 ]
             },
             {
@@ -17546,6 +17566,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 { id: 'rekap', label: 'Daftar Semua Item' },
                 { id: 'per_kategori', label: 'Per Kategori' },
                 { id: 'stok_kritis', label: 'Stok Habis / Minimum' }
+            ],
+            master_items_full: [
+                { id: 'rekap', label: 'Daftar Item Lengkap' },
+                { id: 'per_kategori', label: 'Per Kategori' },
+                { id: 'stok_kritis', label: 'Stok Habis / Minimum' }
+            ],
+            master_suppliers: [
+                { id: 'rekap', label: 'Daftar Semua Supplier' }
+            ],
+            master_customers: [
+                { id: 'rekap', label: 'Daftar Semua Pelanggan' },
+                { id: 'per_grup', label: 'Rekap Per Grup Harga' }
+            ],
+            master_sales: [
+                { id: 'rekap', label: 'Daftar Semua Sales / Petugas' }
             ],
             beli_po: [
                 { id: 'rekap', label: 'Rekap Pesanan (PO)' },
@@ -17687,7 +17722,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return !(from && day < from) && !(to && day > to);
         }
         function rptPeriodText() {
-            if (activeReportTab === 'master_items') return 'Kondisi Stok & Harga Saat Ini';
+            if (activeReportTab.startsWith('master_')) return 'Kondisi Master Data Saat Ini';
             const from = document.getElementById('rpt-from')?.value || '';
             const to = document.getElementById('rpt-to')?.value || '';
             if (!from && !to) return 'Periode: Semua tanggal';
@@ -17741,61 +17776,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function renderReportTopBar() {
-            const bar = document.getElementById('rpt-top-icon-bar');
-            if (!bar) return;
             const activeMeta = getReportSubMeta(activeReportTab);
+            const titleEl = document.getElementById('rpt-active-title');
+            if (titleEl) titleEl.textContent = activeMeta.sub.label;
             const crumbEl = document.getElementById('rpt-active-crumb');
             if (crumbEl) crumbEl.textContent = `${activeMeta.group.label} › ${activeMeta.sub.label}`;
-
-            bar.innerHTML = REPORT_GROUPS.map(grp => {
-                const isGroupActive = grp.id === activeMeta.group.id;
-                const isOpen = openReportDropdownId === grp.id;
-                const menuHtml = isOpen ? `
-                    <div class="absolute left-0 top-full mt-1 min-w-[240px] bg-white border border-slate-300 rounded shadow-xl z-40 py-1 text-xs">
-                        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-900 bg-sky-50 border-b border-sky-200">${esc(grp.label)}</div>
-                        ${grp.subs.map(s => {
-                            const act = s.id === activeReportTab;
-                            return `<button type="button" onclick="selectReportSubFromDropdown(event, '${escJs(s.id)}')" class="w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-sky-50 ${act ? 'bg-blue-100/80 font-bold text-blue-900' : 'text-slate-700'}">
-                                <span>${esc(s.label)}</span>
-                                ${act ? '<i class="fas fa-check text-blue-700 text-[10px]"></i>' : ''}
-                            </button>`;
-                        }).join('')}
-                    </div>` : '';
-                return `
-                    <div class="relative inline-block">
-                        <button type="button" onclick="toggleReportGroupDropdown(event, '${escJs(grp.id)}')" class="ipos-rpt-doc-btn ${isGroupActive ? 'active' : ''} ${isOpen ? 'open' : ''} px-2.5 py-1.5 rounded flex items-center gap-2 text-xs font-bold">
-                            <span class="ipos-rpt-doc-icon w-7 h-7 rounded flex items-center justify-center shrink-0 text-sm">
-                                <i class="fas ${grp.icon}"></i>
-                            </span>
-                            <span class="whitespace-nowrap">${esc(grp.label)}</span>
-                            <i class="fas fa-chevron-down text-[10px] opacity-75"></i>
-                        </button>
-                        ${menuHtml}
-                    </div>
-                `;
-            }).join('');
         }
-
-        function toggleReportGroupDropdown(ev, grpId) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            openReportDropdownId = (openReportDropdownId === grpId) ? null : grpId;
-            renderReportTopBar();
-        }
-
-        function selectReportSubFromDropdown(ev, subId) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            openReportDropdownId = null;
-            switchReportSubTab(subId);
-        }
-
-        document.addEventListener('click', (ev) => {
-            if (!openReportDropdownId) return;
-            const bar = document.getElementById('rpt-top-icon-bar');
-            if (!bar || !bar.contains(ev.target)) {
-                openReportDropdownId = null;
-                renderReportTopBar();
-            }
-        });
 
         function populateReportCategoryOptions() {
             const sel = document.getElementById('rpt-category');
@@ -17865,7 +17851,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function configureReportFilterPanel() {
             const sub = activeReportTab;
             const isRakit = sub === 'rakit_voucher';
-            const isMaster = sub === 'master_items';
+            const isMaster = sub.startsWith('master_');
 
             document.getElementById('rpt-f-period-wrap')?.classList.toggle('hidden', isMaster);
             document.getElementById('rpt-f-common-grid')?.classList.toggle('hidden', isRakit);
@@ -17878,10 +17864,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             populateReportCategoryOptions();
 
-            const showDoc = !['master_items', 'lr_rugi_laba', 'hutang_total', 'piutang_total'].includes(sub);
-            const showCode = ['master_items', 'beli_per_item', 'jual_so_item', 'jual_per_item', 'jual_retur_item', 'beli_faktur', 'jual_faktur', 'beli_po', 'jual_so', 'lr_analisa_detail'].includes(sub);
-            const showCat = ['master_items', 'beli_per_item', 'jual_so_item', 'jual_per_item', 'jual_retur_item', 'lr_analisa_detail'].includes(sub);
-            const showParty = ['beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'jual_so_item', 'jual_faktur', 'jual_retur', 'jual_per_item', 'jual_retur_item', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_jual'].includes(sub);
+            const showDoc = !['master_items', 'master_items_full', 'master_suppliers', 'master_customers', 'master_sales', 'lr_rugi_laba', 'hutang_total', 'piutang_total'].includes(sub);
+            const showCode = ['master_items', 'master_items_full', 'beli_per_item', 'jual_so_item', 'jual_per_item', 'jual_retur_item', 'beli_faktur', 'jual_faktur', 'beli_po', 'jual_so', 'lr_analisa_detail'].includes(sub);
+            const showCat = ['master_items', 'master_items_full', 'beli_per_item', 'jual_so_item', 'jual_per_item', 'jual_retur_item', 'lr_analisa_detail'].includes(sub);
+            const showParty = ['master_suppliers', 'master_customers', 'master_sales', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'jual_so_item', 'jual_faktur', 'jual_retur', 'jual_per_item', 'jual_retur_item', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_jual'].includes(sub);
 
             document.getElementById('rpt-f-doc-wrap')?.classList.toggle('hidden', !showDoc);
             document.getElementById('rpt-f-code-wrap')?.classList.toggle('hidden', !showCode);
@@ -17890,7 +17876,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const partyLbl = document.getElementById('rpt-f-party-label');
             if (partyLbl) {
-                partyLbl.textContent = sub.startsWith('beli_') || sub.startsWith('hutang_') ? 'Supplier' : 'Pelanggan';
+                if (sub === 'master_suppliers' || sub.startsWith('beli_') || sub.startsWith('hutang_')) partyLbl.textContent = 'Supplier';
+                else if (sub === 'master_sales') partyLbl.textContent = 'Sales / Petugas';
+                else partyLbl.textContent = 'Pelanggan';
             }
 
             const statusWrap = document.getElementById('rpt-f-status-wrap');
@@ -18055,6 +18043,146 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     foot: ['', 'TOTAL', `${items.length} Item`, '', '', stockQty, '', '', '', stockVal]
                 }],
                 note: 'Menampilkan daftar barang aktif sesuai filter Kategori & pencarian.'
+            };
+        }
+
+        function buildMasterSubReport() {
+            const f = getReportFilterValues();
+            const sub = activeReportTab;
+
+            if (sub === 'master_items_full') {
+                if (activeReportFormat === 'per_kategori') return buildMasterItemsReport();
+                const items = (appState.items || []).filter(i => {
+                    if (f.cat && (i.category || '') !== f.cat) return false;
+                    if (f.code && !rptMatchText(i.code, f.code) && !rptMatchText(i.name, f.code)) return false;
+                    if (activeReportFormat === 'stok_kritis' && (Number(i.stock) || 0) > 5) return false;
+                    return true;
+                });
+                const stockQty = items.reduce((s, i) => s + (Number(i.stock) || 0), 0);
+                const stockVal = items.reduce((s, i) => s + (Number(i.stock) || 0) * (Number(i.cost) || 0), 0);
+                const estOmzet = items.reduce((s, i) => s + (Number(i.stock) || 0) * (Number(i.price) || 0), 0);
+                const emptyCount = items.filter(i => (Number(i.stock) || 0) <= 0).length;
+                const rows = items.map((i, idx) => {
+                    const st = Number(i.stock) || 0;
+                    const cost = Number(i.cost) || 0;
+                    const price = Number(i.price) || 0;
+                    const ws = Number(i.wholesalePrice || i.price) || 0;
+                    const val = st * cost;
+                    const statusBadge = st <= 0 ? rptBadge('HABIS', 'red') : (st <= 5 ? rptBadge('MIN', 'amber') : rptBadge('AMAN', 'emerald'));
+                    return [
+                        idx + 1, i.code, i.name, i.category || '-', i.unit || 'PCS',
+                        st <= 0 ? { html: `<span class="text-red-600 font-bold">${formatNum(st)}</span>`, raw: st } : st,
+                        cost, price, price - cost, ws, ws - cost, val, statusBadge
+                    ];
+                });
+                return {
+                    title: activeReportFormat === 'stok_kritis' ? 'Daftar Item Lengkap (Stok Habis / Minimum)' : 'Laporan Master - Daftar Item Lengkap',
+                    summary: [
+                        { l: 'Jumlah Item', v: items.length },
+                        { l: 'Total Stok (PCS)', v: formatNum(stockQty) },
+                        { l: 'Nilai Persediaan (HPP)', v: stockVal, money: true, c: 'text-sky-900' },
+                        { l: 'Potensi Jual Umum', v: estOmzet, money: true, c: 'text-emerald-800' }
+                    ],
+                    sections: [{
+                        title: `Daftar Item Lengkap (${emptyCount} Stok Kosong)`,
+                        cols: [
+                            { h: 'No', a: 'center' }, { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Sat' },
+                            { h: 'Stok', a: 'right' }, { h: 'HPP', a: 'right' }, { h: 'Hrg Umum', a: 'right' }, { h: 'Laba Umum', a: 'right' },
+                            { h: 'Hrg Grosir', a: 'right' }, { h: 'Laba Grosir', a: 'right' }, { h: 'Nilai Stok', a: 'right' }, { h: 'Status', a: 'center' }
+                        ],
+                        rows,
+                        foot: ['', 'TOTAL', `${items.length} Item`, '', '', stockQty, '', '', '', '', '', stockVal, '']
+                    }],
+                    note: 'Menampilkan detail lengkap harga pokok, harga jual umum/grosir, margin laba satuan, dan status stok.'
+                };
+            }
+
+            if (sub === 'master_suppliers') {
+                const list = (appState.suppliers || []).filter(s =>
+                    !f.party || rptMatchText(s.code, f.party) || rptMatchText(s.name, f.party) || rptMatchText(s.phone, f.party) || rptMatchText(s.address, f.party)
+                );
+                return {
+                    title: 'Laporan Master - Daftar Supplier',
+                    summary: [
+                        { l: 'Total Supplier', v: list.length },
+                        { l: 'Memiliki No. Telp', v: list.filter(s => !!(s.phone || '').trim()).length }
+                    ],
+                    sections: [{
+                        title: 'Daftar Data Supplier',
+                        cols: [{ h: 'No', a: 'center' }, { h: 'Kode' }, { h: 'Nama Supplier' }, { h: 'No. Telp / WA' }, { h: 'Alamat' }, { h: 'Catatan' }],
+                        rows: list.map((s, idx) => [idx + 1, s.code || '-', s.name || '-', s.phone || '-', s.address || '-', s.note || '-'])
+                    }],
+                    note: 'Data supplier terdaftar dari Master Data.'
+                };
+            }
+
+            if (sub === 'master_customers') {
+                const list = (appState.customers || []).filter(c =>
+                    !f.party || rptMatchText(c.code, f.party) || rptMatchText(c.name, f.party) || rptMatchText(c.group, f.party) || rptMatchText(c.phone, f.party) || rptMatchText(c.address, f.party)
+                );
+                if (activeReportFormat === 'per_grup') {
+                    const gMap = {};
+                    list.forEach(c => {
+                        const grp = c.group || 'UMUM';
+                        gMap[grp] = (gMap[grp] || 0) + 1;
+                    });
+                    const rows = Object.entries(gMap).sort((a, b) => a[0].localeCompare(b[0])).map(([grp, cnt], idx) => [idx + 1, grp, cnt]);
+                    return {
+                        title: 'Daftar Pelanggan (Rekap Per Grup Harga)',
+                        summary: [
+                            { l: 'Total Pelanggan', v: list.length },
+                            { l: 'Jumlah Grup', v: rows.length }
+                        ],
+                        sections: [{
+                            title: 'Rekap Pelanggan Per Grup Harga',
+                            cols: [{ h: 'No', a: 'center' }, { h: 'Grup Harga' }, { h: 'Jumlah Pelanggan', a: 'right' }],
+                            rows,
+                            foot: ['', 'TOTAL', list.length]
+                        }],
+                        note: 'Rekap jumlah pelanggan berdasarkan grup tingkatan harga.'
+                    };
+                }
+                return {
+                    title: 'Laporan Master - Daftar Pelanggan',
+                    summary: [
+                        { l: 'Total Pelanggan', v: list.length },
+                        { l: 'Grup Grosir/Member', v: list.filter(c => (c.group || 'UMUM') !== 'UMUM').length }
+                    ],
+                    sections: [{
+                        title: 'Daftar Data Pelanggan',
+                        cols: [{ h: 'No', a: 'center' }, { h: 'Kode' }, { h: 'Nama Pelanggan' }, { h: 'Grup Harga', a: 'center' }, { h: 'No. Telp / WA' }, { h: 'Alamat' }],
+                        rows: list.map((c, idx) => [
+                            idx + 1, c.code || '-', c.name || '-',
+                            rptBadge(c.group || 'UMUM', (c.group || 'UMUM') === 'UMUM' ? 'slate' : 'sky'),
+                            c.phone || '-', c.address || '-'
+                        ])
+                    }],
+                    note: 'Data pelanggan aktif beserta grup harga jual.'
+                };
+            }
+
+            // master_sales
+            const users = (appState.users || []).filter(u =>
+                !f.party || rptMatchText(u.username || u.rawUsername, f.party) || rptMatchText(u.role, f.party) || rptMatchText(u.location, f.party)
+            );
+            return {
+                title: 'Laporan Master - Daftar Sales & Petugas',
+                summary: [
+                    { l: 'Total Sales / Petugas', v: users.length },
+                    { l: 'Admin', v: users.filter(u => (u.role || '').toUpperCase() === 'ADMIN').length }
+                ],
+                sections: [{
+                    title: 'Daftar Sales / Petugas Terdaftar',
+                    cols: [{ h: 'No', a: 'center' }, { h: 'Kode / Username' }, { h: 'Role / Jabatan', a: 'center' }, { h: 'Lokasi / Counter', a: 'center' }, { h: 'Status', a: 'center' }],
+                    rows: users.map((u, idx) => [
+                        idx + 1,
+                        u.username || u.rawUsername || '-',
+                        rptBadge((u.role || 'KASIR').toUpperCase(), (u.role || '').toUpperCase() === 'ADMIN' ? 'blue' : 'emerald'),
+                        u.location || 'UTM',
+                        rptBadge('AKTIF', 'emerald')
+                    ])
+                }],
+                note: 'Menampilkan daftar petugas/sales yang terdaftar pada sistem.'
             };
         }
 
@@ -19645,6 +19773,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             let data;
             switch (activeReportTab) {
                 case 'master_items': data = buildMasterItemsReport(); break;
+                case 'master_items_full':
+                case 'master_suppliers':
+                case 'master_customers':
+                case 'master_sales': data = buildMasterSubReport(); break;
                 case 'beli_po':
                 case 'beli_faktur':
                 case 'beli_retur':
@@ -19696,7 +19828,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const d = currentReportData;
             if (!d) { showToast('Tidak ada laporan untuk diekspor.', 'error'); return; }
             const aoa = [[d.title], [appState.settings?.storeName || activeDatabaseName]];
-            if (activeReportTab !== 'master_items') aoa.push([rptPeriodText()]);
+            if (!activeReportTab.startsWith('master_')) aoa.push([rptPeriodText()]);
             aoa.push([]);
             (d.summary || []).forEach(s => aoa.push([s.l, (s.money || s.rp) ? Number(s.v) || 0 : s.v]));
             (d.sections || []).forEach(sec => {
