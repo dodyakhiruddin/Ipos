@@ -2886,7 +2886,7 @@
                                     <input type="text" id="str-nomor" readonly class="w-full bg-slate-100 border border-[#B8CCE4] rounded px-2.5 py-1.5 font-mono font-bold text-[#0F294A] uppercase">
                                 </div>
                                 <div>
-                                    <label class="block font-bold mb-1">Toko / Cabang</label>
+                                    <label class="block font-bold mb-1">Pelanggan</label>
                                     <select id="str-toko" class="w-full bg-white border border-[#B8CCE4] rounded px-2.5 py-1.5 font-semibold"></select>
                                 </div>
                                 <div>
@@ -2944,9 +2944,14 @@
                     <div class="ipos-panel rounded overflow-hidden">
                         <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[#0F294A]"><i class="fas fa-history text-[#1967D2] mr-1.5"></i> Riwayat Setoran Toko</span>
-                            <button type="button" onclick="exportSetoranExcel('toko')" class="ipos-btn px-3 py-1 rounded font-bold text-emerald-800 flex items-center gap-1.5">
-                                <i class="fas fa-file-excel text-emerald-600"></i> Export ke Excel
-                            </button>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="printSetoranHistory('toko')" class="ipos-btn px-3 py-1 rounded font-bold text-sky-800 flex items-center gap-1.5">
+                                    <i class="fas fa-print text-sky-700"></i> Cetak Rekap
+                                </button>
+                                <button type="button" onclick="exportSetoranExcel('toko')" class="ipos-btn px-3 py-1 rounded font-bold text-emerald-800 flex items-center gap-1.5">
+                                    <i class="fas fa-file-excel text-emerald-600"></i> Export ke Excel
+                                </button>
+                            </div>
                         </div>
                         <div class="p-3 bg-white space-y-3">
                             <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end bg-[#F2F7FD] border border-[#C6DAF2] rounded p-2.5">
@@ -2956,7 +2961,7 @@
                                 <label class="flex flex-col gap-0.5 font-semibold">Sampai Tanggal
                                     <input type="date" id="str-filter-to" onchange="renderSetoranTokoHistory()" class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal">
                                 </label>
-                                <label class="flex flex-col gap-0.5 font-semibold">Filter Toko
+                                <label class="flex flex-col gap-0.5 font-semibold">Filter Pelanggan
                                     <select id="str-filter-toko" onchange="renderSetoranTokoHistory()" class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal"></select>
                                 </label>
                                 <div class="flex gap-1.5">
@@ -2970,11 +2975,11 @@
                                         <tr>
                                             <th class="text-left">Nomor</th>
                                             <th class="text-left">Tanggal &amp; Jam Setoran</th>
-                                            <th class="text-left">Toko</th>
+                                            <th class="text-left">Pelanggan</th>
                                             <th class="text-left">Kasir</th>
                                             <th class="text-right">Total Setoran</th>
                                             <th class="text-left">Catatan</th>
-                                            <th class="text-center w-24">Aksi</th>
+                                            <th class="text-center w-36">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="str-history-tbody"></tbody>
@@ -5461,7 +5466,8 @@ END $$;</div>
                 <button type="button" onclick="closeModal('setoran-detail-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
             </div>
             <div id="setoran-detail-body" class="p-4 space-y-3 text-xs max-h-[80vh] overflow-y-auto bg-white"></div>
-            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end text-xs">
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 text-xs">
+                <button type="button" onclick="printActiveSetoranDetail()" class="ipos-btn-primary px-4 py-1.5 rounded font-bold"><i class="fas fa-print mr-1"></i> Cetak</button>
                 <button type="button" onclick="closeModal('setoran-detail-modal')" class="ipos-btn px-4 py-1.5 rounded font-bold">Tutup</button>
             </div>
         </div>
@@ -9393,6 +9399,7 @@ END $$;</div>
             renderSalesTable();
             renderSalesReturnsTable();
             populatePosCustomerDropdown();
+            if (typeof populateSetoranCustomerDropdown === 'function') populateSetoranCustomerDropdown();
             renderPpobRecentList();
             renderServiceHpTable();
             renderSumberDanaHistory();
@@ -12689,7 +12696,8 @@ END $$;</div>
             purchase: { PO: 'SURAT PESANAN PEMBELIAN (PO)', FAKTUR: 'FAKTUR PEMBELIAN', RETUR: 'NOTA RETUR PEMBELIAN' },
             sales: { SO: 'SURAT PESANAN PENJUALAN (SO)', FAKTUR: 'FAKTUR PENJUALAN', RETUR: 'NOTA RETUR PENJUALAN' },
             voucher_assembly: { PERAKITAN: 'NOTA PERAKITAN VOUCHER FISIK' },
-            master_items: { DAFTAR_BARANG: 'DAFTAR MASTER DATA BARANG' }
+            master_items: { DAFTAR_BARANG: 'DAFTAR MASTER DATA BARANG' },
+            setoran: { SETORAN_TOKO: 'BUKTI SETORAN TOKO', KAS_LACI: 'BUKTI HITUNG KAS LACI', REKAP_SETORAN: 'REKAP SETORAN TOKO' }
         };
 
         function getDocShareTitle(doc) {
@@ -12699,6 +12707,30 @@ END $$;</div>
         // Susun pesan teks siap kirim (format tebal *...* dikenali WhatsApp)
         function buildDocShareText(doc) {
             const d = doc.data || {};
+            if (doc.kind === 'setoran') {
+                const isToko = doc.docType === 'SETORAN_TOKO';
+                if (doc.docType === 'REKAP_SETORAN') {
+                    return [
+                        `*${appState.settings.storeName || 'DONET CELL'}*`,
+                        `*REKAP SETORAN TOKO*`,
+                        d.periodText || '',
+                        `Total Transaksi: ${d.count || 0}`,
+                        `*Total Setoran: Rp ${formatRp(d.total || 0)}*`
+                    ].filter(Boolean).join('\n');
+                }
+                const lines = [
+                    `*${appState.settings.storeName || 'DONET CELL'}*`,
+                    `*${getDocShareTitle(doc)}*`,
+                    `Nomor: ${d.docNo || '-'}`,
+                    `Waktu: ${rptFmtDay(d.tanggal)} ${String(d.jam || '').slice(0, 5)}`,
+                    `${isToko ? 'Pelanggan' : 'Toko'}: ${d.partyLabel || '-'}`,
+                    `Kasir: ${d.kasir || '-'}`,
+                    '--------------------------------',
+                    `*TOTAL: Rp ${formatRp(d.total || 0)}*`
+                ];
+                if (d.catatan) lines.push(`Catatan: ${d.catatan}`);
+                return lines.join('\n');
+            }
             if (doc.kind === 'report') {
                 const lines = [
                     `*${appState.settings.storeName || 'DONET GROSIR'}*`,
@@ -19747,22 +19779,85 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return list;
         }
 
+        let activeSetoranDetailContext = null;
+
+        function formatSetoranCustomerLabel(c) {
+            if (!c) return '';
+            const code = String(c.code || '').trim();
+            const name = String(c.name || '').trim();
+            if (code && name) return `${code} - ${name}`;
+            return name || code;
+        }
+
+        function getSetoranCustomerDisplay(r) {
+            if (!r) return '-';
+            const code = String(r.customer_code || '').trim();
+            const name = String(r.customer_name || '').trim();
+            if (code && name) return `${code} - ${name}`;
+            if (name) return name;
+            return String(r.toko || '').trim() || '-';
+        }
+
+        function populateSetoranCustomerDropdown() {
+            const customers = Array.isArray(appState?.customers) ? appState.customers.filter(c => c && (c.code || c.name)) : [];
+            const strSel = document.getElementById('str-toko');
+            if (strSel) {
+                const prev = strSel.value;
+                if (customers.length) {
+                    strSel.innerHTML = customers.map(c => {
+                        const label = formatSetoranCustomerLabel(c);
+                        return `<option value="${esc(label)}" data-cust-code="${esc(c.code || '')}" data-cust-name="${esc(c.name || '')}">${esc(label)}</option>`;
+                    }).join('');
+                    const hasPrev = prev && Array.from(strSel.options).some(o => o.value === prev);
+                    strSel.value = hasPrev ? prev : formatSetoranCustomerLabel(customers[0]);
+                } else {
+                    strSel.innerHTML = `<option value="">-- Belum ada data pelanggan --</option>`;
+                    strSel.value = '';
+                }
+                if (typeof strSel._acSync === 'function') strSel._acSync();
+            }
+
+            const filterSel = document.getElementById('str-filter-toko');
+            if (filterSel) {
+                const prevF = filterSel.value;
+                const seen = new Set();
+                const opts = [];
+                customers.forEach(c => {
+                    const label = formatSetoranCustomerLabel(c);
+                    if (label && !seen.has(label)) {
+                        seen.add(label);
+                        opts.push({ val: label, label });
+                    }
+                });
+                getLocalSetoranRecords('toko').forEach(r => {
+                    const disp = getSetoranCustomerDisplay(r);
+                    if (disp && disp !== '-' && !seen.has(disp)) {
+                        seen.add(disp);
+                        opts.push({ val: disp, label: disp });
+                    }
+                });
+                filterSel.innerHTML = `<option value="">Semua Pelanggan</option>` +
+                    opts.map(o => `<option value="${esc(o.val)}">${esc(o.label)}</option>`).join('');
+                filterSel.value = opts.some(o => o.val === prevF) ? prevF : '';
+                if (typeof filterSel._acSync === 'function') filterSel._acSync();
+            }
+        }
+
         function populateSetoranStoreDropdowns() {
+            populateSetoranCustomerDropdown();
             const stores = getSetoranStoreOptions();
-            ['str-toko', 'kcl-toko'].forEach(id => {
-                const sel = document.getElementById(id);
-                if (!sel) return;
-                const prev = sel.value;
-                sel.innerHTML = stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-                sel.value = stores.includes(prev) ? prev : stores[0];
-            });
-            ['str-filter-toko', 'kcl-filter-toko'].forEach(id => {
-                const sel = document.getElementById(id);
-                if (!sel) return;
-                const prev = sel.value;
-                sel.innerHTML = `<option value="">Semua Toko</option>` + stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-                sel.value = stores.includes(prev) ? prev : '';
-            });
+            const kclSel = document.getElementById('kcl-toko');
+            if (kclSel) {
+                const prev = kclSel.value;
+                kclSel.innerHTML = stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+                kclSel.value = stores.includes(prev) ? prev : stores[0];
+            }
+            const kclFilter = document.getElementById('kcl-filter-toko');
+            if (kclFilter) {
+                const prev = kclFilter.value;
+                kclFilter.innerHTML = `<option value="">Semua Toko</option>` + stores.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+                kclFilter.value = stores.includes(prev) ? prev : '';
+            }
         }
 
         function getCurrentTimeHHMM() {
@@ -19891,8 +19986,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ]);
                 if (!resToko.error && Array.isArray(resToko.data)) {
                     const localToko = getLocalSetoranRecords('toko');
+                    const localMetaMap = new Map();
+                    localToko.forEach(r => { if (r && r.nomor_setoran) localMetaMap.set(r.nomor_setoran, r); });
                     const mapT = new Map();
-                    resToko.data.forEach(r => mapT.set(r.nomor_setoran, r));
+                    resToko.data.forEach(r => {
+                        const prevLocal = localMetaMap.get(r.nomor_setoran);
+                        const merged = (prevLocal && !r.customer_code && !r.customer_name && (prevLocal.customer_code || prevLocal.customer_name))
+                            ? Object.assign({}, r, { customer_code: prevLocal.customer_code || '', customer_name: prevLocal.customer_name || '' })
+                            : r;
+                        mapT.set(r.nomor_setoran, merged);
+                    });
                     localToko.forEach(r => { if (r && r.nomor_setoran && !mapT.has(r.nomor_setoran)) mapT.set(r.nomor_setoran, r); });
                     saveLocalSetoranRecords('toko', [...mapT.values()]);
                 }
@@ -19904,6 +20007,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     saveLocalSetoranRecords('laci', [...mapL.values()]);
                 }
                 setoranSupabaseSyncedAt = Date.now();
+                populateSetoranStoreDropdowns();
                 onSetoranDateChanged('toko');
                 onSetoranDateChanged('laci');
                 renderSetoranTokoHistory();
@@ -19917,13 +20021,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         async function saveSetoranToko() {
             const tanggal = document.getElementById('str-tanggal')?.value || getTodayIsoDate();
             const jam = document.getElementById('str-jam')?.value || getCurrentTimeHHMM();
-            const toko = document.getElementById('str-toko')?.value || 'Bintarojaya 2';
+            const selEl = document.getElementById('str-toko');
+            const optEl = selEl && selEl.selectedIndex >= 0 ? selEl.options[selEl.selectedIndex] : null;
+            const toko = String(selEl?.value || '').trim();
+            const customerCode = String(optEl?.dataset?.custCode || '').trim();
+            const customerName = String(optEl?.dataset?.custName || '').trim();
             const kasir = (document.getElementById('str-kasir')?.value || '').trim() || 'ADMIN';
             const catatan = (document.getElementById('str-catatan')?.value || '').trim();
             const nomor = generateSetoranDocNo('toko', tanggal);
             const breakdown = buildSetoranBreakdownArray(setoranTokoCounts);
             const totalSetoran = breakdown.reduce((s, x) => s + x.subtotal, 0);
 
+            if (!toko) {
+                showToast('Pilih Pelanggan terlebih dahulu!', 'error');
+                return;
+            }
             if (totalSetoran <= 0) {
                 showToast('Masukkan minimal 1 pecahan uang dengan Total Setoran > Rp 0!', 'error');
                 return;
@@ -19931,7 +20043,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const jamSql = jam.length === 5 ? `${jam}:00` : jam;
             const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
-            const rec = {
+            const basePayload = {
                 nomor_setoran: nomor,
                 tenant_id: (typeof activeDatabaseName === 'string' && activeDatabaseName) ? activeDatabaseName : 'DEFAULT',
                 toko,
@@ -19944,13 +20056,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 catatan,
                 created_at: new Date().toISOString()
             };
+            const rec = Object.assign({}, basePayload, {
+                customer_code: customerCode,
+                customer_name: customerName || toko
+            });
 
             const existing = getLocalSetoranRecords('toko');
             saveLocalSetoranRecords('toko', [rec, ...existing]);
 
             let sbErrMsg = '';
             if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-                const { error } = await supabaseClient.from('setoran_toko').insert([rec]);
+                const { error } = await supabaseClient.from('setoran_toko').insert([basePayload]);
                 if (error) sbErrMsg = error.message || 'Gagal insert ke tabel setoran_toko';
             }
 
@@ -20024,7 +20140,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const tgl = String(r.tanggal || '').slice(0, 10);
                 if (from && tgl < from) return false;
                 if (to && tgl > to) return false;
-                if (toko && r.toko !== toko) return false;
+                if (toko) {
+                    if (isToko) {
+                        const disp = getSetoranCustomerDisplay(r);
+                        if (disp !== toko && r.toko !== toko && r.customer_name !== toko && r.customer_code !== toko) return false;
+                    } else if (r.toko !== toko) {
+                        return false;
+                    }
+                }
                 if (q && !String(r.kasir || '').toLowerCase().includes(q) && !String(r.catatan || '').toLowerCase().includes(q) && !String(r.nomor_hitung || '').toLowerCase().includes(q)) return false;
                 return true;
             }).sort((a, b) => {
@@ -20056,13 +20179,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 <tr>
                     <td class="font-mono font-bold text-sky-900 whitespace-nowrap">${esc(r.nomor_setoran)}</td>
                     <td class="font-mono whitespace-nowrap">${esc(rptFmtDay(r.tanggal))} <span class="text-slate-500">${esc(String(r.jam || '').slice(0, 5))}</span></td>
-                    <td class="font-semibold">${esc(r.toko)}</td>
+                    <td class="font-semibold">${esc(getSetoranCustomerDisplay(r))}</td>
                     <td>${esc(r.kasir)}</td>
                     <td class="text-right font-mono font-bold text-emerald-700 whitespace-nowrap">Rp ${formatRp(r.total_setoran)}</td>
                     <td class="text-[11px] text-slate-600">${esc(r.catatan || '-')}</td>
-                    <td class="text-center">
-                        <button type="button" onclick="openSetoranDetailModal('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2.5 py-0.5 rounded text-[11px] font-bold text-sky-800">
-                            <i class="fas fa-eye mr-1"></i> Detail
+                    <td class="text-center whitespace-nowrap space-x-1">
+                        <button type="button" onclick="openSetoranDetailModal('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-sky-800">
+                            <i class="fas fa-eye mr-0.5"></i> Detail
+                        </button>
+                        <button type="button" onclick="printSetoranDetail('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-700" title="Cetak Bukti Setoran">
+                            <i class="fas fa-print"></i>
                         </button>
                     </td>
                 </tr>
@@ -20101,10 +20227,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const body = document.getElementById('setoran-detail-body');
             const title = document.getElementById('setoran-detail-title');
             if (!rec || !body) return;
+            activeSetoranDetailContext = { kind, docNo };
             if (title) {
                 title.innerHTML = `<i class="fas fa-receipt mr-1.5 ${isToko ? 'text-emerald-700' : 'text-indigo-700'}"></i> Detail Rincian Pecahan (${esc(docNo)})`;
             }
             const totalVal = isToko ? rec.total_setoran : rec.total_kas_laci;
+            const partyLabel = isToko ? getSetoranCustomerDisplay(rec) : (rec.toko || '-');
             const breakdown = Array.isArray(rec.rincian_pecahan) ? rec.rincian_pecahan : [];
             body.innerHTML = `
                 <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded px-2.5 py-1.5 text-[11px] font-bold">
@@ -20113,7 +20241,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 <div class="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded p-2.5">
                     <div><span class="text-slate-500">Nomor:</span> <b class="font-mono">${esc(docNo)}</b></div>
                     <div><span class="text-slate-500">Waktu:</span> <b class="font-mono">${esc(rptFmtDay(rec.tanggal))} ${esc(String(rec.jam || '').slice(0, 5))}</b></div>
-                    <div><span class="text-slate-500">Toko:</span> <b>${esc(rec.toko)}</b></div>
+                    <div><span class="text-slate-500">${isToko ? 'Pelanggan' : 'Toko'}:</span> <b>${esc(partyLabel)}</b></div>
                     <div><span class="text-slate-500">Petugas / Kasir:</span> <b>${esc(rec.kasir)}</b></div>
                     <div class="col-span-2"><span class="text-slate-500">Catatan:</span> <b>${esc(rec.catatan || '-')}</b></div>
                 </div>
@@ -20145,6 +20273,165 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('setoran-detail-modal')?.classList.remove('hidden');
         }
 
+        function printSetoranDetail(kind, docNo) {
+            const isToko = kind === 'toko';
+            const rec = getLocalSetoranRecords(kind).find(r => (isToko ? r.nomor_setoran : r.nomor_hitung) === docNo);
+            if (!rec) return;
+            const totalVal = Number(isToko ? rec.total_setoran : rec.total_kas_laci) || 0;
+            const partyLabel = isToko ? getSetoranCustomerDisplay(rec) : (rec.toko || '-');
+            const breakdown = (Array.isArray(rec.rincian_pecahan) ? rec.rincian_pecahan : []).filter(b => Number(b.jumlah) > 0);
+            const rowsToRender = breakdown.length ? breakdown : (Array.isArray(rec.rincian_pecahan) ? rec.rincian_pecahan : []);
+            const storeName = appState?.settings?.storeName || 'DONET CELL';
+            const storeAddress = appState?.settings?.storeAddress || '';
+            const storePhone = appState?.settings?.storePhone || '';
+
+            lastDocPreview = {
+                kind: 'setoran',
+                docType: isToko ? 'SETORAN_TOKO' : 'KAS_LACI',
+                data: {
+                    docNo,
+                    tanggal: rec.tanggal,
+                    jam: rec.jam,
+                    partyLabel,
+                    kasir: rec.kasir,
+                    total: totalVal,
+                    catatan: rec.catatan || ''
+                }
+            };
+            const titleEl = document.getElementById('doc-preview-title');
+            if (titleEl) {
+                titleEl.innerHTML = `<i class="fas fa-receipt mr-1.5 text-emerald-700"></i> Preview &amp; Cetak ${isToko ? 'Bukti Setoran Toko' : 'Bukti Hitung Kas Laci'} (${esc(docNo)})`;
+            }
+            const sheet = document.getElementById('doc-print-sheet');
+            if (sheet) {
+                sheet.innerHTML = `
+                    <div class="ipos-compact-print">
+                        <div class="ipos-cp-header">
+                            <div>
+                                <div class="ipos-cp-title">${isToko ? 'BUKTI SETORAN TOKO' : 'BUKTI HITUNG KAS LACI'}</div>
+                                <div class="ipos-cp-store">${esc(storeName)}</div>
+                                ${storeAddress ? `<div>${esc(storeAddress)}</div>` : ''}
+                                ${storePhone ? `<div>Telp/WA: ${esc(storePhone)}</div>` : ''}
+                            </div>
+                            <table class="ipos-cp-meta">
+                                <tr><td class="lbl">No. Dokumen</td><td class="sep">:</td><td><b class="font-mono">${esc(docNo)}</b></td></tr>
+                                <tr><td class="lbl">Tanggal</td><td class="sep">:</td><td>${esc(rptFmtDay(rec.tanggal))} ${esc(String(rec.jam || '').slice(0, 5))}</td></tr>
+                                <tr><td class="lbl">${isToko ? 'Pelanggan' : 'Toko'}</td><td class="sep">:</td><td><b>${esc(partyLabel)}</b></td></tr>
+                                <tr><td class="lbl">Petugas / Kasir</td><td class="sep">:</td><td>${esc(rec.kasir || '-')}</td></tr>
+                            </table>
+                        </div>
+                        <table class="ipos-cp-table">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left">Pecahan</th>
+                                    <th style="text-align:right">Jumlah</th>
+                                    <th style="text-align:right">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsToRender.map(b => `
+                                    <tr>
+                                        <td class="font-mono">Rp ${formatRp(b.pecahan)}</td>
+                                        <td style="text-align:right" class="font-mono">${formatNum(b.jumlah)}</td>
+                                        <td style="text-align:right" class="font-mono">Rp ${formatRp(b.subtotal)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        <div class="ipos-cp-footer">
+                            <div style="font-size:10px;max-width:58%">
+                                <div><b>Catatan:</b> ${esc(rec.catatan || '-')}</div>
+                                <div style="margin-top:4px;color:#475569"><i>* Hanya pencatatan — tidak mempengaruhi kas utama / saldo.</i></div>
+                            </div>
+                            <table class="ipos-cp-summary">
+                                <tr>
+                                    <td><b>${isToko ? 'TOTAL SETORAN' : 'TOTAL KAS LACI'}</b></td>
+                                    <td class="val"><b>Rp ${formatRp(totalVal)}</b></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+            document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+        }
+
+        function printActiveSetoranDetail() {
+            if (!activeSetoranDetailContext) return;
+            printSetoranDetail(activeSetoranDetailContext.kind, activeSetoranDetailContext.docNo);
+        }
+
+        function printSetoranHistory(kind) {
+            const isToko = kind === 'toko';
+            const list = getFilteredSetoranRecords(kind);
+            if (!list.length) {
+                showToast('Tidak ada data untuk dicetak pada filter saat ini.', 'info');
+                return;
+            }
+            const from = document.getElementById(isToko ? 'str-filter-from' : 'kcl-filter-from')?.value || '';
+            const to = document.getElementById(isToko ? 'str-filter-to' : 'kcl-filter-to')?.value || '';
+            const filterParty = document.getElementById(isToko ? 'str-filter-toko' : 'kcl-filter-toko')?.value || '';
+            const totalSum = list.reduce((s, r) => s + (Number(isToko ? r.total_setoran : r.total_kas_laci) || 0), 0);
+            const periodParts = [];
+            if (from || to) periodParts.push(`Periode: ${from ? rptFmtDay(from) : '...'} s/d ${to ? rptFmtDay(to) : '...'}`);
+            if (filterParty) periodParts.push(`${isToko ? 'Pelanggan' : 'Toko'}: ${filterParty}`);
+            const periodText = periodParts.join(' | ') || 'Semua Data';
+
+            lastDocPreview = {
+                kind: 'setoran',
+                docType: 'REKAP_SETORAN',
+                data: { periodText, count: list.length, total: totalSum }
+            };
+            const titleEl = document.getElementById('doc-preview-title');
+            if (titleEl) {
+                titleEl.innerHTML = `<i class="fas fa-print mr-1.5 text-sky-700"></i> Preview &amp; Cetak Rekap ${isToko ? 'Setoran Toko' : 'Kas Laci'}`;
+            }
+            const sheet = document.getElementById('doc-print-sheet');
+            if (sheet) {
+                sheet.innerHTML = `
+                    <div class="ipos-report-print">
+                        <div style="margin-bottom:8px">
+                            <div style="font-size:14px;font-weight:800;text-transform:uppercase">${isToko ? 'REKAP RIWAYAT SETORAN TOKO' : 'REKAP RIWAYAT KAS LACI'}</div>
+                            <div style="font-weight:700">${esc(appState?.settings?.storeName || 'DONET CELL')}</div>
+                            <div style="font-size:10px;color:#334155">${esc(periodText)} &bull; Hanya Pencatatan (Tidak Mempengaruhi Kas Utama)</div>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left">Nomor</th>
+                                    <th style="text-align:left">Tanggal &amp; Jam</th>
+                                    <th style="text-align:left">${isToko ? 'Pelanggan' : 'Toko'}</th>
+                                    <th style="text-align:left">Kasir</th>
+                                    <th style="text-align:right">Total</th>
+                                    <th style="text-align:left">Catatan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${list.map(r => `
+                                    <tr>
+                                        <td class="font-mono">${esc(isToko ? r.nomor_setoran : r.nomor_hitung)}</td>
+                                        <td class="font-mono">${esc(rptFmtDay(r.tanggal))} ${esc(String(r.jam || '').slice(0, 5))}</td>
+                                        <td>${esc(isToko ? getSetoranCustomerDisplay(r) : (r.toko || '-'))}</td>
+                                        <td>${esc(r.kasir || '-')}</td>
+                                        <td style="text-align:right" class="font-mono">Rp ${formatRp(isToko ? r.total_setoran : r.total_kas_laci)}</td>
+                                        <td>${esc(r.catatan || '-')}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="4" style="text-align:right">TOTAL (${list.length} catatan)</td>
+                                    <td style="text-align:right" class="font-mono">Rp ${formatRp(totalSum)}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            }
+            document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+        }
+
         function exportSetoranExcel(kind) {
             const isToko = kind === 'toko';
             const list = getFilteredSetoranRecords(kind);
@@ -20154,7 +20441,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const title = isToko ? 'Riwayat Setoran Toko' : 'Riwayat Hitung Kas Laci';
             const header = [
-                'Nomor', 'Tanggal', 'Jam', 'Toko', 'Kasir',
+                'Nomor', 'Tanggal', 'Jam', isToko ? 'Pelanggan' : 'Toko', 'Kasir',
                 isToko ? 'Total Setoran' : 'Total Kas Laci',
                 'Catatan',
                 ...SETORAN_DENOMS.map(d => `Qty ${formatRp(d)}`)
@@ -20167,7 +20454,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     isToko ? r.nomor_setoran : r.nomor_hitung,
                     String(r.tanggal || '').slice(0, 10),
                     String(r.jam || '').slice(0, 5),
-                    r.toko || '',
+                    isToko ? getSetoranCustomerDisplay(r) : (r.toko || ''),
                     r.kasir || '',
                     Number(isToko ? r.total_setoran : r.total_kas_laci) || 0,
                     r.catatan || '',
@@ -22018,7 +22305,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             { id: 'sret-form-item', placeholder: 'Ketik nama / kode barang...' },
             { id: 'sc-sparepart-item', placeholder: 'Cari sparepart / jasa saja...' },
             { id: 'se-sparepart-item', placeholder: 'Cari sparepart / jasa saja...' },
-            { id: 'kartustok-filter-item', placeholder: 'Cari / pilih item...' }
+            { id: 'kartustok-filter-item', placeholder: 'Cari / pilih item...' },
+            { id: 'str-toko', placeholder: 'Ketik kode / nama pelanggan...' },
+            { id: 'str-filter-toko', placeholder: 'Semua / cari pelanggan...' }
         ];
         const enhancedSelectSyncMap = new Map();
 
