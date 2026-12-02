@@ -5199,27 +5199,61 @@ END $$;</div>
             </div>
             <form onsubmit="submitDepositWallet(event)" class="flex-1 min-h-0 flex flex-col bg-slate-50 text-xs overflow-y-auto">
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
-                    <div>
-                        <label class="block font-bold mb-1">Tujuan Akun Saldo</label>
-                        <select id="dep-target-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block font-bold mb-1">Nominal Deposit (Rp)</label>
-                            <input type="text" inputmode="decimal" data-money id="dep-amount" data-min="1000" value="5000000" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-sm">
+                    <div class="bg-white border border-slate-300 rounded p-3 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block font-bold mb-1">No. Faktur Deposit</label>
+                                <input type="text" id="dep-form-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-slate-800">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Tanggal Deposit</label>
+                                <input type="date" id="dep-form-date" required onchange="applyDepositPayMode(true)" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Pilih Supplier</label>
+                                <select id="dep-supplier" onchange="updateDepositModeSummary()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                            </div>
                         </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block font-bold mb-1">Sumber Dana Tujuan <span class="text-[10px] font-normal text-emerald-700">(Dompet/Chip Saldo Bertambah)</span></label>
+                                <select id="dep-target-wallet" onchange="updateDepositModeSummary()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Nominal Deposit (Rp)</label>
+                                <input type="text" inputmode="decimal" data-money id="dep-amount" data-min="1000" value="5000000" required oninput="updateDepositModeSummary()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-sm text-emerald-800">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block font-bold mb-1">Mode Pembayaran</label>
+                                <select id="dep-pay-mode" onchange="applyDepositPayMode()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                                    <option value="TUNAI">Tunai</option>
+                                    <option value="UTANG">Utang (Tempo)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label id="dep-source-label" class="block font-bold mb-1">Sumber Dana Pembayar</label>
+                                <select id="dep-source-type" onchange="updateDepositModeSummary()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                            </div>
+                            <div>
+                                <label id="dep-due-label" class="block font-bold mb-1">Tanggal Jatuh Tempo <span class="text-[10px] font-normal text-slate-500">(Aktif jika Utang)</span></label>
+                                <input type="date" id="dep-due-date" onchange="updateDepositModeSummary()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                            </div>
+                        </div>
+
                         <div>
-                            <label class="block font-bold mb-1">Sumber Dana Deposit</label>
-                            <select id="dep-source-type" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                            <label class="block font-bold mb-1">Catatan / No. Referensi</label>
+                            <input type="text" id="dep-note" placeholder="Contoh: TopUp saldo Server Pulsa / DANA / SeaBank" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                         </div>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Catatan / No. Referensi</label>
-                        <input type="text" id="dep-note" placeholder="Contoh: TopUp saldo DANA / SeaBank" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                    </div>
+
+                    <div id="dep-mode-info" class="bg-sky-50 border border-sky-200 rounded px-3 py-2 text-[11px] text-sky-900"></div>
                 </div>
                 <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
-                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-wallet mr-1 text-sky-700"></i> Mutasi Deposit Saldo</span>
+                    <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-wallet mr-1 text-sky-700"></i> Mutasi &amp; Pembelian Saldo Deposit Agen</span>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="closeModal('deposit-form-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
                         <button type="submit" class="ipos-btn-success px-4 py-1.5 rounded font-bold shadow">Proses Deposit</button>
@@ -7905,7 +7939,7 @@ END $$;</div>
             const pools = [
                 appState.transactions, appState.purchaseOrders, appState.purchaseRecords,
                 appState.purchaseReturns, appState.purchaseCashbacks, appState.serviceTickets, appState.debtsReceivables,
-                appState.salesOrders, appState.salesReturns
+                appState.salesOrders, appState.salesReturns, appState.fundTransfers
             ];
             pools.forEach(list => {
                 (Array.isArray(list) ? list : []).forEach(r => {
@@ -9770,6 +9804,7 @@ END $$;</div>
             syncSelect('sale-form-payment', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('sret-form-wallet', '', '<option value="POTONG_PIUTANG">Potong Piutang Pelanggan (Tanpa Kas Keluar)</option>');
             refreshPayModes();
+            if (typeof applyDepositPayMode === 'function') applyDepositPayMode(true);
         }
 
         // ---------- Mode Pembayaran (Tunai / Transfer / Utang) untuk Pembelian & Penjualan ----------
@@ -11953,6 +11988,12 @@ END $$;</div>
                     if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
                 }
             });
+            const depSupEl = document.getElementById('dep-supplier');
+            if (depSupEl) {
+                const prevDepSup = depSupEl.value;
+                depSupEl.innerHTML = '<option value="">-- Pilih Supplier --</option>' + supHtml;
+                if (prevDepSup && Array.from(depSupEl.options).some(o => o.value === prevDepSup)) depSupEl.value = prevDepSup;
+            }
 
             const itemHtml = appState.items.map(it => `<option value="${esc(it.code)}">${esc(it.code)} - ${esc(it.name)} (Stok: ${it.stock})</option>`).join('');
             ['ret-form-item'].forEach(id => {
@@ -13888,35 +13929,228 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function openDepositModal() {
             const tabMeta = {
                 id: makeUniqueFormTabId('kas-baru'),
-                title: `Kas / Deposit Baru #${nextTabSeq('kas-baru')}`,
+                title: `Deposit Agen #${nextTabSeq('kas-baru')}`,
                 isEdit: false
             };
             if (!activateOrCreateFormTab('deposit-form-modal', tabMeta, 'pembelian')) return;
             populatePurchaseDropdowns();
+            renderDynamicWalletsUI();
+
+            const noEl = document.getElementById('dep-form-no');
+            if (noEl) noEl.value = generateInvoiceId('DEP');
+            const dateEl = document.getElementById('dep-form-date');
+            if (dateEl) dateEl.value = getTodayIsoDate();
+            const supEl = document.getElementById('dep-supplier');
+            if (supEl) supEl.value = '';
+
+            const targetEl = document.getElementById('dep-target-wallet');
+            if (targetEl) {
+                const defTarget = (appState.walletList || []).find(w => w.id === 'SALDO_PULSA' || w.type === 'SERVER') || (appState.walletList || [])[0];
+                if (defTarget && Array.from(targetEl.options).some(o => o.value === defTarget.id)) {
+                    targetEl.value = defTarget.id;
+                }
+            }
+
+            const modeEl = document.getElementById('dep-pay-mode');
+            if (modeEl) modeEl.value = 'TUNAI';
+
+            const srcEl = document.getElementById('dep-source-type');
+            if (srcEl) {
+                const defSrc = (appState.walletList || []).find(w => w.id !== targetEl?.value) || (appState.walletList || [])[0];
+                if (defSrc && Array.from(srcEl.options).some(o => o.value === defSrc.id)) {
+                    srcEl.value = defSrc.id;
+                }
+                srcEl.dataset.lastSrc = srcEl.value || '';
+            }
+
+            const dueEl = document.getElementById('dep-due-date');
+            if (dueEl) dueEl.value = '';
+            const noteEl = document.getElementById('dep-note');
+            if (noteEl) noteEl.value = '';
+            applyDepositPayMode();
+        }
+
+        function applyDepositPayMode(preserveSrc = false) {
+            const modeEl = document.getElementById('dep-pay-mode');
+            const srcEl = document.getElementById('dep-source-type');
+            const dueEl = document.getElementById('dep-due-date');
+            const srcLbl = document.getElementById('dep-source-label');
+            if (!modeEl || !srcEl) return;
+
+            const mode = modeEl.value === 'UTANG' ? 'UTANG' : 'TUNAI';
+            if (mode === 'UTANG') {
+                if (srcEl.value && srcEl.value !== 'UTANG_TEMPO') {
+                    srcEl.dataset.lastSrc = srcEl.value;
+                }
+                srcEl.innerHTML = '<option value="UTANG_TEMPO">UTANG / TEMPO SUPPLIER (Tidak Memotong Saldo)</option>';
+                srcEl.value = 'UTANG_TEMPO';
+                srcEl.disabled = true;
+                srcEl.classList.remove('bg-white');
+                srcEl.classList.add('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+                if (srcLbl) srcLbl.textContent = 'Sumber Dana Pembayar (Nonaktif)';
+                if (dueEl) {
+                    dueEl.disabled = false;
+                    dueEl.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                    dueEl.classList.add('bg-white');
+                    if (!dueEl.value) {
+                        const baseDate = document.getElementById('dep-form-date')?.value || getTodayIsoDate();
+                        const dt = new Date(`${baseDate}T00:00:00`);
+                        if (!isNaN(dt.getTime())) {
+                            dt.setDate(dt.getDate() + 7);
+                            dueEl.value = dt.toISOString().slice(0, 10);
+                        }
+                    }
+                }
+            } else {
+                const prevVal = preserveSrc && srcEl.value && srcEl.value !== 'UTANG_TEMPO'
+                    ? srcEl.value
+                    : (srcEl.dataset.lastSrc || '');
+                const walletOpts = (appState.walletList || []).map(w =>
+                    `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+                ).join('') + '<option value="MODAL_OWNER">Setoran Modal Pemilik / Rekening Pribadi</option>';
+                srcEl.innerHTML = walletOpts;
+                if (prevVal && Array.from(srcEl.options).some(o => o.value === prevVal)) {
+                    srcEl.value = prevVal;
+                } else {
+                    const targetVal = document.getElementById('dep-target-wallet')?.value || '';
+                    const fallback = (appState.walletList || []).find(w => w.id !== targetVal) || (appState.walletList || [])[0];
+                    if (fallback) srcEl.value = fallback.id;
+                }
+                srcEl.dataset.lastSrc = srcEl.value || '';
+                srcEl.disabled = false;
+                srcEl.classList.remove('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+                srcEl.classList.add('bg-white');
+                if (srcLbl) srcLbl.textContent = 'Sumber Dana Pembayar';
+                if (dueEl) {
+                    dueEl.value = '';
+                    dueEl.disabled = true;
+                    dueEl.classList.remove('bg-white');
+                    dueEl.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                }
+            }
+            updateDepositModeSummary();
+        }
+
+        function updateDepositModeSummary() {
+            const box = document.getElementById('dep-mode-info');
+            if (!box) return;
+            const mode = document.getElementById('dep-pay-mode')?.value === 'UTANG' ? 'UTANG' : 'TUNAI';
+            const supplier = document.getElementById('dep-supplier')?.value || '(belum dipilih)';
+            const target = document.getElementById('dep-target-wallet')?.value || '';
+            const src = document.getElementById('dep-source-type')?.value || '';
+            const amount = Number(document.getElementById('dep-amount')?.value) || 0;
+            const dueDate = document.getElementById('dep-due-date')?.value || '-';
+            const targetName = target ? getWalletNameById(target) : '-';
+            const srcName = src ? getWalletNameById(src) : '-';
+
+            if (mode === 'UTANG') {
+                box.className = 'bg-amber-50 border border-amber-300 rounded px-3 py-2 text-[11px] text-amber-950';
+                box.innerHTML = `<i class="fas fa-file-invoice-dollar mr-1 text-amber-700"></i> <b>Mode Utang (Tempo):</b> Saldo <b>${esc(targetName)}</b> bertambah <b>Rp ${formatRp(amount)}</b>, Sumber Dana Pembayar tidak terpotong, dan tagihan dicatat ke <b>Hutang Usaha</b> atas nama <b>${esc(supplier)}</b> (Jatuh Tempo: <span class="font-mono">${esc(dueDate)}</span>).`;
+            } else {
+                box.className = 'bg-sky-50 border border-sky-200 rounded px-3 py-2 text-[11px] text-sky-900';
+                box.innerHTML = `<i class="fas fa-wallet mr-1 text-sky-700"></i> <b>Mode Tunai:</b> Saldo <b>${esc(targetName)}</b> bertambah <b>Rp ${formatRp(amount)}</b>${src === 'MODAL_OWNER' ? ' dari <b>Setoran Modal Pemilik</b>' : ` dan saldo <b>${esc(srcName)}</b> dipotong <b>Rp ${formatRp(amount)}</b>`}.`;
+            }
         }
 
         async function submitDepositWallet(e) {
             e.preventDefault();
-            const target = document.getElementById('dep-target-wallet').value;
-            const amount = Number(document.getElementById('dep-amount').value) || 0;
-            const src = document.getElementById('dep-source-type').value;
-            const note = document.getElementById('dep-note').value.trim();
-            if (amount <= 0) return;
+            const docNo = (document.getElementById('dep-form-no')?.value || '').trim() || generateInvoiceId('DEP');
+            const depDate = document.getElementById('dep-form-date')?.value || getTodayIsoDate();
+            const supplier = (document.getElementById('dep-supplier')?.value || '').trim();
+            const mode = document.getElementById('dep-pay-mode')?.value === 'UTANG' ? 'UTANG' : 'TUNAI';
+            const target = document.getElementById('dep-target-wallet')?.value || '';
+            const amount = Number(document.getElementById('dep-amount')?.value) || 0;
+            const src = document.getElementById('dep-source-type')?.value || '';
+            const dueDate = document.getElementById('dep-due-date')?.value || '';
+            const note = (document.getElementById('dep-note')?.value || '').trim();
 
-            if (src !== 'MODAL_OWNER' && appState.wallets[src] !== undefined) {
-                appState.wallets[src] -= amount;
+            if (!supplier) {
+                showToast('Pilih Supplier terlebih dahulu dari Master Supplier!', 'error');
+                return;
             }
+            if (!target || !walletExists(target)) {
+                showToast('Pilih Sumber Dana Tujuan terlebih dahulu!', 'error');
+                return;
+            }
+            if (!(amount > 0)) {
+                showToast('Nominal Deposit harus lebih dari 0!', 'error');
+                return;
+            }
+            if (mode === 'TUNAI') {
+                if (!src) {
+                    showToast('Pilih Sumber Dana Pembayar terlebih dahulu!', 'error');
+                    return;
+                }
+                if (src === target) {
+                    showToast('Sumber Dana Pembayar dan Sumber Dana Tujuan tidak boleh sama!', 'error');
+                    return;
+                }
+                if (src !== 'MODAL_OWNER' && !confirmIfInsufficient(src, amount)) return;
+            } else {
+                if (!dueDate) {
+                    showToast('Isi Tanggal Jatuh Tempo untuk transaksi Utang!', 'error');
+                    return;
+                }
+            }
+
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            let depDateIso = now.toISOString();
+            if (depDate && depDate !== getTodayIsoDate()) {
+                const parsed = new Date(`${depDate}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`);
+                if (!isNaN(parsed.getTime())) depDateIso = parsed.toISOString();
+            }
+
+            // Saldo pada Sumber Dana Tujuan selalu bertambah (berlaku untuk Tunai maupun Utang)
             appState.wallets[target] = (Number(appState.wallets[target]) || 0) + amount;
-            appState.fundTransfers.unshift({
-                date: new Date().toISOString(),
-                from: getWalletNameById(src),
-                to: getWalletNameById(target),
-                amount,
-                note: note || 'Deposit Saldo Agen'
-            });
+
+            if (mode === 'TUNAI') {
+                if (src !== 'MODAL_OWNER' && appState.wallets[src] !== undefined) {
+                    appState.wallets[src] -= amount;
+                }
+                if (!Array.isArray(appState.fundTransfers)) appState.fundTransfers = [];
+                appState.fundTransfers.unshift({
+                    id: docNo,
+                    date: depDateIso,
+                    fromId: src,
+                    toId: target,
+                    from: getWalletNameById(src),
+                    to: getWalletNameById(target),
+                    amount,
+                    supplier,
+                    payMode: 'TUNAI',
+                    note: note ? `[${docNo}] ${supplier} - ${note}` : `[${docNo}] Deposit Agen (${supplier})`
+                });
+            } else {
+                if (!Array.isArray(appState.debtsReceivables)) appState.debtsReceivables = [];
+                appState.debtsReceivables.unshift({
+                    id: docNo,
+                    type: 'UTANG',
+                    date: depDateIso,
+                    dueDate,
+                    party: supplier,
+                    description: note
+                        ? `Deposit Agen (${getWalletNameById(target)}) - ${note}`
+                        : `Deposit Agen ${getWalletNameById(target)}`,
+                    totalAmount: amount,
+                    paidAmount: 0,
+                    status: 'BELUM_LUNAS',
+                    payments: [],
+                    manual: true,
+                    initWallet: target,
+                    isDeposit: true,
+                    targetWallet: target
+                });
+            }
+
             closeModal('deposit-form-modal');
             await saveAppState();
-            showToast(`Deposit ${formatRp(amount)} ke ${getWalletNameById(target)} berhasil!`, 'success');
+            showToast(
+                mode === 'UTANG'
+                    ? `Deposit Utang ${docNo} sebesar Rp ${formatRp(amount)} ke ${getWalletNameById(target)} dicatat ke Hutang Usaha (${supplier})!`
+                    : `Deposit Tunai ${docNo} sebesar Rp ${formatRp(amount)} ke ${getWalletNameById(target)} berhasil!`,
+                'success'
+            );
         }
 
         // =========================================================================
@@ -19086,7 +19320,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (!d.manual || !d.initWallet || d.initWallet === 'NONE') return;
                 const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
                 if (d.type === 'PIUTANG') add(d.date, d.initWallet, d.id, `Pemberian piutang${ndTag} ke ${d.party || ''}`, 0, d.totalAmount, 'DEBT');
-                else add(d.date, d.initWallet, d.id, `Terima pinjaman/utang${ndTag} dari ${d.party || ''}`, d.totalAmount, 0, 'DEBT');
+                else add(d.date, d.initWallet, d.id, d.isDeposit ? `Deposit Agen (Utang) dari ${d.party || ''}` : `Terima pinjaman/utang${ndTag} dari ${d.party || ''}`, d.totalAmount, 0, 'DEBT');
             });
             const ob0 = appState.openingBalances;
             if (ob0 && ob0.wallets) Object.keys(ob0.wallets).forEach(wid => { const a = Number(ob0.wallets[wid]) || 0; if (a) add(ob0.date || '2000-01-01', wid, 'SALDO-AWAL', 'Saldo awal', a > 0 ? a : 0, a < 0 ? -a : 0, 'OPEN'); });
@@ -23427,6 +23661,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             { id: 'sret-form-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'po-form-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'buy-item-supplier', placeholder: 'Cari / pilih supplier...' },
+            { id: 'dep-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'ret-form-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'cb-form-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'ret-form-item', placeholder: 'Ketik nama / kode barang...' },
