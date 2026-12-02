@@ -4418,7 +4418,7 @@ END $$;</div>
                                 <button type="button" id="item-import-run-btn" disabled onclick="importItemsFromFile()" class="ipos-btn-success disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import / Proses</button>
                             </div>
                         </div>
-                        <div class="text-[10px] text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir. Patokan utama: <b>Kode Barang</b> — jika Kode sama, Nama Barang &amp; Harga ikut diperbarui (tidak dibuat ganda). Kode kosong = cocokkan nama / dibuat otomatis.</div>
+                        <div class="text-[10px] text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (opsional: <b>Stok Awal</b> khusus barang baru). Patokan utama: <b>Kode Barang</b> — jika kode sudah ada, stok saat ini <b>tetap utuh</b> (tidak ditambah &amp; tidak membuat batch stok baru), hanya Nama Item, Kategori, Satuan, HPP, Harga Eceran &amp; Grosir yang diperbarui. Barang baru stok awal = 0 (kecuali ada kolom <b>Stok Awal</b> &gt; 0).</div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -10957,11 +10957,11 @@ END $$;</div>
                 ['Petunjuk Pengisian'],
                 ['1. Jangan ubah nama kolom pada baris pertama sheet "Data Barang". Kolom No hanya nomor urut.'],
                 ['2. Kode boleh dikosongkan (dibuat otomatis). Nama Item wajib diisi.'],
-                ['3. Patokan import adalah Kode Barang. Jika Kode sama dengan data yang sudah ada, barang TIDAK dibuat ganda; Nama Item, Kategori, Satuan, dan HPP/Harga ikut diperbarui.'],
+                ['3. Patokan import adalah Kode Barang. Jika Kode sudah ada di database (duplikat), stok saat ini TIDAK ditambah/diubah dan TIDAK dibuat batch stok baru; hanya Nama Item, Kategori, Satuan, HPP, Harga Eceran, dan Harga Grosir yang diperbarui.'],
                 ['4. Jika Kode dikosongkan, pencocokan memakai Nama Item (atau dibuatkan kode otomatis jika barang baru).'],
-                ['5. Kategori baru otomatis ditambahkan. Satuan kosong = PCS. Stok tidak diimpor (barang baru stok 0).'],
+                ['5. Kategori baru otomatis ditambahkan. Satuan kosong = PCS. Barang baru wajib memiliki stok awal = 0 (kecuali jika ada kolom khusus "Stok Awal" yang diisi angka > 0).'],
                 ['6. HPP, Harga Eceran (Umum), Harga Grosir diisi angka tanpa titik/Rp.'],
-                ['7. Urutan kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir.']
+                ['7. Urutan kolom standar: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (+ opsional: Stok Awal).']
             ];
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -10994,7 +10994,7 @@ END $$;</div>
 
         function itemIoNum(v) {
             if (typeof v === 'number') return isFinite(v) ? v : 0;
-            let t = String(v ?? '').replace(/rp/ig, '').replace(/[^\d.,-]/g, '');
+            let t = String(v ?? '').replace(/rp/ig, '').replace(/[^\d.,-]/g, '').replace(/(?!^)-/g, '');
             if (!t) return 0;
             if (t.includes('.') && t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
             else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
@@ -11007,16 +11007,17 @@ END $$;</div>
         function itemIoKey(h) {
             const k = String(h ?? '').toLowerCase().replace(/[^a-z]/g, '');
             if (k.startsWith('hargaeceran') || k.startsWith('hargaumum')) return 'price'; // "Harga Eceran (Umum)", "Harga Umum", dst.
+            if (k === 'stokawal' || k === 'saldoawal' || k === 'openingstock' || k === 'initialstock' || k.startsWith('stokawal') || k.startsWith('saldoawal')) return 'openingStock';
             const map = {
-                kode: 'code', kodeitem: 'code', kodebarang: 'code', barcode: 'code', code: 'code', sku: 'code',
-                kategori: 'category', jenis: 'category', category: 'category',
+                kode: 'code', kodeitem: 'code', kodebarang: 'code', kdbarang: 'code', kditem: 'code', barcode: 'code', code: 'code', sku: 'code', plu: 'code',
+                kategori: 'category', jenis: 'category', category: 'category', kategoribarang: 'category',
                 namabarang: 'name', nama: 'name', namaitem: 'name', namaproduk: 'name', barang: 'name', name: 'name', produk: 'name', uraian: 'name',
-                satuan: 'unit', sat: 'unit', unit: 'unit',
+                satuan: 'unit', sat: 'unit', unit: 'unit', uom: 'unit',
                 hpp: 'cost', hargapokok: 'cost', hargabeli: 'cost', hargamodal: 'cost', modal: 'cost', cost: 'cost',
-                hargaumum: 'price', hargajual: 'price', hargaeceran: 'price', harga: 'price', price: 'price',
-                hargagrosir: 'wholesale', grosir: 'wholesale', hargareseller: 'wholesale', wholesale: 'wholesale'
+                hargaumum: 'price', hargajual: 'price', hargajualeceran: 'price', hargajualumum: 'price', hargaeceran: 'price', eceran: 'price', harga: 'price', price: 'price',
+                hargagrosir: 'wholesale', hargajualgrosir: 'wholesale', grosir: 'wholesale', hargareseller: 'wholesale', wholesale: 'wholesale'
             };
-            return map[k] || null; // kolom No dan Stok diabaikan
+            return map[k] || null; // kolom No dan Stok biasa diabaikan
         }
 
         const itemImportState = {
@@ -11233,6 +11234,9 @@ END $$;</div>
                     const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
                     const hasPrice = 'price' in r && String(r.price ?? '').trim() !== '';
                     const hasWholesale = 'wholesale' in r && String(r.wholesale ?? '').trim() !== '';
+                    const hasOpeningStock = 'openingStock' in r && String(r.openingStock ?? '').trim() !== '';
+                    const rawOpeningStock = hasOpeningStock ? itemIoNum(r.openingStock) : 0;
+                    const openingStock = (Number.isFinite(rawOpeningStock) && rawOpeningStock > 0) ? rawOpeningStock : 0;
 
                     const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
                     const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
@@ -11244,6 +11248,7 @@ END $$;</div>
                         cost: hasCost ? Math.max(0, itemIoNum(r.cost)) : 0,
                         price,
                         wholesalePrice: hasWholesale ? Math.max(0, itemIoNum(r.wholesale)) : price,
+                        openingStock,
                         hasName: !!name,
                         hasCategory,
                         hasUnit,
@@ -11256,6 +11261,11 @@ END $$;</div>
                     parsed.set(key, obj);
                 });
 
+                // Daftarkan semua kode eksplisit di file agar auto-generate kode tidak bentrok
+                parsed.forEach(obj => {
+                    if (obj.code) usedCodes.add(obj.code);
+                });
+
                 const toAdd = [], toUpdate = [];
                 parsed.forEach(obj => {
                     const nk = itemIoNameKey(obj.name);
@@ -11266,6 +11276,7 @@ END $$;</div>
                         existing = items.find(x => itemIoNameKey(x.name) === nk) || null; // tanpa kode: cocokkan via nama
                     }
                     if (existing) {
+                        // Duplikat kode: JANGAN tambah stok dan JANGAN buat batch stok baru
                         const nameChanged = obj.hasName && itemIoNameKey(existing.name) !== nk;
                         if (obj.hasCategory && obj.category) {
                             obj.category = resolveCat(obj.category);
@@ -11286,7 +11297,7 @@ END $$;</div>
                         category: obj.category,
                         name: obj.name,
                         unit: obj.unit,
-                        stock: 0,
+                        stock: obj.openingStock > 0 ? obj.openingStock : 0,
                         cost: obj.cost,
                         price: obj.price,
                         wholesalePrice: obj.wholesalePrice
@@ -11299,12 +11310,18 @@ END $$;</div>
                 }
                 const newCats = [...newCatsMap.values()];
                 const updatedNameCount = toUpdate.filter(u => u.nameChanged).length;
+                const newWithStockCount = toAdd.filter(x => (Number(x.stock) || 0) > 0).length;
                 const sheetInfo = itemImportState.selectedSheet === '__ALL__'
                     ? `Semua Sheet (${itemImportState.sheetList.length})`
                     : itemImportState.selectedSheet;
+                const newStockSummary = toAdd.length
+                    ? (newWithStockCount > 0
+                        ? ` (${newWithStockCount} pakai Stok Awal > 0, ${toAdd.length - newWithStockCount} stok awal = 0)`
+                        : ' (stok awal = 0)')
+                    : '';
                 const msg = `Import dari "${itemImportState.fileName}" [${sheetInfo}]:\n` +
-                    `• Barang baru: ${toAdd.length}\n` +
-                    `• Kode barang sama → data & harga diperbarui: ${toUpdate.length}` +
+                    `• Barang baru: ${toAdd.length}${newStockSummary}\n` +
+                    `• Kode sudah ada → update Nama, Kategori, Satuan, HPP & Harga (stok tetap utuh): ${toUpdate.length}` +
                     (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
                     `• Dilewati (nama kosong): ${skippedEmpty}\n` +
                     `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
@@ -11321,12 +11338,28 @@ END $$;</div>
                     if (obj.hasWholesale) existing.wholesalePrice = obj.wholesalePrice;
                     else if (existing.wholesalePrice === undefined) existing.wholesalePrice = existing.price;
                 });
-                toAdd.forEach(o => items.unshift(o));
+                const nowIso = new Date().toISOString();
+                if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
+                toAdd.forEach(o => {
+                    items.unshift(o);
+                    if ((Number(o.stock) || 0) > 0) {
+                        appState.stockLedger.unshift({
+                            date: nowIso,
+                            ref: 'SALDO-AWAL',
+                            code: o.code,
+                            name: o.name,
+                            type: 'STOK AWAL',
+                            inQty: o.stock,
+                            outQty: 0,
+                            balance: o.stock
+                        });
+                    }
+                });
 
                 resetItemImportState();
                 closeModal('item-modal');
                 await saveAppState();
-                showToast(`Import selesai: ${toAdd.length} barang baru, ${toUpdate.length} barang diperbarui${updatedNameCount ? ` (${updatedNameCount} ganti nama)` : ''}.`, 'success');
+                showToast(`Import selesai: ${toAdd.length} barang baru, ${toUpdate.length} barang diperbarui (stok tetap utuh)${updatedNameCount ? ` (${updatedNameCount} ganti nama)` : ''}.`, 'success');
             } catch (err) {
                 console.error(err);
                 showToast('Gagal memproses file: ' + (err.message || err), 'error');
