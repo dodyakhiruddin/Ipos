@@ -3262,6 +3262,72 @@
                     </div>
                 </div>
             </div>
+
+            <!-- HOST RIWAYAT SUMBER DANA (MODEL KARTU SALDO + BUKA HISTORI) -->
+            <div id="rpt-sumber-dana-host" class="hidden space-y-3 text-xs">
+                <div class="ipos-panel rounded-lg overflow-hidden">
+                    <div class="ipos-panel-header px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold text-[#0F294A]"><i class="fas fa-wallet text-[#1967D2] mr-1.5"></i> Kartu Saldo &amp; Riwayat Akun Sumber Dana</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="previewRiwayatSumberDanaPrint(false)" class="ipos-btn px-2.5 py-1 rounded font-bold text-sky-800 flex items-center gap-1">
+                                <i class="fas fa-eye text-sky-700"></i> Preview
+                            </button>
+                            <button type="button" onclick="previewRiwayatSumberDanaPrint(true)" class="ipos-btn px-2.5 py-1 rounded font-bold text-slate-800 flex items-center gap-1">
+                                <i class="fas fa-print text-sky-700"></i> Cetak Rekap
+                            </button>
+                            <button type="button" onclick="exportRiwayatSumberDanaExcel()" class="ipos-btn px-2.5 py-1 rounded font-bold text-emerald-800 flex items-center gap-1">
+                                <i class="fas fa-file-excel text-emerald-600"></i> Export Excel
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-white space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end bg-[#F2F7FD] border border-[#C6DAF2] rounded p-2.5">
+                            <label class="md:col-span-2 flex flex-col gap-0.5 font-semibold text-slate-700">Dari Tanggal
+                                <input type="date" id="rpt-sd-from" onchange="renderRiwayatSumberDana()" class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal text-slate-800">
+                            </label>
+                            <label class="md:col-span-2 flex flex-col gap-0.5 font-semibold text-slate-700">Sampai Tanggal
+                                <input type="date" id="rpt-sd-to" onchange="renderRiwayatSumberDana()" class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal text-slate-800">
+                            </label>
+                            <div class="md:col-span-4 flex flex-wrap items-center gap-1 pb-0.5">
+                                <button type="button" onclick="setSumberDanaRangePreset('today')" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold">Hari Ini</button>
+                                <button type="button" onclick="setSumberDanaRangePreset('month')" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold">Bulan Ini</button>
+                                <button type="button" onclick="setSumberDanaRangePreset('all')" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold">Semua Periode</button>
+                                <button type="button" onclick="resetSumberDanaFilters()" class="ipos-btn px-2 py-1 rounded text-[11px] font-semibold text-rose-700">Reset</button>
+                            </div>
+                            <label class="md:col-span-4 flex flex-col gap-0.5 font-semibold text-slate-700">Pencarian Akun Sumber Dana
+                                <div class="relative">
+                                    <i class="fas fa-search text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px]"></i>
+                                    <input type="text" id="rpt-sd-search" oninput="renderRiwayatSumberDana()" placeholder="Cari nama akun, jenis, atau kode..." autocomplete="off" class="w-full bg-white border border-[#B8CCE4] rounded pl-7 pr-2 py-1 font-normal text-slate-800">
+                                </div>
+                            </label>
+                        </div>
+
+                        <div id="rpt-sd-summary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
+
+                        <div class="overflow-x-auto border border-[#B8CCE4] rounded">
+                            <table class="w-full table-grid border-collapse">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center w-10">No</th>
+                                        <th class="text-left">Nama Akun Sumber Dana</th>
+                                        <th class="text-center w-24">Jenis</th>
+                                        <th class="text-right">Saldo Awal</th>
+                                        <th class="text-right">Masuk (+)</th>
+                                        <th class="text-right">Keluar (-)</th>
+                                        <th class="text-right">Saldo Akhir</th>
+                                        <th class="text-center w-40">Histori Transaksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rpt-sd-tbody"></tbody>
+                                <tfoot id="rpt-sd-tfoot"></tfoot>
+                            </table>
+                        </div>
+                        <div class="text-[11px] text-slate-500 italic">
+                            Klik <b>Buka Histori</b> pada akun untuk melihat rincian kronologis mutasi lengkap (Waktu, No. Transaksi/Ref, Modul, Keterangan, Masuk, Keluar, dan Saldo Berjalan).
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
 
                 <!-- ==================== MENU 12: PETUNJUK DAN PENGUNAAN ==================== -->
@@ -4788,58 +4854,93 @@ END $$;</div>
 
     <!-- ==================== MODAL: EDIT TRANSAKSI ==================== -->
     <div id="edit-trx-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
-        <div class="ipos-panel rounded-lg w-full max-w-lg overflow-hidden shadow-2xl">
-            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+        <div class="ipos-panel rounded-lg w-full max-w-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between shrink-0">
                 <span class="font-bold text-xs sm:text-sm"><i class="fas fa-edit mr-1.5 text-sky-600"></i> Edit Data Transaksi</span>
-                <button onclick="closeModal('edit-trx-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+                <button type="button" onclick="closeModal('edit-trx-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
             </div>
-            <form onsubmit="saveEditedTransaction(event)" class="p-4 space-y-3 text-xs">
+            <form onsubmit="saveEditedTransaction(event)" class="p-4 space-y-3 text-xs overflow-y-auto">
                 <input type="hidden" id="edit-trx-id">
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                         <label class="block font-bold mb-1">No. Transaksi</label>
-                        <input type="text" id="edit-trx-code" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        <input type="text" id="edit-trx-code" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-slate-700">
                     </div>
                     <div>
                         <label class="block font-bold mb-1">Modul</label>
-                        <input type="text" id="edit-trx-module" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-bold">
+                        <input type="text" id="edit-trx-module" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-bold text-slate-700">
                     </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
                     <div>
                         <label class="block font-bold mb-1">Waktu Transaksi</label>
                         <input type="datetime-local" id="edit-trx-date" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
                     </div>
-                    <div>
-                        <label class="block font-bold mb-1">Pelanggan / Tujuan</label>
-                        <input type="text" id="edit-trx-customer" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                </div>
+
+                <div id="edit-trx-loket-box" class="space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">Layanan / Bank</label>
+                            <input type="text" id="edit-trx-provider" list="edit-trx-provider-list" autocomplete="off" placeholder="Pilih atau ketik layanan/bank..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-bold">
+                            <datalist id="edit-trx-provider-list"></datalist>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">No. HP / Rekening / ID Pelanggan</label>
+                            <input type="text" id="edit-trx-target" autocomplete="off" placeholder="0812xxxx / No. Rek Tujuan" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
+                        </div>
+                    </div>
+                    <div class="bg-sky-50 border border-sky-200 rounded p-2">
+                        <label class="block font-bold mb-1 text-sky-950">No. Ref / SN / Token Listrik</label>
+                        <input type="text" id="edit-trx-ref" autocomplete="off" placeholder="No. Ref / SN / Token Listrik..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold uppercase">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Keterangan Transaksi</label>
-                    <input type="text" id="edit-trx-desc" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label id="edit-trx-desc-label" class="block font-bold mb-1">Uraian Produk / Nominal</label>
+                        <input type="text" id="edit-trx-desc" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Nama Pelanggan / Pengirim</label>
+                        <input type="text" id="edit-trx-customer" placeholder="Pelanggan Umum" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                    </div>
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div id="edit-trx-src-wallet-wrap">
+                        <label class="block font-bold mb-1">Sumber Saldo Keluar (Modal)</label>
+                        <select id="edit-trx-source-wallet" onchange="updateEditTrxAccountingInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                    </div>
+                    <div id="edit-trx-dst-wallet-wrap">
+                        <label class="block font-bold mb-1">Tujuan Uang Masuk (Bayar)</label>
+                        <select id="edit-trx-dest-wallet" onchange="updateEditTrxAccountingInfo()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                    </div>
+                </div>
+
                 <div id="edit-trx-items-box" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded p-2">
                     <div class="font-bold text-[11px] text-slate-700">Rincian Item Kasir:</div>
                     <div id="edit-trx-items-list" class="space-y-1 max-h-36 overflow-y-auto"></div>
                 </div>
-                <div class="grid grid-cols-3 gap-2">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                         <label class="block font-bold mb-1">Modal / Pokok (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="edit-trx-cost" oninput="recalcEditTrxProfit()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                        <input type="text" inputmode="decimal" data-money id="edit-trx-cost" oninput="recalcEditTrxProfit()" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Total Jual (Rp)</label>
-                        <input type="text" inputmode="decimal" data-money id="edit-trx-total" oninput="recalcEditTrxProfit()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+                        <label class="block font-bold mb-1">Harga Jual / Total (Rp)</label>
+                        <input type="text" inputmode="decimal" data-money id="edit-trx-total" oninput="recalcEditTrxProfit()" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-800">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Laba Bersih</label>
-                        <div id="edit-trx-profit-display" class="border rounded px-2 py-1 font-mono font-extrabold">Rp 0</div>
+                        <label class="block font-bold mb-1">Fee / Laba Bersih (Otomatis)</label>
+                        <div id="edit-trx-profit-display" class="border rounded px-2.5 py-1.5 font-mono font-extrabold bg-emerald-50 border-emerald-300 text-emerald-700">Rp 0</div>
                     </div>
                 </div>
+
+                <div id="edit-trx-accounting-info" class="bg-sky-50 border border-sky-200 rounded p-2 text-[11px] text-sky-900"></div>
+
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
                     <button type="button" onclick="closeModal('edit-trx-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
-                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold">Simpan Perubahan</button>
+                    <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold"><i class="fas fa-save mr-1"></i> Simpan Perubahan</button>
                 </div>
             </form>
         </div>
@@ -4859,6 +4960,60 @@ END $$;</div>
                     <button type="button" onclick="closeModal('delete-trx-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold">Batal</button>
                     <button type="button" onclick="confirmDeleteTransaction()" class="ipos-btn-danger px-4 py-1.5 rounded font-bold">Ya, Hapus</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: HISTORI MUTASI AKUN SUMBER DANA ==================== -->
+    <div id="wallet-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-5xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="ipos-panel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fas fa-history text-[#1967D2]"></i>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span id="wh-modal-title" class="font-bold text-xs sm:text-sm text-[#0F294A] truncate">Histori Mutasi Sumber Dana</span>
+                            <span id="wh-modal-type-badge" class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 text-[10px] font-bold"></span>
+                        </div>
+                        <div id="wh-modal-period" class="text-[10.5px] text-slate-600 font-medium"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="printWalletHistoryModal(false)" class="ipos-btn px-2.5 py-1 rounded text-xs font-bold text-sky-800">
+                        <i class="fas fa-eye mr-1"></i> Preview
+                    </button>
+                    <button type="button" onclick="printWalletHistoryModal(true)" class="ipos-btn px-2.5 py-1 rounded text-xs font-bold text-slate-800">
+                        <i class="fas fa-print text-sky-700 mr-1"></i> Cetak
+                    </button>
+                    <button type="button" onclick="exportWalletHistoryExcel()" class="ipos-btn px-2.5 py-1 rounded text-xs font-bold text-emerald-800">
+                        <i class="fas fa-file-excel text-emerald-600 mr-1"></i> Export Excel
+                    </button>
+                    <button type="button" onclick="closeModal('wallet-history-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2 text-base">&times;</button>
+                </div>
+            </div>
+            <div class="p-4 space-y-3 text-xs overflow-y-auto bg-white flex-1 min-h-0">
+                <div id="wh-modal-summary" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+                <div class="overflow-auto border border-[#B8CCE4] rounded max-h-[58vh]">
+                    <table class="w-full table-grid border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="text-left whitespace-nowrap">Waktu</th>
+                                <th class="text-left whitespace-nowrap">No. Transaksi/Ref</th>
+                                <th class="text-left whitespace-nowrap">Modul</th>
+                                <th class="text-left">Keterangan</th>
+                                <th class="text-right whitespace-nowrap">Masuk</th>
+                                <th class="text-right whitespace-nowrap">Keluar</th>
+                                <th class="text-right whitespace-nowrap">Saldo Berjalan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wh-modal-tbody"></tbody>
+                        <tfoot id="wh-modal-tfoot"></tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
+                <span id="wh-modal-footer-info" class="text-[11px] text-slate-500"></span>
+                <button type="button" onclick="closeModal('wallet-history-modal')" class="ipos-btn px-3 py-1 rounded font-semibold">Tutup</button>
             </div>
         </div>
     </div>
@@ -9440,7 +9595,8 @@ END $$;</div>
                             g(C.amber, 'fa-file-invoice-dollar', 'Lap. Hutang', null, grpId === 'hutang', rptDd('hutang', 'fa-file-invoice-dollar')),
                             g(C.purple, 'fa-hand-holding-usd', 'Lap. Piutang', null, grpId === 'piutang', rptDd('piutang', 'fa-hand-holding-usd')),
                             g(C.indigo, 'fa-balance-scale', 'Laba / Rugi', null, grpId === 'labarugi', rptDd('labarugi', 'fa-balance-scale')),
-                            g(C.teal, 'fa-money-bill-wave', 'Setoran', null, grpId === 'setoran', rptDd('setoran', 'fa-money-bill-wave'))
+                            g(C.teal, 'fa-money-bill-wave', 'Setoran', null, grpId === 'setoran', rptDd('setoran', 'fa-money-bill-wave')),
+                            g(C.sky, 'fa-wallet', 'Riwayat Sumber Dana', () => switchReportSubTab('riwayat_sumber_dana'), activeReportTab === 'riwayat_sumber_dana')
                         ]),
                         grp('Ekspor', [
                             g(C.emerald, 'fa-file-excel', 'Export Excel', () => exportReportExcel())
@@ -9601,7 +9757,8 @@ END $$;</div>
                         { key: 'piutang_ledger', label: 'Buku Besar Piutang', fn: () => switchTab('laporan', 'piutang_ledger') },
                         { key: 'lr_rugi_laba', label: 'Laba / Rugi', fn: () => switchTab('laporan', 'lr_rugi_laba') },
                         { key: 'setoran_toko', label: 'Setoran -> Setoran Toko', fn: () => switchTab('laporan', 'setoran_toko') },
-                        { key: 'kas_laci', label: 'Setoran -> Kas Laci', fn: () => switchTab('laporan', 'kas_laci') }
+                        { key: 'kas_laci', label: 'Setoran -> Kas Laci', fn: () => switchTab('laporan', 'kas_laci') },
+                        { key: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', fn: () => switchTab('laporan', 'riwayat_sumber_dana') }
                     ];
                 case 'pengaturan': {
                     const items = [
@@ -9923,6 +10080,8 @@ END $$;</div>
 
             syncSelect('ppob-source-wallet');
             syncSelect('ppob-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
+            syncSelect('edit-trx-source-wallet');
+            syncSelect('edit-trx-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('vf-source-wallet');
             syncSelect('sc-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('se-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
@@ -19505,53 +19664,70 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
         function renderProfitLossSummary() { renderAccounting(); }
 
-        // ---------- Helper Alur Kas (dipakai Akuntansi: Alur Kas & Saldo Awal) ----------
+        // ---------- Helper Alur Kas (dipakai Akuntansi & Riwayat Sumber Dana) ----------
         function collectCashMovements() {
             const wl = appState.walletList || [];
             const nameToId = {};
             wl.forEach(w => { nameToId[w.name] = w.id; });
             const mv = [];
-            const add = (date, wid, ref, desc, inn, out, src) => {
+            const add = (date, wid, ref, desc, inn, out, src, mod) => {
                 if (!walletExists(wid)) return;
                 inn = Number(inn) || 0; out = Number(out) || 0;
                 if (!inn && !out) return;
-                mv.push({ date, ts: rptTs(date), wid, ref, desc, inn, out, src });
+                mv.push({ date, ts: rptTs(date), wid, ref, desc, inn, out, src, mod: mod || src || '-' });
             };
             (appState.transactions || []).forEach(t => {
-                add(t.date, t.paymentMethod, t.id, `${t.module}: ${t.description || ''}`, t.total, 0);
-                if (t.module === 'PPOB' || t.module === 'BRILINK') add(t.date, t.sourceWallet, t.id, `Modal ${t.module}: ${t.description || ''}`, 0, t.modal);
+                const modCode = t.module || 'POS';
+                add(t.date, t.paymentMethod, t.id, `${modCode}: ${t.description || ''}`, t.total, 0, 'TRX', modCode);
+                if (modCode === 'PPOB' || modCode === 'BRILINK' || modCode === 'TRANSFER') {
+                    add(t.date, t.sourceWallet, t.id, `Modal ${modCode}: ${t.description || ''}`, 0, t.modal, 'TRX_MODAL', `${modCode} (Modal)`);
+                }
             });
             (appState.purchaseRecords || []).forEach(r => {
-                if (!r.isTempo) add(r.date, r.sourceWallet, r.id, `Pembelian dari ${r.supplier || '-'}`, 0, r.total);
+                if (!r.isTempo) add(r.date, r.sourceWallet, r.id, `Pembelian dari ${r.supplier || '-'}`, 0, r.total, 'BUY', 'PEMBELIAN');
             });
             (appState.purchaseReturns || []).forEach(r => {
-                if (r.wallet !== 'POTONG_UTANG') add(r.date, r.wallet, r.id, `Retur pembelian ${r.itemName || ''}`, r.total, 0);
+                if (r.wallet !== 'POTONG_UTANG') add(r.date, r.wallet, r.id, `Retur pembelian ${r.itemName || ''}`, r.total, 0, 'RET_BUY', 'RETUR BELI');
             });
             (appState.purchaseCashbacks || []).forEach(r => {
-                if (r.wallet !== 'POTONG_UTANG') add(r.date, r.wallet, r.id, `Cashback pembelian ${r.supplier || ''}`, r.amount, 0);
+                if (r.wallet !== 'POTONG_UTANG') add(r.date, r.wallet, r.id, `Cashback pembelian ${r.supplier || ''}`, r.amount, 0, 'CB_BUY', 'CASHBACK BELI');
             });
             (appState.salesReturns || []).forEach(r => {
-                if (r.wallet !== 'POTONG_PIUTANG') add(r.date, r.wallet, r.id, `Retur penjualan ${r.itemName || ''}`, 0, r.total);
+                if (r.wallet !== 'POTONG_PIUTANG') add(r.date, r.wallet, r.id, `Retur penjualan ${r.itemName || ''}`, 0, r.total, 'RET_SALE', 'RETUR JUAL');
             });
             (appState.debtsReceivables || []).forEach(d => (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
                 const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
-                if (d.type === 'PIUTANG') add(p.date, p.wallet, d.id, `Terima pembayaran piutang${ndTag} ${d.party || ''}`, p.amount, 0, 'DEBT');
-                else add(p.date, p.wallet, d.id, `Bayar utang${ndTag} ke ${d.party || ''}`, 0, p.amount, 'DEBT');
+                if (d.type === 'PIUTANG') add(p.date, p.wallet, d.id, `Terima pembayaran piutang${ndTag} ${d.party || ''}`, p.amount, 0, 'DEBT', 'BAYAR PIUTANG');
+                else add(p.date, p.wallet, d.id, `Bayar utang${ndTag} ke ${d.party || ''}`, 0, p.amount, 'DEBT', 'BAYAR HUTANG');
             }));
             (appState.fundTransfers || []).forEach(f => {
                 const note = f.note ? ` - ${f.note}` : '';
-                add(f.date, nameToId[f.from], 'MUTASI', `Mutasi ke ${f.to}${note}`, 0, f.amount);
-                add(f.date, nameToId[f.to], 'MUTASI', `Mutasi dari ${f.from}${note}`, f.amount, 0);
+                const fromWid = (typeof resolveTransferWalletId === 'function' ? resolveTransferWalletId(f.fromId || f.from) : '') || nameToId[f.from];
+                const toWid = (typeof resolveTransferWalletId === 'function' ? resolveTransferWalletId(f.toId || f.to) : '') || nameToId[f.to];
+                const refId = f.id || 'MUTASI';
+                const modLbl = /^DEPOSIT/i.test(String(refId)) ? 'DEPOSIT AGEN' : 'MUTASI SALDO';
+                add(f.date, fromWid, refId, `Mutasi ke ${f.to || getWalletNameById(toWid)}${note}`, 0, f.amount, 'MUTASI', modLbl);
+                add(f.date, toWid, refId, `Mutasi dari ${f.from || getWalletNameById(fromWid)}${note}`, f.amount, 0, 'MUTASI', modLbl);
             });
             (appState.debtsReceivables || []).forEach(d => {
                 if (!d.manual || !d.initWallet || d.initWallet === 'NONE') return;
                 const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
-                if (d.type === 'PIUTANG') add(d.date, d.initWallet, d.id, `Pemberian piutang${ndTag} ke ${d.party || ''}`, 0, d.totalAmount, 'DEBT');
-                else add(d.date, d.initWallet, d.id, d.isDeposit ? `Deposit Agen (Utang) dari ${d.party || ''}` : `Terima pinjaman/utang${ndTag} dari ${d.party || ''}`, d.totalAmount, 0, 'DEBT');
+                if (d.type === 'PIUTANG') add(d.date, d.initWallet, d.id, `Pemberian piutang${ndTag} ke ${d.party || ''}`, 0, d.totalAmount, 'DEBT', 'PIUTANG BARU');
+                else add(d.date, d.initWallet, d.id, d.isDeposit ? `Deposit Agen (Utang) dari ${d.party || ''}` : `Terima pinjaman/utang${ndTag} dari ${d.party || ''}`, d.totalAmount, 0, 'DEBT', d.isDeposit ? 'DEPOSIT AGEN' : 'HUTANG BARU');
+            });
+            (appState.voucherProductions || []).forEach(v => {
+                if (!v) return;
+                const norm = typeof normalizeVoucherNote === 'function' ? normalizeVoucherNote(v) : v;
+                const inj = Number(norm?.totalInject ?? v.totalInject) || 0;
+                if (inj > 0) {
+                    const zName = norm?.zeroName || v.zeroName || '';
+                    const extra = v.note ? ` - ${v.note}` : '';
+                    add(v.date, v.sourceWallet, v.id || 'RKT', `Perakitan Voucher ${zName}${extra}`.trim(), 0, inj, 'RAKIT', 'RAKIT VOUCHER');
+                }
             });
             const ob0 = appState.openingBalances;
-            if (ob0 && ob0.wallets) Object.keys(ob0.wallets).forEach(wid => { const a = Number(ob0.wallets[wid]) || 0; if (a) add(ob0.date || '2000-01-01', wid, 'SALDO-AWAL', 'Saldo awal', a > 0 ? a : 0, a < 0 ? -a : 0, 'OPEN'); });
-            (appState.expenses || []).forEach(x => add(x.date, x.wallet, x.id, `Biaya ${x.category || ''}: ${x.desc || ''}`, 0, x.amount, 'BIAYA'));
+            if (ob0 && ob0.wallets) Object.keys(ob0.wallets).forEach(wid => { const a = Number(ob0.wallets[wid]) || 0; if (a) add(ob0.date || '2000-01-01', wid, 'SALDO-AWAL', 'Saldo awal', a > 0 ? a : 0, a < 0 ? -a : 0, 'OPEN', 'SALDO AWAL'); });
+            (appState.expenses || []).forEach(x => add(x.date, x.wallet, x.id, `Biaya ${x.category || ''}: ${x.desc || ''}`, 0, x.amount, 'BIAYA', 'BIAYA OPS'));
             return { wl, mv, nameToId };
         }
 
@@ -19640,6 +19816,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 subs: [
                     { id: 'setoran_toko', label: 'Setoran Toko' },
                     { id: 'kas_laci', label: 'Kas Laci' }
+                ]
+            },
+            {
+                id: 'sumber_dana',
+                label: 'Sumber Dana',
+                icon: 'fa-wallet',
+                subs: [
+                    { id: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', ic: 'fa-wallet' }
                 ]
             }
         ];
@@ -19746,7 +19930,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 { id: 'rekap', label: 'Laporan Rugi / Laba Usaha' }
             ],
             setoran_toko: [],
-            kas_laci: []
+            kas_laci: [],
+            riwayat_sumber_dana: []
         };
 
         const REPORT_LEGACY_MAP = {
@@ -19757,7 +19942,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             hutang: 'hutang_beredar',
             piutang: 'piutang_beredar',
             labarugi: 'lr_rugi_laba',
-            setoran: 'setoran_toko'
+            setoran: 'setoran_toko',
+            sumber_dana: 'riwayat_sumber_dana'
         };
 
         const REPORT_KEYS = REPORT_GROUPS.flatMap(g => g.subs.map(s => s.id));
@@ -21271,7 +21457,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             <div>Telp/WA: 089 666 303 789</div>
                         </div>
                         <div class="text-right text-[10.5px]">
-                            <div class="font-semibold">${esc(rptPeriodText())}</div>
+                            <div class="font-semibold">${esc(reportData.periodText || rptPeriodText())}</div>
                             <div class="font-mono">Dicetak: ${formatCompactPrintDateTime(new Date().toISOString())}</div>
                         </div>
                     </div>
@@ -21281,6 +21467,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function openReportPrintPreview() {
+            if (activeReportTab === 'riwayat_sumber_dana') {
+                previewRiwayatSumberDanaPrint(false);
+                return;
+            }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
                 showToast('Gunakan sub-menu Laporan formal untuk preview cetak tabel laporan.', 'info');
                 return;
@@ -21300,6 +21490,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function printCurrentReport() {
+            if (activeReportTab === 'riwayat_sumber_dana') {
+                previewRiwayatSumberDanaPrint(true);
+                return;
+            }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
                 showToast('Gunakan sub-menu Laporan formal untuk mencetak laporan.', 'info');
                 return;
@@ -22104,10 +22298,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const isLedger = activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger';
             const isSetoran = activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci';
-            document.getElementById('rpt-3panel-wrap')?.classList.toggle('hidden', isLedger || isSetoran);
-            document.getElementById('rpt-standard-output')?.classList.toggle('hidden', isLedger || isSetoran);
+            const isSumberDana = activeReportTab === 'riwayat_sumber_dana';
+            const isCustomHost = isLedger || isSetoran || isSumberDana;
+
+            document.getElementById('rpt-3panel-wrap')?.classList.toggle('hidden', isCustomHost);
+            document.getElementById('rpt-standard-output')?.classList.toggle('hidden', isCustomHost);
             document.getElementById('rpt-debt-ledger-host')?.classList.toggle('hidden', !isLedger);
             document.getElementById('rpt-setoran-host')?.classList.toggle('hidden', !isSetoran);
+            document.getElementById('rpt-sumber-dana-host')?.classList.toggle('hidden', !isSumberDana);
 
             if (isLedger) {
                 switchUpSubTab(activeReportTab === 'hutang_ledger' ? 'utang' : 'piutang');
@@ -22115,6 +22313,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             if (isSetoran) {
                 renderSetoranView(activeReportTab);
+                return;
+            }
+            if (isSumberDana) {
+                renderRiwayatSumberDana();
                 return;
             }
 
@@ -22163,10 +22365,455 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (noteEl) noteEl.textContent = data.note || '';
         }
 
+        // =========================================================================
+        // LAPORAN -> RIWAYAT SUMBER DANA (MODEL KARTU SALDO + BUKA HISTORI)
+        // =========================================================================
+        let activeWalletHistoryId = null;
+
+        function getSumberDanaFilterState() {
+            return {
+                from: document.getElementById('rpt-sd-from')?.value || '',
+                to: document.getElementById('rpt-sd-to')?.value || '',
+                search: (document.getElementById('rpt-sd-search')?.value || '').trim().toLowerCase()
+            };
+        }
+
+        function getSumberDanaPeriodLabel(from, to) {
+            if (!from && !to) return 'Periode: Semua tanggal';
+            return `Periode: ${from ? rptFmtDay(from) : 'awal'} s/d ${to ? rptFmtDay(to) : 'sekarang'}`;
+        }
+
+        function computeWalletLedgerData(fromDate = '', toDate = '') {
+            const { wl, mv } = collectCashMovements();
+            const byWallet = new Map();
+            wl.forEach(w => byWallet.set(w.id, []));
+            mv.forEach((m, idx) => {
+                if (m.src === 'OPEN') return;
+                if (!byWallet.has(m.wid)) return;
+                byWallet.get(m.wid).push({ ...m, _idx: idx });
+            });
+
+            return wl.map(w => {
+                const curBal = Number(appState.wallets?.[w.id]) || 0;
+                const list = byWallet.get(w.id) || [];
+                let totalAllIn = 0;
+                let totalAllOut = 0;
+                let beforeNet = 0;
+                const inPeriod = [];
+
+                list.forEach(m => {
+                    const inn = Number(m.inn) || 0;
+                    const out = Number(m.out) || 0;
+                    totalAllIn += inn;
+                    totalAllOut += out;
+
+                    const mDay = rptLocalDay(m.date);
+                    if (fromDate && (!mDay || mDay < fromDate)) {
+                        beforeNet += (inn - out);
+                    } else if ((!fromDate || (mDay && mDay >= fromDate)) && (!toDate || (mDay && mDay <= toDate))) {
+                        inPeriod.push(m);
+                    }
+                });
+
+                const baseBal = curBal - totalAllIn + totalAllOut;
+                const saldoAwal = baseBal + beforeNet;
+
+                inPeriod.sort((a, b) => (a.ts - b.ts) || (a._idx - b._idx));
+
+                let running = saldoAwal;
+                let totalMasuk = 0;
+                let totalKeluar = 0;
+                const rows = inPeriod.map(m => {
+                    const inn = Number(m.inn) || 0;
+                    const out = Number(m.out) || 0;
+                    totalMasuk += inn;
+                    totalKeluar += out;
+                    running += (inn - out);
+                    return { ...m, inn, out, runningBalance: running };
+                });
+
+                const saldoAkhir = saldoAwal + totalMasuk - totalKeluar;
+                return {
+                    wallet: w,
+                    curBal,
+                    saldoAwal,
+                    totalMasuk,
+                    totalKeluar,
+                    saldoAkhir,
+                    rows
+                };
+            });
+        }
+
+        function setSumberDanaRangePreset(p) {
+            const fromEl = document.getElementById('rpt-sd-from');
+            const toEl = document.getElementById('rpt-sd-to');
+            if (!fromEl || !toEl) return;
+            const today = getTodayIsoDate();
+            if (p === 'today') { fromEl.value = today; toEl.value = today; }
+            else if (p === 'month') { fromEl.value = today.slice(0, 8) + '01'; toEl.value = today; }
+            else { fromEl.value = ''; toEl.value = ''; }
+            renderRiwayatSumberDana();
+        }
+
+        function resetSumberDanaFilters() {
+            const fromEl = document.getElementById('rpt-sd-from');
+            const toEl = document.getElementById('rpt-sd-to');
+            const sEl = document.getElementById('rpt-sd-search');
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            if (sEl) sEl.value = '';
+            renderRiwayatSumberDana();
+        }
+
+        function getFilteredWalletLedgerList() {
+            const f = getSumberDanaFilterState();
+            const all = computeWalletLedgerData(f.from, f.to);
+            const list = f.search
+                ? all.filter(r => rptMatchText(`${r.wallet.name} ${r.wallet.type || ''} ${r.wallet.id}`, f.search))
+                : all;
+            return { f, list };
+        }
+
+        function renderRiwayatSumberDana() {
+            const tbody = document.getElementById('rpt-sd-tbody');
+            const tfoot = document.getElementById('rpt-sd-tfoot');
+            const summaryEl = document.getElementById('rpt-sd-summary');
+            if (!tbody || !tfoot) return;
+
+            const { list } = getFilteredWalletLedgerList();
+            let sumAwal = 0, sumMasuk = 0, sumKeluar = 0, sumAkhir = 0;
+            list.forEach(r => {
+                sumAwal += r.saldoAwal;
+                sumMasuk += r.totalMasuk;
+                sumKeluar += r.totalKeluar;
+                sumAkhir += r.saldoAkhir;
+            });
+
+            if (summaryEl) {
+                summaryEl.innerHTML = [
+                    { l: 'Jumlah Akun Ditampilkan', v: `${formatNum(list.length)} Akun`, c: 'text-slate-800' },
+                    { l: 'Total Saldo Awal', v: formatRp(sumAwal), c: 'text-slate-800' },
+                    { l: 'Total Masuk (+)', v: formatRp(sumMasuk), c: 'text-emerald-700' },
+                    { l: 'Total Keluar (-)', v: formatRp(sumKeluar), c: 'text-rose-700' },
+                    { l: 'Total Saldo Akhir', v: formatRp(sumAkhir), c: 'text-blue-800' }
+                ].map(s => `
+                    <div class="bg-white border border-slate-300 rounded p-2.5">
+                        <div class="text-[10px] text-slate-500 font-semibold">${esc(s.l)}</div>
+                        <div class="font-mono font-bold text-sm ${s.c}">${esc(s.v)}</div>
+                    </div>
+                `).join('');
+            }
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400 italic">Tidak ada akun Sumber Dana yang cocok dengan filter pencarian.</td></tr>`;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = list.map((r, idx) => {
+                const w = r.wallet;
+                const jenis = (w.type || 'NON-TUNAI').toUpperCase();
+                const isTunai = jenis === 'TUNAI';
+                const badgeCls = isTunai ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800';
+                return `
+                    <tr class="hover:bg-blue-50/40">
+                        <td class="text-center font-mono text-slate-500">${idx + 1}</td>
+                        <td class="font-bold text-slate-800">${esc(w.name)}</td>
+                        <td class="text-center"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${badgeCls}">${esc(jenis)}</span></td>
+                        <td class="text-right font-mono">${formatRp(r.saldoAwal)}</td>
+                        <td class="text-right font-mono text-emerald-700 font-semibold">${formatRp(r.totalMasuk)}</td>
+                        <td class="text-right font-mono text-rose-700 font-semibold">${formatRp(r.totalKeluar)}</td>
+                        <td class="text-right font-mono font-bold ${r.saldoAkhir < 0 ? 'text-red-700' : 'text-blue-900'}">${formatRp(r.saldoAkhir)}</td>
+                        <td class="text-center">
+                            <button type="button" onclick="openWalletHistoryModal('${escJs(w.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-sm whitespace-nowrap">
+                                <i class="fas fa-history"></i> Buka Histori (${formatNum(r.rows.length)})
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tfoot.innerHTML = `
+                <tr class="font-bold bg-slate-100">
+                    <td colspan="3" class="text-right">TOTAL (${formatNum(list.length)} Akun)</td>
+                    <td class="text-right font-mono">${formatRp(sumAwal)}</td>
+                    <td class="text-right font-mono text-emerald-700">${formatRp(sumMasuk)}</td>
+                    <td class="text-right font-mono text-rose-700">${formatRp(sumKeluar)}</td>
+                    <td class="text-right font-mono text-blue-900">${formatRp(sumAkhir)}</td>
+                    <td></td>
+                </tr>
+            `;
+        }
+
+        function buildRiwayatSumberDanaPrintData() {
+            const { f, list } = getFilteredWalletLedgerList();
+            let sumAwal = 0, sumMasuk = 0, sumKeluar = 0, sumAkhir = 0;
+            const rows = list.map((r, idx) => {
+                sumAwal += r.saldoAwal;
+                sumMasuk += r.totalMasuk;
+                sumKeluar += r.totalKeluar;
+                sumAkhir += r.saldoAkhir;
+                return [
+                    idx + 1,
+                    r.wallet.name,
+                    (r.wallet.type || 'NON-TUNAI').toUpperCase(),
+                    r.saldoAwal,
+                    r.totalMasuk,
+                    r.totalKeluar,
+                    r.saldoAkhir,
+                    r.rows.length
+                ];
+            });
+            return {
+                title: 'RIWAYAT & KARTU SALDO SUMBER DANA',
+                periodText: getSumberDanaPeriodLabel(f.from, f.to),
+                summary: [
+                    { l: 'Jumlah Akun', v: list.length },
+                    { l: 'Total Saldo Awal', v: sumAwal, money: true },
+                    { l: 'Total Masuk (+)', v: sumMasuk, money: true },
+                    { l: 'Total Keluar (-)', v: sumKeluar, money: true },
+                    { l: 'Total Saldo Akhir', v: sumAkhir, money: true }
+                ],
+                sections: [{
+                    title: 'Rekapitulasi Kartu Saldo Sumber Dana',
+                    cols: [
+                        { h: 'No', a: 'center' },
+                        { h: 'Nama Akun Sumber Dana', a: 'left' },
+                        { h: 'Jenis', a: 'center' },
+                        { h: 'Saldo Awal', a: 'right' },
+                        { h: 'Masuk (+)', a: 'right' },
+                        { h: 'Keluar (-)', a: 'right' },
+                        { h: 'Saldo Akhir', a: 'right' },
+                        { h: 'Jml Mutasi', a: 'center' }
+                    ],
+                    rows,
+                    foot: ['', 'TOTAL', '', sumAwal, sumMasuk, sumKeluar, sumAkhir, '']
+                }]
+            };
+        }
+
+        function previewRiwayatSumberDanaPrint(directPrint = false) {
+            const reportData = buildRiwayatSumberDanaPrintData();
+            lastDocPreview = { kind: 'report', docType: reportData.title, data: reportData };
+            const titleEl = document.getElementById('doc-preview-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-wallet text-blue-700 mr-1.5"></i> Preview & Cetak ${esc(reportData.title)}`;
+            const sheet = document.getElementById('doc-print-sheet');
+            if (sheet) sheet.innerHTML = buildCompactReportPrintHtml(reportData);
+            if (directPrint) {
+                printContext = 'doc';
+                printViaBrowser(getPrinterPrefs().paper);
+            } else {
+                document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+            }
+        }
+
+        function exportRiwayatSumberDanaExcel() {
+            const d = buildRiwayatSumberDanaPrintData();
+            const aoa = [
+                [d.title],
+                [appState.settings?.storeName || activeDatabaseName],
+                [d.periodText],
+                [],
+                ['No', 'Nama Akun Sumber Dana', 'Jenis', 'Saldo Awal', 'Masuk (+)', 'Keluar (-)', 'Saldo Akhir', 'Jumlah Mutasi']
+            ];
+            const sec = d.sections[0];
+            sec.rows.forEach(r => aoa.push(r));
+            if (sec.rows.length && sec.foot) aoa.push(sec.foot);
+
+            const fname = `Riwayat_Sumber_Dana_${activeDatabaseName}_${getTodayIsoDate()}`;
+            if (typeof XLSX !== 'undefined') {
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 14 }];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Sumber Dana');
+                XLSX.writeFile(wb, fname + '.xlsx');
+            } else {
+                const csv = aoa.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+                a.download = fname + '.csv';
+                a.click();
+            }
+        }
+
+        function getActiveWalletHistoryLedger() {
+            if (!activeWalletHistoryId) return null;
+            const f = getSumberDanaFilterState();
+            const all = computeWalletLedgerData(f.from, f.to);
+            const rec = all.find(r => r.wallet.id === activeWalletHistoryId);
+            if (!rec) return null;
+            return { f, rec };
+        }
+
+        function openWalletHistoryModal(walletId) {
+            activeWalletHistoryId = walletId;
+            const bundle = getActiveWalletHistoryLedger();
+            if (!bundle) {
+                showToast('Akun Sumber Dana tidak ditemukan.', 'error');
+                return;
+            }
+            const { f, rec } = bundle;
+            const w = rec.wallet;
+            const jenis = (w.type || 'NON-TUNAI').toUpperCase();
+
+            const titleEl = document.getElementById('wh-modal-title');
+            if (titleEl) titleEl.textContent = `Histori Mutasi: ${w.name}`;
+            const badgeEl = document.getElementById('wh-modal-type-badge');
+            if (badgeEl) badgeEl.textContent = jenis;
+            const periodEl = document.getElementById('wh-modal-period');
+            if (periodEl) periodEl.textContent = getSumberDanaPeriodLabel(f.from, f.to);
+
+            const sumEl = document.getElementById('wh-modal-summary');
+            if (sumEl) {
+                sumEl.innerHTML = [
+                    { l: 'Saldo Awal Periode', v: formatRp(rec.saldoAwal), c: 'text-slate-800' },
+                    { l: 'Total Masuk (+)', v: formatRp(rec.totalMasuk), c: 'text-emerald-700' },
+                    { l: 'Total Keluar (-)', v: formatRp(rec.totalKeluar), c: 'text-rose-700' },
+                    { l: 'Saldo Akhir Periode', v: formatRp(rec.saldoAkhir), c: rec.saldoAkhir < 0 ? 'text-red-700' : 'text-blue-900' },
+                    { l: 'Jumlah Transaksi', v: `${formatNum(rec.rows.length)} Mutasi`, c: 'text-slate-800' }
+                ].map(s => `
+                    <div class="bg-slate-50 border border-slate-200 rounded p-2">
+                        <div class="text-[10px] text-slate-500 font-semibold">${esc(s.l)}</div>
+                        <div class="font-mono font-bold text-xs sm:text-sm ${s.c}">${esc(s.v)}</div>
+                    </div>
+                `).join('');
+            }
+
+            const tbody = document.getElementById('wh-modal-tbody');
+            const tfoot = document.getElementById('wh-modal-tfoot');
+            if (tbody) {
+                if (!rec.rows.length) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400 italic">Tidak ada riwayat mutasi pada periode ini untuk akun ${esc(w.name)}.</td></tr>`;
+                } else {
+                    tbody.innerHTML = rec.rows.map(m => `
+                        <tr class="hover:bg-blue-50/40">
+                            <td class="font-mono whitespace-nowrap text-[11px]">${esc(rptFmtDateTime(m.date))}</td>
+                            <td class="font-mono font-bold whitespace-nowrap text-slate-700">${esc(m.ref || '-')}</td>
+                            <td class="whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(m.mod || '-')}</span></td>
+                            <td>${esc(m.desc || '-')}</td>
+                            <td class="text-right font-mono text-emerald-700 font-semibold">${m.inn ? formatRp(m.inn) : '-'}</td>
+                            <td class="text-right font-mono text-rose-700 font-semibold">${m.out ? formatRp(m.out) : '-'}</td>
+                            <td class="text-right font-mono font-bold ${m.runningBalance < 0 ? 'text-red-700' : 'text-blue-900'}">${formatRp(m.runningBalance)}</td>
+                        </tr>
+                    `).join('');
+                }
+            }
+            if (tfoot) {
+                tfoot.innerHTML = `
+                    <tr class="font-bold bg-slate-100">
+                        <td colspan="4" class="text-right">TOTAL MUTASI PERIODE (${formatNum(rec.rows.length)} Baris)</td>
+                        <td class="text-right font-mono text-emerald-700">${formatRp(rec.totalMasuk)}</td>
+                        <td class="text-right font-mono text-rose-700">${formatRp(rec.totalKeluar)}</td>
+                        <td class="text-right font-mono text-blue-900">${formatRp(rec.saldoAkhir)}</td>
+                    </tr>
+                `;
+            }
+            const footInfo = document.getElementById('wh-modal-footer-info');
+            if (footInfo) footInfo.textContent = `Saldo Awal: ${formatRp(rec.saldoAwal)} • Saldo Akhir: ${formatRp(rec.saldoAkhir)}`;
+
+            document.getElementById('wallet-history-modal')?.classList.remove('hidden');
+        }
+
+        function buildWalletHistoryPrintData() {
+            const bundle = getActiveWalletHistoryLedger();
+            if (!bundle) return null;
+            const { f, rec } = bundle;
+            const w = rec.wallet;
+            const rows = rec.rows.map(m => [
+                rptFmtDateTime(m.date),
+                m.ref || '-',
+                m.mod || '-',
+                m.desc || '-',
+                m.inn || 0,
+                m.out || 0,
+                m.runningBalance
+            ]);
+            return {
+                title: `HISTORI MUTASI AKUN: ${w.name}`,
+                periodText: `${getSumberDanaPeriodLabel(f.from, f.to)} | Saldo Awal: Rp ${formatRp(rec.saldoAwal)}`,
+                sections: [{
+                    title: `Rincian Kronologis Mutasi (${w.name} - ${(w.type || 'NON-TUNAI').toUpperCase()})`,
+                    cols: [
+                        { h: 'Waktu', a: 'left' },
+                        { h: 'No. Transaksi/Ref', a: 'left' },
+                        { h: 'Modul', a: 'left' },
+                        { h: 'Keterangan', a: 'left' },
+                        { h: 'Masuk', a: 'right' },
+                        { h: 'Keluar', a: 'right' },
+                        { h: 'Saldo Berjalan', a: 'right' }
+                    ],
+                    rows,
+                    foot: ['', '', '', `TOTAL (${rec.rows.length} mutasi)`, rec.totalMasuk, rec.totalKeluar, rec.saldoAkhir]
+                }]
+            };
+        }
+
+        function printWalletHistoryModal(directPrint = false) {
+            const reportData = buildWalletHistoryPrintData();
+            if (!reportData) { showToast('Data histori akun tidak ditemukan.', 'error'); return; }
+            lastDocPreview = { kind: 'report', docType: reportData.title, data: reportData };
+            const titleEl = document.getElementById('doc-preview-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-history text-blue-700 mr-1.5"></i> Preview & Cetak ${esc(reportData.title)}`;
+            const sheet = document.getElementById('doc-print-sheet');
+            if (sheet) sheet.innerHTML = buildCompactReportPrintHtml(reportData);
+            if (directPrint) {
+                printContext = 'doc';
+                printViaBrowser(getPrinterPrefs().paper);
+            } else {
+                document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+            }
+        }
+
+        function exportWalletHistoryExcel() {
+            const bundle = getActiveWalletHistoryLedger();
+            if (!bundle) { showToast('Data histori akun tidak ditemukan.', 'error'); return; }
+            const { f, rec } = bundle;
+            const w = rec.wallet;
+            const aoa = [
+                [`HISTORI MUTASI SUMBER DANA: ${w.name}`],
+                [appState.settings?.storeName || activeDatabaseName],
+                [getSumberDanaPeriodLabel(f.from, f.to)],
+                ['Saldo Awal Periode', rec.saldoAwal, '', 'Saldo Akhir Periode', rec.saldoAkhir],
+                [],
+                ['Waktu', 'No. Transaksi/Ref', 'Modul', 'Keterangan', 'Masuk', 'Keluar', 'Saldo Berjalan']
+            ];
+            rec.rows.forEach(m => aoa.push([
+                rptFmtDateTime(m.date),
+                m.ref || '-',
+                m.mod || '-',
+                m.desc || '-',
+                m.inn || 0,
+                m.out || 0,
+                m.runningBalance
+            ]));
+            aoa.push(['', '', '', 'TOTAL', rec.totalMasuk, rec.totalKeluar, rec.saldoAkhir]);
+
+            const safeName = w.name.replace(/[^A-Za-z0-9]+/g, '_');
+            const fname = `Histori_${safeName}_${activeDatabaseName}_${getTodayIsoDate()}`;
+            if (typeof XLSX !== 'undefined') {
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws['!cols'] = [{ wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 40 }, { wch: 16 }, { wch: 16 }, { wch: 18 }];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Histori Mutasi');
+                XLSX.writeFile(wb, fname + '.xlsx');
+            } else {
+                const csv = aoa.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+                a.download = fname + '.csv';
+                a.click();
+            }
+        }
+
         // Dipanggil oleh refreshAllUI (nama lama dipertahankan agar pemanggil lain tetap jalan)
         function renderTransactionsTable() { renderReport(); }
 
         function exportReportExcel() {
+            if (activeReportTab === 'riwayat_sumber_dana') {
+                exportRiwayatSumberDanaExcel();
+                return;
+            }
             if (activeReportTab === 'setoran_toko') {
                 exportSetoranExcel('toko');
                 return;
@@ -22313,21 +22960,130 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (trx) showReceiptModal(trx);
         }
 
+        function parseEditTrxLoketFallback(trx) {
+            if (trx.ppob && typeof trx.ppob === 'object') {
+                return {
+                    mode: trx.ppob.mode || (trx.module === 'BRILINK' ? 'transfer' : 'pulsa'),
+                    provider: trx.ppob.provider || '',
+                    target: trx.ppob.target || '',
+                    prodDesc: trx.ppob.prodDesc || '',
+                    ref: trx.ppob.ref || trx.transferProof?.ref || ''
+                };
+            }
+            const rawDesc = String(trx.description || '').trim();
+            let provider = trx.transferProof?.provider || '';
+            let prodDesc = rawDesc;
+            let target = '';
+            const m = rawDesc.match(/^(.+?)\s*-\s*(.+?)(?:\s+ke\s+(.+))?$/);
+            if (m) {
+                provider = m[1].trim();
+                prodDesc = m[2].trim();
+                target = (m[3] || '').trim();
+            }
+            return {
+                mode: trx.module === 'BRILINK' ? 'transfer' : 'pulsa',
+                provider,
+                target,
+                prodDesc,
+                ref: trx.transferProof?.ref || ''
+            };
+        }
+
+        function syncEditTrxWalletDropdown(selId, selectedVal, extraSuffix = '') {
+            const el = document.getElementById(selId);
+            if (!el) return;
+            const wl = appState.walletList || [];
+            let html = wl.map(w =>
+                `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+            ).join('') + extraSuffix;
+            if (selectedVal && selectedVal !== 'PIUTANG_TEMPO' && !wl.some(w => w.id === selectedVal)) {
+                html += `<option value="${esc(selectedVal)}">${esc(getWalletNameById(selectedVal))} (Akun Lama)</option>`;
+            }
+            el.innerHTML = html;
+            if (selectedVal && Array.from(el.options).some(o => o.value === selectedVal)) {
+                el.value = selectedVal;
+            }
+        }
+
         function openEditTransactionModal(id) {
-            const trx = appState.transactions.find(t => t.id === id);
+            const trx = (appState.transactions || []).find(t => t.id === id);
             if (!trx) return;
+            const isLoket = trx.module === 'PPOB' || trx.module === 'BRILINK' || trx.module === 'TRANSFER';
+
             document.getElementById('edit-trx-id').value = trx.id;
             document.getElementById('edit-trx-code').value = trx.id;
-            document.getElementById('edit-trx-module').value = trx.module;
+            document.getElementById('edit-trx-module').value = trx.module || 'POS';
             {
                 const d = new Date(trx.date);
                 const pad = x => String(x).padStart(2, '0');
-                document.getElementById('edit-trx-date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                const dtEl = document.getElementById('edit-trx-date');
+                if (dtEl) {
+                    dtEl.value = isNaN(d.getTime())
+                        ? ''
+                        : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                }
             }
-            document.getElementById('edit-trx-customer').value = trx.customer;
-            document.getElementById('edit-trx-desc').value = trx.description;
-            document.getElementById('edit-trx-cost').value = trx.modal;
-            document.getElementById('edit-trx-total').value = trx.total;
+
+            const loketBox = document.getElementById('edit-trx-loket-box');
+            const srcWrap = document.getElementById('edit-trx-src-wallet-wrap');
+            const dstWrap = document.getElementById('edit-trx-dst-wallet-wrap');
+            const descLbl = document.getElementById('edit-trx-desc-label');
+            const itemsBox = document.getElementById('edit-trx-items-box');
+            const itemsList = document.getElementById('edit-trx-items-list');
+
+            if (loketBox) loketBox.classList.toggle('hidden', !isLoket);
+            if (srcWrap) srcWrap.classList.toggle('hidden', !isLoket);
+            if (dstWrap) dstWrap.classList.remove('hidden');
+            if (descLbl) descLbl.textContent = isLoket ? 'Uraian Produk / Nominal' : 'Keterangan Transaksi';
+
+            if (isLoket) {
+                const provListEl = document.getElementById('edit-trx-provider-list');
+                const parsed = parseEditTrxLoketFallback(trx);
+                const allProviders = [...new Set([
+                    ...(typeof PPOB_CONFIG !== 'undefined'
+                        ? Object.values(PPOB_CONFIG).flatMap(c => c.providers || [])
+                        : []),
+                    ...(parsed.provider ? [parsed.provider] : [])
+                ])];
+                if (provListEl) {
+                    provListEl.innerHTML = allProviders.map(p => `<option value="${esc(p)}"></option>`).join('');
+                }
+                document.getElementById('edit-trx-provider').value = parsed.provider;
+                document.getElementById('edit-trx-target').value = parsed.target;
+                document.getElementById('edit-trx-ref').value = parsed.ref;
+                document.getElementById('edit-trx-desc').value = parsed.prodDesc || trx.description || '';
+                syncEditTrxWalletDropdown('edit-trx-source-wallet', trx.sourceWallet || '');
+            } else {
+                document.getElementById('edit-trx-provider').value = '';
+                document.getElementById('edit-trx-target').value = '';
+                document.getElementById('edit-trx-ref').value = '';
+                document.getElementById('edit-trx-desc').value = trx.description || '';
+            }
+
+            syncEditTrxWalletDropdown(
+                'edit-trx-dest-wallet',
+                trx.paymentMethod || '',
+                '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>'
+            );
+
+            if (itemsBox && itemsList) {
+                const showItems = !isLoket && Array.isArray(trx.items) && trx.items.length > 0;
+                itemsBox.classList.toggle('hidden', !showItems);
+                if (showItems) {
+                    itemsList.innerHTML = trx.items.map(it => `
+                        <div class="flex justify-between text-[11px] bg-white border border-slate-200 rounded px-2 py-1">
+                            <span>${esc(it.name)} <span class="text-slate-500">x${formatNum(it.qty)}</span></span>
+                            <span class="font-mono font-bold">${formatRp((Number(it.price) || 0) * (Number(it.qty) || 0))}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    itemsList.innerHTML = '';
+                }
+            }
+
+            document.getElementById('edit-trx-customer').value = trx.customer || 'Pelanggan Umum';
+            document.getElementById('edit-trx-cost').value = Number(trx.modal) || 0;
+            document.getElementById('edit-trx-total').value = Number(trx.total) || 0;
             recalcEditTrxProfit();
             document.getElementById('edit-trx-modal').classList.remove('hidden');
         }
@@ -22335,51 +23091,201 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function recalcEditTrxProfit() {
             const m = Number(document.getElementById('edit-trx-cost')?.value) || 0;
             const t = Number(document.getElementById('edit-trx-total')?.value) || 0;
-            document.getElementById('edit-trx-profit-display').textContent = `Rp ${formatRp(t - m)}`;
+            const profit = t - m;
+            const profitEl = document.getElementById('edit-trx-profit-display');
+            if (profitEl) {
+                profitEl.textContent = `Rp ${formatRp(profit)}`;
+                profitEl.className = `border rounded px-2.5 py-1.5 font-mono font-extrabold ${
+                    profit < 0
+                        ? 'bg-red-50 border-red-300 text-red-700'
+                        : 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                }`;
+            }
+            updateEditTrxAccountingInfo();
+        }
+
+        function updateEditTrxAccountingInfo() {
+            const infoEl = document.getElementById('edit-trx-accounting-info');
+            if (!infoEl) return;
+            const id = document.getElementById('edit-trx-id')?.value;
+            const trx = (appState.transactions || []).find(t => t.id === id);
+            const mod = trx?.module || document.getElementById('edit-trx-module')?.value || 'POS';
+            const isLoket = mod === 'PPOB' || mod === 'BRILINK' || mod === 'TRANSFER';
+            const m = Number(document.getElementById('edit-trx-cost')?.value) || 0;
+            const t = Number(document.getElementById('edit-trx-total')?.value) || 0;
+            const dstId = document.getElementById('edit-trx-dest-wallet')?.value || '';
+            const dstName = dstId === 'PIUTANG_TEMPO' ? 'Piutang / Tempo Pelanggan' : getWalletNameById(dstId);
+
+            if (isLoket) {
+                const srcId = document.getElementById('edit-trx-source-wallet')?.value || '';
+                const srcName = getWalletNameById(srcId);
+                infoEl.innerHTML = `<i class="fas fa-info-circle mr-1"></i> <b>Mutasi Baru (Rollback Lama &rarr; Terapkan Baru):</b> Saldo <b>${esc(srcName)}</b> berkurang <b>Rp ${formatRp(m)}</b>, dan <b>${esc(dstName)}</b> bertambah <b>Rp ${formatRp(t)}</b>.`;
+            } else {
+                infoEl.innerHTML = `<i class="fas fa-info-circle mr-1"></i> <b>Mutasi Baru (Rollback Lama &rarr; Terapkan Baru):</b> Penerimaan <b>${esc(dstName)}</b> disesuaikan menjadi <b>Rp ${formatRp(t)}</b>.`;
+            }
         }
 
         async function saveEditedTransaction(e) {
             e.preventDefault();
             const id = document.getElementById('edit-trx-id').value;
-            const trx = appState.transactions.find(t => t.id === id);
+            const trx = (appState.transactions || []).find(t => t.id === id);
             if (!trx) return;
+
+            const isLoket = trx.module === 'PPOB' || trx.module === 'BRILINK' || trx.module === 'TRANSFER';
             const oldTotal = Number(trx.total) || 0;
             const oldModal = Number(trx.modal) || 0;
+            const oldSrcWallet = trx.sourceWallet || '';
+            const oldDstWallet = trx.paymentMethod || '';
+
             const newModal = Number(document.getElementById('edit-trx-cost').value) || 0;
             const newTotal = Number(document.getElementById('edit-trx-total').value) || 0;
+            const newCustomer = (document.getElementById('edit-trx-customer').value || '').trim() || 'Pelanggan Umum';
+            const rawDesc = (document.getElementById('edit-trx-desc').value || '').trim();
+            const newSrcWallet = isLoket ? (document.getElementById('edit-trx-source-wallet')?.value || '') : oldSrcWallet;
+            const newDstWallet = document.getElementById('edit-trx-dest-wallet')?.value || '';
 
-            // Sesuaikan saldo dompet / piutang dengan selisih nilai transaksi
-            if (newTotal !== oldTotal) {
-                if (trx.paymentMethod === 'PIUTANG_TEMPO') {
-                    const debt = appState.debtsReceivables.find(d => d.id === findLinkedReceivableId(trx));
-                    if (debt) {
-                        debt.totalAmount = newTotal;
-                        if ((Number(debt.paidAmount) || 0) >= newTotal) {
-                            debt.paidAmount = newTotal;
-                            debt.status = 'LUNAS';
-                        } else {
-                            debt.status = 'BELUM_LUNAS';
-                        }
+            if (newModal < 0 || newTotal <= 0) {
+                showToast('Modal tidak boleh minus dan Harga Jual / Total harus lebih dari 0!', 'error');
+                return;
+            }
+            if (isLoket && !newSrcWallet) {
+                showToast('Pilih Sumber Saldo Keluar (Modal).', 'error');
+                return;
+            }
+            if (!newDstWallet) {
+                showToast('Pilih Tujuan Uang Masuk (Bayar).', 'error');
+                return;
+            }
+
+            if (newTotal < newModal && !confirm(`Harga Jual (Rp ${formatRp(newTotal)}) lebih kecil dari Modal (Rp ${formatRp(newModal)}).\n\nTetap simpan perubahan?`)) {
+                return;
+            }
+
+            // Simulasikan saldo sumber dana setelah rollback mutasi lama sebelum menerapkan mutasi baru
+            if (isLoket && walletExists(newSrcWallet)) {
+                let simBal = Number(appState.wallets[newSrcWallet]) || 0;
+                if (oldSrcWallet === newSrcWallet) simBal += oldModal;
+                if (oldDstWallet === newSrcWallet) simBal -= oldTotal;
+                if (newDstWallet === newSrcWallet) simBal += newTotal;
+                if (simBal < newModal) {
+                    const ok = confirm(`Setelah rollback mutasi lama, perkiraan saldo ${getWalletNameById(newSrcWallet)} menjadi Rp ${formatRp(simBal - newModal)}.\n\nLanjutkan dan biarkan saldo menjadi minus?`);
+                    if (!ok) return;
+                }
+            }
+
+            // Waktu transaksi
+            let newIsoDate = trx.date;
+            const dtVal = (document.getElementById('edit-trx-date')?.value || '').trim();
+            if (dtVal) {
+                const oldD = new Date(trx.date);
+                const pad = x => String(x).padStart(2, '0');
+                const oldDtLocal = isNaN(oldD.getTime())
+                    ? ''
+                    : `${oldD.getFullYear()}-${pad(oldD.getMonth() + 1)}-${pad(oldD.getDate())}T${pad(oldD.getHours())}:${pad(oldD.getMinutes())}`;
+                if (dtVal !== oldDtLocal) {
+                    const parsedDt = new Date(dtVal);
+                    if (!isNaN(parsedDt.getTime())) newIsoDate = parsedDt.toISOString();
+                }
+            }
+
+            const provider = isLoket ? (document.getElementById('edit-trx-provider')?.value || '').trim() : '';
+            const target = isLoket ? (document.getElementById('edit-trx-target')?.value || '').trim() : '';
+            const ref = isLoket ? (document.getElementById('edit-trx-ref')?.value || '').trim().toUpperCase() : '';
+            const prodDesc = rawDesc;
+            const newDescription = isLoket
+                ? (provider
+                    ? `${provider}${prodDesc ? ' - ' + prodDesc : ''}${target ? ' ke ' + target : ''}`
+                    : `${prodDesc}${target && !prodDesc.includes(target) ? ' ke ' + target : ''}`).trim()
+                : rawDesc;
+
+            // 1. ROLLBACK mutasi lama
+            if (isLoket && walletExists(oldSrcWallet)) {
+                appState.wallets[oldSrcWallet] = (Number(appState.wallets[oldSrcWallet]) || 0) + oldModal;
+            }
+            const linkedDebtId = oldDstWallet === 'PIUTANG_TEMPO' ? findLinkedReceivableId(trx) : null;
+            if (oldDstWallet === 'PIUTANG_TEMPO') {
+                if (newDstWallet !== 'PIUTANG_TEMPO' && linkedDebtId) {
+                    removeLinkedDebt(linkedDebtId);
+                }
+            } else if (walletExists(oldDstWallet)) {
+                appState.wallets[oldDstWallet] = (Number(appState.wallets[oldDstWallet]) || 0) - oldTotal;
+            }
+
+            // 2. TERAPKAN mutasi baru
+            if (isLoket && walletExists(newSrcWallet)) {
+                appState.wallets[newSrcWallet] = (Number(appState.wallets[newSrcWallet]) || 0) - newModal;
+            }
+            if (newDstWallet === 'PIUTANG_TEMPO') {
+                const debtDesc = isLoket
+                    ? `${provider || trx.module} - ${prodDesc}${target ? ' (' + target + ')' : ''}`
+                    : newDescription;
+                const existingDebt = linkedDebtId
+                    ? appState.debtsReceivables.find(d => d.id === linkedDebtId)
+                    : null;
+                if (existingDebt) {
+                    existingDebt.date = newIsoDate;
+                    existingDebt.party = newCustomer;
+                    existingDebt.description = debtDesc;
+                    existingDebt.totalAmount = newTotal;
+                    if ((Number(existingDebt.paidAmount) || 0) >= newTotal) {
+                        existingDebt.paidAmount = newTotal;
+                        existingDebt.status = 'LUNAS';
+                    } else {
+                        existingDebt.status = 'BELUM_LUNAS';
                     }
-                } else if (walletExists(trx.paymentMethod)) {
-                    appState.wallets[trx.paymentMethod] += (newTotal - oldTotal);
+                } else {
+                    const piuId = /^PIU/.test(trx.id)
+                        ? trx.id
+                        : (/^(JUA|BRI|PPB|SRV)/.test(trx.id) ? trx.id.replace(/^(JUA|BRI|PPB|SRV)/, 'PIU') : `PIU-${trx.id}`);
+                    appState.debtsReceivables.unshift({
+                        id: piuId,
+                        type: 'PIUTANG',
+                        date: newIsoDate,
+                        dueDate: new Date(new Date(newIsoDate).getTime() + 7 * 86400000).toISOString().slice(0, 10),
+                        party: newCustomer,
+                        description: debtDesc,
+                        totalAmount: newTotal,
+                        paidAmount: 0,
+                        status: 'BELUM_LUNAS',
+                        payments: []
+                    });
                 }
-                if (trx.module !== 'POS' && Array.isArray(trx.items) && trx.items.length === 1) {
-                    trx.items[0].price = newTotal / (Number(trx.items[0].qty) || 1);
-                }
-            }
-            if (newModal !== oldModal && (trx.module === 'PPOB' || trx.module === 'BRILINK') && walletExists(trx.sourceWallet)) {
-                appState.wallets[trx.sourceWallet] -= (newModal - oldModal);
+            } else if (walletExists(newDstWallet)) {
+                appState.wallets[newDstWallet] = (Number(appState.wallets[newDstWallet]) || 0) + newTotal;
             }
 
-            trx.customer = document.getElementById('edit-trx-customer').value;
-            trx.description = document.getElementById('edit-trx-desc').value;
+            // 3. Perbarui data transaksi & rincian item
+            trx.date = newIsoDate;
+            trx.customer = newCustomer;
+            trx.description = newDescription;
             trx.modal = newModal;
             trx.total = newTotal;
-            trx.profit = trx.total - trx.modal;
+            trx.profit = newTotal - newModal;
+            trx.paymentMethod = newDstWallet;
+            if (isLoket) {
+                trx.sourceWallet = newSrcWallet;
+                trx.ppob = {
+                    mode: trx.ppob?.mode || (trx.module === 'BRILINK' ? 'transfer' : 'pulsa'),
+                    provider,
+                    target,
+                    prodDesc,
+                    ref
+                };
+            }
+            if (trx.module !== 'POS' && Array.isArray(trx.items) && trx.items.length === 1) {
+                if (isLoket) {
+                    trx.items[0].name = `${provider ? provider + ' ' : ''}(${prodDesc})${target ? ' - ' + target : ''}`.trim();
+                }
+                trx.items[0].price = newTotal / (Number(trx.items[0].qty) || 1);
+            }
+            trx.updatedAt = new Date().toISOString();
+
             closeModal('edit-trx-modal');
             await saveAppState();
-            showToast('Transaksi diperbarui; saldo/piutang ikut disesuaikan.', 'success');
+            if (activeWalletHistoryId && !document.getElementById('wallet-history-modal')?.classList.contains('hidden')) {
+                openWalletHistoryModal(activeWalletHistoryId);
+            }
+            showToast('Perubahan transaksi disimpan; mutasi saldo lama di-rollback & mutasi baru diterapkan.', 'success');
         }
 
         function openDeleteTransactionModal(id) {
