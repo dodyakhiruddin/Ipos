@@ -6866,6 +6866,37 @@ END $$;</div>
     <!-- FLOATING DROPDOWN SUB-MENU RIBBON -->
     <div id="desktop-ribbon-dropdown" class="hidden z-50"></div>
 
+    <!-- ==================== MODAL DIALOG PESAN / ERROR DESKTOP IPOS 5 ==================== -->
+    <div id="ipos-alert-modal" class="fixed inset-0 bg-slate-900/45 z-[9999] hidden flex items-center justify-center p-3">
+        <div class="bg-[#f0f4f9] rounded-md w-full max-w-[430px] ipos-win-modal overflow-hidden border border-[#7A9CC2]">
+            <div id="ipos-alert-header" class="ipos-panel-header px-3 py-2 flex items-center justify-between border-b border-[#A9C2E0]">
+                <div class="flex items-center gap-2">
+                    <span id="ipos-alert-hdr-icon" class="w-5 h-5 rounded bg-red-100 border border-red-300 text-red-700 flex items-center justify-center text-[11px]">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </span>
+                    <span id="ipos-alert-title" class="text-[12.5px] font-bold text-[#0F294A]">Peringatan</span>
+                </div>
+                <button type="button" onclick="closeIposDialog()" class="text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded transition text-sm leading-none" title="Tutup">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4 flex gap-3.5 items-start bg-[#F4F8FD]">
+                <div id="ipos-alert-badge" class="w-11 h-11 shrink-0 rounded-full bg-red-100 border-2 border-red-500 text-red-600 flex items-center justify-center text-xl shadow-inner">
+                    <i class="fas fa-times-circle"></i>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5">
+                    <div id="ipos-alert-code-wrap" class="hidden">
+                        <span id="ipos-alert-code" class="inline-block px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-red-800 font-mono text-[10.5px] font-bold"></span>
+                    </div>
+                    <p id="ipos-alert-message" class="text-[12px] leading-relaxed text-slate-800 font-medium whitespace-pre-wrap break-words"></p>
+                </div>
+            </div>
+            <div class="px-4 py-2 bg-[#E6EFFB] border-t border-[#A9C2E0] flex justify-end">
+                <button type="button" id="ipos-alert-ok-btn" onclick="closeIposDialog()" class="ipos-btn-primary px-5 py-1 text-xs font-semibold shadow-sm">OK</button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFICATION CONTAINER -->
     <div id="toast-container" class="fixed bottom-8 right-4 z-[80] space-y-2 pointer-events-none"></div>
 
@@ -8720,6 +8751,37 @@ END $$;</div>
             return (data && data.payload) ? { payload: data.payload, version: Number(data.version) || 0 } : null;
         }
 
+        function extractPgSaveError(errOrRes) {
+            if (!errOrRes) return { isPgStockOrRuleError: false, code: '', message: '' };
+            const inner = (errOrRes.error && typeof errOrRes.error === 'object') ? errOrRes.error : {};
+            const code = String(
+                errOrRes.code || errOrRes.sqlstate || errOrRes.errorCode ||
+                inner.code || inner.sqlstate || inner.errorCode || ''
+            ).trim().toUpperCase();
+            const rawMsg = String(
+                inner.message || errOrRes.message ||
+                (typeof errOrRes.error === 'string' ? errOrRes.error : '') ||
+                errOrRes.details || inner.details || errOrRes.hint || inner.hint || ''
+            ).trim();
+            const combined = `${code} ${rawMsg} ${String(errOrRes.details || '')} ${String(errOrRes.hint || '')}`;
+            const codeMatch = combined.match(/\b(P0001|UPST01)\b/i);
+            const matchedCode = (code === 'P0001' || code === 'UPST01') ? code : (codeMatch ? codeMatch[1].toUpperCase() : code);
+            const isPgStockOrRuleError = matchedCode === 'P0001' || matchedCode === 'UPST01';
+            return {
+                isPgStockOrRuleError,
+                code: matchedCode,
+                message: rawMsg || (isPgStockOrRuleError ? `Kesalahan database PostgreSQL (${matchedCode}).` : '')
+            };
+        }
+
+        function createPgAwareError(errOrRes, fallbackMsg = 'Gagal menyimpan data') {
+            const pg = extractPgSaveError(errOrRes);
+            const err = new Error(pg.message || fallbackMsg);
+            if (pg.code) err.code = pg.code;
+            err.pgError = pg;
+            return err;
+        }
+
         async function remoteWriteSyncRow(tid, target, expectedVersion) {
             const now = new Date().toISOString();
             if (getSyncMode() === 'supabase') {
@@ -8728,7 +8790,8 @@ END $$;</div>
                         const { error } = await supabaseClient.from(SYNC_TABLE).insert({ id: tid, payload: target, version: 1, updated_at: now });
                         if (!error) return { ok: true, version: 1 };
                         if (error.code === '23505') return { ok: false, conflict: true };
-                        if (!/version/i.test(error.message || '')) throw error;
+                        const pgErr = extractPgSaveError(error);
+                        if (pgErr.isPgStockOrRuleError || !/version/i.test(error.message || '')) throw createPgAwareError(error, error.message);
                         supabaseHasVersionCol = false;
                     } else {
                         const { data, error } = await supabaseClient.from(SYNC_TABLE)
@@ -8738,12 +8801,13 @@ END $$;</div>
                             if (data && data.length) return { ok: true, version: Number(data[0].version) || (expectedVersion + 1) };
                             return { ok: false, conflict: true };
                         }
-                        if (!/version/i.test(error.message || '')) throw error;
+                        const pgErr = extractPgSaveError(error);
+                        if (pgErr.isPgStockOrRuleError || !/version/i.test(error.message || '')) throw createPgAwareError(error, error.message);
                         supabaseHasVersionCol = false;
                     }
                 }
                 const { error: upErr } = await supabaseClient.from(SYNC_TABLE).upsert({ id: tid, payload: target, updated_at: now });
-                if (upErr) throw upErr;
+                if (upErr) throw createPgAwareError(upErr, upErr.message);
                 return { ok: true, version: Date.parse(now) || (expectedVersion + 1) };
             }
             const res = await fetch('/api/sync/' + encodeURIComponent(tid), {
@@ -8751,11 +8815,23 @@ END $$;</div>
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ payload: target, baseVersion: expectedVersion })
             });
+            let data = null;
+            try {
+                const txt = await res.text();
+                data = txt ? JSON.parse(txt) : null;
+            } catch (_) {
+                data = null;
+            }
+            const pgErr = extractPgSaveError(data);
+            if (pgErr.isPgStockOrRuleError) {
+                throw createPgAwareError(data, 'HTTP ' + res.status);
+            }
             if (res.status === 409) return { ok: false, conflict: true };
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
+            if (!res.ok || (data && data.ok === false)) {
+                throw createPgAwareError(data || { message: 'HTTP ' + res.status }, 'HTTP ' + res.status);
+            }
             if (data && data.serverBootId) syncServerBootId = data.serverBootId;
-            return { ok: true, version: Number(data.version) || (expectedVersion + 1) };
+            return { ok: true, version: Number(data?.version) || (expectedVersion + 1) };
         }
 
         async function runSingleSyncPass() {
@@ -8839,11 +8915,12 @@ END $$;</div>
                     } while (syncAgain);
                     return lastRes;
                 } catch (e) {
-                    const msg = (e && e.message) ? e.message : String(e);
+                    const pgError = extractPgSaveError(e);
+                    const msg = pgError.message || ((e && e.message) ? e.message : String(e));
                     console.warn('Sync gagal:', e);
                     syncLastError = msg;
                     setCloudSyncStatus(false, msg);
-                    return { ok: false, error: msg };
+                    return { ok: false, error: msg, code: pgError.code || (e?.code || ''), pgError };
                 } finally {
                     syncBusy = false;
                     syncActivePromise = null;
@@ -8969,11 +9046,19 @@ END $$;</div>
         }
 
         let lastSyncErrorToastAt = 0;
-        async function saveAppState() {
+        async function saveAppState(opts = {}) {
             await saveStateToIndexedDBForDb(activeDatabaseName, appState);
             refreshAllUI();
             if (isLoggedIn) {
                 syncDirty = true;
+                if (opts && opts.awaitRemote) {
+                    const r = await syncNow();
+                    if (r && !r.ok && !(opts.suppressPgToast && r.pgError?.isPgStockOrRuleError) && Date.now() - lastSyncErrorToastAt > 60000) {
+                        lastSyncErrorToastAt = Date.now();
+                        showToast('Data tersimpan lokal, tetapi gagal sinkron ke server: ' + r.error, 'error');
+                    }
+                    return { ok: !r || !!r.ok, syncResult: r };
+                }
                 syncNow().then(r => {
                     if (r && !r.ok && Date.now() - lastSyncErrorToastAt > 60000) {
                         lastSyncErrorToastAt = Date.now();
@@ -8981,6 +9066,7 @@ END $$;</div>
                     }
                 });
             }
+            return { ok: true, syncResult: { ok: true } };
         }
 
         // =========================================================================
@@ -9236,6 +9322,76 @@ END $$;</div>
             }
             document.getElementById(id)?.classList.add('hidden');
         }
+
+        let _iposDialogOpen = false;
+        let _iposDialogFocusAfter = null;
+        function showIposDialog({ type = 'warning', title = '', message = '', code = '', focusAfter = null } = {}) {
+            const modal = document.getElementById('ipos-alert-modal');
+            if (!modal) return;
+            const isErr = type === 'error';
+            const hdrIcon = document.getElementById('ipos-alert-hdr-icon');
+            const titleEl = document.getElementById('ipos-alert-title');
+            const badge = document.getElementById('ipos-alert-badge');
+            const codeWrap = document.getElementById('ipos-alert-code-wrap');
+            const codeEl = document.getElementById('ipos-alert-code');
+            const msgEl = document.getElementById('ipos-alert-message');
+            const okBtn = document.getElementById('ipos-alert-ok-btn');
+
+            if (hdrIcon) {
+                hdrIcon.className = isErr
+                    ? 'w-5 h-5 rounded bg-red-100 border border-red-300 text-red-700 flex items-center justify-center text-[11px]'
+                    : 'w-5 h-5 rounded bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center text-[11px]';
+                hdrIcon.innerHTML = isErr ? '<i class="fas fa-times-circle"></i>' : '<i class="fas fa-exclamation-triangle"></i>';
+            }
+            if (badge) {
+                badge.className = isErr
+                    ? 'w-11 h-11 shrink-0 rounded-full bg-red-100 border-2 border-red-500 text-red-600 flex items-center justify-center text-xl shadow-inner'
+                    : 'w-11 h-11 shrink-0 rounded-full bg-amber-100 border-2 border-amber-500 text-amber-600 flex items-center justify-center text-xl shadow-inner';
+                badge.innerHTML = isErr ? '<i class="fas fa-times-circle"></i>' : '<i class="fas fa-exclamation-triangle"></i>';
+            }
+            if (titleEl) titleEl.textContent = title || (isErr ? 'Error' : 'Peringatan');
+            if (codeWrap && codeEl) {
+                const cleanCode = String(code || '').trim();
+                if (cleanCode) {
+                    codeEl.textContent = `Kode Error PostgreSQL: ${cleanCode}`;
+                    codeWrap.classList.remove('hidden');
+                } else {
+                    codeEl.textContent = '';
+                    codeWrap.classList.add('hidden');
+                }
+            }
+            if (msgEl) msgEl.textContent = String(message || '');
+
+            _iposDialogOpen = true;
+            _iposDialogFocusAfter = focusAfter || document.activeElement;
+            modal.classList.remove('hidden');
+            setTimeout(() => { try { okBtn?.focus(); } catch (_) {} }, 10);
+        }
+
+        function closeIposDialog() {
+            const modal = document.getElementById('ipos-alert-modal');
+            if (modal) modal.classList.add('hidden');
+            _iposDialogOpen = false;
+            const target = _iposDialogFocusAfter;
+            _iposDialogFocusAfter = null;
+            if (target && target.isConnected && typeof target.focus === 'function') {
+                setTimeout(() => {
+                    try {
+                        target.focus();
+                        if (typeof target.select === 'function' && target.tagName === 'INPUT') target.select();
+                    } catch (_) {}
+                }, 10);
+            }
+        }
+
+        document.addEventListener('keydown', (ev) => {
+            if (!_iposDialogOpen) return;
+            if (ev.key === 'Escape' || ev.key === 'Enter') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeIposDialog();
+            }
+        }, true);
 
         function showToast(msg, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -13739,6 +13895,16 @@ END $$;</div>
                 return false;
             }
 
+            if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                const targetQty = (!isBlank && list[rowIdx]) ? Math.max(1, Number(list[rowIdx].qty) || 1) : 1;
+                const check = validateSaleItemStock(matched.code, targetQty, isBlank ? -1 : rowIdx);
+                if (!check.ok) {
+                    inputEl.value = (!isBlank && list[rowIdx]) ? list[rowIdx].code : '';
+                    showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message, focusAfter: inputEl });
+                    return false;
+                }
+            }
+
             const defPrice = getTxGridDefaultPrice(kind, matched);
             const rowObj = {
                 code: matched.code,
@@ -13775,7 +13941,8 @@ END $$;</div>
                 const list = TX_GRID_CFG[kind].getList();
                 const raw = String(inputEl.value || '').trim().toUpperCase();
                 if (raw && (!list[rowIdx] || String(list[rowIdx].code || '').trim().toUpperCase() !== raw)) {
-                    resolveTxGridCode(kind, rowIdx, inputEl, false);
+                    const ok = resolveTxGridCode(kind, rowIdx, inputEl, false);
+                    if (!ok && _iposDialogOpen) return true;
                 }
             }
             txFocusGridCell(kind, targetRow, targetCol);
@@ -13794,7 +13961,7 @@ END $$;</div>
         }
 
         function onTxGridCodeBlur(ev, kind, rowIdx, inputEl) {
-            if (!inputEl || inputEl._iclsOpen || inputEl._iclsJustSelected) return;
+            if (!inputEl || inputEl._iclsOpen || inputEl._iclsJustSelected || _iposDialogOpen) return;
             const nextCell = ev.relatedTarget?.closest?.(`[data-grid-kind="${kind}"][data-grid-row][data-grid-col]`);
             const targetCoord = nextCell ? { r: Number(nextCell.dataset.gridRow), c: nextCell.dataset.gridCol } : null;
             const list = TX_GRID_CFG[kind].getList();
@@ -13822,6 +13989,14 @@ END $$;</div>
                     const wasBlank = rIdx >= list.length;
                     const defPrice = getTxGridDefaultPrice(kind, matched);
                     const prevQty = (!wasBlank && list[rIdx]) ? Math.max(1, Number(list[rIdx].qty) || 1) : 1;
+                    if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                        const check = validateSaleItemStock(matched.code, prevQty, wasBlank ? -1 : rIdx);
+                        if (!check.ok) {
+                            kodeInp.value = (!wasBlank && list[rIdx]) ? list[rIdx].code : '';
+                            showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message, focusAfter: kodeInp });
+                            return;
+                        }
+                    }
                     const rowObj = {
                         code: matched.code,
                         name: matched.name,
@@ -13869,6 +14044,21 @@ END $$;</div>
                 const digits = String(inputEl.value || '').replace(/\D/g, '');
                 if (digits !== String(inputEl.value)) inputEl.value = digits;
                 const q = parseInt(digits, 10) || 0;
+                if (kind === 'sale' && q > 0 && typeof validateSaleItemStock === 'function') {
+                    const check = validateSaleItemStock(item.code, q, rowIdx);
+                    if (!check.ok) {
+                        const prevSafe = Math.max(0, Math.min(Number(item.qty) || 1, Math.max(0, check.maxForRow)));
+                        const fallbackQty = check.maxForRow > 0 ? Math.max(1, prevSafe) : (Number(item.qty) || 1);
+                        item.qty = fallbackQty;
+                        inputEl.value = String(fallbackQty);
+                        item.subtotal = fallbackQty * (Number(item[cfg.priceField]) || 0);
+                        const subElErr = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
+                        if (subElErr) subElErr.textContent = formatRp(item.subtotal);
+                        recalcTxGridTotals(kind);
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message, focusAfter: inputEl });
+                        return;
+                    }
+                }
                 item.qty = q;
                 item.subtotal = q * (Number(item[cfg.priceField]) || 0);
             } else if (colName === 'harga') {
@@ -13882,13 +14072,29 @@ END $$;</div>
         }
 
         function onTxGridCellBlur(kind, rowIdx, colName, inputEl) {
+            if (_iposDialogOpen) return;
             const cfg = TX_GRID_CFG[kind];
             const list = cfg?.getList();
             const item = list?.[rowIdx];
             if (!item) return;
 
             if (colName === 'qty') {
-                const q = Math.max(1, parseInt(String(inputEl.value || '').replace(/\D/g, ''), 10) || 1);
+                let q = Math.max(1, parseInt(String(inputEl.value || '').replace(/\D/g, ''), 10) || 1);
+                if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                    const check = validateSaleItemStock(item.code, q, rowIdx);
+                    if (!check.ok) {
+                        const fallbackQty = check.maxForRow > 0 ? Math.min(Math.max(1, Number(item.qty) || 1), check.maxForRow) : 1;
+                        q = fallbackQty;
+                        item.qty = q;
+                        inputEl.value = String(q);
+                        item.subtotal = q * (Number(item[cfg.priceField]) || 0);
+                        const subElErr = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
+                        if (subElErr) subElErr.textContent = formatRp(item.subtotal);
+                        recalcTxGridTotals(kind);
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message, focusAfter: inputEl });
+                        return;
+                    }
+                }
                 item.qty = q;
                 inputEl.value = String(q);
                 item.subtotal = q * (Number(item[cfg.priceField]) || 0);
@@ -16920,9 +17126,80 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderTxGridTable('sale');
         }
 
+        function getActiveLocationCode() {
+            return String(document.getElementById('pos-location')?.value || currentUser?.location || 'UTM').trim().toUpperCase() || 'UTM';
+        }
+
+        function getItemStockForActiveLocation(item) {
+            if (!item) return 0;
+            const loc = getActiveLocationCode();
+            const locMaps = [item.stockByLoc, item.stocks, item.locationStocks, item.stokLokasi];
+            for (const mp of locMaps) {
+                if (mp && typeof mp === 'object') {
+                    if (Object.prototype.hasOwnProperty.call(mp, loc)) return Number(mp[loc]) || 0;
+                    const foundKey = Object.keys(mp).find(k => String(k).trim().toUpperCase() === loc);
+                    if (foundKey !== undefined) return Number(mp[foundKey]) || 0;
+                }
+            }
+            return Number(item.stock) || 0;
+        }
+
+        function getSaleAvailableStock(itemCode) {
+            const codeUpper = String(itemCode || '').trim().toUpperCase();
+            const it = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === codeUpper);
+            if (!it) return 0;
+            let avail = getItemStockForActiveLocation(it);
+            const editIdx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+            const old = (editIdx >= 0 && appState.transactions[editIdx] && appState.transactions[editIdx].module === 'POS')
+                ? appState.transactions[editIdx] : null;
+            if (old) {
+                normalizeSalesItems(old).forEach(oi => {
+                    if (String(oi.code || '').trim().toUpperCase() === codeUpper) avail += (Number(oi.qty) || 0);
+                });
+            }
+            return avail;
+        }
+
+        function getSaleDraftQtyExcludingRow(itemCode, ignoreRowIdx = -1) {
+            const codeUpper = String(itemCode || '').trim().toUpperCase();
+            return (saleDraftItems || []).reduce((sum, row, idx) => {
+                if (idx === ignoreRowIdx) return sum;
+                if (String(row?.code || '').trim().toUpperCase() !== codeUpper) return sum;
+                return sum + (Number(row.qty) || 0);
+            }, 0);
+        }
+
+        function validateSaleItemStock(itemCode, requestedQty, ignoreRowIdx = -1) {
+            const codeUpper = String(itemCode || '').trim().toUpperCase();
+            const it = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === codeUpper);
+            const displayCode = it ? it.code : itemCode;
+            const avail = getSaleAvailableStock(itemCode);
+            const otherQty = getSaleDraftQtyExcludingRow(itemCode, ignoreRowIdx);
+            const maxForRow = Math.max(0, avail - otherQty);
+            const req = Math.max(1, Number(requestedQty) || 1);
+            if (avail <= 0 || req > maxForRow) {
+                return {
+                    ok: false,
+                    avail,
+                    maxForRow,
+                    message: `Stok Item ${displayCode} kosong / tidak mencukupi!`
+                };
+            }
+            return { ok: true, avail, maxForRow, message: '' };
+        }
+
         function updateSaleDraftItem(idx, field, val) {
             if (!saleDraftItems[idx]) return;
-            if (field === 'qty') saleDraftItems[idx].qty = Math.max(1, Number(val) || 1);
+            if (field === 'qty') {
+                const nextQty = Math.max(1, Number(val) || 1);
+                const check = validateSaleItemStock(saleDraftItems[idx].code, nextQty, idx);
+                if (!check.ok) {
+                    showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message });
+                    renderSaleDraftItemsTable();
+                    return;
+                }
+                saleDraftItems[idx].qty = nextQty;
+            }
             if (field === 'price') saleDraftItems[idx].price = Math.max(0, Number(val) || 0);
             saleDraftItems[idx].subtotal = saleDraftItems[idx].qty * saleDraftItems[idx].price;
             renderSaleDraftItemsTable();
@@ -17076,8 +17353,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
         }
 
+        let _saleSavingInFlight = false;
         async function saveSaleRecord(e) {
             e.preventDefault();
+            if (_saleSavingInFlight) return;
             if (saleDraftItems.length === 0) {
                 showToast('Daftar barang penjualan masih kosong! Tambahkan produk terlebih dahulu.', 'error');
                 return;
@@ -17099,110 +17378,166 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-                if (!isTempo && saleTransferProof && saleTransferProof.amount < total &&
+            if (!isTempo && saleTransferProof && saleTransferProof.amount < total &&
                 !confirm(`Nominal bukti transfer (Rp ${formatRp(saleTransferProof.amount)}) kurang dari total (Rp ${formatRp(total)}).\n\nTetap simpan penjualan?`)) return;
 
-        // Cek stok sebelum ada perubahan apa pun (qty lama ikut dihitung karena akan dikembalikan)
-            const oldQty = {};
-            if (old) normalizeSalesItems(old).forEach(oi => { oldQty[oi.code] = (oldQty[oi.code] || 0) + oi.qty; });
-            const shortItems = saleDraftItems.filter(di => {
-                const it = appState.items.find(x => x.code === di.code);
-                return it && (Number(di.qty) || 1) > (Number(it.stock) || 0) + (oldQty[di.code] || 0);
-            });
-            if (shortItems.length && !confirm(`Stok tidak cukup untuk: ${shortItems.map(c => c.name).join(', ')}.\n\nTetap lanjutkan? (stok akan menjadi 0)`)) return;
+            // Validasi stok lokasi aktif untuk seluruh item di faktur sebelum mutasi
+            const totalByCode = new Map();
+            for (const di of saleDraftItems) {
+                const codeKey = String(di.code || '').trim().toUpperCase();
+                totalByCode.set(codeKey, (totalByCode.get(codeKey) || 0) + (Number(di.qty) || 1));
+            }
+            for (const di of saleDraftItems) {
+                const codeKey = String(di.code || '').trim().toUpperCase();
+                const it = appState.items.find(x => String(x.code || '').trim().toUpperCase() === codeKey);
+                if (!it) continue;
+                const avail = getSaleAvailableStock(it.code);
+                const reqTotal = totalByCode.get(codeKey) || 0;
+                if (avail <= 0 || reqTotal > avail) {
+                    showIposDialog({
+                        type: 'warning',
+                        title: 'Peringatan Stok',
+                        message: `Stok Item ${it.code} kosong / tidak mencukupi!`
+                    });
+                    return;
+                }
+            }
 
-            // Mode edit: kembalikan dulu stok & saldo penjualan lama
-            let oldDebtId = null;
-            if (old) {
-                const nowIso = new Date().toISOString();
-                normalizeSalesItems(old).forEach(oi => {
-                    const it = appState.items.find(i => i.code === oi.code);
-                    if (it && oi.qty > 0) {
-                        it.stock = (Number(it.stock) || 0) + oi.qty;
+            const submitBtn = document.getElementById('sale-form-submit-btn');
+            const preSaveSnapshot = syncClone({
+                items: appState.items,
+                wallets: appState.wallets,
+                stockLedger: appState.stockLedger,
+                transactions: appState.transactions,
+                debtsReceivables: appState.debtsReceivables,
+                salesOrders: appState.salesOrders
+            });
+            const preSelectedSaleIndex = selectedSaleIndex;
+            const preSyncDirty = syncDirty;
+
+            _saleSavingInFlight = true;
+            if (submitBtn) submitBtn.disabled = true;
+
+            try {
+                // Mode edit: kembalikan dulu stok & saldo penjualan lama
+                let oldDebtId = null;
+                if (old) {
+                    const nowIso = new Date().toISOString();
+                    normalizeSalesItems(old).forEach(oi => {
+                        const it = appState.items.find(i => i.code === oi.code);
+                        if (it && oi.qty > 0) {
+                            it.stock = (Number(it.stock) || 0) + oi.qty;
+                            appState.stockLedger.unshift({
+                                date: nowIso, ref: docNo, code: it.code, name: it.name,
+                                type: 'KOREKSI EDIT JUAL', inQty: oi.qty, outQty: 0, balance: it.stock
+                            });
+                        }
+                    });
+                    if (old.paymentMethod === 'PIUTANG_TEMPO') oldDebtId = findLinkedReceivableId(old);
+                    else if (walletExists(old.paymentMethod)) appState.wallets[old.paymentMethod] -= Number(old.total) || 0;
+                }
+
+                let totalModal = 0;
+                const soldItems = saleDraftItems.map(di => {
+                    const it = appState.items.find(i => i.code === di.code);
+                    const qty = Number(di.qty) || 1;
+                    const price = Number(di.price) || 0;
+                    const unitCost = (di.cost !== undefined && di.cost !== null) ? Number(di.cost) || 0 : (Number(it && it.cost) || 0);
+                    totalModal += unitCost * qty;
+                    if (it) {
+                        it.stock = Math.max(0, (Number(it.stock) || 0) - qty);
                         appState.stockLedger.unshift({
-                            date: nowIso, ref: docNo, code: it.code, name: it.name,
-                            type: 'KOREKSI EDIT JUAL', inQty: oi.qty, outQty: 0, balance: it.stock
+                            date: dateIso, ref: docNo, code: it.code, name: it.name,
+                            type: old ? 'EDIT JUAL' : 'PENJUALAN', inQty: 0, outQty: qty, balance: it.stock
                         });
                     }
+                    return { code: di.code, name: di.name, qty, price, cost: unitCost };
                 });
-                if (old.paymentMethod === 'PIUTANG_TEMPO') oldDebtId = findLinkedReceivableId(old);
-                else if (walletExists(old.paymentMethod)) appState.wallets[old.paymentMethod] -= Number(old.total) || 0;
-            }
 
-            let totalModal = 0;
-            const soldItems = saleDraftItems.map(di => {
-                const it = appState.items.find(i => i.code === di.code);
-                const qty = Number(di.qty) || 1;
-                const price = Number(di.price) || 0;
-                const unitCost = (di.cost !== undefined && di.cost !== null) ? Number(di.cost) || 0 : (Number(it && it.cost) || 0);
-                totalModal += unitCost * qty;
-                if (it) {
-                    it.stock = Math.max(0, (Number(it.stock) || 0) - qty);
-                    appState.stockLedger.unshift({
-                        date: dateIso, ref: docNo, code: it.code, name: it.name,
-                        type: old ? 'EDIT JUAL' : 'PENJUALAN', inQty: 0, outQty: qty, balance: it.stock
-                    });
-                }
-                return { code: di.code, name: di.name, qty, price, cost: unitCost };
-            });
-
-            const debtId = docNo.replace('JUA', 'PIU');
-            const debtDesc = `Penjualan ${docNo} (${soldItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
-            if (isTempo) {
-                const existing = oldDebtId ? appState.debtsReceivables.find(d => d.id === oldDebtId && d.type === 'PIUTANG') : null;
-                if (existing) {
-                    existing.id = debtId;
-                    existing.party = customer;
-                    existing.dueDate = dueDate || existing.dueDate;
-                    existing.description = debtDesc;
-                    existing.totalAmount = total;
-                    if ((Number(existing.paidAmount) || 0) >= total) {
-                        existing.paidAmount = total;
-                        existing.status = 'LUNAS';
+                const debtId = docNo.replace('JUA', 'PIU');
+                const debtDesc = `Penjualan ${docNo} (${soldItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
+                if (isTempo) {
+                    const existing = oldDebtId ? appState.debtsReceivables.find(d => d.id === oldDebtId && d.type === 'PIUTANG') : null;
+                    if (existing) {
+                        existing.id = debtId;
+                        existing.party = customer;
+                        existing.dueDate = dueDate || existing.dueDate;
+                        existing.description = debtDesc;
+                        existing.totalAmount = total;
+                        if ((Number(existing.paidAmount) || 0) >= total) {
+                            existing.paidAmount = total;
+                            existing.status = 'LUNAS';
+                        } else {
+                            existing.status = 'BELUM_LUNAS';
+                        }
                     } else {
-                        existing.status = 'BELUM_LUNAS';
+                        appState.debtsReceivables.unshift({
+                            id: debtId, type: 'PIUTANG', date: dateIso,
+                            dueDate: dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+                            party: customer, description: debtDesc,
+                            totalAmount: total, paidAmount: 0, status: 'BELUM_LUNAS', payments: []
+                        });
                     }
                 } else {
-                    appState.debtsReceivables.unshift({
-                        id: debtId, type: 'PIUTANG', date: dateIso,
-                        dueDate: dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-                        party: customer, description: debtDesc,
-                        totalAmount: total, paidAmount: 0, status: 'BELUM_LUNAS', payments: []
-                    });
+                    if (oldDebtId) removeLinkedDebt(oldDebtId); // sebelumnya tempo, kini dibayar langsung
+                    if (walletExists(payWallet)) appState.wallets[payWallet] += total;
                 }
-            } else {
-                if (oldDebtId) removeLinkedDebt(oldDebtId); // sebelumnya tempo, kini dibayar langsung
-                if (walletExists(payWallet)) appState.wallets[payWallet] += total;
+
+                // Jika ditarik dari Pesanan (SO), otomatis tandai SO sebagai SELESAI
+                if (linkedSoId) {
+                    const so = (appState.salesOrders || []).find(p => p.id === linkedSoId);
+                    if (so) so.status = 'SELESAI';
+                }
+
+                const rec = {
+                    id: docNo,
+                    date: dateIso,
+                    module: 'POS',
+                    description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
+                    customer,
+                    modal: totalModal,
+                    total,
+                    profit: total - totalModal,
+                    paymentMethod: payWallet,
+                    items: soldItems,
+                    soRef: linkedSoId,
+                    createdBy: (old && (old.createdBy || old.user)) || getActiveUserLabel(),
+                    transferProof: (!isTempo && saleTransferProof) ? Object.assign({}, saleTransferProof) : undefined
+                };
+                if (old) appState.transactions[idx] = Object.assign({}, old, rec);
+                else appState.transactions.unshift(rec);
+                selectedSaleIndex = -1;
+
+                const saveOutcome = await saveAppState({ awaitRemote: true, suppressPgToast: true });
+                const pgErr = saveOutcome?.syncResult?.pgError;
+                if (saveOutcome && !saveOutcome.ok && pgErr?.isPgStockOrRuleError) {
+                    // Batalkan simpan & pulihkan state sebelum transaksi gagal PostgreSQL (P0001 / UPST01)
+                    appState.items = preSaveSnapshot.items;
+                    appState.wallets = preSaveSnapshot.wallets;
+                    appState.stockLedger = preSaveSnapshot.stockLedger;
+                    appState.transactions = preSaveSnapshot.transactions;
+                    appState.debtsReceivables = preSaveSnapshot.debtsReceivables;
+                    appState.salesOrders = preSaveSnapshot.salesOrders;
+                    selectedSaleIndex = preSelectedSaleIndex;
+                    syncDirty = preSyncDirty;
+                    syncLastError = pgErr.message || '';
+                    await saveStateToIndexedDBForDb(activeDatabaseName, appState);
+                    refreshAllUI();
+                    showIposDialog({
+                        type: 'error',
+                        title: 'Error Simpan Penjualan',
+                        code: pgErr.code,
+                        message: pgErr.message || saveOutcome.syncResult.error || 'Terjadi kesalahan validasi stok pada server PostgreSQL.'
+                    });
+                    return;
+                }
+
+                closeModal('sale-form-modal');
+                showToast(`Faktur Penjualan ${docNo} (${soldItems.length} produk) berhasil disimpan!`, 'success');
+            } finally {
+                _saleSavingInFlight = false;
+                if (submitBtn) submitBtn.disabled = false;
             }
-
-            // Jika ditarik dari Pesanan (SO), otomatis tandai SO sebagai SELESAI
-            if (linkedSoId) {
-                const so = (appState.salesOrders || []).find(p => p.id === linkedSoId);
-                if (so) so.status = 'SELESAI';
-            }
-
-            const rec = {
-                id: docNo,
-                date: dateIso,
-                module: 'POS',
-                description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
-                customer,
-                modal: totalModal,
-                total,
-                profit: total - totalModal,
-                paymentMethod: payWallet,
-                items: soldItems,
-                soRef: linkedSoId,
-                createdBy: (old && (old.createdBy || old.user)) || getActiveUserLabel(),
-                transferProof: (!isTempo && saleTransferProof) ? Object.assign({}, saleTransferProof) : undefined
-            };
-            if (old) appState.transactions[idx] = Object.assign({}, old, rec);
-            else appState.transactions.unshift(rec);
-            selectedSaleIndex = -1;
-
-            closeModal('sale-form-modal');
-            await saveAppState();
-            showToast(`Faktur Penjualan ${docNo} (${soldItems.length} produk) berhasil disimpan!`, 'success');
         }
 
         async function deleteSelectedSale() {
