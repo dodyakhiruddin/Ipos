@@ -2395,6 +2395,7 @@
                                                 <th class="text-left min-w-[150px]">Supplier</th>
                                                 <th class="w-24 text-right whitespace-nowrap">Jumlah Item</th>
                                                 <th class="w-32 text-right whitespace-nowrap">Total Nominal</th>
+                                                <th class="w-32 text-center whitespace-nowrap">Status</th>
                                                 <th class="w-32 text-left whitespace-nowrap">User Buat</th>
                                             </tr>
                                         </thead>
@@ -2417,7 +2418,7 @@
                                         <button type="button" onclick="shareSelectedPo()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-sky-800 shadow-sm flex items-center gap-1.5" title="Kirim / bagikan dokumen (WhatsApp, dll)">
                                             <i class="fas fa-paper-plane"></i> Kirim
                                         </button>
-                                        <button type="button" onclick="deleteSelectedPo()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                        <button type="button" id="po-delete-btn" onclick="deleteSelectedPo()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
                                             <i class="fas fa-trash-alt"></i> Hapus
                                         </button>
                                     </div>
@@ -2713,6 +2714,7 @@
                                                 <th class="text-left min-w-[150px]">Pelanggan</th>
                                                 <th class="w-24 text-right whitespace-nowrap">Jumlah Item</th>
                                                 <th class="w-32 text-right whitespace-nowrap">Total Nominal</th>
+                                                <th class="w-32 text-center whitespace-nowrap">Status</th>
                                                 <th class="w-32 text-left whitespace-nowrap">User Buat</th>
                                             </tr>
                                         </thead>
@@ -2734,7 +2736,7 @@
                                         <button type="button" onclick="shareSelectedSo()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-sky-800 shadow-sm flex items-center gap-1.5" title="Kirim / bagikan dokumen (WhatsApp, dll)">
                                             <i class="fas fa-paper-plane"></i> Kirim
                                         </button>
-                                        <button type="button" onclick="deleteSelectedSo()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                        <button type="button" id="so-delete-btn" onclick="deleteSelectedSo()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
                                             <i class="fas fa-trash-alt"></i> Hapus
                                         </button>
                                     </div>
@@ -4724,7 +4726,8 @@ END $$;</div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl" for="po-form-status">Status PO</label>
                             <select id="po-form-status" class="ipos-tx-ctrl font-semibold">
-                                <option value="DIPESAN">DIPESAN</option>
+                                <option value="TERBUKA">TERBUKA</option>
+                                <option value="TERPROSES SEBAGIAN">TERPROSES SEBAGIAN</option>
                                 <option value="SELESAI">SELESAI</option>
                                 <option value="BATAL">BATAL</option>
                             </select>
@@ -4762,10 +4765,13 @@ END $$;</div>
                             <tr>
                                 <th class="w-9 text-center">No</th>
                                 <th class="w-36 text-left">Kode / Cari</th>
-                                <th class="text-left min-w-[200px]">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
+                                <th class="text-left min-w-[180px]">Nama Barang</th>
+                                <th class="w-20 text-center">Qty Pesan</th>
+                                <th class="w-20 text-center">Terproses</th>
+                                <th class="w-20 text-center">Sisa</th>
                                 <th class="w-28 text-right">Est. Harga</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="po-draft-items-tbody"></tbody>
@@ -4886,6 +4892,7 @@ END $$;</div>
                                 <th class="w-20 text-center">Qty</th>
                                 <th class="w-28 text-right">Harga Beli</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="buy-draft-items-tbody"></tbody>
@@ -5579,8 +5586,15 @@ END $$;</div>
                 </div>
 
                 <div id="edit-trx-items-box" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded p-2">
-                    <div class="font-bold text-[11px] text-slate-700">Rincian Item Kasir:</div>
-                    <div id="edit-trx-items-list" class="space-y-1 max-h-36 overflow-y-auto"></div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-bold text-[11px] text-slate-700">
+                            Rincian Item Kasir <span id="edit-trx-so-badge" class="hidden ml-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300"></span>
+                        </div>
+                        <button type="button" id="edit-trx-pull-so-btn" onclick="pullSoIntoEditTrxModal()" class="hidden ipos-btn px-2 py-0.5 rounded text-[10.5px] font-bold text-sky-800">
+                            <i class="fas fa-download mr-1"></i>Tarik SO (<span id="edit-trx-pull-so-id"></span>)
+                        </button>
+                    </div>
+                    <div id="edit-trx-items-list" class="space-y-1 max-h-44 overflow-y-auto"></div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -6277,6 +6291,7 @@ END $$;</div>
                                 <th class="w-20 text-center">Qty</th>
                                 <th class="w-28 text-right">Harga Retur</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="ret-draft-items-tbody"></tbody>
@@ -6406,7 +6421,8 @@ END $$;</div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl" for="so-form-status">Status SO</label>
                             <select id="so-form-status" class="ipos-tx-ctrl font-semibold">
-                                <option value="DIPESAN">DIPESAN</option>
+                                <option value="TERBUKA">TERBUKA</option>
+                                <option value="TERPROSES SEBAGIAN">TERPROSES SEBAGIAN</option>
                                 <option value="SELESAI">SELESAI</option>
                                 <option value="BATAL">BATAL</option>
                             </select>
@@ -6444,10 +6460,13 @@ END $$;</div>
                             <tr>
                                 <th class="w-9 text-center">No</th>
                                 <th class="w-36 text-left">Kode / Cari</th>
-                                <th class="text-left min-w-[200px]">Nama Barang</th>
-                                <th class="w-20 text-center">Qty</th>
+                                <th class="text-left min-w-[180px]">Nama Barang</th>
+                                <th class="w-20 text-center">Qty Pesan</th>
+                                <th class="w-20 text-center">Terproses</th>
+                                <th class="w-20 text-center">Sisa</th>
                                 <th class="w-28 text-right">Harga Jual</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="so-draft-items-tbody"></tbody>
@@ -6568,6 +6587,7 @@ END $$;</div>
                                 <th class="w-20 text-center">Qty</th>
                                 <th class="w-28 text-right">Harga Jual</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="sale-draft-items-tbody"></tbody>
@@ -6685,6 +6705,7 @@ END $$;</div>
                                 <th class="w-20 text-center">Qty</th>
                                 <th class="w-28 text-right">Harga Retur</th>
                                 <th class="w-28 text-right">Subtotal</th>
+                                <th class="w-12 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="sret-draft-items-tbody"></tbody>
@@ -11085,6 +11106,7 @@ END $$;</div>
         function refreshAllUI() {
             ensureCategoriesIntegrity();
             ensureWalletListIntegrity();
+            if (typeof recomputeAllOrdersFulfillment === 'function') recomputeAllOrdersFulfillment();
 
             // Dashboard Info
             const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -12610,11 +12632,154 @@ END $$;</div>
             return hits;
         }
 
-        // Alasan PO tidak boleh dihapus ('' = boleh): sudah ditarik menjadi transaksi Pembelian
+        function normalizeOrderCodeKey(code) {
+            return String(code || '').trim().toUpperCase();
+        }
+
+        function getOrderStatusMeta(status) {
+            const raw = String(status || '').trim().toUpperCase();
+            if (raw === 'SELESAI') {
+                return { code: 'SELESAI', label: 'Selesai', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
+            }
+            if (raw === 'TERPROSES SEBAGIAN' || raw === 'SEBAGIAN') {
+                return { code: 'TERPROSES SEBAGIAN', label: 'Terproses Sebagian', badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300' };
+            }
+            if (raw === 'BATAL') {
+                return { code: 'BATAL', label: 'Batal', badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200' };
+            }
+            return { code: 'TERBUKA', label: 'Terbuka', badgeClass: 'bg-sky-100 text-sky-800 border border-sky-200' };
+        }
+
+        function getOrderProcessedQtyMap(type, orderId) {
+            const map = new Map();
+            const targetId = String(orderId || '').trim().toUpperCase();
+            if (!targetId) return map;
+            if (type === 'po') {
+                (appState.purchaseRecords || []).forEach(r => {
+                    if (!r || String(r.poRef || '').trim().toUpperCase() !== targetId) return;
+                    normalizeOrderItems(r).forEach(it => {
+                        const ck = normalizeOrderCodeKey(it?.code);
+                        if (!ck) return;
+                        map.set(ck, (map.get(ck) || 0) + Math.max(0, Number(it.qty) || 0));
+                    });
+                });
+            } else if (type === 'so') {
+                (appState.transactions || []).forEach(t => {
+                    if (!t || t.module !== 'POS' || String(t.soRef || '').trim().toUpperCase() !== targetId) return;
+                    normalizeSalesItems(t).forEach(it => {
+                        const ck = normalizeOrderCodeKey(it?.code);
+                        if (!ck) return;
+                        map.set(ck, (map.get(ck) || 0) + Math.max(0, Number(it.qty) || 0));
+                    });
+                });
+            }
+            return map;
+        }
+
+        function computeOrderLinesFulfillment(type, orderObj, overrideItems = null) {
+            const rawItems = Array.isArray(overrideItems)
+                ? overrideItems
+                : (type === 'po' ? normalizeOrderItems(orderObj || {}) : normalizeSalesItems(orderObj || {}));
+            const processedMap = getOrderProcessedQtyMap(type, orderObj?.id || '');
+            const remainingPool = new Map(processedMap);
+            const lastIdxByCode = new Map();
+            rawItems.forEach((it, idx) => {
+                const ck = normalizeOrderCodeKey(it?.code);
+                if (ck) lastIdxByCode.set(ck, idx);
+            });
+
+            const lines = rawItems.map((it, idx) => {
+                const ck = normalizeOrderCodeKey(it?.code);
+                const qtyPesan = Math.max(0, Number(it?.qty) || 0);
+                const availPool = ck ? (remainingPool.get(ck) || 0) : 0;
+                const isLastForCode = ck && lastIdxByCode.get(ck) === idx;
+                const qtyTerproses = ck
+                    ? (isLastForCode ? availPool : Math.min(qtyPesan, availPool))
+                    : 0;
+                if (ck) remainingPool.set(ck, Math.max(0, availPool - qtyTerproses));
+                const sisaQty = Math.max(0, qtyPesan - qtyTerproses);
+                const priceVal = type === 'po' ? (Number(it?.cost) || 0) : (Number(it?.price) || 0);
+                const out = {
+                    code: it?.code || '',
+                    name: it?.name || it?.code || '',
+                    qty: qtyPesan,
+                    qtyTerproses,
+                    sisaQty,
+                    subtotal: qtyPesan * priceVal
+                };
+                if (type === 'po') out.cost = priceVal;
+                else out.price = priceVal;
+                return out;
+            });
+
+            const totalQtyPesan = lines.reduce((s, l) => s + l.qty, 0);
+            const totalQtyTerproses = lines.reduce((s, l) => s + l.qtyTerproses, 0);
+            const totalSisaQty = lines.reduce((s, l) => s + l.sisaQty, 0);
+            const hasAnyProcessed = lines.some(l => l.qtyTerproses > 0);
+            const hasRemaining = lines.some(l => l.sisaQty > 0);
+
+            let status = 'TERBUKA';
+            if (String(orderObj?.status || '').toUpperCase() === 'BATAL' && !hasAnyProcessed) {
+                status = 'BATAL';
+            } else if (lines.length > 0 && !hasRemaining) {
+                status = 'SELESAI';
+            } else if (hasAnyProcessed) {
+                status = 'TERPROSES SEBAGIAN';
+            } else {
+                status = 'TERBUKA';
+            }
+
+            return { lines, totalQtyPesan, totalQtyTerproses, totalSisaQty, hasAnyProcessed, hasRemaining, status };
+        }
+
+        function recomputeOrderFulfillment(type, orderId) {
+            const targetId = String(orderId || '').trim().toUpperCase();
+            if (!targetId) return null;
+            const list = type === 'po' ? (appState.purchaseOrders || []) : (appState.salesOrders || []);
+            const order = list.find(o => o && String(o.id || '').trim().toUpperCase() === targetId);
+            if (!order) return null;
+            const res = computeOrderLinesFulfillment(type, order);
+            order.items = res.lines;
+            order.qty = res.totalQtyPesan;
+            order.qtyTerproses = res.totalQtyTerproses;
+            order.sisaQty = res.totalSisaQty;
+            order.total = res.lines.reduce((s, l) => s + (Number(l.subtotal) || 0), 0);
+            order.status = res.status;
+            return order;
+        }
+
+        function recomputeAllOrdersFulfillment() {
+            (appState.purchaseOrders || []).forEach(po => {
+                if (!po || !po.id) return;
+                const res = computeOrderLinesFulfillment('po', po);
+                po.items = res.lines;
+                po.qty = res.totalQtyPesan;
+                po.qtyTerproses = res.totalQtyTerproses;
+                po.sisaQty = res.totalSisaQty;
+                po.total = res.lines.reduce((s, l) => s + (Number(l.subtotal) || 0), 0);
+                po.status = res.status;
+            });
+            (appState.salesOrders || []).forEach(so => {
+                if (!so || !so.id) return;
+                const res = computeOrderLinesFulfillment('so', so);
+                so.items = res.lines;
+                so.qty = res.totalQtyPesan;
+                so.qtyTerproses = res.totalQtyTerproses;
+                so.sisaQty = res.totalSisaQty;
+                so.total = res.lines.reduce((s, l) => s + (Number(l.subtotal) || 0), 0);
+                so.status = res.status;
+            });
+        }
+
+        // Alasan PO tidak boleh dihapus ('' = boleh): masih ada baris dengan qty_terproses > 0
         function getPoLockReason(po) {
             if (!po) return '';
-            const used = (appState.purchaseRecords || []).find(r => r && r.poRef === po.id);
-            return used ? `sudah diproses menjadi Pembelian ${used.id}` : '';
+            const info = computeOrderLinesFulfillment('po', po);
+            if (info.hasAnyProcessed) {
+                const used = (appState.purchaseRecords || []).filter(r => r && r.poRef === po.id).map(r => r.id);
+                return `masih memiliki item terproses pada Pembelian${used.length ? ' ' + used.join(', ') : ''}`;
+            }
+            return '';
         }
 
         // Pembelian BOLEH dihapus, kecuali salah satu barangnya sudah ada transaksi keluar sesudah pembelian itu
@@ -12627,7 +12792,7 @@ END $$;</div>
                 .concat(appState.transactions || [], appState.purchaseReturns || [], appState.salesReturns || [])
                 .map(x => x && x.id));
             for (const it of normalizeOrderItems(rec)) {
-                if (!it || !it.code) continue;
+                if (!it || !it.code || (Number(it.qty) || 0) <= 0) continue;
                 // Kartu stok disimpan terbaru di depan: entri yang lebih baru dari pembelian ini ada sebelum indeksnya
                 const ownIdx = ledger.findIndex(r => r && r.ref === rec.id && r.code === it.code);
                 const ownT = ownIdx >= 0 ? Date.parse(ledger[ownIdx].date) : NaN;
@@ -12651,11 +12816,15 @@ END $$;</div>
             return '';
         }
 
-        // Alasan SO tidak boleh dihapus ('' = boleh): sudah ditarik menjadi transaksi Penjualan
+        // Alasan SO tidak boleh dihapus ('' = boleh): masih ada baris dengan qty_terproses > 0
         function getSoLockReason(so) {
             if (!so) return '';
-            const used = (appState.transactions || []).find(t => t && t.soRef === so.id);
-            return used ? `sudah diproses menjadi Penjualan ${used.id}` : '';
+            const info = computeOrderLinesFulfillment('so', so);
+            if (info.hasAnyProcessed) {
+                const used = (appState.transactions || []).filter(t => t && t.module === 'POS' && t.soRef === so.id).map(t => t.id);
+                return `masih memiliki item terproses pada Penjualan${used.length ? ' ' + used.join(', ') : ''}`;
+            }
+            return '';
         }
 
         async function deleteMasterItem(idx) {
@@ -13493,16 +13662,29 @@ END $$;</div>
         let retDraftItems = [];
 
         function normalizeOrderItems(rec) {
-            if (Array.isArray(rec.items) && rec.items.length > 0) {
-                return rec.items;
+            if (Array.isArray(rec?.items) && rec.items.length > 0) {
+                return rec.items.map(it => {
+                    const qty = (it.qty === undefined || it.qty === null || it.qty === '') ? 0 : Math.max(0, Number(it.qty) || 0);
+                    const cost = Math.max(0, Number(it.cost) || 0);
+                    const out = Object.assign({}, it, {
+                        code: it.code,
+                        name: it.name || it.code,
+                        qty,
+                        cost,
+                        subtotal: qty * cost
+                    });
+                    return out;
+                });
             }
-            if (rec.itemCode) {
+            if (rec?.itemCode) {
+                const qty = Math.max(0, Number(rec.qty) || 1);
+                const cost = Math.max(0, Number(rec.cost) || 0);
                 return [{
                     code: rec.itemCode,
                     name: rec.itemName || rec.itemCode,
-                    qty: Number(rec.qty) || 1,
-                    cost: Number(rec.cost) || 0,
-                    subtotal: Number(rec.total) || ((Number(rec.qty) || 1) * (Number(rec.cost) || 0))
+                    qty,
+                    cost,
+                    subtotal: Number(rec.total) || (qty * cost)
                 }];
             }
             return [];
@@ -13555,20 +13737,34 @@ END $$;</div>
                 }
             });
 
-            const openPos = (appState.purchaseOrders || []).filter(p => p.status !== 'BATAL');
+            const openPos = (appState.purchaseOrders || []).filter(p => p && p.status !== 'BATAL' && computeOrderLinesFulfillment('po', p).hasRemaining);
             const poImportSel = document.getElementById('buy-import-po-select');
             if (poImportSel) {
                 poImportSel.innerHTML = `<option value="">-- Pilih No. PO / Supplier (${openPos.length} PO tersedia) --</option>` +
                     openPos.map(p => {
-                        const items = normalizeOrderItems(p);
-                        const summary = items.map(i => `${i.name} (${i.qty})`).join(', ');
-                        return `<option value="${esc(p.id)}">[${p.status}] ${esc(p.id)} - ${esc(p.supplier)} | ${summary.slice(0, 45)}</option>`;
+                        const info = computeOrderLinesFulfillment('po', p);
+                        const remLines = info.lines.filter(l => l.sisaQty > 0);
+                        const summary = remLines.map(i => `${i.name} (sisa ${i.sisaQty})`).join(', ');
+                        const stMeta = getOrderStatusMeta(info.status);
+                        return `<option value="${esc(p.id)}">[${stMeta.label}] ${esc(p.id)} - ${esc(p.supplier)} | ${esc(summary.slice(0, 50))}</option>`;
                     }).join('');
             }
             const poDl = document.getElementById('buy-import-po-datalist');
             if (poDl) {
-                poDl.innerHTML = openPos.map(p => `<option value="${esc(p.id)}">${esc(p.supplier)} (${p.status})</option>`).join('');
+                poDl.innerHTML = openPos.map(p => {
+                    const info = computeOrderLinesFulfillment('po', p);
+                    return `<option value="${esc(p.id)}">${esc(p.supplier)} (Sisa: ${info.totalSisaQty})</option>`;
+                }).join('');
             }
+        }
+
+        function syncPoDeleteBtnState() {
+            const delBtn = document.getElementById('po-delete-btn');
+            if (!delBtn) return;
+            const target = (selectedPoIndex >= 0 && appState.purchaseOrders[selectedPoIndex]) ? appState.purchaseOrders[selectedPoIndex] : null;
+            const lockReason = target ? getPoLockReason(target) : '';
+            delBtn.disabled = Boolean(lockReason);
+            delBtn.title = lockReason ? `Tidak dapat dihapus: ${lockReason}` : 'Hapus Pesanan Pembelian terpilih';
         }
 
         // --- A. PESANAN PEMBELIAN (PO MULTI-ITEM) ---
@@ -13582,10 +13778,11 @@ END $$;</div>
             const sortMode = document.getElementById('po-sort-select')?.value || 'newest';
 
             const mapped = (appState.purchaseOrders || []).map((p, idx) => {
-                const items = normalizeOrderItems(p);
-                const totalQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+                const info = computeOrderLinesFulfillment('po', p);
+                const items = info.lines;
+                const totalQty = info.totalQtyPesan;
                 const totalEst = items.reduce((s, it) => s + (Number(it.subtotal) || (it.qty * it.cost)), 0);
-                return { p, realIdx: idx, items, totalQty, totalEst };
+                return { p, realIdx: idx, items, info, totalQty, totalEst };
             }).filter(({ p, items }) => {
                 if (!inHistoryDateRange(p.date, dateFrom, dateTo)) return false;
                 if (!q) return true;
@@ -13605,14 +13802,19 @@ END $$;</div>
             setHistoryTotalCount('po', list.length);
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Pembelian (PO) pada periode/filter ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Pembelian (PO) pada periode/filter ini.</td></tr>`;
                 selectedPoIndex = -1;
                 document.getElementById('selected-po-label').textContent = 'Belum ada yang dipilih';
+                syncPoDeleteBtnState();
                 return;
             }
 
-            tbody.innerHTML = list.map(({ p, realIdx, totalQty, totalEst }, rowIdx) => {
+            tbody.innerHTML = list.map(({ p, realIdx, info, totalQty, totalEst }, rowIdx) => {
                 const isSelected = realIdx === selectedPoIndex;
+                const stMeta = getOrderStatusMeta(info.status);
+                const progressHint = (info.totalQtyTerproses > 0 && info.totalSisaQty > 0)
+                    ? `<div class="text-[9.5px] font-mono text-amber-700 mt-0.5">${formatNum(info.totalQtyTerproses)}/${formatNum(totalQty)} (sisa ${formatNum(info.totalSisaQty)})</div>`
+                    : '';
                 return `
                     <tr onclick="selectPoRow(${realIdx})" ondblclick="openPoFormModal(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
                         <td class="text-center whitespace-nowrap">
@@ -13626,10 +13828,15 @@ END $$;</div>
                         <td class="truncate" title="${esc(p.supplier)}">${esc(p.supplier)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(totalQty)}</td>
                         <td class="text-right font-mono font-bold text-blue-900 whitespace-nowrap">${formatRp(totalEst)}</td>
+                        <td class="text-center whitespace-nowrap">
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${stMeta.badgeClass}">${esc(stMeta.label)}</span>
+                            ${progressHint}
+                        </td>
                         <td class="whitespace-nowrap truncate">${esc(getRecordUserLabel(p))}</td>
                     </tr>
                 `;
             }).join('');
+            syncPoDeleteBtnState();
         }
 
         function selectPoRow(idx) {
@@ -13785,6 +13992,8 @@ END $$;</div>
             const tbody = document.getElementById(cfg.tbodyId);
             if (!tbody) return;
             const list = cfg.getList() || [];
+            const isOrderKind = (kind === 'po' || kind === 'so');
+            const isInvoiceKind = (kind === 'buy' || kind === 'sale');
             const removeFnMap = {
                 po: 'removePoDraftItem',
                 buy: 'removePurchaseDraftItem',
@@ -13796,21 +14005,67 @@ END $$;</div>
             const removeFn = removeFnMap[kind] || 'removeSaleDraftItem';
 
             const itemRowsHtml = list.map((it, idx) => {
-                const q = Math.max(1, Number(it.qty) || 1);
+                const rawQty = (it.qty === undefined || it.qty === null || it.qty === '') ? (isInvoiceKind ? 0 : 1) : (Number(it.qty) || 0);
+                const q = isInvoiceKind ? Math.max(0, rawQty) : Math.max(1, rawQty);
                 const p = Math.max(0, Number(it[cfg.priceField]) || 0);
                 const sub = q * p;
                 const isSel = (activeTxSelected.kind === kind && activeTxSelected.idx === idx);
+                const qtyTerproses = isOrderKind ? Math.max(0, Number(it.qtyTerproses) || 0) : 0;
+                const sisaQty = isOrderKind ? Math.max(0, q - qtyTerproses) : 0;
+                const isOrderLineLocked = isOrderKind && qtyTerproses > 0;
+                const isInvoiceOrderLocked = isInvoiceKind && Boolean(it.fromOrder);
+                const codeLocked = isOrderLineLocked || isInvoiceOrderLocked;
+
+                let orderProgressCols = '';
+                if (isOrderKind) {
+                    orderProgressCols = `
+                        <td class="text-center font-mono tabular-nums ${qtyTerproses > 0 ? 'font-bold text-amber-800 bg-amber-50/60' : 'text-slate-500'}">${formatNum(qtyTerproses)}</td>
+                        <td class="tx-row-sisa text-center font-mono tabular-nums font-bold ${sisaQty > 0 ? 'text-sky-800' : 'text-emerald-700'}">${formatNum(sisaQty)}</td>
+                    `;
+                }
+
+                let actionCellHtml = '';
+                if (isOrderLineLocked) {
+                    actionCellHtml = `
+                        <td class="text-center">
+                            <button type="button" onclick="event.stopPropagation(); ${removeFn}(${idx})" aria-disabled="true" title="Item sudah masuk transaksi, tidak dapat dihapus" class="px-1.5 py-0.5 rounded text-slate-400 bg-slate-100 border border-slate-200 cursor-not-allowed">
+                                <i class="fas fa-lock text-[10px]"></i>
+                            </button>
+                        </td>
+                    `;
+                } else if (isInvoiceOrderLocked) {
+                    actionCellHtml = `
+                        <td class="text-center">
+                            <button type="button" disabled title="Item dari pesanan tidak dapat dihapus; isi Qty = 0 jika belum diproses" class="px-1.5 py-0.5 rounded text-slate-300 bg-slate-100 border border-slate-200 cursor-not-allowed">
+                                <i class="fas fa-trash-alt text-[10px]"></i>
+                            </button>
+                        </td>
+                    `;
+                } else {
+                    actionCellHtml = `
+                        <td class="text-center">
+                            <button type="button" onclick="event.stopPropagation(); ${removeFn}(${idx})" title="Hapus baris item" class="px-1.5 py-0.5 rounded text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200">
+                                <i class="fas fa-trash-alt text-[10px]"></i>
+                            </button>
+                        </td>
+                    `;
+                }
+
                 return `
                     <tr onclick="selectTxRow('${kind}', ${idx}, this)" data-grid-row="${idx}" class="${isSel ? 'ipos-grid-row-selected' : ''}">
                         <td class="text-center font-mono text-slate-500">${idx + 1}</td>
                         <td>
-                            <input type="text" autocomplete="off" value="${esc(it.code)}" placeholder="Kode / Nama + Enter..."
+                            <input type="text" autocomplete="off" value="${esc(it.code)}" placeholder="Kode / Nama + Enter..." ${codeLocked ? 'readonly' : ''}
+                                title="${codeLocked ? (isOrderLineLocked ? 'Kode item terkunci karena sudah masuk transaksi' : 'Item berasal dari pesanan (kode terkunci)') : ''}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="kode"
                                 onblur="onTxGridCodeBlur(event, '${kind}', ${idx}, this)"
                                 onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
-                                class="w-full font-mono font-bold uppercase">
+                                class="w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
-                        <td class="font-semibold text-slate-800">${esc(it.name)}</td>
+                        <td class="font-semibold text-slate-800">
+                            <span>${esc(it.name)}</span>
+                            ${isInvoiceOrderLocked ? '<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>' : ''}
+                        </td>
                         <td class="text-center">
                             <input type="text" inputmode="numeric" value="${q}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
@@ -13820,6 +14075,7 @@ END $$;</div>
                                 onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 class="w-full text-center font-mono font-bold">
                         </td>
+                        ${orderProgressCols}
                         <td class="text-right">
                             <input type="text" inputmode="decimal" data-money value="${formatNum(p)}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="harga"
@@ -13830,12 +14086,16 @@ END $$;</div>
                                 class="w-full text-right font-mono">
                         </td>
                         <td class="tx-row-subtotal text-right font-mono font-bold text-blue-900">${formatRp(sub)}</td>
+                        ${actionCellHtml}
                     </tr>
                 `;
             }).join('');
 
             const blankIdx = list.length;
             const isBlankSel = (activeTxSelected.kind === kind && activeTxSelected.idx === blankIdx);
+            const blankOrderCols = isOrderKind
+                ? '<td class="text-center font-mono text-slate-400">0</td><td class="text-center font-mono text-slate-400">0</td>'
+                : '';
             const blankRowHtml = `
                 <tr onclick="selectTxRow('${kind}', ${blankIdx}, this)" data-grid-row="${blankIdx}" data-grid-blank="1" class="${isBlankSel ? 'ipos-grid-row-selected' : ''}">
                     <td class="text-center text-sky-700 font-bold"><i class="fas fa-plus text-[9px]"></i></td>
@@ -13854,6 +14114,7 @@ END $$;</div>
                             onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full text-center font-mono text-slate-500">
                     </td>
+                    ${blankOrderCols}
                     <td class="text-right">
                         <input type="text" inputmode="decimal" data-money value="" placeholder="0"
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="harga"
@@ -13862,6 +14123,7 @@ END $$;</div>
                             class="w-full text-right font-mono text-slate-500">
                     </td>
                     <td class="tx-row-subtotal text-right font-mono text-slate-400">0</td>
+                    <td class="text-center text-slate-300">-</td>
                 </tr>
             `;
 
@@ -13878,6 +14140,11 @@ END $$;</div>
             const list = cfg.getList();
             const raw = String(inputEl.value || '').trim().toUpperCase();
             const isBlank = rowIdx >= list.length;
+
+            if (!isBlank && list[rowIdx] && (inputEl.readOnly || (Number(list[rowIdx].qtyTerproses) || 0) > 0 || list[rowIdx].fromOrder)) {
+                inputEl.value = list[rowIdx].code;
+                return false;
+            }
 
             if (!raw) {
                 if (!isBlank && list[rowIdx]) inputEl.value = list[rowIdx].code;
@@ -13896,7 +14163,7 @@ END $$;</div>
             }
 
             if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
-                const targetQty = (!isBlank && list[rowIdx]) ? Math.max(1, Number(list[rowIdx].qty) || 1) : 1;
+                const targetQty = (!isBlank && list[rowIdx]) ? Math.max(0, Number(list[rowIdx].qty) || 0) : 1;
                 const check = validateSaleItemStock(matched.code, targetQty, isBlank ? -1 : rowIdx);
                 if (!check.ok) {
                     inputEl.value = (!isBlank && list[rowIdx]) ? list[rowIdx].code : '';
@@ -13913,6 +14180,10 @@ END $$;</div>
                 [cfg.priceField]: defPrice,
                 subtotal: defPrice
             };
+            if (kind === 'po' || kind === 'so') {
+                rowObj.qtyTerproses = 0;
+                rowObj.sisaQty = 1;
+            }
             if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
 
             if (isBlank) list.push(rowObj);
@@ -13937,7 +14208,7 @@ END $$;</div>
             else if (ev.key === 'ArrowLeft') targetCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
             else if (ev.key === 'ArrowRight') targetCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
 
-            if (colName === 'kode' && inputEl) {
+            if (colName === 'kode' && inputEl && !inputEl.readOnly) {
                 const list = TX_GRID_CFG[kind].getList();
                 const raw = String(inputEl.value || '').trim().toUpperCase();
                 if (raw && (!list[rowIdx] || String(list[rowIdx].code || '').trim().toUpperCase() !== raw)) {
@@ -13952,6 +14223,10 @@ END $$;</div>
         function onTxGridCodeKeydown(ev, kind, rowIdx, inputEl) {
             if (ev.key === 'Enter') {
                 ev.preventDefault();
+                if (inputEl?.readOnly) {
+                    txFocusGridCell(kind, rowIdx, 'qty');
+                    return;
+                }
                 if (resolveTxGridCode(kind, rowIdx, inputEl, true)) {
                     txFocusGridCell(kind, rowIdx, 'qty');
                 }
@@ -13961,7 +14236,7 @@ END $$;</div>
         }
 
         function onTxGridCodeBlur(ev, kind, rowIdx, inputEl) {
-            if (!inputEl || inputEl._iclsOpen || inputEl._iclsJustSelected || _iposDialogOpen) return;
+            if (!inputEl || inputEl.readOnly || inputEl._iclsOpen || inputEl._iclsJustSelected || _iposDialogOpen) return;
             const nextCell = ev.relatedTarget?.closest?.(`[data-grid-kind="${kind}"][data-grid-row][data-grid-col]`);
             const targetCoord = nextCell ? { r: Number(nextCell.dataset.gridRow), c: nextCell.dataset.gridCol } : null;
             const list = TX_GRID_CFG[kind].getList();
@@ -13983,13 +14258,17 @@ END $$;</div>
             const refs = txGridRefs[kind] || [];
             refs.forEach((ref, rIdx) => {
                 const kodeInp = ref?.kode;
-                if (!kodeInp) return;
+                if (!kodeInp || kodeInp.readOnly) return;
                 const commitMatched = (matched) => {
                     const list = cfg.getList();
                     const wasBlank = rIdx >= list.length;
+                    if (!wasBlank && list[rIdx] && ((Number(list[rIdx].qtyTerproses) || 0) > 0 || list[rIdx].fromOrder)) {
+                        kodeInp.value = list[rIdx].code;
+                        return;
+                    }
                     const defPrice = getTxGridDefaultPrice(kind, matched);
-                    const prevQty = (!wasBlank && list[rIdx]) ? Math.max(1, Number(list[rIdx].qty) || 1) : 1;
-                    if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                    const prevQty = (!wasBlank && list[rIdx]) ? Math.max(kind === 'buy' || kind === 'sale' ? 0 : 1, Number(list[rIdx].qty) || 0) : 1;
+                    if (kind === 'sale' && prevQty > 0 && typeof validateSaleItemStock === 'function') {
                         const check = validateSaleItemStock(matched.code, prevQty, wasBlank ? -1 : rIdx);
                         if (!check.ok) {
                             kodeInp.value = (!wasBlank && list[rIdx]) ? list[rIdx].code : '';
@@ -14004,6 +14283,10 @@ END $$;</div>
                         [cfg.priceField]: defPrice,
                         subtotal: prevQty * defPrice
                     };
+                    if (kind === 'po' || kind === 'so') {
+                        rowObj.qtyTerproses = 0;
+                        rowObj.sisaQty = prevQty;
+                    }
                     if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
                     if (wasBlank) list.push(rowObj);
                     else list[rIdx] = rowObj;
@@ -14039,6 +14322,7 @@ END $$;</div>
             const list = cfg?.getList();
             const item = list?.[rowIdx];
             if (!item) return;
+            const isOrderKind = (kind === 'po' || kind === 'so');
 
             if (colName === 'qty') {
                 const digits = String(inputEl.value || '').replace(/\D/g, '');
@@ -14047,8 +14331,8 @@ END $$;</div>
                 if (kind === 'sale' && q > 0 && typeof validateSaleItemStock === 'function') {
                     const check = validateSaleItemStock(item.code, q, rowIdx);
                     if (!check.ok) {
-                        const prevSafe = Math.max(0, Math.min(Number(item.qty) || 1, Math.max(0, check.maxForRow)));
-                        const fallbackQty = check.maxForRow > 0 ? Math.max(1, prevSafe) : (Number(item.qty) || 1);
+                        const prevSafe = Math.max(0, Math.min(Number(item.qty) || 0, Math.max(0, check.maxForRow)));
+                        const fallbackQty = check.maxForRow > 0 ? prevSafe : (Number(item.qty) || 0);
                         item.qty = fallbackQty;
                         inputEl.value = String(fallbackQty);
                         item.subtotal = fallbackQty * (Number(item[cfg.priceField]) || 0);
@@ -14061,10 +14345,16 @@ END $$;</div>
                 }
                 item.qty = q;
                 item.subtotal = q * (Number(item[cfg.priceField]) || 0);
+                if (isOrderKind) {
+                    const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+                    item.sisaQty = Math.max(0, q - proc);
+                    const sisaEl = inputEl.closest('tr')?.querySelector('.tx-row-sisa');
+                    if (sisaEl) sisaEl.textContent = formatNum(item.sisaQty);
+                }
             } else if (colName === 'harga') {
                 const p = Math.max(0, Number(inputEl.value) || 0);
                 item[cfg.priceField] = p;
-                item.subtotal = (Number(item.qty) || 0) * p;
+                item.subtotal = Math.max(0, Number(item.qty) || 0) * p;
             }
             const subEl = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
             if (subEl) subEl.textContent = formatRp(item.subtotal);
@@ -14077,13 +14367,34 @@ END $$;</div>
             const list = cfg?.getList();
             const item = list?.[rowIdx];
             if (!item) return;
+            const isOrderKind = (kind === 'po' || kind === 'so');
+            const isInvoiceKind = (kind === 'buy' || kind === 'sale');
 
             if (colName === 'qty') {
-                let q = Math.max(1, parseInt(String(inputEl.value || '').replace(/\D/g, ''), 10) || 1);
-                if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                const rawDigits = String(inputEl.value || '').replace(/\D/g, '');
+                let q = rawDigits === '' ? (isInvoiceKind ? 0 : 1) : (parseInt(rawDigits, 10) || 0);
+                if (isOrderKind) {
+                    const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+                    const minQty = Math.max(1, proc);
+                    if (q < minQty) {
+                        if (proc > 0) {
+                            showToast(`Qty pesan untuk ${item.name || item.code} tidak boleh lebih kecil dari qty terproses (${proc})!`, 'error');
+                        }
+                        q = minQty;
+                    }
+                    item.sisaQty = Math.max(0, q - proc);
+                    const sisaEl = inputEl.closest('tr')?.querySelector('.tx-row-sisa');
+                    if (sisaEl) sisaEl.textContent = formatNum(item.sisaQty);
+                } else if (!isInvoiceKind) {
+                    q = Math.max(1, q);
+                } else {
+                    q = Math.max(0, q);
+                }
+
+                if (kind === 'sale' && q > 0 && typeof validateSaleItemStock === 'function') {
                     const check = validateSaleItemStock(item.code, q, rowIdx);
                     if (!check.ok) {
-                        const fallbackQty = check.maxForRow > 0 ? Math.min(Math.max(1, Number(item.qty) || 1), check.maxForRow) : 1;
+                        const fallbackQty = check.maxForRow > 0 ? Math.min(Math.max(0, Number(item.qty) || 0), check.maxForRow) : 0;
                         q = fallbackQty;
                         item.qty = q;
                         inputEl.value = String(q);
@@ -14102,7 +14413,7 @@ END $$;</div>
                 const p = Math.max(0, Number(inputEl.value) || 0);
                 item[cfg.priceField] = p;
                 inputEl.value = p;
-                item.subtotal = (Number(item.qty) || 1) * p;
+                item.subtotal = Math.max(0, Number(item.qty) || 0) * p;
             }
             const subEl = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
             if (subEl) subEl.textContent = formatRp(item.subtotal);
@@ -14251,16 +14562,30 @@ END $$;</div>
 
         function getTxOrderPickerSource(kind) {
             if (kind === 'po') {
-                return (appState.purchaseOrders || []).filter(p => p.status !== 'BATAL').map(p => ({
-                    id: p.id, date: (p.date || '').slice(0, 10), party: p.supplier || '-',
-                    items: normalizeOrderItems(p), total: Number(p.total) || 0, status: p.status || 'DIPESAN', raw: p
-                }));
+                return (appState.purchaseOrders || [])
+                    .map(p => ({ p, info: computeOrderLinesFulfillment('po', p) }))
+                    .filter(({ p, info }) => p && p.status !== 'BATAL' && info.hasRemaining)
+                    .map(({ p, info }) => {
+                        const remLines = info.lines.filter(l => l.sisaQty > 0);
+                        const remTotal = remLines.reduce((s, l) => s + l.sisaQty * (Number(l.cost) || 0), 0);
+                        return {
+                            id: p.id, date: (p.date || '').slice(0, 10), party: p.supplier || '-',
+                            items: remLines, total: remTotal, status: info.status, raw: p
+                        };
+                    });
             }
             if (kind === 'so') {
-                return (appState.salesOrders || []).filter(p => p.status !== 'BATAL').map(p => ({
-                    id: p.id, date: (p.date || '').slice(0, 10), party: p.customer || 'UMUM',
-                    items: normalizeSalesItems(p), total: Number(p.total) || 0, status: p.status || 'DIPESAN', raw: p
-                }));
+                return (appState.salesOrders || [])
+                    .map(p => ({ p, info: computeOrderLinesFulfillment('so', p) }))
+                    .filter(({ p, info }) => p && p.status !== 'BATAL' && info.hasRemaining)
+                    .map(({ p, info }) => {
+                        const remLines = info.lines.filter(l => l.sisaQty > 0);
+                        const remTotal = remLines.reduce((s, l) => s + l.sisaQty * (Number(l.price) || 0), 0);
+                        return {
+                            id: p.id, date: (p.date || '').slice(0, 10), party: p.customer || 'UMUM',
+                            items: remLines, total: remTotal, status: info.status, raw: p
+                        };
+                    });
             }
             if (kind === 'purchase') {
                 return (appState.purchaseRecords || []).map(p => ({
@@ -14277,8 +14602,9 @@ END $$;</div>
         function renderTxOrderPickerList() {
             const tbody = document.getElementById('tx-order-picker-tbody');
             if (!tbody) return;
+            const kind = txOrderPickerState.kind;
             const q = (document.getElementById('tx-order-picker-search')?.value || '').trim().toLowerCase();
-            const src = getTxOrderPickerSource(txOrderPickerState.kind);
+            const src = getTxOrderPickerSource(kind);
             const filtered = src.filter(r => {
                 if (!q) return true;
                 const itemText = (r.items || []).map(i => `${i.code} ${i.name}`).join(' ');
@@ -14293,7 +14619,15 @@ END $$;</div>
             }
             tbody.innerHTML = filtered.map((r, idx) => {
                 const active = idx === txOrderPickerState.activeIdx;
-                const summary = (r.items || []).map(i => `${i.name} (${i.qty})`).join(', ');
+                const summary = (r.items || []).map(i => {
+                    const qtyShow = (i.sisaQty !== undefined) ? `sisa ${i.sisaQty}` : i.qty;
+                    return `${i.name} (${qtyShow})`;
+                }).join(', ');
+                const isOrderPicker = (kind === 'po' || kind === 'so');
+                const stMeta = isOrderPicker ? getOrderStatusMeta(r.status) : null;
+                const badgeHtml = stMeta
+                    ? `<span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${stMeta.badgeClass}">${esc(stMeta.label)}</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(r.status)}</span>`;
                 return `
                     <tr onclick="txOrderPickerState.activeIdx=${idx};renderTxOrderPickerList()" ondblclick="selectTxOrderFromPicker('${escJs(r.id)}')" class="cursor-pointer ${active ? '!bg-sky-100 font-semibold' : ''}">
                         <td class="font-mono font-bold text-blue-900">${esc(r.id)}</td>
@@ -14301,7 +14635,7 @@ END $$;</div>
                         <td>${esc(r.party)}</td>
                         <td class="truncate max-w-[220px]" title="${esc(summary)}">${esc(summary || '-')}</td>
                         <td class="text-right font-mono font-bold">${formatRp(r.total)}</td>
-                        <td class="text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(r.status)}</span></td>
+                        <td class="text-center">${badgeHtml}</td>
                         <td class="text-center">
                             <button type="button" onclick="event.stopPropagation();selectTxOrderFromPicker('${escJs(r.id)}')" class="ipos-btn-primary px-2 py-0.5 rounded text-[10.5px] font-bold">Pilih</button>
                         </td>
@@ -14400,6 +14734,7 @@ END $$;</div>
 
         function renderPoDraftItemsTable() {
             renderTxGridTable('po');
+            if (typeof syncPoFormStatusPreview === 'function') syncPoFormStatusPreview();
         }
 
         function syncTxCodeFromSelect(selectId, codeId) {
@@ -14452,17 +14787,48 @@ END $$;</div>
             }
         }
 
+        function syncPoFormStatusPreview() {
+            const stEl = document.getElementById('po-form-status');
+            if (!stEl) return;
+            const poId = document.getElementById('po-form-no')?.value || '';
+            const curVal = stEl.value;
+            const info = computeOrderLinesFulfillment('po', { id: poId, status: curVal }, poDraftItems);
+            const batalOpt = stEl.querySelector('option[value="BATAL"]');
+            if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
+            if (curVal === 'BATAL' && !info.hasAnyProcessed) return;
+            stEl.value = info.status;
+        }
+
         function updatePoDraftItem(idx, field, val) {
             if (!poDraftItems[idx]) return;
-            if (field === 'qty') poDraftItems[idx].qty = Math.max(1, Number(val) || 1);
-            if (field === 'cost') poDraftItems[idx].cost = Math.max(0, Number(val) || 0);
-            poDraftItems[idx].subtotal = poDraftItems[idx].qty * poDraftItems[idx].cost;
+            const item = poDraftItems[idx];
+            const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+            if (field === 'qty') {
+                const minQty = Math.max(1, proc);
+                let nextQty = Number(val) || 0;
+                if (nextQty < minQty) {
+                    if (proc > 0) showToast(`Qty pesan tidak boleh kurang dari qty terproses (${proc})!`, 'error');
+                    nextQty = minQty;
+                }
+                item.qty = nextQty;
+                item.sisaQty = Math.max(0, nextQty - proc);
+            }
+            if (field === 'cost') item.cost = Math.max(0, Number(val) || 0);
+            item.subtotal = item.qty * item.cost;
             renderPoDraftItemsTable();
+            syncPoFormStatusPreview();
         }
 
         function removePoDraftItem(idx) {
+            const item = poDraftItems[idx];
+            if (!item) return;
+            if ((Number(item.qtyTerproses) || 0) > 0) {
+                showToast('Item sudah masuk transaksi, tidak dapat dihapus', 'error');
+                return;
+            }
             poDraftItems.splice(idx, 1);
             renderPoDraftItemsTable();
+            syncPoFormStatusPreview();
         }
 
         function openPoFormModal(idx = -1) {
@@ -14476,20 +14842,27 @@ END $$;</div>
             const payEl = document.getElementById('po-pay-amount');
             if (payEl) payEl.value = '0';
             if (p) {
+                const info = computeOrderLinesFulfillment('po', p);
                 document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Pembelian: ${esc(p.id)}`;
                 document.getElementById('po-form-no').value = p.id;
                 document.getElementById('po-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
-                document.getElementById('po-form-status').value = p.status || 'DIPESAN';
+                const stEl = document.getElementById('po-form-status');
+                stEl.value = info.status;
+                const batalOpt = stEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
                 if (typeof ensureSelectOption === 'function') ensureSelectOption('po-form-supplier', p.supplier);
                 document.getElementById('po-form-supplier').value = p.supplier;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('po-form-supplier')?.();
                 document.getElementById('po-form-note').value = p.note || '';
-                poDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(p)));
+                poDraftItems = JSON.parse(JSON.stringify(info.lines));
             } else {
                 document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Pembelian (PO)`;
                 document.getElementById('po-form-no').value = generateInvoiceId('PO');
                 document.getElementById('po-form-date').value = getTodayIsoDate();
-                document.getElementById('po-form-status').value = 'DIPESAN';
+                const stEl = document.getElementById('po-form-status');
+                stEl.value = 'TERBUKA';
+                const batalOpt = stEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = false;
                 document.getElementById('po-form-note').value = '';
                 poDraftItems = [];
             }
@@ -14511,16 +14884,17 @@ END $$;</div>
                 return null;
             }
             const p = appState.purchaseOrders[selectedPoIndex];
+            const info = computeOrderLinesFulfillment('po', p);
             return { kind: 'purchase', docType: 'PO', data: {
                 docNo: p.id,
                 date: p.date,
                 dateTime: p.createdAt || p.date,
                 supplier: p.supplier,
-                status: p.status,
-                paymentInfo: `PO (${p.status || 'DIPESAN'})`,
+                status: info.status,
+                paymentInfo: `PO (${getOrderStatusMeta(info.status).label})`,
                 note: p.note || '-',
                 dp: 0,
-                items: normalizeOrderItems(p)
+                items: info.lines
             } };
         }
 
@@ -14539,13 +14913,13 @@ END $$;</div>
                 showToast('Tambahkan minimal 1 produk terlebih dahulu untuk preview PO!', 'error');
                 return;
             }
-            const poSt = document.getElementById('po-form-status').value || 'DIPESAN';
+            const poSt = document.getElementById('po-form-status').value || 'TERBUKA';
             showPurchaseDocumentPreview('PO', {
                 docNo: document.getElementById('po-form-no').value,
                 date: document.getElementById('po-form-date').value,
                 supplier: document.getElementById('po-form-supplier').value,
                 status: poSt,
-                paymentInfo: `PO (${poSt})`,
+                paymentInfo: `PO (${getOrderStatusMeta(poSt).label})`,
                 note: document.getElementById('po-form-note').value || '-',
                 items: poDraftItems
             });
@@ -14559,27 +14933,50 @@ END $$;</div>
             }
             const idx = Number(document.getElementById('edit-po-index').value);
             const old = (idx >= 0 && appState.purchaseOrders[idx]) ? appState.purchaseOrders[idx] : null;
-            const totalQty = poDraftItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-            const totalEst = poDraftItems.reduce((s, it) => s + (Number(it.qty) * Number(it.cost)), 0);
+            const poNo = document.getElementById('po-form-no').value;
+
+            for (const it of poDraftItems) {
+                const proc = Math.max(0, Number(it.qtyTerproses) || 0);
+                const q = Number(it.qty) || 0;
+                if (q < Math.max(1, proc)) {
+                    showToast(`Qty pesan untuk ${it.name || it.code} tidak boleh lebih kecil dari qty terproses (${proc})!`, 'error');
+                    return;
+                }
+            }
+
+            const selectedStatus = document.getElementById('po-form-status').value || 'TERBUKA';
+            const rawItems = poDraftItems.map(it => {
+                const qty = Math.max(1, Number(it.qty) || 1);
+                const cost = Math.max(0, Number(it.cost) || 0);
+                return { code: it.code, name: it.name, qty, cost, subtotal: qty * cost };
+            });
+            const info = computeOrderLinesFulfillment('po', { id: poNo, status: selectedStatus }, rawItems);
+            if (selectedStatus === 'BATAL' && info.hasAnyProcessed) {
+                showToast('Pesanan yang sudah memiliki item terproses tidak dapat dibatalkan!', 'error');
+                return;
+            }
+            const totalEst = info.lines.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
 
             const rec = {
-                id: document.getElementById('po-form-no').value,
+                id: poNo,
                 date: dateInputToIso(document.getElementById('po-form-date').value, old && old.date),
-                status: document.getElementById('po-form-status').value,
+                status: info.status,
                 supplier: document.getElementById('po-form-supplier').value,
-                items: JSON.parse(JSON.stringify(poDraftItems)),
-                qty: totalQty,
+                items: info.lines,
+                qty: info.totalQtyPesan,
+                qtyTerproses: info.totalQtyTerproses,
+                sisaQty: info.totalSisaQty,
                 total: totalEst,
                 note: document.getElementById('po-form-note').value.trim(),
                 createdBy: (old && (old.createdBy || old.user)) || getActiveUserLabel()
             };
 
             if (idx >= 0) appState.purchaseOrders[idx] = rec;
-            else appState.purchaseOrders.unshift(rec);
+            else { appState.purchaseOrders.unshift(rec); selectedPoIndex = -1; }
 
             closeModal('po-form-modal');
             await saveAppState();
-            showToast(`Pesanan Pembelian ${rec.id} (${rec.items.length} item) berhasil disimpan!`, 'success');
+            showToast(`Pesanan Pembelian ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
         }
 
         async function deleteSelectedPo() {
@@ -14587,9 +14984,10 @@ END $$;</div>
                 showToast('Pilih salah satu baris Pesanan (PO) yang ingin dihapus!', 'error');
                 return;
             }
-            const lockPo = getPoLockReason(appState.purchaseOrders[selectedPoIndex]);
+            const target = appState.purchaseOrders[selectedPoIndex];
+            const lockPo = getPoLockReason(target);
             if (lockPo) {
-                showToast(`Pesanan ${appState.purchaseOrders[selectedPoIndex].id} tidak bisa dihapus karena ${lockPo} (sistem FIFO).`, 'error');
+                showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockPo}.`, 'error');
                 return;
             }
             const removed = appState.purchaseOrders.splice(selectedPoIndex, 1)[0];
@@ -14609,22 +15007,22 @@ END $$;</div>
             const dateTo = document.getElementById('beli-date-to')?.value || '';
             const sortMode = document.getElementById('beli-sort-select')?.value || 'newest';
 
-            // Gabungkan Pesanan (PO) yang belum diterima ke dalam tampilan pencarian agar bisa langsung dicari & diproses
+            // Gabungkan Pesanan (PO) yang masih memiliki sisa qty ke dalam tampilan pencarian agar bisa langsung diproses
             const pendingPos = (appState.purchaseOrders || [])
-                .filter(po => po.status === 'DIPESAN')
-                .map(po => {
-                    const items = normalizeOrderItems(po);
-                    const totalQty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-                    const totalNominal = items.reduce((s, it) => s + (Number(it.subtotal) || (it.qty * it.cost)), 0);
+                .map((po, idx) => ({ po, idx, info: computeOrderLinesFulfillment('po', po) }))
+                .filter(({ po, info }) => po && po.status !== 'BATAL' && info.hasRemaining)
+                .map(({ po, idx, info }) => {
+                    const totalNominal = info.lines.reduce((s, it) => s + (it.sisaQty * (Number(it.cost) || 0)), 0);
                     return {
                         isPoPending: true,
-                        poIndex: appState.purchaseOrders.indexOf(po),
+                        poIndex: idx,
                         id: po.id,
                         poRef: po.id,
                         date: po.date,
                         supplier: po.supplier,
-                        items,
-                        totalQty,
+                        status: info.status,
+                        items: info.lines,
+                        totalQty: info.totalSisaQty,
                         totalNominal,
                         createdBy: getRecordUserLabel(po)
                     };
@@ -14676,17 +15074,18 @@ END $$;</div>
 
             tbody.innerHTML = combinedList.map((rec, rowIdx) => {
                 if (rec.isPoPending) {
+                    const isPartial = rec.status === 'TERPROSES SEBAGIAN';
                     return `
                         <tr ondblclick="openPurchaseFromPendingPo('${escJs(rec.id)}')" class="bg-amber-50/70 hover:bg-amber-100/80 cursor-pointer">
-                            <td class="text-center whitespace-nowrap"><span class="px-1.5 py-0 rounded bg-amber-200 text-amber-950 font-bold text-[10px]">PO</span></td>
+                            <td class="text-center whitespace-nowrap"><span class="px-1.5 py-0 rounded ${isPartial ? 'bg-amber-300 text-amber-950' : 'bg-sky-200 text-sky-950'} font-bold text-[10px]">${isPartial ? 'PO Parsial' : 'PO'}</span></td>
                             <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(rec.date))}</td>
                             <td class="font-mono font-bold text-amber-800 whitespace-nowrap">${esc(rec.id)}</td>
                             <td class="font-semibold truncate" title="${esc(rec.supplier)}">${esc(rec.supplier)}</td>
-                            <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(rec.totalQty)}</td>
+                            <td class="text-right font-mono font-bold whitespace-nowrap" title="Sisa Qty Belum Diterima">${formatNum(rec.totalQty)}</td>
                             <td class="text-right font-mono font-bold text-amber-900 whitespace-nowrap">${formatRp(rec.totalNominal)}</td>
                             <td class="whitespace-nowrap">
                                 <button type="button" onclick="event.stopPropagation(); openPurchaseFromPendingPo('${escJs(rec.id)}')" class="ipos-btn-success px-2 py-0 rounded text-[10.5px] font-bold leading-tight whitespace-nowrap">
-                                    <i class="fas fa-check-circle mr-1"></i>Terima PO
+                                    <i class="fas fa-check-circle mr-1"></i>${isPartial ? 'Terima Sisa' : 'Terima PO'}
                                 </button>
                             </td>
                         </tr>
@@ -14719,7 +15118,7 @@ END $$;</div>
             const sel = document.getElementById('buy-import-po-select');
             if (sel) {
                 sel.value = poId;
-                applySelectedPoToPurchaseForm();
+                applySelectedPoToPurchaseForm(poId);
             }
         }
 
@@ -14736,13 +15135,19 @@ END $$;</div>
 
         function updatePurchaseDraftItem(idx, field, val) {
             if (!purchaseDraftItems[idx]) return;
-            if (field === 'qty') purchaseDraftItems[idx].qty = Math.max(1, Number(val) || 1);
+            if (field === 'qty') purchaseDraftItems[idx].qty = Math.max(0, Number(val) || 0);
             if (field === 'cost') purchaseDraftItems[idx].cost = Math.max(0, Number(val) || 0);
             purchaseDraftItems[idx].subtotal = purchaseDraftItems[idx].qty * purchaseDraftItems[idx].cost;
             renderPurchaseDraftItemsTable();
         }
 
         function removePurchaseDraftItem(idx) {
+            const item = purchaseDraftItems[idx];
+            if (!item) return;
+            if (item.fromOrder) {
+                showToast('Item berasal dari Pesanan (PO) dan tidak dapat dihapus! Isi Qty = 0 jika belum diproses.', 'error');
+                return;
+            }
             purchaseDraftItems.splice(idx, 1);
             renderPurchaseDraftItemsTable();
         }
@@ -14770,6 +15175,61 @@ END $$;</div>
                 showToast(`PO "${rawId}" tidak ditemukan!`, 'error');
                 return;
             }
+            if (String(po.status || '').toUpperCase() === 'BATAL') {
+                showToast(`PO "${po.id}" berstatus BATAL dan tidak dapat ditarik.`, 'error');
+                return;
+            }
+
+            const info = computeOrderLinesFulfillment('po', po);
+            const remainingLines = info.lines.filter(l => l.sisaQty > 0);
+            if (remainingLines.length === 0) {
+                showToast(`Semua item pada ${po.id} sudah lunas terproses (sisa qty = 0).`, 'info');
+                return;
+            }
+
+            const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+            const oldRec = (editIdx >= 0 && appState.purchaseRecords[editIdx]) ? appState.purchaseRecords[editIdx] : null;
+            const savedQtyByCode = new Map();
+            if (oldRec && String(oldRec.poRef || '').trim().toUpperCase() === String(po.id || '').trim().toUpperCase()) {
+                normalizeOrderItems(oldRec).forEach(oi => {
+                    const ck = normalizeOrderCodeKey(oi.code);
+                    if (ck) savedQtyByCode.set(ck, (savedQtyByCode.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
+                });
+            }
+
+            const poOrderCodeSet = new Set(info.lines.map(l => normalizeOrderCodeKey(l.code)).filter(Boolean));
+            purchaseDraftItems.forEach(di => {
+                if (poOrderCodeSet.has(normalizeOrderCodeKey(di.code))) di.fromOrder = true;
+            });
+
+            let addedCount = 0;
+            let updatedCount = 0;
+            remainingLines.forEach(line => {
+                const ck = normalizeOrderCodeKey(line.code);
+                const existingIdx = purchaseDraftItems.findIndex(di => normalizeOrderCodeKey(di.code) === ck);
+                const savedQty = savedQtyByCode.get(ck) || 0;
+                if (existingIdx >= 0) {
+                    const row = purchaseDraftItems[existingIdx];
+                    const curQty = Math.max(0, Number(row.qty) || 0);
+                    const unstagedAdd = Math.max(0, curQty - savedQty);
+                    const pullQty = Math.max(0, line.sisaQty - unstagedAdd);
+                    row.qty = curQty + pullQty;
+                    row.fromOrder = true;
+                    row.subtotal = row.qty * (Number(row.cost) || 0);
+                    if (pullQty > 0) updatedCount++;
+                } else {
+                    const cost = Math.max(0, Number(line.cost) || 0);
+                    purchaseDraftItems.push({
+                        code: line.code,
+                        name: line.name,
+                        qty: line.sisaQty,
+                        cost,
+                        subtotal: line.sisaQty * cost,
+                        fromOrder: true
+                    });
+                    addedCount++;
+                }
+            });
 
             document.getElementById('buy-linked-po-id').value = po.id;
             const inp = document.getElementById('buy-import-po-input');
@@ -14778,9 +15238,8 @@ END $$;</div>
             if (typeof ensureSelectOption === 'function') ensureSelectOption('buy-item-supplier', po.supplier);
             document.getElementById('buy-item-supplier').value = po.supplier;
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
-            purchaseDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(po)));
             renderPurchaseDraftItemsTable();
-            showToast(`Data Pesanan ${po.id} (${purchaseDraftItems.length} produk) berhasil dimuat ke Faktur Pembelian!`, 'success');
+            showToast(`Tarik ${po.id}: ${addedCount} item baru & ${updatedCount} item diperbarui dari sisa pesanan!`, 'success');
         }
 
         function openPurchaseFormModal(idx = -1) {
@@ -14810,7 +15269,12 @@ END $$;</div>
                 if (poInp) poInp.value = p.poRef || '';
                 if (noteEl) noteEl.value = p.note || '';
                 setPurchaseRefChip(p.poRef || '');
-                purchaseDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(p)));
+                const linkedPo = p.poRef ? (appState.purchaseOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(p.poRef || '').toUpperCase()) : null;
+                const poCodeSet = new Set(linkedPo ? normalizeOrderItems(linkedPo).map(i => normalizeOrderCodeKey(i.code)) : []);
+                purchaseDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(p))).map(it => ({
+                    ...it,
+                    fromOrder: Boolean(it.fromOrder || (p.poRef && (poCodeSet.size === 0 || poCodeSet.has(normalizeOrderCodeKey(it.code)))))
+                }));
             } else {
                 document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
                 document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
@@ -14902,55 +15366,93 @@ END $$;</div>
             const dueDate = document.getElementById('buy-due-date').value;
             const linkedPoId = document.getElementById('buy-linked-po-id').value;
             const isTempo = (srcWallet === 'UTANG_TEMPO' || Boolean(dueDate));
-            const oldDocId = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx].id : docNo;
+            const oldRecord = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx] : null;
+            const oldDocId = oldRecord ? oldRecord.id : docNo;
+            const prevLinkedPoId = oldRecord?.poRef || '';
 
-            // Jika mode edit, rollback stok & saldo pembelian lama dulu
-            if (idx >= 0 && appState.purchaseRecords[idx]) {
-                const old = appState.purchaseRecords[idx];
-                const oldItems = normalizeOrderItems(old);
+            const oldQtyMap = new Map();
+            let oldTotal = 0;
+            if (oldRecord) {
+                const oldItems = normalizeOrderItems(oldRecord);
                 oldItems.forEach(oi => {
-                    const mOld = appState.items.find(i => i.code === oi.code);
-                    if (mOld) mOld.stock = Math.max(0, (Number(mOld.stock) || 0) - (Number(oi.qty) || 0));
+                    const ck = normalizeOrderCodeKey(oi.code);
+                    const qOld = Math.max(0, Number(oi.qty) || 0);
+                    if (ck) oldQtyMap.set(ck, (oldQtyMap.get(ck) || 0) + qOld);
+                    oldTotal += Number(oi.subtotal) || (qOld * (Number(oi.cost) || 0));
                 });
-                const oldTotal = oldItems.reduce((s, oi) => s + (Number(oi.subtotal) || (oi.qty * oi.cost)), 0);
-                if (!old.isTempo && old.sourceWallet && appState.wallets[old.sourceWallet] !== undefined) {
-                    appState.wallets[old.sourceWallet] += oldTotal;
+                if (!oldRecord.isTempo && oldRecord.sourceWallet && appState.wallets[oldRecord.sourceWallet] !== undefined) {
+                    appState.wallets[oldRecord.sourceWallet] += oldTotal;
                 }
             }
 
             let totalQty = 0;
             let grandTotal = 0;
+            const newQtyMap = new Map();
+            const newCostMap = new Map();
             const savedItems = purchaseDraftItems.map(di => {
-                const qty = Number(di.qty) || 1;
-                const cost = Number(di.cost) || 0;
+                const qty = Math.max(0, Number(di.qty) || 0);
+                const cost = Math.max(0, Number(di.cost) || 0);
                 const sub = qty * cost;
                 totalQty += qty;
                 grandTotal += sub;
-
-                const it = appState.items.find(i => i.code === di.code);
-                if (it) {
-                    it.stock = (Number(it.stock) || 0) + qty;
-                    it.cost = cost;
-                    appState.stockLedger.unshift({
-                        date: new Date().toISOString(),
-                        ref: docNo,
-                        code: it.code,
-                        name: it.name,
-                        type: idx >= 0 ? 'EDIT BELI' : 'PEMBELIAN',
-                        inQty: qty,
-                        outQty: 0,
-                        balance: it.stock
-                    });
+                const ck = normalizeOrderCodeKey(di.code);
+                if (ck) {
+                    newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + qty);
+                    newCostMap.set(ck, cost);
                 }
-                return { code: di.code, name: di.name, qty, cost, subtotal: sub };
+                return { code: di.code, name: di.name, qty, cost, subtotal: sub, fromOrder: Boolean(di.fromOrder) };
             });
+
+            const nowIso = new Date().toISOString();
+            if (!oldRecord) {
+                savedItems.forEach(di => {
+                    const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
+                    if (!it) return;
+                    it.cost = di.cost;
+                    if (di.qty > 0) {
+                        it.stock = (Number(it.stock) || 0) + di.qty;
+                        appState.stockLedger.unshift({
+                            date: nowIso,
+                            ref: docNo,
+                            code: it.code,
+                            name: it.name,
+                            type: 'PEMBELIAN',
+                            inQty: di.qty,
+                            outQty: 0,
+                            balance: it.stock
+                        });
+                    }
+                });
+            } else {
+                const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
+                allCodes.forEach(ck => {
+                    const oldQ = oldQtyMap.get(ck) || 0;
+                    const newQ = newQtyMap.get(ck) || 0;
+                    const delta = newQ - oldQ;
+                    const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
+                    if (!it) return;
+                    if (newCostMap.has(ck) && newQ > 0) it.cost = newCostMap.get(ck);
+                    if (delta !== 0) {
+                        it.stock = Math.max(0, (Number(it.stock) || 0) + delta);
+                        appState.stockLedger.unshift({
+                            date: nowIso,
+                            ref: docNo,
+                            code: it.code,
+                            name: it.name,
+                            type: 'EDIT BELI',
+                            inQty: delta > 0 ? delta : 0,
+                            outQty: delta < 0 ? Math.abs(delta) : 0,
+                            balance: it.stock
+                        });
+                    }
+                });
+            }
 
             const debtId = docNo.replace('BLI', 'UTG');
             const debtDesc = `Kulakan Faktur ${docNo} (${savedItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
             const existingDebt = appState.debtsReceivables.find(d => d.id === oldDocId.replace('BLI', 'UTG') && d.type === 'UTANG');
             if (isTempo) {
                 if (existingDebt) {
-                    // Edit faktur tempo: perbarui utang yang sudah ada
                     existingDebt.id = debtId;
                     existingDebt.party = supplier;
                     existingDebt.dueDate = dueDate || existingDebt.dueDate;
@@ -14977,17 +15479,10 @@ END $$;</div>
                     });
                 }
             } else {
-                if (existingDebt) removeLinkedDebt(existingDebt.id); // sebelumnya tempo, kini dibayar langsung
+                if (existingDebt) removeLinkedDebt(existingDebt.id);
                 if (appState.wallets[srcWallet] !== undefined) appState.wallets[srcWallet] -= grandTotal;
             }
 
-            // Jika ditarik dari Pesanan (PO), otomatis tandai PO sebagai SELESAI
-            if (linkedPoId) {
-                const poObj = (appState.purchaseOrders || []).find(p => p.id === linkedPoId);
-                if (poObj) poObj.status = 'SELESAI';
-            }
-
-            const oldRecord = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx] : null;
             const noteText = (document.getElementById('buy-form-note')?.value || '').trim();
             const record = {
                 id: docNo,
@@ -15006,6 +15501,9 @@ END $$;</div>
 
             if (idx >= 0) appState.purchaseRecords[idx] = record;
             else appState.purchaseRecords.unshift(record);
+
+            if (prevLinkedPoId && prevLinkedPoId !== linkedPoId) recomputeOrderFulfillment('po', prevLinkedPoId);
+            if (linkedPoId) recomputeOrderFulfillment('po', linkedPoId);
 
             closeModal('purchase-form-modal');
             await saveAppState();
@@ -15038,10 +15536,15 @@ END $$;</div>
                 const r = removeLinkedDebt(String(old.id).replace('BLI', 'UTG'));
                 if (r.found && r.unknownPaid > 0) debtNote = ` Catatan: cicilan lama Rp ${formatRp(r.unknownPaid)} tidak tercatat dompetnya, cek manual.`;
             }
+            let poNote = '';
+            if (old.poRef) {
+                const updatedPo = recomputeOrderFulfillment('po', old.poRef);
+                if (updatedPo) poNote = ` Status ${updatedPo.id} diperbarui ke ${getOrderStatusMeta(updatedPo.status).label}.`;
+            }
             selectedPurchaseIndex = -1;
             document.getElementById('selected-beli-label').textContent = 'Belum ada yang dipilih';
             await saveAppState();
-            showToast(`Transaksi Pembelian ${old.id} dihapus & stok/saldo/utang dikembalikan!${debtNote}`, 'info');
+            showToast(`Transaksi Pembelian ${old.id} dihapus & stok/saldo/utang dikembalikan!${poNote}${debtNote}`, 'info');
         }
 
         // --- PREVIEW & PRINT DOKUMEN PO / FAKTUR PEMBELIAN ---
@@ -15383,7 +15886,7 @@ END $$;</div>
                 dateText: formatCompactPrintDateTime(data.dateTime, data.date),
                 partyLabel: 'Supplier',
                 partyName: data.supplier,
-                paymentInfo: data.paymentInfo || (isPo ? `PO (${data.status || 'DIPESAN'})` : '-'),
+                paymentInfo: data.paymentInfo || (isPo ? `PO (${getOrderStatusMeta(data.status).label})` : '-'),
                 items: data.items,
                 priceField: 'cost',
                 dpAmount: data.dp || 0,
@@ -16752,21 +17255,36 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             });
 
-            const openSos = (appState.salesOrders || []).filter(p => p.status === 'DIPESAN');
+            const openSos = (appState.salesOrders || []).filter(p => p && p.status !== 'BATAL' && computeOrderLinesFulfillment('so', p).hasRemaining);
             const soSel = document.getElementById('sale-import-so-select');
             if (soSel) {
                 const prev = soSel.value;
                 soSel.innerHTML = `<option value="">-- Pilih No. SO / Pelanggan (${openSos.length} SO menunggu) --</option>` +
                     openSos.map(p => {
-                        const summary = normalizeSalesItems(p).map(i => `${i.name} (${i.qty})`).join(', ');
-                        return `<option value="${esc(p.id)}">${esc(p.id)} - ${esc(p.customer)} | ${esc(summary.slice(0, 45))}</option>`;
+                        const info = computeOrderLinesFulfillment('so', p);
+                        const remLines = info.lines.filter(l => l.sisaQty > 0);
+                        const summary = remLines.map(i => `${i.name} (sisa ${i.sisaQty})`).join(', ');
+                        const stMeta = getOrderStatusMeta(info.status);
+                        return `<option value="${esc(p.id)}">[${stMeta.label}] ${esc(p.id)} - ${esc(p.customer)} | ${esc(summary.slice(0, 50))}</option>`;
                     }).join('');
                 if (prev && Array.from(soSel.options).some(o => o.value === prev)) soSel.value = prev;
             }
             const soDl = document.getElementById('sale-import-so-datalist');
             if (soDl) {
-                soDl.innerHTML = openSos.map(p => `<option value="${esc(p.id)}">${esc(p.customer)} (${p.status})</option>`).join('');
+                soDl.innerHTML = openSos.map(p => {
+                    const info = computeOrderLinesFulfillment('so', p);
+                    return `<option value="${esc(p.id)}">${esc(p.customer)} (Sisa: ${info.totalSisaQty})</option>`;
+                }).join('');
             }
+        }
+
+        function syncSoDeleteBtnState() {
+            const delBtn = document.getElementById('so-delete-btn');
+            if (!delBtn) return;
+            const target = (selectedSoIndex >= 0 && appState.salesOrders[selectedSoIndex]) ? appState.salesOrders[selectedSoIndex] : null;
+            const lockReason = target ? getSoLockReason(target) : '';
+            delBtn.disabled = Boolean(lockReason);
+            delBtn.title = lockReason ? `Tidak dapat dihapus: ${lockReason}` : 'Hapus Pesanan Penjualan terpilih';
         }
 
         // --- A. PESANAN PENJUALAN (SO MULTI-ITEM) ---
@@ -16780,10 +17298,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sortMode = document.getElementById('so-sort-select')?.value || 'newest';
 
             const mapped = (appState.salesOrders || []).map((p, idx) => {
-                const items = normalizeSalesItems(p);
-                const totalQty = items.reduce((s, it) => s + it.qty, 0);
-                const totalEst = items.reduce((s, it) => s + it.subtotal, 0);
-                return { p, realIdx: idx, items, totalQty, totalEst };
+                const info = computeOrderLinesFulfillment('so', p);
+                const items = info.lines;
+                const totalQty = info.totalQtyPesan;
+                const totalEst = items.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
+                return { p, realIdx: idx, items, info, totalQty, totalEst };
             }).filter(({ p, items }) => {
                 if (!inHistoryDateRange(p.date, dateFrom, dateTo)) return false;
                 if (!q) return true;
@@ -16803,14 +17322,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setHistoryTotalCount('so', list.length);
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
                 selectedSoIndex = -1;
                 document.getElementById('selected-so-label').textContent = 'Belum ada yang dipilih';
+                syncSoDeleteBtnState();
                 return;
             }
 
-            tbody.innerHTML = list.map(({ p, realIdx, totalQty, totalEst }, rowIdx) => {
+            tbody.innerHTML = list.map(({ p, realIdx, info, totalQty, totalEst }, rowIdx) => {
                 const isSelected = realIdx === selectedSoIndex;
+                const stMeta = getOrderStatusMeta(info.status);
+                const progressHint = (info.totalQtyTerproses > 0 && info.totalSisaQty > 0)
+                    ? `<div class="text-[9.5px] font-mono text-amber-700 mt-0.5">${formatNum(info.totalQtyTerproses)}/${formatNum(totalQty)} (sisa ${formatNum(info.totalSisaQty)})</div>`
+                    : '';
                 return `
                     <tr onclick="selectSoRow(${realIdx})" ondblclick="openSoFormModal(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
                         <td class="text-center whitespace-nowrap">
@@ -16824,10 +17348,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <td class="truncate" title="${esc(p.customer)}">${esc(p.customer)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(totalQty)}</td>
                         <td class="text-right font-mono font-bold text-blue-900 whitespace-nowrap">${formatRp(totalEst)}</td>
+                        <td class="text-center whitespace-nowrap">
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${stMeta.badgeClass}">${esc(stMeta.label)}</span>
+                            ${progressHint}
+                        </td>
                         <td class="whitespace-nowrap truncate">${esc(getRecordUserLabel(p))}</td>
                     </tr>
                 `;
             }).join('');
+            syncSoDeleteBtnState();
         }
 
         function selectSoRow(idx) {
@@ -16839,19 +17368,51 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function renderSoDraftItemsTable() {
             renderTxGridTable('so');
+            if (typeof syncSoFormStatusPreview === 'function') syncSoFormStatusPreview();
+        }
+
+        function syncSoFormStatusPreview() {
+            const stEl = document.getElementById('so-form-status');
+            if (!stEl) return;
+            const soId = document.getElementById('so-form-no')?.value || '';
+            const curVal = stEl.value;
+            const info = computeOrderLinesFulfillment('so', { id: soId, status: curVal }, soDraftItems);
+            const batalOpt = stEl.querySelector('option[value="BATAL"]');
+            if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
+            if (curVal === 'BATAL' && !info.hasAnyProcessed) return;
+            stEl.value = info.status;
         }
 
         function updateSoDraftItem(idx, field, val) {
             if (!soDraftItems[idx]) return;
-            if (field === 'qty') soDraftItems[idx].qty = Math.max(1, Number(val) || 1);
-            if (field === 'price') soDraftItems[idx].price = Math.max(0, Number(val) || 0);
-            soDraftItems[idx].subtotal = soDraftItems[idx].qty * soDraftItems[idx].price;
+            const item = soDraftItems[idx];
+            const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+            if (field === 'qty') {
+                const minQty = Math.max(1, proc);
+                let nextQty = Number(val) || 0;
+                if (nextQty < minQty) {
+                    if (proc > 0) showToast(`Qty pesan tidak boleh kurang dari qty terproses (${proc})!`, 'error');
+                    nextQty = minQty;
+                }
+                item.qty = nextQty;
+                item.sisaQty = Math.max(0, nextQty - proc);
+            }
+            if (field === 'price') item.price = Math.max(0, Number(val) || 0);
+            item.subtotal = item.qty * item.price;
             renderSoDraftItemsTable();
+            syncSoFormStatusPreview();
         }
 
         function removeSoDraftItem(idx) {
+            const item = soDraftItems[idx];
+            if (!item) return;
+            if ((Number(item.qtyTerproses) || 0) > 0) {
+                showToast('Item sudah masuk transaksi, tidak dapat dihapus', 'error');
+                return;
+            }
             soDraftItems.splice(idx, 1);
             renderSoDraftItemsTable();
+            syncSoFormStatusPreview();
         }
 
         function syncSoItemPrice() {}
@@ -16867,20 +17428,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const payEl = document.getElementById('so-pay-amount');
             if (payEl) payEl.value = '0';
             if (p) {
+                const info = computeOrderLinesFulfillment('so', p);
                 document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5 text-amber-600"></i> Edit Pesanan Penjualan: ${esc(p.id)}`;
                 document.getElementById('so-form-no').value = p.id;
                 document.getElementById('so-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
-                document.getElementById('so-form-status').value = p.status || 'DIPESAN';
+                const stEl = document.getElementById('so-form-status');
+                stEl.value = info.status;
+                const batalOpt = stEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
                 ensureSelectOption('so-form-customer', p.customer);
                 document.getElementById('so-form-customer').value = p.customer;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('so-form-customer')?.();
                 document.getElementById('so-form-note').value = p.note || '';
-                soDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(p)));
+                soDraftItems = JSON.parse(JSON.stringify(info.lines));
             } else {
                 document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Tambah Pesanan Penjualan (SO)`;
                 document.getElementById('so-form-no').value = generateInvoiceId('SO');
                 document.getElementById('so-form-date').value = getTodayIsoDate();
-                document.getElementById('so-form-status').value = 'DIPESAN';
+                const stEl = document.getElementById('so-form-status');
+                stEl.value = 'TERBUKA';
+                const batalOpt = stEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = false;
                 document.getElementById('so-form-note').value = '';
                 soDraftItems = [];
             }
@@ -16902,10 +17470,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return null;
             }
             const p = appState.salesOrders[selectedSoIndex];
+            const info = computeOrderLinesFulfillment('so', p);
             return { kind: 'sales', docType: 'SO', data: {
-                docNo: p.id, date: p.date, dateTime: p.date, customer: p.customer, status: p.status,
-                paymentInfo: `SO (${p.status || 'DIPESAN'})`,
-                note: p.note || '-', items: normalizeSalesItems(p)
+                docNo: p.id, date: p.date, dateTime: p.date, customer: p.customer, status: info.status,
+                paymentInfo: `SO (${getOrderStatusMeta(info.status).label})`,
+                note: p.note || '-', items: info.lines
             } };
         }
 
@@ -16924,13 +17493,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Tambahkan minimal 1 produk terlebih dahulu untuk preview SO!', 'error');
                 return;
             }
-            const soSt = document.getElementById('so-form-status').value || 'DIPESAN';
+            const soSt = document.getElementById('so-form-status').value || 'TERBUKA';
             showSalesDocumentPreview('SO', {
                 docNo: document.getElementById('so-form-no').value,
                 date: document.getElementById('so-form-date').value,
                 customer: document.getElementById('so-form-customer').value,
                 status: soSt,
-                paymentInfo: `SO (${soSt})`,
+                paymentInfo: `SO (${getOrderStatusMeta(soSt).label})`,
                 note: document.getElementById('so-form-note').value || '-',
                 items: soDraftItems
             });
@@ -16944,19 +17513,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const idx = Number(document.getElementById('edit-so-index').value);
             const old = (idx >= 0 && appState.salesOrders[idx]) ? appState.salesOrders[idx] : null;
-            const items = soDraftItems.map(it => {
-                const qty = Number(it.qty) || 1;
-                const price = Number(it.price) || 0;
+            const soNo = document.getElementById('so-form-no').value;
+
+            for (const it of soDraftItems) {
+                const proc = Math.max(0, Number(it.qtyTerproses) || 0);
+                const q = Number(it.qty) || 0;
+                if (q < Math.max(1, proc)) {
+                    showToast(`Qty pesan untuk ${it.name || it.code} tidak boleh lebih kecil dari qty terproses (${proc})!`, 'error');
+                    return;
+                }
+            }
+
+            const selectedStatus = document.getElementById('so-form-status').value || 'TERBUKA';
+            const rawItems = soDraftItems.map(it => {
+                const qty = Math.max(1, Number(it.qty) || 1);
+                const price = Math.max(0, Number(it.price) || 0);
                 return { code: it.code, name: it.name, qty, price, subtotal: qty * price };
             });
+            const info = computeOrderLinesFulfillment('so', { id: soNo, status: selectedStatus }, rawItems);
+            if (selectedStatus === 'BATAL' && info.hasAnyProcessed) {
+                showToast('Pesanan yang sudah memiliki item terproses tidak dapat dibatalkan!', 'error');
+                return;
+            }
+
             const rec = {
-                id: document.getElementById('so-form-no').value,
+                id: soNo,
                 date: dateInputToIso(document.getElementById('so-form-date').value, old && old.date),
-                status: document.getElementById('so-form-status').value,
+                status: info.status,
                 customer: document.getElementById('so-form-customer').value,
-                items,
-                qty: items.reduce((s, it) => s + it.qty, 0),
-                total: items.reduce((s, it) => s + it.subtotal, 0),
+                items: info.lines,
+                qty: info.totalQtyPesan,
+                qtyTerproses: info.totalQtyTerproses,
+                sisaQty: info.totalSisaQty,
+                total: info.lines.reduce((s, it) => s + (Number(it.subtotal) || 0), 0),
                 note: document.getElementById('so-form-note').value.trim(),
                 createdBy: (old && (old.createdBy || old.user)) || getActiveUserLabel()
             };
@@ -16965,7 +17554,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             closeModal('so-form-modal');
             await saveAppState();
-            showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item) berhasil disimpan!`, 'success');
+            showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
         }
 
         async function deleteSelectedSo() {
@@ -16976,7 +17565,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const target = appState.salesOrders[selectedSoIndex];
             const lockSo = getSoLockReason(target);
             if (lockSo) {
-                showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo} (sistem FIFO).`, 'error');
+                showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo}.`, 'error');
                 return;
             }
             if (!confirm(`Hapus Pesanan Penjualan ${target.id}?`)) return;
@@ -16998,19 +17587,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sortMode = document.getElementById('jual-sort-select')?.value || 'newest';
 
             const pendingSos = (appState.salesOrders || [])
-                .filter(so => so.status === 'DIPESAN')
-                .map(so => {
-                    const items = normalizeSalesItems(so);
-                    const totalQty = items.reduce((s, it) => s + it.qty, 0);
-                    const totalNominal = items.reduce((s, it) => s + it.subtotal, 0);
+                .map(so => ({ so, info: computeOrderLinesFulfillment('so', so) }))
+                .filter(({ so, info }) => so && so.status !== 'BATAL' && info.hasRemaining)
+                .map(({ so, info }) => {
+                    const totalNominal = info.lines.reduce((s, it) => s + (it.sisaQty * (Number(it.price) || 0)), 0);
                     return {
                         isSoPending: true,
                         id: so.id,
                         date: so.date,
                         customer: so.customer,
-                        items,
+                        status: info.status,
+                        items: info.lines,
                         soRef: '',
-                        totalQty,
+                        totalQty: info.totalSisaQty,
                         total: totalNominal,
                         createdBy: getRecordUserLabel(so)
                     };
@@ -17063,17 +17652,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             tbody.innerHTML = combined.map((rec, rowIdx) => {
                 if (rec.isSoPending) {
+                    const isPartial = rec.status === 'TERPROSES SEBAGIAN';
                     return `
                         <tr ondblclick="openSaleFromPendingSo('${escJs(rec.id)}')" class="bg-amber-50/70 hover:bg-amber-100/80 cursor-pointer">
-                            <td class="text-center whitespace-nowrap"><span class="px-1.5 py-0 rounded bg-amber-200 text-amber-950 font-bold text-[10px]">SO</span></td>
+                            <td class="text-center whitespace-nowrap"><span class="px-1.5 py-0 rounded ${isPartial ? 'bg-amber-300 text-amber-950' : 'bg-sky-200 text-sky-950'} font-bold text-[10px]">${isPartial ? 'SO Parsial' : 'SO'}</span></td>
                             <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(rec.date))}</td>
                             <td class="font-mono font-bold text-amber-800 whitespace-nowrap">${esc(rec.id)}</td>
                             <td class="font-semibold truncate" title="${esc(rec.customer)}">${esc(rec.customer)}</td>
-                            <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(rec.totalQty)}</td>
+                            <td class="text-right font-mono font-bold whitespace-nowrap" title="Sisa Qty Belum Terkirim">${formatNum(rec.totalQty)}</td>
                             <td class="text-right font-mono font-bold text-amber-900 whitespace-nowrap">${formatRp(rec.total)}</td>
                             <td class="whitespace-nowrap">
                                 <button type="button" onclick="event.stopPropagation(); openSaleFromPendingSo('${escJs(rec.id)}')" class="ipos-btn-success px-2 py-0 rounded text-[10.5px] font-bold leading-tight whitespace-nowrap">
-                                    <i class="fas fa-check-circle mr-1"></i>Proses SO
+                                    <i class="fas fa-check-circle mr-1"></i>${isPartial ? 'Proses Sisa' : 'Proses SO'}
                                 </button>
                             </td>
                         </tr>
@@ -17118,7 +17708,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sel = document.getElementById('sale-import-so-select');
             if (sel) {
                 sel.value = soId;
-                applySelectedSoToSaleForm();
+                applySelectedSoToSaleForm(soId);
             }
         }
 
@@ -17176,7 +17766,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const avail = getSaleAvailableStock(itemCode);
             const otherQty = getSaleDraftQtyExcludingRow(itemCode, ignoreRowIdx);
             const maxForRow = Math.max(0, avail - otherQty);
-            const req = Math.max(1, Number(requestedQty) || 1);
+            const req = Math.max(0, Number(requestedQty) || 0);
+            if (req <= 0) return { ok: true, avail, maxForRow, message: '' };
             if (avail <= 0 || req > maxForRow) {
                 return {
                     ok: false,
@@ -17191,12 +17782,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function updateSaleDraftItem(idx, field, val) {
             if (!saleDraftItems[idx]) return;
             if (field === 'qty') {
-                const nextQty = Math.max(1, Number(val) || 1);
-                const check = validateSaleItemStock(saleDraftItems[idx].code, nextQty, idx);
-                if (!check.ok) {
-                    showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message });
-                    renderSaleDraftItemsTable();
-                    return;
+                const nextQty = Math.max(0, Number(val) || 0);
+                if (nextQty > 0) {
+                    const check = validateSaleItemStock(saleDraftItems[idx].code, nextQty, idx);
+                    if (!check.ok) {
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message });
+                        renderSaleDraftItemsTable();
+                        return;
+                    }
                 }
                 saleDraftItems[idx].qty = nextQty;
             }
@@ -17206,6 +17799,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function removeSaleDraftItem(idx) {
+            const item = saleDraftItems[idx];
+            if (!item) return;
+            if (item.fromOrder) {
+                showToast('Item berasal dari Pesanan (SO) dan tidak dapat dihapus! Isi Qty = 0 jika belum diproses.', 'error');
+                return;
+            }
             saleDraftItems.splice(idx, 1);
             renderSaleDraftItemsTable();
         }
@@ -17235,6 +17834,78 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast(`SO "${rawId}" tidak ditemukan!`, 'error');
                 return;
             }
+            if (String(so.status || '').toUpperCase() === 'BATAL') {
+                showToast(`SO "${so.id}" berstatus BATAL dan tidak dapat ditarik.`, 'error');
+                return;
+            }
+
+            const info = computeOrderLinesFulfillment('so', so);
+            const remainingLines = info.lines.filter(l => l.sisaQty > 0);
+            if (remainingLines.length === 0) {
+                showToast(`Semua item pada ${so.id} sudah lunas terproses (sisa qty = 0).`, 'info');
+                return;
+            }
+
+            const editIdx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+            const oldTrx = (editIdx >= 0 && appState.transactions[editIdx] && appState.transactions[editIdx].module === 'POS')
+                ? appState.transactions[editIdx] : null;
+            const savedQtyByCode = new Map();
+            if (oldTrx && String(oldTrx.soRef || '').trim().toUpperCase() === String(so.id || '').trim().toUpperCase()) {
+                normalizeSalesItems(oldTrx).forEach(oi => {
+                    const ck = normalizeOrderCodeKey(oi.code);
+                    if (ck) savedQtyByCode.set(ck, (savedQtyByCode.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
+                });
+            }
+
+            const soOrderCodeSet = new Set(info.lines.map(l => normalizeOrderCodeKey(l.code)).filter(Boolean));
+            saleDraftItems.forEach(di => {
+                if (soOrderCodeSet.has(normalizeOrderCodeKey(di.code))) di.fromOrder = true;
+            });
+
+            let addedCount = 0;
+            let updatedCount = 0;
+            const adjustedMsgs = [];
+
+            remainingLines.forEach(line => {
+                const ck = normalizeOrderCodeKey(line.code);
+                const existingIdx = saleDraftItems.findIndex(di => normalizeOrderCodeKey(di.code) === ck);
+                const savedQty = savedQtyByCode.get(ck) || 0;
+                const curQty = existingIdx >= 0 ? Math.max(0, Number(saleDraftItems[existingIdx].qty) || 0) : 0;
+                const unstagedAdd = Math.max(0, curQty - savedQty);
+                const desiredPull = Math.max(0, line.sisaQty - unstagedAdd);
+                const desiredTotal = curQty + desiredPull;
+
+                const avail = getSaleAvailableStock(line.code);
+                const otherQty = getSaleDraftQtyExcludingRow(line.code, existingIdx);
+                const maxForRow = Math.max(0, avail - otherQty);
+                const finalQty = Math.min(desiredTotal, maxForRow);
+                if (finalQty < desiredTotal) {
+                    adjustedMsgs.push(`${line.name} (${desiredTotal} -> ${finalQty}, stok tersedia: ${maxForRow})`);
+                }
+
+                if (existingIdx >= 0) {
+                    const row = saleDraftItems[existingIdx];
+                    row.qty = finalQty;
+                    row.fromOrder = true;
+                    row.subtotal = finalQty * (Number(row.price) || 0);
+                    if (finalQty > curQty) updatedCount++;
+                } else {
+                    const m = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
+                    const unitCost = m ? (Number(m.cost) || 0) : 0;
+                    const price = Math.max(0, Number(line.price) || 0);
+                    saleDraftItems.push({
+                        code: line.code,
+                        name: line.name,
+                        qty: finalQty,
+                        price,
+                        cost: unitCost,
+                        subtotal: finalQty * price,
+                        fromOrder: true
+                    });
+                    addedCount++;
+                }
+            });
+
             document.getElementById('sale-linked-so-id').value = so.id;
             const inp = document.getElementById('sale-import-so-input');
             if (inp) inp.value = so.id;
@@ -17242,13 +17913,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             ensureSelectOption('sale-form-customer', so.customer);
             document.getElementById('sale-form-customer').value = so.customer;
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
-            saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(so))).map(it => {
-                const m = appState.items.find(i => i.code === it.code);
-                it.cost = m ? (Number(m.cost) || 0) : 0;
-                return it;
-            });
             renderSaleDraftItemsTable();
-            showToast(`Data Pesanan ${so.id} (${saleDraftItems.length} produk) berhasil dimuat ke Faktur Penjualan!`, 'success');
+            showToast(`Tarik ${so.id}: ${addedCount} item baru & ${updatedCount} item diperbarui dari sisa pesanan!`, 'success');
+            if (adjustedMsgs.length > 0) {
+                showIposDialog({
+                    type: 'warning',
+                    title: 'Penyesuaian Stok Tarik SO',
+                    message: 'Sebagian qty item disesuaikan dengan stok gudang yang tersedia:\n• ' + adjustedMsgs.join('\n• ')
+                });
+            }
         }
 
         function openSaleFormModal(idx = -1) {
@@ -17280,7 +17953,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('sale-linked-so-id').value = t.soRef || '';
                 if (soInp) soInp.value = t.soRef || '';
                 setSaleRefChip(t.soRef || '');
-                saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(t)));
+                const linkedSo = t.soRef ? (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(t.soRef || '').toUpperCase()) : null;
+                const soCodeSet = new Set(linkedSo ? normalizeSalesItems(linkedSo).map(i => normalizeOrderCodeKey(i.code)) : []);
+                saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(t))).map(it => ({
+                    ...it,
+                    fromOrder: Boolean(it.fromOrder || (t.soRef && (soCodeSet.size === 0 || soCodeSet.has(normalizeOrderCodeKey(it.code)))))
+                }));
             } else {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
                 document.getElementById('sale-form-no').value = generateInvoiceId('JUA');
@@ -17369,9 +18047,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!payWallet) { showToast('Pilih akun pembayaran untuk mode ini terlebih dahulu!', 'error'); return; }
             const dueDate = document.getElementById('sale-due-date').value;
             const linkedSoId = document.getElementById('sale-linked-so-id').value;
+            const prevLinkedSoId = old?.soRef || '';
             const isTempo = payWallet === 'PIUTANG_TEMPO';
             const dateIso = dateInputToIso(document.getElementById('sale-form-date').value, old && old.date);
-            const total = saleDraftItems.reduce((s, di) => s + (Number(di.qty) || 1) * (Number(di.price) || 0), 0);
+            const total = saleDraftItems.reduce((s, di) => s + Math.max(0, Number(di.qty) || 0) * (Number(di.price) || 0), 0);
 
             if (isTempo && /^UMUM\b/i.test(customer)) {
                 showToast('Pilih pelanggan terlebih dahulu untuk transaksi tempo/kasbon!', 'error');
@@ -17381,18 +18060,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!isTempo && saleTransferProof && saleTransferProof.amount < total &&
                 !confirm(`Nominal bukti transfer (Rp ${formatRp(saleTransferProof.amount)}) kurang dari total (Rp ${formatRp(total)}).\n\nTetap simpan penjualan?`)) return;
 
-            // Validasi stok lokasi aktif untuk seluruh item di faktur sebelum mutasi
+            // Validasi stok lokasi aktif untuk item dengan qty > 0 sebelum mutasi
             const totalByCode = new Map();
             for (const di of saleDraftItems) {
-                const codeKey = String(di.code || '').trim().toUpperCase();
-                totalByCode.set(codeKey, (totalByCode.get(codeKey) || 0) + (Number(di.qty) || 1));
+                const codeKey = normalizeOrderCodeKey(di.code);
+                if (!codeKey) continue;
+                totalByCode.set(codeKey, (totalByCode.get(codeKey) || 0) + Math.max(0, Number(di.qty) || 0));
             }
             for (const di of saleDraftItems) {
-                const codeKey = String(di.code || '').trim().toUpperCase();
-                const it = appState.items.find(x => String(x.code || '').trim().toUpperCase() === codeKey);
+                const codeKey = normalizeOrderCodeKey(di.code);
+                const reqTotal = totalByCode.get(codeKey) || 0;
+                if (reqTotal <= 0) continue;
+                const it = appState.items.find(x => normalizeOrderCodeKey(x.code) === codeKey);
                 if (!it) continue;
                 const avail = getSaleAvailableStock(it.code);
-                const reqTotal = totalByCode.get(codeKey) || 0;
                 if (avail <= 0 || reqTotal > avail) {
                     showIposDialog({
                         type: 'warning',
@@ -17419,40 +18100,70 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (submitBtn) submitBtn.disabled = true;
 
             try {
-                // Mode edit: kembalikan dulu stok & saldo penjualan lama
                 let oldDebtId = null;
+                const oldQtyMap = new Map();
                 if (old) {
-                    const nowIso = new Date().toISOString();
                     normalizeSalesItems(old).forEach(oi => {
-                        const it = appState.items.find(i => i.code === oi.code);
-                        if (it && oi.qty > 0) {
-                            it.stock = (Number(it.stock) || 0) + oi.qty;
-                            appState.stockLedger.unshift({
-                                date: nowIso, ref: docNo, code: it.code, name: it.name,
-                                type: 'KOREKSI EDIT JUAL', inQty: oi.qty, outQty: 0, balance: it.stock
-                            });
-                        }
+                        const ck = normalizeOrderCodeKey(oi.code);
+                        if (ck) oldQtyMap.set(ck, (oldQtyMap.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
                     });
                     if (old.paymentMethod === 'PIUTANG_TEMPO') oldDebtId = findLinkedReceivableId(old);
                     else if (walletExists(old.paymentMethod)) appState.wallets[old.paymentMethod] -= Number(old.total) || 0;
                 }
 
                 let totalModal = 0;
+                const newQtyMap = new Map();
                 const soldItems = saleDraftItems.map(di => {
-                    const it = appState.items.find(i => i.code === di.code);
-                    const qty = Number(di.qty) || 1;
-                    const price = Number(di.price) || 0;
+                    const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
+                    const qty = Math.max(0, Number(di.qty) || 0);
+                    const price = Math.max(0, Number(di.price) || 0);
                     const unitCost = (di.cost !== undefined && di.cost !== null) ? Number(di.cost) || 0 : (Number(it && it.cost) || 0);
                     totalModal += unitCost * qty;
-                    if (it) {
-                        it.stock = Math.max(0, (Number(it.stock) || 0) - qty);
-                        appState.stockLedger.unshift({
-                            date: dateIso, ref: docNo, code: it.code, name: it.name,
-                            type: old ? 'EDIT JUAL' : 'PENJUALAN', inQty: 0, outQty: qty, balance: it.stock
-                        });
-                    }
-                    return { code: di.code, name: di.name, qty, price, cost: unitCost };
+                    const ck = normalizeOrderCodeKey(di.code);
+                    if (ck) newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + qty);
+                    return { code: di.code, name: di.name, qty, price, cost: unitCost, subtotal: qty * price, fromOrder: Boolean(di.fromOrder) };
                 });
+
+                const nowIso = new Date().toISOString();
+                if (!old) {
+                    soldItems.forEach(di => {
+                        if (di.qty <= 0) return;
+                        const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
+                        if (!it) return;
+                        it.stock = Math.max(0, (Number(it.stock) || 0) - di.qty);
+                        appState.stockLedger.unshift({
+                            date: dateIso,
+                            ref: docNo,
+                            code: it.code,
+                            name: it.name,
+                            type: 'PENJUALAN',
+                            inQty: 0,
+                            outQty: di.qty,
+                            balance: it.stock
+                        });
+                    });
+                } else {
+                    const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
+                    allCodes.forEach(ck => {
+                        const oldQ = oldQtyMap.get(ck) || 0;
+                        const newQ = newQtyMap.get(ck) || 0;
+                        const delta = newQ - oldQ;
+                        if (delta === 0) return;
+                        const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
+                        if (!it) return;
+                        it.stock = Math.max(0, (Number(it.stock) || 0) - delta);
+                        appState.stockLedger.unshift({
+                            date: nowIso,
+                            ref: docNo,
+                            code: it.code,
+                            name: it.name,
+                            type: 'EDIT JUAL',
+                            inQty: delta < 0 ? Math.abs(delta) : 0,
+                            outQty: delta > 0 ? delta : 0,
+                            balance: it.stock
+                        });
+                    });
+                }
 
                 const debtId = docNo.replace('JUA', 'PIU');
                 const debtDesc = `Penjualan ${docNo} (${soldItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
@@ -17479,14 +18190,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         });
                     }
                 } else {
-                    if (oldDebtId) removeLinkedDebt(oldDebtId); // sebelumnya tempo, kini dibayar langsung
+                    if (oldDebtId) removeLinkedDebt(oldDebtId);
                     if (walletExists(payWallet)) appState.wallets[payWallet] += total;
-                }
-
-                // Jika ditarik dari Pesanan (SO), otomatis tandai SO sebagai SELESAI
-                if (linkedSoId) {
-                    const so = (appState.salesOrders || []).find(p => p.id === linkedSoId);
-                    if (so) so.status = 'SELESAI';
                 }
 
                 const rec = {
@@ -17508,10 +18213,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 else appState.transactions.unshift(rec);
                 selectedSaleIndex = -1;
 
+                if (prevLinkedSoId && prevLinkedSoId !== linkedSoId) recomputeOrderFulfillment('so', prevLinkedSoId);
+                if (linkedSoId) recomputeOrderFulfillment('so', linkedSoId);
+
                 const saveOutcome = await saveAppState({ awaitRemote: true, suppressPgToast: true });
                 const pgErr = saveOutcome?.syncResult?.pgError;
                 if (saveOutcome && !saveOutcome.ok && pgErr?.isPgStockOrRuleError) {
-                    // Batalkan simpan & pulihkan state sebelum transaksi gagal PostgreSQL (P0001 / UPST01)
                     appState.items = preSaveSnapshot.items;
                     appState.wallets = preSaveSnapshot.wallets;
                     appState.stockLedger = preSaveSnapshot.stockLedger;
@@ -17552,8 +18259,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const notes = reverseTransactionEffects(trx);
             let soNote = '';
             if (trx.soRef) {
-                const so = (appState.salesOrders || []).find(p => p.id === trx.soRef);
-                if (so && so.status === 'SELESAI') { so.status = 'DIPESAN'; soNote = ` Pesanan ${so.id} kembali berstatus DIPESAN.`; }
+                const updatedSo = recomputeOrderFulfillment('so', trx.soRef);
+                if (updatedSo) soNote = ` Pesanan ${updatedSo.id} berstatus ${getOrderStatusMeta(updatedSo.status).label}.`;
             }
             selectedSaleIndex = -1;
             document.getElementById('selected-jual-label').textContent = 'Belum ada yang dipilih';
@@ -17844,7 +18551,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 dateText: formatCompactPrintDateTime(data.dateTime, data.date),
                 partyLabel: 'Pelanggan',
                 partyName: data.customer,
-                paymentInfo: data.paymentInfo || (docType === 'SO' ? `SO (${data.status || 'DIPESAN'})` : '-'),
+                paymentInfo: data.paymentInfo || (docType === 'SO' ? `SO (${getOrderStatusMeta(data.status).label})` : '-'),
                 items: data.items,
                 priceField: 'price',
                 dpAmount: data.dp || 0,
@@ -22271,7 +22978,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const statusSel = document.getElementById('rpt-status');
             let statusOpts = null;
             if (sub === 'beli_po' || sub === 'jual_so' || sub === 'jual_so_item') {
-                statusOpts = [['ALL', 'Semua Status'], ['DIPESAN', 'DIPESAN'], ['SELESAI', 'SELESAI']];
+                statusOpts = [
+                    ['ALL', 'Semua Status'],
+                    ['TERBUKA', 'Terbuka'],
+                    ['TERPROSES SEBAGIAN', 'Terproses Sebagian'],
+                    ['SELESAI', 'Selesai'],
+                    ['BATAL', 'Batal']
+                ];
             } else if (sub === 'beli_faktur') {
                 statusOpts = [['ALL', 'Semua Pembayaran'], ['TUNAI', 'Tunai / Dompet'], ['TEMPO', 'Utang / Tempo']];
             } else if (sub === 'jual_faktur') {
@@ -22578,24 +23291,28 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sub = activeReportTab;
 
             if (sub === 'beli_po') {
-                const list = (appState.purchaseOrders || []).filter(po => {
-                    if (!rptInRange(po.date)) return false;
-                    if (f.docNo && !rptMatchText(po.id, f.docNo)) return false;
-                    if (f.party && !rptMatchText(po.supplier, f.party)) return false;
-                    if (f.status !== 'ALL' && (po.status || 'DIPESAN') !== f.status) return false;
-                    if (f.code && !normalizeOrderItems(po).some(it => rptMatchText(it.code, f.code) || rptMatchText(it.name, f.code))) return false;
-                    return true;
-                }).sort((a, b) => rptLocalDay(b.date).localeCompare(rptLocalDay(a.date)));
+                const list = (appState.purchaseOrders || [])
+                    .map(po => ({ po, info: computeOrderLinesFulfillment('po', po) }))
+                    .filter(({ po, info }) => {
+                        if (!rptInRange(po.date)) return false;
+                        if (f.docNo && !rptMatchText(po.id, f.docNo)) return false;
+                        if (f.party && !rptMatchText(po.supplier, f.party)) return false;
+                        if (f.status !== 'ALL' && info.status !== f.status) return false;
+                        if (f.code && !info.lines.some(it => rptMatchText(it.code, f.code) || rptMatchText(it.name, f.code))) return false;
+                        return true;
+                    })
+                    .sort((a, b) => rptLocalDay(b.po.date).localeCompare(rptLocalDay(a.po.date)));
 
-                const totQty = list.reduce((s, p) => s + normalizeOrderItems(p).reduce((a, it) => a + (Number(it.qty) || 0), 0), 0);
-                const totNom = list.reduce((s, p) => s + normalizeOrderItems(p).reduce((a, it) => a + (Number(it.qty) * Number(it.cost)), 0), 0);
+                const totQty = list.reduce((s, { info }) => s + info.totalQtyPesan, 0);
+                const totNom = list.reduce((s, { info }) => s + info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0), 0);
+                const statusTone = st => st === 'SELESAI' ? 'emerald' : (st === 'TERPROSES SEBAGIAN' ? 'amber' : (st === 'BATAL' ? 'red' : 'sky'));
 
                 if (activeReportFormat === 'detail') {
                     const rows = [];
-                    list.forEach(po => normalizeOrderItems(po).forEach(it => {
+                    list.forEach(({ po, info }) => info.lines.forEach(it => {
                         if (f.code && !rptMatchText(it.code, f.code) && !rptMatchText(it.name, f.code)) return;
                         const q = Number(it.qty) || 0, c = Number(it.cost) || 0;
-                        rows.push([rptFmtDay(po.date), po.id, po.supplier, it.code, it.name, q, c, q * c, po.status || 'DIPESAN']);
+                        rows.push([rptFmtDay(po.date), po.id, po.supplier, it.code, it.name, q, c, q * c, getOrderStatusMeta(info.status).label]);
                     }));
                     const rQty = rows.reduce((s, r) => s + r[5], 0);
                     const rTot = rows.reduce((s, r) => s + r[7], 0);
@@ -22607,13 +23324,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 if (activeReportFormat === 'per_supplier') {
                     const grp = {};
-                    list.forEach(po => {
+                    list.forEach(({ po, info }) => {
                         const sup = po.supplier || '-';
                         if (!grp[sup]) grp[sup] = { n: 0, q: 0, t: 0 };
-                        const its = normalizeOrderItems(po);
                         grp[sup].n++;
-                        grp[sup].q += its.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-                        grp[sup].t += its.reduce((a, it) => a + (Number(it.qty) * Number(it.cost)), 0);
+                        grp[sup].q += info.totalQtyPesan;
+                        grp[sup].t += info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0);
                     });
                     const rows = Object.entries(grp).sort((a, b) => b[1].t - a[1].t).map(([s, v]) => [s, v.n, v.q, v.t]);
                     return {
@@ -22628,11 +23344,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     sections: [{
                         title: 'Daftar Pesanan Pembelian (PO)',
                         cols: [{ h: 'Tanggal' }, { h: 'No. PO' }, { h: 'Supplier' }, { h: 'Jml Item', a: 'right' }, { h: 'Total Qty', a: 'right' }, { h: 'Total Estimasi', a: 'right' }, { h: 'Status', a: 'center' }],
-                        rows: list.map(po => {
-                            const its = normalizeOrderItems(po);
-                            const q = its.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-                            const t = its.reduce((a, it) => a + (Number(it.qty) * Number(it.cost)), 0);
-                            return [rptFmtDay(po.date), po.id, po.supplier, its.length, q, t, rptBadge(po.status || 'DIPESAN', po.status === 'SELESAI' ? 'emerald' : 'amber')];
+                        rows: list.map(({ po, info }) => {
+                            const t = info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0);
+                            const stMeta = getOrderStatusMeta(info.status);
+                            return [rptFmtDay(po.date), po.id, po.supplier, info.lines.length, info.totalQtyPesan, t, rptBadge(stMeta.label, statusTone(info.status))];
                         }),
                         foot: ['', 'TOTAL', '', '', totQty, totNom, '']
                     }]
@@ -22801,23 +23516,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sub = activeReportTab;
 
             if (sub === 'jual_so' || sub === 'jual_so_item') {
-                const orders = (appState.salesOrders || []).filter(so => {
-                    if (!rptInRange(so.date)) return false;
-                    if (f.docNo && !rptMatchText(so.id, f.docNo)) return false;
-                    if (f.party && !rptMatchText(so.customer, f.party)) return false;
-                    if (f.status !== 'ALL' && (so.status || 'DIPESAN') !== f.status) return false;
-                    return true;
-                }).sort((a, b) => rptLocalDay(b.date).localeCompare(rptLocalDay(a.date)));
+                const orders = (appState.salesOrders || [])
+                    .map(so => ({ so, info: computeOrderLinesFulfillment('so', so) }))
+                    .filter(({ so, info }) => {
+                        if (!rptInRange(so.date)) return false;
+                        if (f.docNo && !rptMatchText(so.id, f.docNo)) return false;
+                        if (f.party && !rptMatchText(so.customer, f.party)) return false;
+                        if (f.status !== 'ALL' && info.status !== f.status) return false;
+                        return true;
+                    })
+                    .sort((a, b) => rptLocalDay(b.so.date).localeCompare(rptLocalDay(a.so.date)));
+                const statusTone = st => st === 'SELESAI' ? 'emerald' : (st === 'TERPROSES SEBAGIAN' ? 'amber' : (st === 'BATAL' ? 'red' : 'sky'));
 
                 if (sub === 'jual_so_item') {
                     const rowsRaw = [];
-                    orders.forEach(so => normalizeSalesItems(so).forEach(it => {
+                    orders.forEach(({ so, info }) => info.lines.forEach(it => {
                         const m = rptLookupItem(it.code, it.name);
                         const cat = m?.category || 'Lain-lain';
                         if (f.cat && cat !== f.cat) return;
                         if (f.code && !rptMatchText(it.code, f.code) && !rptMatchText(it.name, f.code)) return;
                         const q = Number(it.qty) || 0, p = Number(it.price) || 0, s = Number(it.subtotal) || q * p;
-                        rowsRaw.push({ date: so.date, id: so.id, customer: so.customer, code: it.code, name: it.name, cat, qty: q, price: p, sub: s, status: so.status || 'DIPESAN' });
+                        rowsRaw.push({ date: so.date, id: so.id, customer: so.customer, code: it.code, name: it.name, cat, qty: q, price: p, sub: s, status: info.status });
                     }));
                     const sQty = rowsRaw.reduce((a, x) => a + x.qty, 0);
                     const sTot = rowsRaw.reduce((a, x) => a + x.sub, 0);
@@ -22854,21 +23573,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         sections: [{
                             title: 'Detail Pesanan Penjualan Per Item',
                             cols: [{ h: 'Tanggal' }, { h: 'No. SO' }, { h: 'Pelanggan' }, { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Qty', a: 'right' }, { h: 'Harga', a: 'right' }, { h: 'Subtotal', a: 'right' }, { h: 'Status', a: 'center' }],
-                            rows: rowsRaw.map(x => [rptFmtDay(x.date), x.id, x.customer, x.code, x.name, x.cat, x.qty, x.price, x.sub, rptBadge(x.status, x.status === 'SELESAI' ? 'emerald' : 'amber')]),
+                            rows: rowsRaw.map(x => [rptFmtDay(x.date), x.id, x.customer, x.code, x.name, x.cat, x.qty, x.price, x.sub, rptBadge(getOrderStatusMeta(x.status).label, statusTone(x.status))]),
                             foot: ['', 'TOTAL', '', '', '', '', sQty, '', sTot, '']
                         }]
                     };
                 }
 
                 // jual_so
-                const soFiltered = orders.filter(so => !f.code || normalizeSalesItems(so).some(it => rptMatchText(it.code, f.code) || rptMatchText(it.name, f.code)));
-                const totQty = soFiltered.reduce((s, o) => s + normalizeSalesItems(o).reduce((a, it) => a + (Number(it.qty) || 0), 0), 0);
-                const totNom = soFiltered.reduce((s, o) => s + normalizeSalesItems(o).reduce((a, it) => a + (Number(it.subtotal) || 0), 0), 0);
+                const soFiltered = orders.filter(({ info }) => !f.code || info.lines.some(it => rptMatchText(it.code, f.code) || rptMatchText(it.name, f.code)));
+                const totQty = soFiltered.reduce((s, { info }) => s + info.totalQtyPesan, 0);
+                const totNom = soFiltered.reduce((s, { info }) => s + info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0), 0);
                 if (activeReportFormat === 'detail') {
                     const rows = [];
-                    soFiltered.forEach(o => normalizeSalesItems(o).forEach(it => {
+                    soFiltered.forEach(({ so, info }) => info.lines.forEach(it => {
                         if (f.code && !rptMatchText(it.code, f.code) && !rptMatchText(it.name, f.code)) return;
-                        rows.push([rptFmtDay(o.date), o.id, o.customer, it.code, it.name, Number(it.qty) || 0, Number(it.price) || 0, Number(it.subtotal) || 0, o.status || 'DIPESAN']);
+                        rows.push([rptFmtDay(so.date), so.id, so.customer, it.code, it.name, Number(it.qty) || 0, Number(it.price) || 0, Number(it.subtotal) || 0, getOrderStatusMeta(info.status).label]);
                     }));
                     return {
                         title: 'Laporan Pesanan Penjualan (Detail)',
@@ -22878,11 +23597,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 if (activeReportFormat === 'per_pelanggan') {
                     const grp = {};
-                    soFiltered.forEach(o => {
-                        const c = o.customer || '-';
+                    soFiltered.forEach(({ so, info }) => {
+                        const c = so.customer || '-';
                         if (!grp[c]) grp[c] = { n: 0, q: 0, t: 0 };
-                        const its = normalizeSalesItems(o);
-                        grp[c].n++; grp[c].q += its.reduce((a, it) => a + (Number(it.qty) || 0), 0); grp[c].t += its.reduce((a, it) => a + (Number(it.subtotal) || 0), 0);
+                        grp[c].n++; grp[c].q += info.totalQtyPesan; grp[c].t += info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0);
                     });
                     const rows = Object.entries(grp).sort((a, b) => b[1].t - a[1].t).map(([k, v]) => [k, v.n, v.q, v.t]);
                     return {
@@ -22897,9 +23615,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     sections: [{
                         title: 'Daftar Pesanan Penjualan (SO)',
                         cols: [{ h: 'Tanggal' }, { h: 'No. SO' }, { h: 'Pelanggan' }, { h: 'Jml Item', a: 'right' }, { h: 'Total Qty', a: 'right' }, { h: 'Total Nilai', a: 'right' }, { h: 'Status', a: 'center' }],
-                        rows: soFiltered.map(o => {
-                            const its = normalizeSalesItems(o);
-                            return [rptFmtDay(o.date), o.id, o.customer, its.length, its.reduce((a, it) => a + (Number(it.qty) || 0), 0), its.reduce((a, it) => a + (Number(it.subtotal) || 0), 0), rptBadge(o.status || 'DIPESAN', o.status === 'SELESAI' ? 'emerald' : 'amber')];
+                        rows: soFiltered.map(({ so, info }) => {
+                            const stMeta = getOrderStatusMeta(info.status);
+                            return [rptFmtDay(so.date), so.id, so.customer, info.lines.length, info.totalQtyPesan, info.lines.reduce((a, it) => a + (Number(it.subtotal) || 0), 0), rptBadge(stMeta.label, statusTone(info.status))];
                         }),
                         foot: ['', 'TOTAL', '', '', totQty, totNom, '']
                     }]
@@ -25118,9 +25836,210 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        let editTrxDraftItems = [];
+        let editTrxTargetId = '';
+
+        function renderEditTrxItemsList() {
+            const itemsList = document.getElementById('edit-trx-items-list');
+            if (!itemsList) return;
+            if (!editTrxDraftItems.length) {
+                itemsList.innerHTML = '';
+                return;
+            }
+            itemsList.innerHTML = editTrxDraftItems.map((it, idx) => {
+                const q = Math.max(0, Number(it.qty) || 0);
+                const price = Math.max(0, Number(it.price) || 0);
+                const sub = q * price;
+                const locked = Boolean(it.fromOrder);
+                return `
+                    <div class="flex items-center justify-between gap-2 text-[11px] bg-white border border-slate-200 rounded px-2 py-1">
+                        <div class="min-w-0 flex-1">
+                            <div class="font-semibold text-slate-800 truncate">
+                                <span class="font-mono text-[10px] text-slate-500 mr-1">${esc(it.code || '-')}</span>${esc(it.name)}
+                                ${locked ? '<span class="ml-1 text-[9px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>' : ''}
+                            </div>
+                            <div class="text-[10px] text-slate-500 font-mono">@ Rp ${formatRp(price)}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <input type="text" inputmode="numeric" value="${q}"
+                                oninput="onEditTrxItemQtyInput(${idx}, this)"
+                                onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="w-12 text-center font-mono font-bold border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white">
+                            <span class="w-20 text-right font-mono font-bold text-blue-900">${formatRp(sub)}</span>
+                            ${locked
+                                ? `<button type="button" disabled title="Item dari pesanan tidak dapat dihapus; isi Qty = 0 jika belum diproses" class="px-1.5 py-0.5 rounded text-slate-300 bg-slate-100 border border-slate-200 cursor-not-allowed"><i class="fas fa-trash-alt text-[10px]"></i></button>`
+                                : `<button type="button" onclick="removeEditTrxItem(${idx})" title="Hapus baris item" class="px-1.5 py-0.5 rounded text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200"><i class="fas fa-trash-alt text-[10px]"></i></button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function syncEditTrxTotalsFromItems() {
+            let totalCost = 0;
+            let totalSale = 0;
+            editTrxDraftItems.forEach(it => {
+                const q = Math.max(0, Number(it.qty) || 0);
+                const p = Math.max(0, Number(it.price) || 0);
+                const c = Math.max(0, Number(it.cost) || 0);
+                totalCost += q * c;
+                totalSale += q * p;
+            });
+            const costEl = document.getElementById('edit-trx-cost');
+            const totEl = document.getElementById('edit-trx-total');
+            if (costEl) costEl.value = totalCost;
+            if (totEl) totEl.value = totalSale;
+            recalcEditTrxProfit();
+        }
+
+        function getEditTrxAvailableStockForCode(trx, code) {
+            const ck = normalizeOrderCodeKey(code);
+            const master = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
+            let avail = master ? getItemStockForActiveLocation(master) : 0;
+            if (trx && trx.module === 'POS') {
+                normalizeSalesItems(trx).forEach(oi => {
+                    if (normalizeOrderCodeKey(oi.code) === ck) avail += Math.max(0, Number(oi.qty) || 0);
+                });
+            }
+            return avail;
+        }
+
+        function onEditTrxItemQtyInput(idx, inputEl) {
+            const it = editTrxDraftItems[idx];
+            if (!it) return;
+            const digits = String(inputEl.value || '').replace(/\D/g, '');
+            if (digits !== String(inputEl.value)) inputEl.value = digits;
+            let q = parseInt(digits, 10) || 0;
+            const trx = (appState.transactions || []).find(t => t.id === editTrxTargetId);
+            if (q > 0 && trx && trx.module === 'POS') {
+                const ck = normalizeOrderCodeKey(it.code);
+                const avail = getEditTrxAvailableStockForCode(trx, it.code);
+                const otherQty = editTrxDraftItems.reduce((s, row, rIdx) => {
+                    if (rIdx === idx) return s;
+                    return normalizeOrderCodeKey(row.code) === ck ? s + Math.max(0, Number(row.qty) || 0) : s;
+                }, 0);
+                const maxForRow = Math.max(0, avail - otherQty);
+                if (avail <= 0 || q > maxForRow) {
+                    const fallback = Math.min(Math.max(0, Number(it.qty) || 0), maxForRow);
+                    q = fallback;
+                    inputEl.value = String(fallback);
+                    showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: `Stok Item ${it.code} kosong / tidak mencukupi! (Maks: ${maxForRow})` });
+                }
+            }
+            it.qty = q;
+            it.subtotal = q * (Number(it.price) || 0);
+            const rowDiv = inputEl.closest('.flex');
+            const subSpan = rowDiv?.querySelector('.text-blue-900');
+            if (subSpan) subSpan.textContent = formatRp(it.subtotal);
+            syncEditTrxTotalsFromItems();
+        }
+
+        function removeEditTrxItem(idx) {
+            const it = editTrxDraftItems[idx];
+            if (!it) return;
+            if (it.fromOrder) {
+                showToast('Item berasal dari Pesanan (SO) dan tidak dapat dihapus! Isi Qty = 0 jika belum diproses.', 'error');
+                return;
+            }
+            editTrxDraftItems.splice(idx, 1);
+            renderEditTrxItemsList();
+            syncEditTrxTotalsFromItems();
+        }
+
+        function pullSoIntoEditTrxModal() {
+            const trx = (appState.transactions || []).find(t => t.id === editTrxTargetId);
+            if (!trx || trx.module !== 'POS' || !trx.soRef) return;
+            const so = (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(trx.soRef || '').toUpperCase());
+            if (!so) {
+                showToast(`Pesanan ${trx.soRef} tidak ditemukan.`, 'error');
+                return;
+            }
+            if (String(so.status || '').toUpperCase() === 'BATAL') {
+                showToast(`Pesanan ${so.id} berstatus BATAL.`, 'error');
+                return;
+            }
+            const info = computeOrderLinesFulfillment('so', so);
+            const remainingLines = info.lines.filter(l => l.sisaQty > 0);
+            if (!remainingLines.length) {
+                showToast(`Semua item pada ${so.id} sudah lunas terproses (sisa qty = 0).`, 'info');
+                return;
+            }
+
+            const savedQtyByCode = new Map();
+            normalizeSalesItems(trx).forEach(oi => {
+                const ck = normalizeOrderCodeKey(oi.code);
+                if (ck) savedQtyByCode.set(ck, (savedQtyByCode.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
+            });
+
+            const soOrderCodeSet = new Set(info.lines.map(l => normalizeOrderCodeKey(l.code)).filter(Boolean));
+            editTrxDraftItems.forEach(di => {
+                if (soOrderCodeSet.has(normalizeOrderCodeKey(di.code))) di.fromOrder = true;
+            });
+
+            let addedCount = 0;
+            let updatedCount = 0;
+            const adjustedMsgs = [];
+
+            remainingLines.forEach(line => {
+                const ck = normalizeOrderCodeKey(line.code);
+                const existingIdx = editTrxDraftItems.findIndex(di => normalizeOrderCodeKey(di.code) === ck);
+                const savedQty = savedQtyByCode.get(ck) || 0;
+                const curQty = existingIdx >= 0 ? Math.max(0, Number(editTrxDraftItems[existingIdx].qty) || 0) : 0;
+                const unstagedAdd = Math.max(0, curQty - savedQty);
+                const desiredPull = Math.max(0, line.sisaQty - unstagedAdd);
+                const desiredTotal = curQty + desiredPull;
+
+                const avail = getEditTrxAvailableStockForCode(trx, line.code);
+                const otherQty = editTrxDraftItems.reduce((s, row, rIdx) => {
+                    if (rIdx === existingIdx) return s;
+                    return normalizeOrderCodeKey(row.code) === ck ? s + Math.max(0, Number(row.qty) || 0) : s;
+                }, 0);
+                const maxForRow = Math.max(0, avail - otherQty);
+                const finalQty = Math.min(desiredTotal, maxForRow);
+                if (finalQty < desiredTotal) {
+                    adjustedMsgs.push(`${line.name} (${desiredTotal} -> ${finalQty}, stok tersedia: ${maxForRow})`);
+                }
+
+                if (existingIdx >= 0) {
+                    const row = editTrxDraftItems[existingIdx];
+                    row.qty = finalQty;
+                    row.fromOrder = true;
+                    row.subtotal = finalQty * (Number(row.price) || 0);
+                    if (finalQty > curQty) updatedCount++;
+                } else {
+                    const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
+                    const unitCost = m ? (Number(m.cost) || 0) : 0;
+                    const price = Math.max(0, Number(line.price) || 0);
+                    editTrxDraftItems.push({
+                        code: line.code,
+                        name: line.name,
+                        qty: finalQty,
+                        price,
+                        cost: unitCost,
+                        subtotal: finalQty * price,
+                        fromOrder: true
+                    });
+                    addedCount++;
+                }
+            });
+
+            renderEditTrxItemsList();
+            syncEditTrxTotalsFromItems();
+            showToast(`Tarik ${so.id}: ${addedCount} item baru & ${updatedCount} item diperbarui!`, 'success');
+            if (adjustedMsgs.length > 0) {
+                showIposDialog({
+                    type: 'warning',
+                    title: 'Penyesuaian Stok Tarik SO',
+                    message: 'Sebagian qty item disesuaikan dengan stok gudang yang tersedia:\n• ' + adjustedMsgs.join('\n• ')
+                });
+            }
+        }
+
         function openEditTransactionModal(id) {
             const trx = (appState.transactions || []).find(t => t.id === id);
             if (!trx) return;
+            editTrxTargetId = trx.id;
             const isLoket = trx.module === 'PPOB' || trx.module === 'BRILINK' || trx.module === 'TRANSFER';
 
             document.getElementById('edit-trx-id').value = trx.id;
@@ -25143,6 +26062,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const descLbl = document.getElementById('edit-trx-desc-label');
             const itemsBox = document.getElementById('edit-trx-items-box');
             const itemsList = document.getElementById('edit-trx-items-list');
+            const soBadge = document.getElementById('edit-trx-so-badge');
+            const pullSoBtn = document.getElementById('edit-trx-pull-so-btn');
+            const pullSoIdEl = document.getElementById('edit-trx-pull-so-id');
 
             if (loketBox) loketBox.classList.toggle('hidden', !isLoket);
             if (srcWrap) srcWrap.classList.toggle('hidden', !isLoket);
@@ -25179,16 +26101,55 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>'
             );
 
+            editTrxDraftItems = [];
+            if (soBadge) {
+                if (!isLoket && trx.soRef) {
+                    soBadge.textContent = `SO: ${trx.soRef}`;
+                    soBadge.classList.remove('hidden');
+                } else {
+                    soBadge.classList.add('hidden');
+                }
+            }
+            if (pullSoBtn) {
+                const linkedSo = (!isLoket && trx.module === 'POS' && trx.soRef)
+                    ? (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(trx.soRef || '').toUpperCase())
+                    : null;
+                const canPullSo = Boolean(linkedSo && String(linkedSo.status || '').toUpperCase() !== 'BATAL');
+                pullSoBtn.classList.toggle('hidden', !canPullSo);
+                if (pullSoIdEl && canPullSo) pullSoIdEl.textContent = linkedSo.id;
+            }
+
             if (itemsBox && itemsList) {
-                const showItems = !isLoket && Array.isArray(trx.items) && trx.items.length > 0;
+                const normalized = (!isLoket && Array.isArray(trx.items) && trx.items.length > 0)
+                    ? normalizeSalesItems(trx) : [];
+                const showItems = normalized.length > 0;
                 itemsBox.classList.toggle('hidden', !showItems);
                 if (showItems) {
-                    itemsList.innerHTML = trx.items.map(it => `
-                        <div class="flex justify-between text-[11px] bg-white border border-slate-200 rounded px-2 py-1">
-                            <span>${esc(it.name)} <span class="text-slate-500">x${formatNum(it.qty)}</span></span>
-                            <span class="font-mono font-bold">${formatRp((Number(it.price) || 0) * (Number(it.qty) || 0))}</span>
-                        </div>
-                    `).join('');
+                    if (trx.module === 'POS') {
+                        const linkedSo = trx.soRef ? (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(trx.soRef || '').toUpperCase()) : null;
+                        const soCodeSet = new Set(linkedSo ? normalizeSalesItems(linkedSo).map(i => normalizeOrderCodeKey(i.code)) : []);
+                        editTrxDraftItems = normalized.map(it => {
+                            const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(it.code));
+                            const unitCost = (it.cost !== undefined && it.cost !== null) ? (Number(it.cost) || 0) : (m ? (Number(m.cost) || 0) : 0);
+                            return {
+                                code: it.code,
+                                name: it.name,
+                                qty: Math.max(0, Number(it.qty) || 0),
+                                price: Math.max(0, Number(it.price) || 0),
+                                cost: unitCost,
+                                subtotal: Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.price) || 0),
+                                fromOrder: Boolean(it.fromOrder || (trx.soRef && (soCodeSet.size === 0 || soCodeSet.has(normalizeOrderCodeKey(it.code)))))
+                            };
+                        });
+                        renderEditTrxItemsList();
+                    } else {
+                        itemsList.innerHTML = normalized.map(it => `
+                            <div class="flex justify-between text-[11px] bg-white border border-slate-200 rounded px-2 py-1">
+                                <span>${esc(it.name)} <span class="text-slate-500">x${formatNum(it.qty)}</span></span>
+                                <span class="font-mono font-bold">${formatRp((Number(it.price) || 0) * (Number(it.qty) || 0))}</span>
+                            </div>
+                        `).join('');
+                    }
                 } else {
                     itemsList.innerHTML = '';
                 }
@@ -25245,6 +26206,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!trx) return;
 
             const isLoket = trx.module === 'PPOB' || trx.module === 'BRILINK' || trx.module === 'TRANSFER';
+            const isPosItems = trx.module === 'POS' && editTrxDraftItems.length > 0;
             const oldTotal = Number(trx.total) || 0;
             const oldModal = Number(trx.modal) || 0;
             const oldSrcWallet = trx.sourceWallet || '';
@@ -25257,8 +26219,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const newSrcWallet = isLoket ? (document.getElementById('edit-trx-source-wallet')?.value || '') : oldSrcWallet;
             const newDstWallet = document.getElementById('edit-trx-dest-wallet')?.value || '';
 
-            if (newModal < 0 || newTotal <= 0) {
-                showToast('Modal tidak boleh minus dan Harga Jual / Total harus lebih dari 0!', 'error');
+            if (newModal < 0 || (!isPosItems && newTotal <= 0) || (isPosItems && newTotal < 0)) {
+                showToast(isPosItems
+                    ? 'Modal dan Harga Jual / Total tidak boleh minus!'
+                    : 'Modal tidak boleh minus dan Harga Jual / Total harus lebih dari 0!', 'error');
                 return;
             }
             if (isLoket && !newSrcWallet) {
@@ -25268,6 +26232,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!newDstWallet) {
                 showToast('Pilih Tujuan Uang Masuk (Bayar).', 'error');
                 return;
+            }
+
+            if (isPosItems) {
+                const reqMap = new Map();
+                editTrxDraftItems.forEach(it => {
+                    const ck = normalizeOrderCodeKey(it.code);
+                    if (ck) reqMap.set(ck, (reqMap.get(ck) || 0) + Math.max(0, Number(it.qty) || 0));
+                });
+                for (const [ck, reqTotal] of reqMap.entries()) {
+                    if (reqTotal <= 0) continue;
+                    const avail = getEditTrxAvailableStockForCode(trx, ck);
+                    if (avail <= 0 || reqTotal > avail) {
+                        const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: `Stok Item ${m ? m.code : ck} kosong / tidak mencukupi!` });
+                        return;
+                    }
+                }
             }
 
             if (newTotal < newModal && !confirm(`Harga Jual (Rp ${formatRp(newTotal)}) lebih kecil dari Modal (Rp ${formatRp(newModal)}).\n\nTetap simpan perubahan?`)) {
@@ -25305,7 +26286,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const target = isLoket ? (document.getElementById('edit-trx-target')?.value || '').trim() : '';
             const ref = isLoket ? (document.getElementById('edit-trx-ref')?.value || '').trim().toUpperCase() : '';
             const prodDesc = rawDesc;
-            const newDescription = isLoket
+            let newDescription = isLoket
                 ? (provider
                     ? `${provider}${prodDesc ? ' - ' + prodDesc : ''}${target ? ' ke ' + target : ''}`
                     : `${prodDesc}${target && !prodDesc.includes(target) ? ' ke ' + target : ''}`).trim()
@@ -25367,7 +26348,48 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.wallets[newDstWallet] = (Number(appState.wallets[newDstWallet]) || 0) + newTotal;
             }
 
-            // 3. Perbarui data transaksi & rincian item
+            // 3. Perbarui stok bersih & item POS bila ada perubahan item kasir
+            if (isPosItems) {
+                const oldQtyMap = new Map();
+                normalizeSalesItems(trx).forEach(oi => {
+                    const ck = normalizeOrderCodeKey(oi.code);
+                    if (ck) oldQtyMap.set(ck, (oldQtyMap.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
+                });
+                const newQtyMap = new Map();
+                const savedItems = editTrxDraftItems.map(di => {
+                    const q = Math.max(0, Number(di.qty) || 0);
+                    const p = Math.max(0, Number(di.price) || 0);
+                    const c = Math.max(0, Number(di.cost) || 0);
+                    const ck = normalizeOrderCodeKey(di.code);
+                    if (ck) newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + q);
+                    return { code: di.code, name: di.name, qty: q, price: p, cost: c, subtotal: q * p, fromOrder: Boolean(di.fromOrder) };
+                });
+                const nowIso = new Date().toISOString();
+                const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
+                allCodes.forEach(ck => {
+                    const delta = (newQtyMap.get(ck) || 0) - (oldQtyMap.get(ck) || 0);
+                    if (delta === 0) return;
+                    const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
+                    if (!m) return;
+                    m.stock = Math.max(0, (Number(m.stock) || 0) - delta);
+                    appState.stockLedger.unshift({
+                        date: nowIso,
+                        ref: trx.id,
+                        code: m.code,
+                        name: m.name,
+                        type: 'EDIT JUAL',
+                        inQty: delta < 0 ? Math.abs(delta) : 0,
+                        outQty: delta > 0 ? delta : 0,
+                        balance: m.stock
+                    });
+                });
+                trx.items = savedItems;
+                if (!rawDesc || /^Penjualan Kasir\s*\(/i.test(rawDesc)) {
+                    newDescription = `Penjualan Kasir (${savedItems.map(i => `${i.name} x${i.qty}`).join(', ')})`;
+                }
+            }
+
+            // 4. Perbarui data transaksi & rincian non-POS
             trx.date = newIsoDate;
             trx.customer = newCustomer;
             trx.description = newDescription;
@@ -25393,12 +26415,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             trx.updatedAt = new Date().toISOString();
 
+            if (trx.module === 'POS' && trx.soRef) {
+                recomputeOrderFulfillment('so', trx.soRef);
+            }
+
             closeModal('edit-trx-modal');
             await saveAppState();
             if (activeWalletHistoryId && !document.getElementById('wallet-history-modal')?.classList.contains('hidden')) {
                 openWalletHistoryModal(activeWalletHistoryId);
             }
-            showToast('Perubahan transaksi disimpan; mutasi saldo lama di-rollback & mutasi baru diterapkan.', 'success');
+            showToast('Perubahan transaksi disimpan; stok, saldo & status pesanan diperbarui.', 'success');
         }
 
         function openDeleteTransactionModal(id) {
@@ -25416,8 +26442,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (idx < 0) return;
             const trx = appState.transactions.splice(idx, 1)[0]; // hanya satu transaksi, bukan semua ber-ID sama
             const notes = reverseTransactionEffects(trx);
+            let soNote = '';
+            if (trx?.module === 'POS' && trx.soRef) {
+                const updatedSo = recomputeOrderFulfillment('so', trx.soRef);
+                if (updatedSo) soNote = ` Status ${updatedSo.id}: ${getOrderStatusMeta(updatedSo.status).label}.`;
+            }
             await saveAppState();
-            showToast(`Transaksi ${id} dihapus; stok & saldo dikembalikan.${notes.length ? ' Catatan: ' + notes.join('; ') + '.' : ''}`, 'info');
+            showToast(`Transaksi ${id} dihapus; stok & saldo dikembalikan.${soNote}${notes.length ? ' Catatan: ' + notes.join('; ') + '.' : ''}`, 'info');
         }
 
         function exportTransactionsCSV() {
