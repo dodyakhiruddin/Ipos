@@ -2780,7 +2780,7 @@
 
                                 <!-- 2. Tabel Utama (Grid Data iPOS 5.0 - 9 Kolom) -->
                                 <div id="sai-grid-wrap" tabindex="0" onkeydown="handleSaldoAwalGridKeydown(event)"
-                                    class="flex-1 min-h-[220px] overflow-auto bg-white border-b border-slate-300 focus:outline-none">
+                                    class="flex-1 min-h-0 overflow-auto bg-white border-b border-slate-300 focus:outline-none">
                                     <table class="w-full table-grid border-collapse text-xs select-none">
                                         <thead class="sticky top-0 z-10 bg-slate-100">
                                             <tr>
@@ -10346,7 +10346,9 @@ END $$;</div>
                     if (t.kind === 'form' && t.paneEl) t.paneEl.className = 'hidden';
                 });
                 const isOpnameView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'opname';
+                const isSaldoAwalItemView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'saldoawalitem';
                 const isLockedShellView = isOpnameView
+                    || isSaldoAwalItemView
                     || target.viewId === 'cetakvoucher'
                     || target.viewId === 'pembelian'
                     || (target.viewId === 'kasir' && (target.subOpt || activeSubState.kasir) !== 'kasir');
@@ -11198,6 +11200,7 @@ END $$;</div>
                 if (cur.kind !== 'view') return false;
                 if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
+                if (cur.viewId === 'masterdata' && (cur.subOpt || activeSubState.masterdata) === 'saldoawalitem') return true;
                 return false;
             }
             const ws = document.querySelector('main .ipos-workspace');
@@ -11205,6 +11208,7 @@ END $$;</div>
             if (!sec) return false;
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
+            if (sec.id === 'view-masterdata' && activeSubState.masterdata === 'saldoawalitem') return true;
             return false;
         }
         function syncCloseBar() {
@@ -12256,6 +12260,7 @@ END $$;</div>
             if (sub === 'opname') renderStockOpname();
             if (sub === 'opnamecetak') renderOpnameCetak(true);
             if (sub === 'daftarharga') renderPriceList();
+            if (typeof syncCloseBar === 'function') syncCloseBar();
         }
         function switchMasterSubTab(sub) {
             openGlobalViewTab('masterdata', sub);
