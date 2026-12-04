@@ -2749,93 +2749,234 @@
                                 </div>
                             </div>
 
-                            <!-- SUB: SALDO AWAL ITEM -->
-                            <div id="mpane-saldoawalitem" class="hidden flex-1 min-h-0 flex flex-col h-full bg-slate-50 overflow-y-auto">
-                                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
-                                    <!-- Action & Add Item Toolbar -->
-                                    <div class="shrink-0 bg-white border border-slate-300 rounded p-2.5 space-y-2">
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                <button type="button" onclick="downloadSaldoAwalItemTemplate()" class="ipos-btn px-2.5 py-1.5 rounded font-bold text-slate-700">
-                                                    <i class="fas fa-download mr-1 text-sky-700"></i> Download Template (.xlsx)
-                                                </button>
-                                                <button type="button" onclick="document.getElementById('sai-import-file').click()" class="ipos-btn px-2.5 py-1.5 rounded font-bold text-emerald-800">
-                                                    <i class="fas fa-file-import mr-1 text-emerald-600"></i> Import Excel (.xlsx)
-                                                </button>
-                                                <input type="file" id="sai-import-file" accept=".xlsx,.xls" class="hidden" onchange="importSaldoAwalItemExcel(event)">
-                                                <button type="button" onclick="exportSaldoAwalItemExcel()" class="ipos-btn px-2.5 py-1.5 rounded font-bold text-sky-800">
-                                                    <i class="fas fa-file-export mr-1 text-sky-600"></i> Export Excel (.xlsx)
-                                                </button>
-                                            </div>
-                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                <button type="button" onclick="deleteSaldoAwalDetail()" class="ipos-btn px-2.5 py-1.5 rounded font-bold text-rose-700">
-                                                    <i class="fas fa-minus-circle mr-1"></i> Hapus Detail
-                                                </button>
-                                                <button type="button" onclick="deleteAllSaldoAwalItems()" class="ipos-btn-danger px-2.5 py-1.5 rounded font-bold">
-                                                    <i class="fas fa-trash-alt mr-1"></i> Hapus Saldo Awal
-                                                </button>
-                                                <button type="button" onclick="saveSaldoAwalItems()" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow">
-                                                    <i class="fas fa-save mr-1"></i> Simpan Saldo Awal
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center pt-2 border-t border-slate-200">
-                                            <div class="lg:col-span-5 flex items-center gap-1.5">
-                                                <select id="sai-add-item-select" class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold"></select>
-                                                <button type="button" onclick="addMasterItemToSaldoAwalDraft()" class="ipos-btn-success px-2.5 py-1.5 rounded font-bold shrink-0">
-                                                    <i class="fas fa-plus mr-1"></i> Tambah Item
-                                                </button>
-                                            </div>
-                                            <div class="lg:col-span-4">
-                                                <input type="text" id="sai-search-input" oninput="renderSaldoAwalItemTable()" placeholder="Cari kode / keterangan / gudang..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs">
-                                            </div>
-                                            <div class="lg:col-span-3 flex items-center justify-end gap-1.5">
-                                                <button type="button" onclick="loadAllMasterItemsToSaldoAwalDraft()" class="ipos-btn px-2.5 py-1.5 rounded font-semibold text-slate-700 text-[11px]" title="Muat semua master item yang belum ada di daftar">
-                                                    <i class="fas fa-list mr-1 text-sky-700"></i> Muat Semua Item
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div id="sai-warning-banner" class="hidden bg-rose-50 border border-rose-300 text-rose-900 rounded px-3 py-2 text-[11px] font-semibold flex items-start justify-between gap-2">
-                                            <div id="sai-warning-text" class="leading-relaxed"></div>
-                                            <button type="button" onclick="document.getElementById('sai-warning-banner')?.classList.add('hidden')" class="text-rose-700 hover:text-rose-950 font-bold px-1">&times;</button>
-                                        </div>
+                            <!-- SUB: SALDO AWAL ITEM (iPOS 5.0) -->
+                            <div id="mpane-saldoawalitem" class="hidden flex-1 min-h-0 flex flex-col h-full bg-[#eef2f6]">
+                                <!-- 1. Header Atas (Read-Only) -->
+                                <div id="sai-header-panel" tabindex="-1" class="shrink-0 bg-[#f5f7fa] border-b border-slate-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-slate-800 text-xs sm:text-[13px]">
+                                            Saldo Awal per Tanggal : <span id="sai-tanggal-saldo-awal" class="font-mono text-sky-950">-</span>
+                                        </span>
                                     </div>
-
-                                    <!-- Data Grid -->
-                                    <div class="flex-1 min-h-[240px] overflow-auto border border-slate-300 rounded bg-white">
-                                        <table class="w-full table-grid border-collapse text-xs">
-                                            <thead class="sticky top-0 z-10 bg-slate-100">
-                                                <tr>
-                                                    <th class="w-14 text-center">No</th>
-                                                    <th class="w-32 text-left">Kode Item</th>
-                                                    <th class="min-w-[200px] text-left">Keterangan</th>
-                                                    <th class="w-24 text-center">Gudang</th>
-                                                    <th class="w-24 text-right">Jumlah</th>
-                                                    <th class="w-20 text-center">Satuan</th>
-                                                    <th class="w-32 text-right">Harga (HPP)</th>
-                                                    <th class="w-32 text-right">Harga Eceran</th>
-                                                    <th class="w-36 text-right">Total</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="sai-tbody"></tbody>
-                                            <tfoot id="sai-tfoot" class="sticky bottom-0 z-10 bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-900">
-                                                <tr>
-                                                    <td colspan="4" class="text-right uppercase tracking-wide">Sub Total</td>
-                                                    <td id="sai-foot-qty" class="text-right font-mono tabular-nums">0</td>
-                                                    <td colspan="3" class="text-right text-slate-600 font-semibold">Total Nilai HPP :</td>
-                                                    <td id="sai-foot-total" class="text-right font-mono tabular-nums text-sky-900">0</td>
-                                                </tr>
-                                            </tfoot>
-                                        </table>
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <div class="flex items-center gap-1.5">
+                                            <label for="sai-header-time" class="font-semibold text-slate-700">Tanggal :</label>
+                                            <input type="text" id="sai-header-time" readonly tabindex="-1" value="00:00:00"
+                                                class="w-24 h-6.5 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 text-center font-mono font-semibold text-slate-800 cursor-default">
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <label for="sai-header-user" class="font-semibold text-slate-700">User :</label>
+                                            <input type="text" id="sai-header-user" readonly tabindex="-1" value="ADMIN"
+                                                class="w-28 h-6.5 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 font-mono font-bold uppercase text-slate-800 cursor-default">
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
-                                    <div id="sai-status-info" class="text-xs font-semibold text-slate-700"></div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <button type="button" onclick="deleteSaldoAwalDetail()" class="ipos-btn px-3 py-1.5 rounded font-bold text-rose-700"><i class="fas fa-minus-circle mr-1"></i> Hapus Detail</button>
-                                        <button type="button" onclick="saveSaldoAwalItems()" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow"><i class="fas fa-save mr-1"></i> Simpan Saldo Awal</button>
+
+                                <!-- Banner Peringatan (hidden by default) -->
+                                <div id="sai-warning-banner" class="hidden shrink-0 mx-3 mt-2 bg-rose-50 border border-rose-300 text-rose-900 rounded-sm px-3 py-1.5 text-[11px] font-semibold flex items-start justify-between gap-2">
+                                    <div id="sai-warning-text" class="leading-relaxed"></div>
+                                    <button type="button" onclick="clearSaldoAwalWarning()" class="text-rose-700 hover:text-rose-950 font-bold px-1">&times;</button>
+                                </div>
+
+                                <!-- 2. Tabel Utama (Grid Data iPOS 5.0 - 9 Kolom) -->
+                                <div id="sai-grid-wrap" tabindex="0" onkeydown="handleSaldoAwalGridKeydown(event)"
+                                    class="flex-1 min-h-[220px] overflow-auto bg-white border-b border-slate-300 focus:outline-none">
+                                    <table class="w-full table-grid border-collapse text-xs select-none">
+                                        <thead class="sticky top-0 z-10 bg-slate-100">
+                                            <tr>
+                                                <th class="w-7 text-center px-1">&nbsp;</th>
+                                                <th class="w-12 text-center">No</th>
+                                                <th class="w-44 text-left">Kode Item</th>
+                                                <th class="min-w-[220px] text-left">Keterangan</th>
+                                                <th class="w-24 text-center">Gudang</th>
+                                                <th class="w-24 text-right">Jumlah</th>
+                                                <th class="w-20 text-center">Satuan</th>
+                                                <th class="w-32 text-right">Harga</th>
+                                                <th class="w-36 text-right">Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sai-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <!-- 3. Baris Sub Total & Footer Bawah -->
+                                <div class="shrink-0 bg-[#f0f3f7] border-t border-slate-300 px-3 py-2 space-y-2 text-xs">
+                                    <!-- Baris tepat di bawah tabel: Hapus Detail (kiri) & Sub Total (kanan) -->
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <button type="button" onclick="deleteSaldoAwalDetail()"
+                                            class="ipos-btn h-7 px-3 rounded-sm font-bold text-rose-700 flex items-center gap-1.5">
+                                            <i class="fas fa-minus-circle"></i>
+                                            <span>Hapus Detail</span>
+                                        </button>
+                                        <div class="flex flex-wrap items-center gap-2 ml-auto">
+                                            <span class="font-bold text-slate-800">Sub Total :</span>
+                                            <input type="text" id="sai-sub-qty" readonly tabindex="-1" value="0"
+                                                class="w-24 h-7 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 text-right font-mono font-bold text-slate-900 cursor-default" title="Total Qty">
+                                            <input type="text" id="sai-sub-total" readonly tabindex="-1" value="0"
+                                                class="w-40 h-7 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 text-right font-mono font-extrabold text-sky-950 cursor-default" title="Total Nominal (Rp)">
+                                        </div>
+                                    </div>
+
+                                    <!-- Baris Tombol Bawah -->
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-300">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <button type="button" onclick="saveSaldoAwalItems()"
+                                                class="ipos-btn-primary h-8 px-3.5 rounded-sm font-bold shadow-xs flex items-center gap-1.5">
+                                                <i class="fas fa-save"></i>
+                                                <span>Simpan</span>
+                                            </button>
+                                            <button type="button" onclick="deleteAllSaldoAwalItems()"
+                                                class="ipos-btn-danger h-8 px-3 rounded-sm font-bold flex items-center gap-1.5">
+                                                <i class="fas fa-trash-alt"></i>
+                                                <span>Hapus Saldo Awal</span>
+                                            </button>
+                                            <button type="button" onclick="openSaldoAwalImportModal()"
+                                                class="ipos-btn h-8 px-3 rounded-sm font-bold text-emerald-800 flex items-center gap-1.5">
+                                                <i class="fas fa-file-excel text-emerald-600"></i>
+                                                <span>Import Excel</span>
+                                            </button>
+                                        </div>
+                                        <button type="button" onclick="closeSaldoAwalItemTab()"
+                                            class="ipos-btn h-8 px-3.5 rounded-sm font-bold text-slate-800 flex items-center gap-1.5 ml-auto">
+                                            <i class="fas fa-reply text-red-600"></i>
+                                            <span>Tutup</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Baris Paling Bawah: Hint Shortcut -->
+                                <div class="shrink-0 bg-[#e6edf5] border-t border-slate-300 px-3 py-1 text-[11px] font-mono text-slate-700 select-none">
+                                    [UP/DOWN] : Pilih Item, [DEL] : Hapus Detail, [PG DN/PG UP] : Detail/Header, [F11] : Simpan, [F12] : Hapus
+                                </div>
+
+                                <!-- Modal Cari & Pilih Item untuk Sel Kode Item Saldo Awal -->
+                                <div id="sai-item-picker-modal" onclick="if(event.target===this) closeSaiItemPicker()"
+                                    class="fixed inset-0 bg-slate-900/50 z-[72] hidden flex items-center justify-center p-3">
+                                    <div class="ipos-panel rounded w-full max-w-3xl overflow-hidden shadow-2xl border border-slate-400">
+                                        <div class="ipos-panel-header px-3 py-2 flex items-center justify-between">
+                                            <span class="font-bold text-xs text-slate-800"><i class="fas fa-search mr-1.5 text-sky-700"></i> Pilih Item dari Master Barang</span>
+                                            <button type="button" onclick="closeSaiItemPicker()" class="text-slate-500 hover:text-red-600 font-bold px-1.5 text-base leading-none">&times;</button>
+                                        </div>
+                                        <div class="p-3 space-y-2.5 bg-white text-xs">
+                                            <div class="flex items-center gap-2">
+                                                <input type="text" id="sai-picker-search" oninput="renderSaiItemPickerList()" onkeydown="handleSaiPickerKeydown(event)"
+                                                    placeholder="Ketik kode item, nama barang, atau kategori lalu tekan Enter..."
+                                                    class="flex-1 h-7 bg-white border border-slate-400 rounded-sm px-2.5 text-xs focus:outline-none focus:border-sky-600">
+                                                <span id="sai-picker-count" class="text-[11px] text-slate-500 font-mono shrink-0"></span>
+                                            </div>
+                                            <div class="max-h-80 overflow-y-auto border border-slate-300 rounded-sm">
+                                                <table class="w-full table-grid border-collapse text-xs">
+                                                    <thead class="sticky top-0 z-10">
+                                                        <tr>
+                                                            <th class="w-32 text-left">Kode Item</th>
+                                                            <th class="text-left">Nama Barang</th>
+                                                            <th class="w-28 text-left">Kategori</th>
+                                                            <th class="w-16 text-center">Satuan</th>
+                                                            <th class="w-24 text-right">HPP</th>
+                                                            <th class="w-16 text-center">Pilih</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="sai-picker-tbody"></tbody>
+                                                </table>
+                                            </div>
+                                            <div class="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                                                <span>Klik ganda baris atau tekan Enter untuk memilih barang.</span>
+                                                <button type="button" onclick="closeSaiItemPicker()" class="ipos-btn px-3 py-1 rounded-sm font-semibold text-slate-700">Batal</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. Modal Pop-up "Import Saldo Awal dari Excel" -->
+                                <div id="sai-import-modal" onclick="if(event.target===this) closeSaldoAwalImportModal()"
+                                    class="fixed inset-0 bg-slate-900/50 z-[75] hidden flex items-center justify-center p-3">
+                                    <div class="bg-[#f0f4f9] rounded-md w-full max-w-xl ipos-win-modal overflow-hidden shadow-2xl border border-slate-400 text-xs">
+                                        <!-- Title Bar -->
+                                        <div class="ipos-panel-header px-3 py-2 flex items-center justify-between">
+                                            <span class="font-bold text-xs sm:text-[13px] text-slate-900 flex items-center gap-1.5">
+                                                <i class="fas fa-file-excel text-emerald-700"></i>
+                                                <span>Import Saldo Awal dari Excel</span>
+                                            </span>
+                                            <button type="button" onclick="closeSaldoAwalImportModal()" class="text-slate-600 hover:text-red-600 font-bold px-1.5 text-base leading-none">&times;</button>
+                                        </div>
+
+                                        <!-- Body -->
+                                        <div class="p-3.5 space-y-3">
+                                            <!-- Panduan 5 poin aturan import -->
+                                            <div class="bg-white border border-slate-300 rounded-sm p-2.5 space-y-1 text-[11px] text-slate-700">
+                                                <div class="font-bold text-sky-950 mb-1"><i class="fas fa-info-circle mr-1 text-sky-700"></i> Panduan Aturan Import Saldo Awal :</div>
+                                                <ol class="list-decimal pl-4 space-y-0.5 leading-relaxed">
+                                                    <li>Gunakan file Excel (<b>.xlsx</b> / <b>.xls</b>) dengan urutan kolom: <b>KODE ITEM (1)</b>, <b>KODE GUDANG (2)</b>, <b>JUMLAH (3)</b>, <b>SATUAN (4)</b>, <b>HARGA (5)</b>.</li>
+                                                    <li>Pastikan <b>KODE ITEM</b> sudah terdaftar pada Master Barang; kode yang tidak ditemukan akan dilewati.</li>
+                                                    <li>Kolom <b>KODE GUDANG</b> otomatis memakai <b>UTM</b> bila kosong, dan <b>SATUAN</b> mengikuti Master Barang bila dikosongkan.</li>
+                                                    <li>Centang <b>Import Header</b> hanya jika baris ke-1 berisi data (kosongkan centang bila baris ke-1 adalah judul kolom).</li>
+                                                    <li>Klik <b>PROSES</b> untuk memuat data ke tabel Saldo Awal Item, lalu klik <b>Simpan</b> untuk menyimpan ke database.</li>
+                                                </ol>
+                                            </div>
+
+                                            <!-- Input Fields -->
+                                            <div class="bg-white border border-slate-300 rounded-sm p-3 space-y-2">
+                                                <div class="grid grid-cols-[105px_1fr] items-center gap-2">
+                                                    <label for="sai-import-filename" class="font-semibold text-slate-700">Nama File :</label>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <input type="text" id="sai-import-filename" readonly placeholder="Pilih file Excel (.xlsx / .xls)..."
+                                                            class="flex-1 min-w-0 h-7 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 text-xs text-slate-800">
+                                                        <button type="button" onclick="document.getElementById('sai-import-file').click()"
+                                                            class="ipos-btn h-7 px-3 rounded-sm font-bold text-slate-800 shrink-0">Browse...</button>
+                                                        <input type="file" id="sai-import-file" accept=".xlsx,.xls" class="hidden" onchange="handleSaiImportFileSelect(event)">
+                                                    </div>
+                                                </div>
+
+                                                <div class="grid grid-cols-[105px_1fr] items-center gap-2">
+                                                    <label for="sai-import-worksheet" class="font-semibold text-slate-700">Worksheet :</label>
+                                                    <select id="sai-import-worksheet" disabled onchange="onSaiImportSheetChanged()"
+                                                        class="w-full h-7 bg-white disabled:bg-[#e9edf2] disabled:text-slate-500 border border-slate-400 rounded-sm px-2 text-xs font-semibold text-slate-800">
+                                                        <option value="SALDOAWAL">SALDOAWAL</option>
+                                                    </select>
+                                                </div>
+
+                                                <div class="grid grid-cols-[105px_1fr] items-center gap-2">
+                                                    <label for="sai-import-header" class="font-semibold text-slate-700">Import Header :</label>
+                                                    <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700">
+                                                        <input type="checkbox" id="sai-import-header" class="rounded border-slate-400 accent-sky-700">
+                                                        <span class="text-[11px]">Ikutkan baris pertama worksheet sebagai data</span>
+                                                    </label>
+                                                </div>
+
+                                                <div class="grid grid-cols-[105px_1fr] items-center gap-2">
+                                                    <label for="sai-import-account" class="font-semibold text-slate-700">Kode Akun :</label>
+                                                    <input type="text" id="sai-import-account" readonly value="5-2200 - PENGATURAN SALDO AWAL"
+                                                        class="w-full h-7 bg-[#e9edf2] border border-slate-400 rounded-sm px-2 text-xs font-mono font-semibold text-slate-800">
+                                                </div>
+
+                                                <!-- Progress Bar -->
+                                                <div class="pt-1.5">
+                                                    <div class="w-full h-5 bg-[#e9edf2] border border-slate-400 rounded-sm overflow-hidden relative">
+                                                        <div id="sai-import-progress-bar" class="h-full bg-gradient-to-r from-[#2574DE] to-[#16823E] transition-all duration-150" style="width: 0%;"></div>
+                                                        <span id="sai-import-progress-text" class="absolute inset-0 flex items-center justify-center text-[10.5px] font-bold text-slate-800">Siap</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Footer Modal: Contoh File (kiri), PROSES (tengah), Tutup (kanan) -->
+                                            <div class="flex items-center justify-between gap-2 pt-1">
+                                                <button type="button" onclick="downloadSaldoAwalItemContohFile()"
+                                                    class="ipos-btn h-8 px-3 rounded-sm font-bold text-sky-900 flex items-center gap-1.5">
+                                                    <i class="fas fa-file-download text-sky-700"></i>
+                                                    <span>Contoh File</span>
+                                                </button>
+                                                <button type="button" id="sai-import-process-btn" onclick="processSaldoAwalImportExcel()"
+                                                    class="ipos-btn-primary h-8 px-6 rounded-sm font-bold shadow-xs flex items-center gap-1.5">
+                                                    <i class="fas fa-cogs"></i>
+                                                    <span>PROSES</span>
+                                                </button>
+                                                <button type="button" onclick="closeSaldoAwalImportModal()"
+                                                    class="ipos-btn h-8 px-3.5 rounded-sm font-bold text-slate-800 flex items-center gap-1.5">
+                                                    <i class="fas fa-times text-red-600"></i>
+                                                    <span>Tutup</span>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -8774,6 +8915,7 @@ END $$;</div>
                     storePhone: '0812-3456-7890',
                     storeWebsite: 'www.donetcell.id',
                     storeFooter: 'Terima Kasih Telah Bertransaksi di DONET CELL. Simpan Struk Sebagai Bukti Sah.',
+                    tanggal_saldo_awal: new Date().toISOString(),
                     supabaseUrl: '',
                     supabaseKey: ''
                 },
@@ -9080,8 +9222,10 @@ END $$;</div>
                 if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
                 if (!Array.isArray(appState.saldoAwalItems)) appState.saldoAwalItems = [];
                 if (!Array.isArray(appState.bookClosings)) appState.bookClosings = [];
+                if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal();
             } else {
                 appState = createDefaultState(activeDatabaseName);
+                if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal();
                 await saveStateToIndexedDBForDb(activeDatabaseName, appState);
             }
             initSupabaseClient();
@@ -9235,7 +9379,7 @@ END $$;</div>
             ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings']
                 .forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
-            try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); } catch (e) {}
+            try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal(); } catch (e) {}
             saveStateToIndexedDBForDb(activeDatabaseName, appState).catch(() => {});
             try { refreshAllUI(); } catch (e) {}
         }
@@ -12097,7 +12241,7 @@ END $$;</div>
                     ttl.textContent = isOpname
                         ? 'Stok Opname (Hitung Stok Fisik vs Stok Sistem)'
                         : (isSaldoAwalItem
-                            ? 'Saldo Awal Item (Stok Awal, Harga Pokok & Harga Eceran)'
+                            ? 'Saldo Awal Item'
                             : (isKartuStok
                                 ? 'Kartu Stok'
                                 : 'Master Data Barang, Supplier, Pelanggan & Kartu Stok'));
@@ -13550,11 +13694,59 @@ END $$;</div>
         }
 
         // =========================================================================
-        // SALDO AWAL ITEM (MENU DATABASE / MASTER DATA) + PROTEKSI HAPUS
+        // SALDO AWAL ITEM (iPOS 5.0) + TANGGAL SALDO AWAL + PROTEKSI HAPUS
         // =========================================================================
         let saldoAwalDraftRows = [];
         let selectedSaldoAwalIdx = -1;
         let saldoAwalDraftInitialized = false;
+        let saiGridRefs = [];
+        const SAI_GRID_COLS = ['code', 'warehouse', 'qty', 'cost'];
+        const saiImportState = {
+            workbook: null,
+            fileName: '',
+            sheetList: [],
+            selectedSheet: '',
+            importHeader: false
+        };
+        const saiPickerState = {
+            rowIdx: -1,
+            rows: [],
+            activeIdx: 0
+        };
+
+        function ensureTanggalSaldoAwal() {
+            appState.settings = appState.settings || {};
+            if (!appState.settings.tanggal_saldo_awal) {
+                appState.settings.tanggal_saldo_awal = appState.settings.lastClosedAt || new Date().toISOString();
+            }
+            return appState.settings.tanggal_saldo_awal;
+        }
+
+        function formatTanggalSaldoAwalDMY(raw) {
+            const ms = Date.parse(raw || '') || Date.now();
+            const d = new Date(ms);
+            return `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`;
+        }
+
+        function formatSaiRealtimeClock(d = new Date()) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        function updateSaldoAwalHeaderInfo() {
+            const tglRaw = ensureTanggalSaldoAwal();
+            const tglEl = document.getElementById('sai-tanggal-saldo-awal');
+            if (tglEl) tglEl.textContent = formatTanggalSaldoAwalDMY(tglRaw);
+            const timeEl = document.getElementById('sai-header-time');
+            if (timeEl) timeEl.value = formatSaiRealtimeClock();
+            const userEl = document.getElementById('sai-header-user');
+            if (userEl) {
+                const uname = (typeof currentUser !== 'undefined' && currentUser && currentUser.username)
+                    ? String(currentUser.username).trim().toUpperCase()
+                    : 'ADMIN';
+                userEl.value = uname || 'ADMIN';
+            }
+        }
 
         function normalizeSaldoAwalRow(raw, masterFallback = null) {
             const code = String(raw?.code ?? masterFallback?.code ?? '').trim().toUpperCase();
@@ -13573,7 +13765,6 @@ END $$;</div>
                 unit,
                 cost,
                 price,
-                selected: Boolean(raw?.selected),
                 updatedAt: raw?.updatedAt || ''
             };
         }
@@ -13582,7 +13773,7 @@ END $$;</div>
             if (!Array.isArray(appState.saldoAwalItems)) appState.saldoAwalItems = [];
             if (force || !saldoAwalDraftInitialized) {
                 saldoAwalDraftRows = appState.saldoAwalItems.map(r => normalizeSaldoAwalRow(r));
-                selectedSaldoAwalIdx = -1;
+                selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? 0 : -1;
                 saldoAwalDraftInitialized = true;
             }
         }
@@ -13607,16 +13798,6 @@ END $$;</div>
             if (banner) banner.classList.add('hidden');
         }
 
-        function populateSaldoAwalItemPicker() {
-            const sel = document.getElementById('sai-add-item-select');
-            if (!sel) return;
-            const prev = sel.value || '';
-            const items = appState.items || [];
-            sel.innerHTML = `<option value="">-- Pilih Item dari Master Barang --</option>` +
-                items.map(it => `<option value="${esc(it.code)}">${esc(it.code)} - ${esc(it.name)} (Stok: ${formatNum(Number(it.stock) || 0)})</option>`).join('');
-            if (prev && items.some(it => it.code === prev)) sel.value = prev;
-        }
-
         function computeSaldoAwalTotals(rows = saldoAwalDraftRows) {
             let totalQty = 0;
             let totalValue = 0;
@@ -13631,93 +13812,312 @@ END $$;</div>
 
         function updateSaldoAwalFooterTotals() {
             const { totalQty, totalValue } = computeSaldoAwalTotals(saldoAwalDraftRows);
-            const qtyEl = document.getElementById('sai-foot-qty');
-            const valEl = document.getElementById('sai-foot-total');
-            const infoEl = document.getElementById('sai-status-info');
-            if (qtyEl) qtyEl.textContent = formatNum(totalQty);
-            if (valEl) valEl.textContent = formatRp(totalValue);
-            if (infoEl) {
-                const checkedCount = saldoAwalDraftRows.filter(r => r.selected).length;
-                const selNote = checkedCount > 0
-                    ? ` &bull; <b>${checkedCount}</b> baris dicentang`
-                    : (selectedSaldoAwalIdx >= 0 && saldoAwalDraftRows[selectedSaldoAwalIdx]
-                        ? ` &bull; Baris dipilih: <b class="font-mono">${esc(saldoAwalDraftRows[selectedSaldoAwalIdx].code)}</b>`
-                        : '');
-                infoEl.innerHTML = `Total Baris: <b>${formatNum(saldoAwalDraftRows.length)}</b> &bull; Total Qty: <b class="font-mono">${formatNum(totalQty)}</b> &bull; Total Nilai HPP: <b class="font-mono text-sky-900">${formatRp(totalValue)}</b>${selNote}`;
-            }
+            const qtyEl = document.getElementById('sai-sub-qty');
+            const valEl = document.getElementById('sai-sub-total');
+            if (qtyEl) qtyEl.value = formatNum(totalQty);
+            if (valEl) valEl.value = formatRp(totalValue);
         }
 
         function renderSaldoAwalItemView() {
             syncSaldoAwalDraftFromState(false);
-            populateSaldoAwalItemPicker();
+            updateSaldoAwalHeaderInfo();
             renderSaldoAwalItemTable();
+        }
+
+        function refreshSaiGridRefs() {
+            const tbody = document.getElementById('sai-tbody');
+            saiGridRefs = [];
+            if (!tbody) return;
+            tbody.querySelectorAll('tr[data-sai-row]').forEach(tr => {
+                const r = Number(tr.dataset.saiRow);
+                saiGridRefs[r] = {
+                    code: tr.querySelector('[data-sai-col="code"]') || null,
+                    warehouse: tr.querySelector('[data-sai-col="warehouse"]') || null,
+                    qty: tr.querySelector('[data-sai-col="qty"]') || null,
+                    cost: tr.querySelector('[data-sai-col="cost"]') || null
+                };
+            });
+        }
+
+        function saiFocusGridCell(rowIdx, colName = 'code') {
+            if (!saiGridRefs.length) refreshSaiGridRefs();
+            if (!saiGridRefs.length) return false;
+            const r = Math.max(0, Math.min(rowIdx, saiGridRefs.length - 1));
+            const el = saiGridRefs[r]?.[colName] || saiGridRefs[r]?.code;
+            if (!el) return false;
+            setSaiSelectedRow(r, false);
+            el.focus();
+            setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+            return true;
+        }
+
+        function setSaiSelectedRow(idx, scrollIntoView = true) {
+            const maxIdx = saldoAwalDraftRows.length; // includes trailing blank row
+            const nextIdx = (idx >= 0 && idx <= maxIdx) ? idx : -1;
+            if (selectedSaldoAwalIdx === nextIdx && !scrollIntoView) return;
+            selectedSaldoAwalIdx = nextIdx;
+            const tbody = document.getElementById('sai-tbody');
+            if (!tbody) return;
+            tbody.querySelectorAll('tr[data-sai-row]').forEach(tr => {
+                const r = Number(tr.dataset.saiRow);
+                const isSel = r === selectedSaldoAwalIdx;
+                tr.classList.toggle('bg-[#cbe2ff]', isSel);
+                tr.classList.toggle('font-semibold', isSel);
+                const ind = tr.querySelector('.sai-row-indicator');
+                if (ind) ind.innerHTML = isSel ? '<span class="text-sky-800 font-bold text-[11px]">&#9654;</span>' : '';
+            });
+            if (scrollIntoView && nextIdx >= 0) {
+                const tr = tbody.querySelector(`tr[data-sai-row="${nextIdx}"]`);
+                if (tr) { try { tr.scrollIntoView({ block: 'nearest' }); } catch (_) {} }
+            }
+        }
+
+        function selectSaldoAwalRow(idx, ev) {
+            setSaiSelectedRow(idx, false);
+            if (!ev || !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(ev.target?.tagName)) {
+                document.getElementById('sai-grid-wrap')?.focus({ preventScroll: true });
+            }
         }
 
         function renderSaldoAwalItemTable() {
             const tbody = document.getElementById('sai-tbody');
             if (!tbody) return;
-            const q = (document.getElementById('sai-search-input')?.value || '').trim().toLowerCase();
-            const filtered = saldoAwalDraftRows
-                .map((row, idx) => ({ row, idx }))
-                .filter(({ row }) => {
-                    if (!q) return true;
-                    const hay = `${row.code} ${row.name} ${row.warehouse} ${row.unit}`.toLowerCase();
-                    return q.split(/\s+/).filter(Boolean).every(t => hay.includes(t));
-                });
+            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400">Belum ada data Saldo Awal Item${q ? ' yang cocok dengan pencarian' : '. Klik <b>Tambah Item</b>, <b>Muat Semua Item</b>, atau <b>Import Excel (.xlsx)</b>'}.</td></tr>`;
-                updateSaldoAwalFooterTotals();
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(({ row, idx }) => {
+            const itemRowsHtml = saldoAwalDraftRows.map((row, idx) => {
                 const qty = Math.max(0, Number(row.qty) || 0);
                 const cost = Math.max(0, Number(row.cost) || 0);
-                const price = Math.max(0, Number(row.price) || 0);
                 const lineTotal = qty * cost;
-                const isSelected = idx === selectedSaldoAwalIdx || row.selected;
+                const isSel = idx === selectedSaldoAwalIdx;
                 return `
-                <tr data-sai-idx="${idx}" onclick="selectSaldoAwalRow(${idx}, event)" class="cursor-pointer transition-colors ${isSelected ? 'bg-sky-100/80' : 'hover:bg-slate-50'}">
-                    <td class="text-center font-mono tabular-nums text-slate-700">
-                        <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer" onclick="event.stopPropagation()">
-                            <input type="checkbox" ${row.selected ? 'checked' : ''} onchange="toggleSaldoAwalRowCheck(${idx}, this.checked)" class="rounded border-slate-300 accent-sky-700">
-                            <span>${idx + 1}</span>
-                        </label>
+                <tr data-sai-row="${idx}" onclick="selectSaldoAwalRow(${idx}, event)" class="cursor-pointer ${isSel ? 'bg-[#cbe2ff] font-semibold' : 'hover:bg-sky-50/70'}">
+                    <td class="text-center px-1 sai-row-indicator">${isSel ? '<span class="text-sky-800 font-bold text-[11px]">&#9654;</span>' : ''}</td>
+                    <td class="text-center font-mono tabular-nums text-slate-700">${idx + 1}</td>
+                    <td class="p-0.5">
+                        <div class="flex items-center gap-0.5">
+                            <input type="text" autocomplete="off" value="${esc(row.code)}" placeholder="Ketik kode/nama..."
+                                data-sai-row="${idx}" data-sai-col="code"
+                                onfocus="setSaiSelectedRow(${idx}, false);const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onblur="onSaiCodeBlur(event, ${idx}, this)"
+                                class="flex-1 min-w-0 h-6.5 bg-white border border-slate-300 rounded-sm px-1.5 font-mono font-bold uppercase text-sky-950 text-xs focus:outline-none focus:border-sky-600">
+                            <button type="button" tabindex="-1" onclick="event.stopPropagation(); openSaiItemPicker(${idx})" title="Pilih dari Master Barang"
+                                class="ipos-btn h-6.5 w-6 rounded-sm flex items-center justify-center text-sky-700 shrink-0 text-[10px]">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
                     </td>
-                    <td class="font-mono font-bold text-sky-900 whitespace-nowrap">${esc(row.code)}</td>
                     <td class="text-slate-800 font-medium">${esc(row.name || '-')}</td>
-                    <td class="text-center">
-                        <input type="text" value="${esc(row.warehouse || 'UTM')}" oninput="updateSaldoAwalField(${idx}, 'warehouse', this.value)" onclick="event.stopPropagation()" onfocus="this.select?.()" class="w-20 text-center bg-white border border-slate-300 rounded px-1.5 py-1 font-mono uppercase text-xs">
+                    <td class="text-center p-0.5">
+                        <input type="text" value="${esc(row.warehouse || 'UTM')}"
+                            data-sai-row="${idx}" data-sai-col="warehouse"
+                            onfocus="setSaiSelectedRow(${idx}, false);this.select?.()"
+                            oninput="updateSaldoAwalField(${idx}, 'warehouse', this.value)"
+                            onkeydown="onSaiCellKeydown(event, ${idx}, 'warehouse', this)"
+                            class="w-full h-6.5 text-center bg-white border border-slate-300 rounded-sm px-1 font-mono uppercase text-xs focus:outline-none focus:border-sky-600">
                     </td>
-                    <td class="text-right">
-                        <input type="number" min="0" step="any" value="${qty}" oninput="updateSaldoAwalField(${idx}, 'qty', this.value, this)" onclick="event.stopPropagation()" onfocus="this.select?.()" class="w-24 text-right bg-white border border-slate-300 rounded px-1.5 py-1 font-mono tabular-nums text-xs">
+                    <td class="text-right p-0.5">
+                        <input type="number" min="0" step="any" value="${qty}"
+                            data-sai-row="${idx}" data-sai-col="qty"
+                            onfocus="setSaiSelectedRow(${idx}, false);this.select?.()"
+                            oninput="updateSaldoAwalField(${idx}, 'qty', this.value, this)"
+                            onkeydown="onSaiCellKeydown(event, ${idx}, 'qty', this)"
+                            class="w-full h-6.5 text-right bg-white border border-slate-300 rounded-sm px-1.5 font-mono tabular-nums text-xs focus:outline-none focus:border-sky-600">
                     </td>
                     <td class="text-center font-mono text-slate-700 uppercase">${esc(row.unit || 'PCS')}</td>
-                    <td class="text-right">
-                        <input type="number" min="0" step="any" value="${cost}" oninput="updateSaldoAwalField(${idx}, 'cost', this.value, this)" onclick="event.stopPropagation()" onfocus="this.select?.()" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-1 font-mono tabular-nums text-xs">
-                    </td>
-                    <td class="text-right">
-                        <input type="number" min="0" step="any" value="${price}" oninput="updateSaldoAwalField(${idx}, 'price', this.value, this)" onclick="event.stopPropagation()" onfocus="this.select?.()" class="w-28 text-right bg-white border border-slate-300 rounded px-1.5 py-1 font-mono tabular-nums text-xs text-blue-800 font-semibold">
+                    <td class="text-right p-0.5">
+                        <input type="number" min="0" step="any" value="${cost}"
+                            data-sai-row="${idx}" data-sai-col="cost"
+                            onfocus="setSaiSelectedRow(${idx}, false);this.select?.()"
+                            oninput="updateSaldoAwalField(${idx}, 'cost', this.value, this)"
+                            onkeydown="onSaiCellKeydown(event, ${idx}, 'cost', this)"
+                            class="w-full h-6.5 text-right bg-white border border-slate-300 rounded-sm px-1.5 font-mono tabular-nums text-xs focus:outline-none focus:border-sky-600">
                     </td>
                     <td class="text-right font-mono tabular-nums font-bold text-slate-900 sai-row-total">${formatRp(lineTotal)}</td>
                 </tr>`;
             }).join('');
 
+            const blankIdx = saldoAwalDraftRows.length;
+            const isBlankSel = selectedSaldoAwalIdx === blankIdx;
+            const blankRowHtml = `
+                <tr data-sai-row="${blankIdx}" data-sai-blank="1" onclick="selectSaldoAwalRow(${blankIdx}, event)" class="cursor-pointer ${isBlankSel ? 'bg-[#cbe2ff] font-semibold' : 'bg-slate-50/50 hover:bg-sky-50/70'}">
+                    <td class="text-center px-1 sai-row-indicator">${isBlankSel ? '<span class="text-sky-800 font-bold text-[11px]">&#9654;</span>' : ''}</td>
+                    <td class="text-center font-mono tabular-nums text-slate-400">${blankIdx + 1}</td>
+                    <td class="p-0.5">
+                        <div class="flex items-center gap-0.5">
+                            <input type="text" autocomplete="off" value="" placeholder="Ketik kode / nama..."
+                                data-sai-row="${blankIdx}" data-sai-col="code"
+                                onfocus="setSaiSelectedRow(${blankIdx}, false);const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onblur="onSaiCodeBlur(event, ${blankIdx}, this)"
+                                class="flex-1 min-w-0 h-6.5 bg-white border border-slate-300 rounded-sm px-1.5 font-mono font-bold uppercase text-sky-950 text-xs focus:outline-none focus:border-sky-600">
+                            <button type="button" tabindex="-1" onclick="event.stopPropagation(); openSaiItemPicker(${blankIdx})" title="Pilih dari Master Barang"
+                                class="ipos-btn h-6.5 w-6 rounded-sm flex items-center justify-center text-sky-700 shrink-0 text-[10px]">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </td>
+                    <td class="text-slate-400 italic text-[11px]">Ketik kode / nama barang atau klik ikon cari...</td>
+                    <td class="text-center font-mono text-slate-400">UTM</td>
+                    <td class="text-right font-mono text-slate-400">0</td>
+                    <td class="text-center font-mono text-slate-400">PCS</td>
+                    <td class="text-right font-mono text-slate-400">0</td>
+                    <td class="text-right font-mono text-slate-400">0</td>
+                </tr>`;
+
+            tbody.innerHTML = itemRowsHtml + blankRowHtml;
+            refreshSaiGridRefs();
+            attachSaiGridCodeLiveSearch();
             updateSaldoAwalFooterTotals();
         }
 
-        function selectSaldoAwalRow(idx, ev) {
-            if (ev && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'LABEL'].includes(ev.target?.tagName)) return;
-            selectedSaldoAwalIdx = (selectedSaldoAwalIdx === idx) ? -1 : idx;
+        function commitMasterItemToSaiRow(rowIdx, master, nextFocusCol = 'qty') {
+            if (!master) return false;
+            const codeUpper = String(master.code || '').trim().toUpperCase();
+            const isBlank = rowIdx >= saldoAwalDraftRows.length;
+            const dupIdx = saldoAwalDraftRows.findIndex((r, idx) => idx !== rowIdx && String(r?.code || '').trim().toUpperCase() === codeUpper);
+            if (dupIdx >= 0) {
+                showToast(`Item ${codeUpper} sudah ada di baris ${dupIdx + 1}.`, 'info');
+                if (isBlank && saiGridRefs[rowIdx]?.code) saiGridRefs[rowIdx].code.value = '';
+                else if (!isBlank && saldoAwalDraftRows[rowIdx] && saiGridRefs[rowIdx]?.code) saiGridRefs[rowIdx].code.value = saldoAwalDraftRows[rowIdx].code;
+                setTimeout(() => saiFocusGridCell(dupIdx, 'qty'), 10);
+                return false;
+            }
+
+            clearSaldoAwalWarning();
+            const existing = !isBlank ? saldoAwalDraftRows[rowIdx] : null;
+            const rowObj = normalizeSaldoAwalRow({
+                code: master.code,
+                name: master.name,
+                warehouse: existing?.warehouse || 'UTM',
+                qty: existing ? existing.qty : (Number(master.stock) || 0),
+                unit: master.unit || 'PCS',
+                cost: Number(master.cost) || 0,
+                price: Number(master.price) || 0
+            }, master);
+
+            if (isBlank) saldoAwalDraftRows.push(rowObj);
+            else saldoAwalDraftRows[rowIdx] = rowObj;
+
+            selectedSaldoAwalIdx = rowIdx;
             renderSaldoAwalItemTable();
+            if (nextFocusCol) setTimeout(() => saiFocusGridCell(rowIdx, nextFocusCol), 10);
+            return true;
         }
 
-        function toggleSaldoAwalRowCheck(idx, checked) {
-            if (!saldoAwalDraftRows[idx]) return;
-            saldoAwalDraftRows[idx].selected = Boolean(checked);
-            if (checked) selectedSaldoAwalIdx = idx;
-            renderSaldoAwalItemTable();
+        function resolveSaiGridCode(rowIdx, inputEl, fromEnter = false) {
+            if (!inputEl) return false;
+            const raw = String(inputEl.value || '').trim().toUpperCase();
+            const isBlank = rowIdx >= saldoAwalDraftRows.length;
+            if (!raw) {
+                if (!isBlank && saldoAwalDraftRows[rowIdx]) inputEl.value = saldoAwalDraftRows[rowIdx].code;
+                return false;
+            }
+            if (!isBlank && saldoAwalDraftRows[rowIdx] && String(saldoAwalDraftRows[rowIdx].code || '').trim().toUpperCase() === raw) {
+                return true;
+            }
+            const matched = (appState.items || []).find(it => String(it?.code || '').trim().toUpperCase() === raw);
+            if (!matched) {
+                if (fromEnter) showToast(`Kode item "${raw}" tidak ditemukan di Master Barang.`, 'error');
+                if (!isBlank && saldoAwalDraftRows[rowIdx]) inputEl.value = saldoAwalDraftRows[rowIdx].code;
+                else if (fromEnter) setTimeout(() => { try { inputEl.select(); } catch (_) {} }, 0);
+                return false;
+            }
+            return commitMasterItemToSaiRow(rowIdx, matched, fromEnter ? 'qty' : null);
+        }
+
+        function onSaiCodeBlur(ev, rowIdx, inputEl) {
+            if (!inputEl || inputEl._iclsOpen || inputEl._iclsJustSelected || _iposDialogOpen) return;
+            const isBlank = rowIdx >= saldoAwalDraftRows.length;
+            const raw = String(inputEl.value || '').trim().toUpperCase();
+            if (raw && (isBlank || String(saldoAwalDraftRows[rowIdx]?.code || '').trim().toUpperCase() !== raw)) {
+                resolveSaiGridCode(rowIdx, inputEl, false);
+            } else if (!raw && !isBlank && saldoAwalDraftRows[rowIdx]) {
+                inputEl.value = saldoAwalDraftRows[rowIdx].code;
+            }
+        }
+
+        function handleSaiCellArrowNav(ev, rowIdx, colName) {
+            if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) return false;
+            ev.preventDefault();
+            const maxRow = Math.max(0, saiGridRefs.length - 1);
+            const colIdx = SAI_GRID_COLS.indexOf(colName);
+            let targetRow = rowIdx;
+            let targetCol = colName;
+            if (ev.key === 'ArrowUp') targetRow = Math.max(0, rowIdx - 1);
+            else if (ev.key === 'ArrowDown') targetRow = Math.min(maxRow, rowIdx + 1);
+            else if (ev.key === 'ArrowLeft') targetCol = SAI_GRID_COLS[Math.max(0, colIdx - 1)];
+            else if (ev.key === 'ArrowRight') targetCol = SAI_GRID_COLS[Math.min(SAI_GRID_COLS.length - 1, colIdx + 1)];
+            saiFocusGridCell(targetRow, targetCol);
+            return true;
+        }
+
+        function onSaiCellKeydown(ev, rowIdx, colName, inputEl) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                if (colName === 'warehouse') saiFocusGridCell(rowIdx, 'qty');
+                else if (colName === 'qty') saiFocusGridCell(rowIdx, 'cost');
+                else if (colName === 'cost') {
+                    const maxRow = Math.max(0, saiGridRefs.length - 1);
+                    saiFocusGridCell(Math.min(rowIdx + 1, maxRow), 'code');
+                }
+                return;
+            }
+            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                const maxRow = Math.max(0, saiGridRefs.length - 1);
+                const targetRow = ev.key === 'ArrowUp' ? Math.max(0, rowIdx - 1) : Math.min(maxRow, rowIdx + 1);
+                saiFocusGridCell(targetRow, targetRow >= saldoAwalDraftRows.length ? 'code' : colName);
+                return;
+            }
+            if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+                const atStart = inputEl && typeof inputEl.selectionStart === 'number' && inputEl.selectionStart === 0 && inputEl.selectionEnd === 0;
+                const atEnd = inputEl && typeof inputEl.selectionStart === 'number' && inputEl.selectionStart === String(inputEl.value || '').length;
+                if ((ev.key === 'ArrowLeft' && (atStart || inputEl.type === 'number')) || (ev.key === 'ArrowRight' && (atEnd || inputEl.type === 'number'))) {
+                    handleSaiCellArrowNav(ev, rowIdx, colName);
+                }
+            }
+        }
+
+        function handleSaldoAwalGridKeydown(ev) {
+            if (!ev) return;
+            const totalGridRows = saldoAwalDraftRows.length + 1;
+            if (ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                const next = selectedSaldoAwalIdx < 0 ? 0 : Math.min(totalGridRows - 1, selectedSaldoAwalIdx + 1);
+                setSaiSelectedRow(next, true);
+            } else if (ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                const prev = selectedSaldoAwalIdx <= 0 ? 0 : selectedSaldoAwalIdx - 1;
+                setSaiSelectedRow(prev, true);
+            } else if (ev.key === 'Enter') {
+                if (selectedSaldoAwalIdx >= 0) {
+                    ev.preventDefault();
+                    saiFocusGridCell(selectedSaldoAwalIdx, selectedSaldoAwalIdx < saldoAwalDraftRows.length ? 'qty' : 'code');
+                }
+            }
+        }
+
+        function attachSaiGridCodeLiveSearch() {
+            if (typeof attachItemCodeLiveSearch !== 'function') return;
+            saiGridRefs.forEach((ref, rIdx) => {
+                const codeInp = ref?.code;
+                if (!codeInp) return;
+                attachItemCodeLiveSearch(codeInp, {
+                    priceLabel: 'HPP',
+                    getPrice: (it) => Number(it?.cost) || 0,
+                    onExactEnter: (matched) => commitMasterItemToSaiRow(rIdx, matched, 'qty'),
+                    onSelect: (matched) => commitMasterItemToSaiRow(rIdx, matched, 'qty'),
+                    onFallbackArrow: (ev) => {
+                        if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+                            ev.preventDefault();
+                            const maxRow = Math.max(0, saiGridRefs.length - 1);
+                            const nextRow = ev.key === 'ArrowUp' ? Math.max(0, rIdx - 1) : Math.min(maxRow, rIdx + 1);
+                            saiFocusGridCell(nextRow, 'code');
+                        } else {
+                            handleSaiCellArrowNav(ev, rIdx, 'code');
+                        }
+                    }
+                });
+            });
         }
 
         function updateSaldoAwalField(idx, field, val, inputEl = null) {
@@ -13730,7 +14130,6 @@ END $$;</div>
             const num = Math.max(0, Number(val) || 0);
             if (field === 'qty') row.qty = num;
             else if (field === 'cost') row.cost = num;
-            else if (field === 'price') row.price = num;
             if (inputEl) {
                 const tr = inputEl.closest('tr');
                 const totEl = tr?.querySelector('.sai-row-total');
@@ -13739,60 +14138,90 @@ END $$;</div>
             updateSaldoAwalFooterTotals();
         }
 
-        function addMasterItemToSaldoAwalDraft() {
-            const sel = document.getElementById('sai-add-item-select');
-            const code = String(sel?.value || '').trim().toUpperCase();
-            if (!code) {
-                showToast('Pilih item dari Master Barang terlebih dahulu.', 'info');
-                return;
+        // ---------- PICKER BARANG UNTUK SEL KODE ITEM SALDO AWAL ----------
+        function openSaiItemPicker(rowIdx) {
+            saiPickerState.rowIdx = rowIdx;
+            saiPickerState.activeIdx = 0;
+            const modal = document.getElementById('sai-item-picker-modal');
+            const searchEl = document.getElementById('sai-picker-search');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            if (searchEl) {
+                searchEl.value = '';
+                renderSaiItemPickerList();
+                setTimeout(() => searchEl.focus(), 20);
             }
-            const existingIdx = saldoAwalDraftRows.findIndex(r => String(r.code || '').trim().toUpperCase() === code);
-            if (existingIdx >= 0) {
-                selectedSaldoAwalIdx = existingIdx;
-                renderSaldoAwalItemTable();
-                showToast(`Item ${code} sudah ada di daftar Saldo Awal Item.`, 'info');
-                return;
-            }
-            const master = (appState.items || []).find(it => String(it?.code || '').trim().toUpperCase() === code);
-            if (!master) {
-                showToast(`Item ${code} tidak ditemukan di Master Barang.`, 'error');
-                return;
-            }
-            clearSaldoAwalWarning();
-            saldoAwalDraftRows.push(normalizeSaldoAwalRow({
-                code: master.code,
-                name: master.name,
-                warehouse: 'UTM',
-                qty: Number(master.stock) || 0,
-                unit: master.unit || 'PCS',
-                cost: Number(master.cost) || 0,
-                price: Number(master.price) || 0
-            }, master));
-            selectedSaldoAwalIdx = saldoAwalDraftRows.length - 1;
-            renderSaldoAwalItemTable();
         }
 
-        function loadAllMasterItemsToSaldoAwalDraft() {
-            const existingCodes = new Set(saldoAwalDraftRows.map(r => String(r.code || '').trim().toUpperCase()));
-            let added = 0;
-            (appState.items || []).forEach(it => {
-                const c = String(it?.code || '').trim().toUpperCase();
-                if (!c || existingCodes.has(c)) return;
-                existingCodes.add(c);
-                saldoAwalDraftRows.push(normalizeSaldoAwalRow({
-                    code: c,
-                    name: it.name,
-                    warehouse: 'UTM',
-                    qty: Number(it.stock) || 0,
-                    unit: it.unit || 'PCS',
-                    cost: Number(it.cost) || 0,
-                    price: Number(it.price) || 0
-                }, it));
-                added++;
-            });
-            clearSaldoAwalWarning();
-            renderSaldoAwalItemTable();
-            showToast(added > 0 ? `${added} item dari Master Barang ditambahkan ke daftar.` : 'Semua master item sudah ada di daftar.', added > 0 ? 'success' : 'info');
+        function closeSaiItemPicker() {
+            document.getElementById('sai-item-picker-modal')?.classList.add('hidden');
+        }
+
+        function renderSaiItemPickerList() {
+            const tbody = document.getElementById('sai-picker-tbody');
+            const countEl = document.getElementById('sai-picker-count');
+            const q = String(document.getElementById('sai-picker-search')?.value || '').trim().toLowerCase();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const allItems = [...(appState.items || [])].sort((a, b) => String(a?.code || '').localeCompare(String(b?.code || '')));
+            const filtered = tokens.length
+                ? allItems.filter(it => {
+                    const hay = `${it.code || ''} ${it.name || ''} ${it.category || ''}`.toLowerCase();
+                    return tokens.every(t => hay.includes(t));
+                })
+                : allItems;
+            saiPickerState.rows = filtered.slice(0, 150);
+            if (saiPickerState.activeIdx >= saiPickerState.rows.length) saiPickerState.activeIdx = Math.max(0, saiPickerState.rows.length - 1);
+            if (countEl) countEl.textContent = `${filtered.length} barang`;
+            if (!tbody) return;
+            if (!saiPickerState.rows.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400">Barang tidak ditemukan.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = saiPickerState.rows.map((it, idx) => {
+                const isAct = idx === saiPickerState.activeIdx;
+                return `
+                    <tr onclick="saiPickerState.activeIdx=${idx};renderSaiItemPickerList();"
+                        ondblclick="chooseSaiPickerItem(${idx})"
+                        class="cursor-pointer ${isAct ? 'bg-[#cbe2ff] font-semibold' : 'hover:bg-sky-50'}">
+                        <td class="font-mono font-bold text-sky-950 whitespace-nowrap">${esc(it.code)}</td>
+                        <td class="text-slate-800">${esc(it.name)}</td>
+                        <td class="text-slate-600">${esc(it.category || '-')}</td>
+                        <td class="text-center font-mono">${esc(it.unit || 'PCS')}</td>
+                        <td class="text-right font-mono tabular-nums">${formatRp(Number(it.cost) || 0)}</td>
+                        <td class="text-center">
+                            <button type="button" onclick="event.stopPropagation(); chooseSaiPickerItem(${idx})"
+                                class="ipos-btn-primary px-2 py-0.5 rounded-sm text-[11px] font-bold">Pilih</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function chooseSaiPickerItem(idx) {
+            const it = saiPickerState.rows[idx];
+            if (!it) return;
+            const targetRow = saiPickerState.rowIdx >= 0 ? saiPickerState.rowIdx : saldoAwalDraftRows.length;
+            closeSaiItemPicker();
+            commitMasterItemToSaiRow(targetRow, it, 'qty');
+        }
+
+        function handleSaiPickerKeydown(ev) {
+            if (!ev) return;
+            const total = saiPickerState.rows.length;
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                closeSaiItemPicker();
+            } else if (ev.key === 'ArrowDown' && total) {
+                ev.preventDefault();
+                saiPickerState.activeIdx = Math.min(total - 1, saiPickerState.activeIdx + 1);
+                renderSaiItemPickerList();
+            } else if (ev.key === 'ArrowUp' && total) {
+                ev.preventDefault();
+                saiPickerState.activeIdx = Math.max(0, saiPickerState.activeIdx - 1);
+                renderSaiItemPickerList();
+            } else if (ev.key === 'Enter' && total) {
+                ev.preventDefault();
+                chooseSaiPickerItem(Math.max(0, saiPickerState.activeIdx));
+            }
         }
 
         // ---------- PROTEKSI HAPUS SALDO AWAL ITEM ----------
@@ -13901,7 +14330,6 @@ END $$;</div>
                 return { hasClosingHistory: false, hadTransactions: false, lastClosingStock: 0 };
             }
 
-            // Fallback untuk database lama yang sudah pernah Tutup Buku sebelum bookClosings ditambahkan
             const epoch = Number(stateObj.settings?.bookEpoch) || 0;
             const lastClosedAt = stateObj.settings?.lastClosedAt || '';
             if (epoch > 0 && lastClosedAt) {
@@ -13928,7 +14356,6 @@ END $$;</div>
             const codeKey = String(itemCode || '').trim().toUpperCase();
             if (!codeKey) return { allowed: false, reason: 'Kode item tidak valid.' };
 
-            // 1. Cek transaksi pada periode aktif (Penjualan, Pembelian, Perakitan, Stok Opname, Retur)
             const activeHits = getActivePeriodItemTransactions(codeKey, stateObj);
             if (activeHits.length > 0) {
                 return {
@@ -13938,7 +14365,6 @@ END $$;</div>
                 };
             }
 
-            // 2. Cek histori transaksi pada Tutup Buku sebelumnya
             const tbInfo = getTutupBukuItemClosingInfo(codeKey, stateObj);
             if (tbInfo.hasClosingHistory && tbInfo.hadTransactions && tbInfo.lastClosingStock > 0) {
                 return {
@@ -13948,7 +14374,6 @@ END $$;</div>
                 };
             }
 
-            // Diizinkan hanya jika belum pernah ada transaksi sama sekali, ATAU saldo akhir Tutup Buku terakhir = 0 dan belum ada transaksi baru
             return { allowed: true, code: codeKey, reason: '' };
         }
 
@@ -13959,7 +14384,6 @@ END $$;</div>
             (appState.items || []).forEach(it => {
                 const ck = String(it?.code || '').trim().toUpperCase();
                 if (!codeSet.has(ck)) return;
-                // Jika item lolos proteksi (tidak punya transaksi aktif & stok akhir tutup buku <= 0), nol-kan stoknya
                 it.stock = 0;
             });
             appState.stockLedger = (appState.stockLedger || []).filter(l => {
@@ -13971,43 +14395,29 @@ END $$;</div>
 
         async function deleteSaldoAwalDetail() {
             clearSaldoAwalWarning();
-            const checkedIndices = [];
-            saldoAwalDraftRows.forEach((r, idx) => { if (r.selected) checkedIndices.push(idx); });
-            const targetIndices = checkedIndices.length > 0
-                ? checkedIndices
-                : ((selectedSaldoAwalIdx >= 0 && saldoAwalDraftRows[selectedSaldoAwalIdx]) ? [selectedSaldoAwalIdx] : []);
-
-            if (!targetIndices.length) {
-                showToast('Pilih atau centang minimal satu baris item terlebih dahulu untuk Hapus Detail.', 'info');
+            if (selectedSaldoAwalIdx < 0 || selectedSaldoAwalIdx >= saldoAwalDraftRows.length || !saldoAwalDraftRows[selectedSaldoAwalIdx]) {
+                showToast('Pilih baris item pada tabel terlebih dahulu untuk Hapus Detail.', 'info');
+                return;
+            }
+            const targetIdx = selectedSaldoAwalIdx;
+            const targetRow = saldoAwalDraftRows[targetIdx];
+            const check = checkSaldoAwalItemDeleteProtection(targetRow.code, appState);
+            if (!check.allowed) {
+                showSaldoAwalWarning(`<i class="fas fa-exclamation-triangle mr-1.5"></i> <b>Hapus Detail Ditolak:</b> ${esc(check.reason)}`);
+                showToast(check.reason, 'error');
                 return;
             }
 
-            const targetRows = targetIndices.map(i => saldoAwalDraftRows[i]).filter(Boolean);
-            const blocked = [];
-            targetRows.forEach(row => {
-                const check = checkSaldoAwalItemDeleteProtection(row.code, appState);
-                if (!check.allowed) blocked.push(check);
-            });
+            if (!confirm(`Hapus detail Saldo Awal untuk item: ${targetRow.code} (${targetRow.name || '-'})?\nStok pada master item terkait akan di-nol-kan.`)) return;
 
-            if (blocked.length > 0) {
-                const msg = blocked.map(b => b.reason).join(' | ');
-                showSaldoAwalWarning(`<i class="fas fa-exclamation-triangle mr-1.5"></i> <b>Hapus Detail Ditolak:</b> ${esc(msg)}`);
-                showToast(blocked[0].reason, 'error');
-                return;
-            }
+            const deletedCode = targetRow.code;
+            saldoAwalDraftRows.splice(targetIdx, 1);
+            selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? Math.min(targetIdx, saldoAwalDraftRows.length - 1) : -1;
 
-            const codeList = targetRows.map(r => r.code).join(', ');
-            if (!confirm(`Hapus detail Saldo Awal untuk item: ${codeList}?\nStok pada master item terkait akan di-nol-kan.`)) return;
-
-            const idxSet = new Set(targetIndices);
-            const deletedCodes = targetRows.map(r => r.code);
-            saldoAwalDraftRows = saldoAwalDraftRows.filter((_, i) => !idxSet.has(i));
-            selectedSaldoAwalIdx = -1;
-
-            applyDeletedSaldoAwalMasterEffects(deletedCodes);
+            applyDeletedSaldoAwalMasterEffects([deletedCode]);
             await saveAppState();
             renderSaldoAwalItemView();
-            showToast(`Detail Saldo Awal (${deletedCodes.length} item) berhasil dihapus.`, 'success');
+            showToast(`Detail Saldo Awal (${deletedCode}) berhasil dihapus.`, 'success');
         }
 
         async function deleteAllSaldoAwalItems() {
@@ -14052,6 +14462,7 @@ END $$;</div>
         async function saveSaldoAwalItems() {
             clearSaldoAwalWarning();
             const nowIso = new Date().toISOString();
+            const saTimestamp = ensureTanggalSaldoAwal();
             const dedupMap = new Map();
 
             for (let i = 0; i < saldoAwalDraftRows.length; i++) {
@@ -14063,7 +14474,7 @@ END $$;</div>
                     showToast(`Baris ${i + 1}: Kode item "${code}" tidak ditemukan di Master Barang.`, 'error');
                     return;
                 }
-                const norm = normalizeSaldoAwalRow({ ...raw, code, updatedAt: nowIso }, master);
+                const norm = normalizeSaldoAwalRow({ ...raw, code, price: Number(master.price) || 0, updatedAt: nowIso }, master);
                 dedupMap.set(code, norm);
             }
 
@@ -14091,17 +14502,15 @@ END $$;</div>
                 if (!master) return;
                 master.stock = entry.qty;
                 master.cost = entry.cost;
-                master.price = entry.price;
                 if (entry.unit) master.unit = entry.unit;
                 entry.name = master.name || entry.name;
 
-                // Sinkronkan entri STOK AWAL di stockLedger
                 appState.stockLedger = appState.stockLedger.filter(l => !(
                     l && String(l.code || '').trim().toUpperCase() === entry.code &&
                     l.type === 'STOK AWAL' && l.ref === 'SALDO-AWAL'
                 ));
                 appState.stockLedger.unshift({
-                    date: nowIso,
+                    date: saTimestamp,
                     ref: 'SALDO-AWAL',
                     code: master.code,
                     name: master.name,
@@ -14124,72 +14533,64 @@ END $$;</div>
             }));
             saldoAwalDraftRows = appState.saldoAwalItems.map(r => normalizeSaldoAwalRow(r));
             saldoAwalDraftInitialized = true;
+            selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? Math.min(Math.max(0, selectedSaldoAwalIdx), saldoAwalDraftRows.length - 1) : -1;
 
             await saveAppState();
             renderSaldoAwalItemView();
-            showToast(`Saldo Awal Item tersimpan (${nextList.length} item) dan stok/HPP/harga eceran master diperbarui!`, 'success');
+            showToast(`Saldo Awal Item tersimpan (${nextList.length} item) dan stok/HPP master diperbarui!`, 'success');
         }
 
-        // ---------- EXCEL TEMPLATE, IMPORT & EXPORT SALDO AWAL ITEM (SheetJS) ----------
-        const SAI_EXCEL_HEADERS = ['No', 'Kode Item', 'Keterangan', 'Gudang', 'Jumlah', 'Satuan', 'Harga (HPP)', 'Harga Eceran', 'Total'];
-        const SAI_EXCEL_COLS = [
-            { wch: 6 }, { wch: 16 }, { wch: 36 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 18 }
-        ];
-
-        function downloadSaldoAwalItemTemplate() {
-            if (!itemIoCheckLib()) return;
-            const sampleItems = (appState.items || []).slice(0, 2);
-            const sampleRows = sampleItems.length > 0
-                ? sampleItems.map((it, idx) => [
-                    idx + 1,
-                    it.code || '',
-                    it.name || '',
-                    'UTM',
-                    Number(it.stock) || 0,
-                    it.unit || 'PCS',
-                    Number(it.cost) || 0,
-                    Number(it.price) || 0,
-                    (Number(it.stock) || 0) * (Number(it.cost) || 0)
-                ])
-                : [
-                    [1, 'VCR-TSEL-3', 'Voucher Telkomsel 3GB / 5 Hari', 'UTM', 45, 'PCS', 11500, 14000, 517500],
-                    [2, 'AKS-KBL-C', 'Kabel Data Fast Charging Type-C 1M', 'UTM', 25, 'PCS', 12000, 25000, 300000]
-                ];
-
-            const guide = [
-                ['Petunjuk Pengisian Template Saldo Awal Item'],
-                ['1. Kolom wajib: Kode Item, Jumlah, Harga (HPP), Harga Eceran.'],
-                ['2. Gudang default adalah UTM bila dikosongkan.'],
-                ['3. Keterangan & Satuan akan otomatis dicocokkan dari Master Item jika dikosongkan.'],
-                ['4. Kolom Total dihitung otomatis dari (Jumlah x Harga HPP) saat di-import/disimpan.'],
-                ['5. Setelah Import Excel (.xlsx), periksa tabel lalu klik "Simpan Saldo Awal" untuk memperbarui Stok, HPP & Harga Eceran pada Master Item.']
-            ];
-
-            const wb = XLSX.utils.book_new();
-            const ws = XLSX.utils.aoa_to_sheet([SAI_EXCEL_HEADERS, ...sampleRows]);
-            ws['!cols'] = SAI_EXCEL_COLS;
-            XLSX.utils.book_append_sheet(wb, ws, 'Saldo Awal Item');
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guide), 'Petunjuk');
-            XLSX.writeFile(wb, 'Template_Saldo_Awal_Item.xlsx');
-            showToast('Template Saldo Awal Item (.xlsx) berhasil diunduh.', 'success');
+        function closeSaldoAwalItemTab() {
+            if (typeof closeGlobalTab === 'function' && Array.isArray(globalTabs) && globalTabs.some(t => t.id === 'saldo-awal-item')) {
+                closeGlobalTab('saldo-awal-item');
+                return;
+            }
+            switchMasterSubTab('items');
         }
 
-        function saiMatchHeaderKey(h) {
-            const k = String(h ?? '').toLowerCase().replace(/[^a-z]/g, '');
-            if (!k) return null;
-            if (k === 'no' || k === 'nomor') return 'no';
-            if (['kodeitem', 'kode', 'kodebarang', 'kditem', 'kdbarang', 'code', 'barcode'].includes(k)) return 'code';
-            if (['keterangan', 'namaitem', 'namabarang', 'nama', 'uraian', 'description', 'name'].includes(k)) return 'name';
-            if (['gudang', 'warehouse', 'wh', 'lokasi', 'gdg'].includes(k)) return 'warehouse';
-            if (['jumlah', 'qty', 'stok', 'stokawal', 'saldoawal', 'quantity'].includes(k)) return 'qty';
-            if (['satuan', 'sat', 'unit', 'uom'].includes(k)) return 'unit';
-            if (k.includes('hpp') || ['harga', 'hargapokok', 'modal', 'cost', 'hargabeli'].includes(k)) return 'cost';
-            if (k.includes('eceran') || k.includes('umum') || ['hargajual', 'price'].includes(k)) return 'price';
-            if (k === 'total' || k.includes('subtotal')) return 'total';
-            return null;
+        // ---------- MODAL IMPORT SALDO AWAL DARI EXCEL & CONTOH FILE (iPOS 5.0) ----------
+        function setSaiImportProgress(pct, text) {
+            const bar = document.getElementById('sai-import-progress-bar');
+            const lbl = document.getElementById('sai-import-progress-text');
+            const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+            if (bar) bar.style.width = `${clamped}%`;
+            if (lbl) lbl.textContent = text || `${clamped}%`;
         }
 
-        function importSaldoAwalItemExcel(ev) {
+        function resetSaiImportModalState() {
+            saiImportState.workbook = null;
+            saiImportState.fileName = '';
+            saiImportState.sheetList = [];
+            saiImportState.selectedSheet = '';
+            saiImportState.importHeader = false;
+
+            const fileEl = document.getElementById('sai-import-file');
+            const nameEl = document.getElementById('sai-import-filename');
+            const sheetEl = document.getElementById('sai-import-worksheet');
+            const hdrEl = document.getElementById('sai-import-header');
+            const acctEl = document.getElementById('sai-import-account');
+
+            if (fileEl) fileEl.value = '';
+            if (nameEl) nameEl.value = '';
+            if (sheetEl) {
+                sheetEl.innerHTML = '<option value="SALDOAWAL">SALDOAWAL</option>';
+                sheetEl.disabled = true;
+            }
+            if (hdrEl) hdrEl.checked = false;
+            if (acctEl) acctEl.value = '5-2200 - PENGATURAN SALDO AWAL';
+            setSaiImportProgress(0, 'Siap');
+        }
+
+        function openSaldoAwalImportModal() {
+            resetSaiImportModalState();
+            document.getElementById('sai-import-modal')?.classList.remove('hidden');
+        }
+
+        function closeSaldoAwalImportModal() {
+            document.getElementById('sai-import-modal')?.classList.add('hidden');
+        }
+
+        function handleSaiImportFileSelect(ev) {
             const input = ev.target;
             const file = input?.files?.[0];
             if (!file) return;
@@ -14199,136 +14600,256 @@ END $$;</div>
             reader.onerror = () => {
                 input.value = '';
                 showToast('Gagal membaca file Excel.', 'error');
+                setSaiImportProgress(0, 'Gagal membaca file');
             };
             reader.onload = (e) => {
                 try {
                     const wb = XLSX.read(e.target.result, { type: 'array' });
-                    const sheetName = wb.SheetNames && wb.SheetNames[0];
-                    if (!sheetName) {
+                    const sheetList = Array.isArray(wb.SheetNames) ? [...wb.SheetNames] : [];
+                    if (!sheetList.length) {
                         showToast('File Excel tidak memiliki worksheet.', 'error');
                         return;
                     }
-                    const ws = wb.Sheets[sheetName];
-                    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                    if (aoa.length < 2) {
-                        showToast('File Excel kosong atau tidak memiliki baris data.', 'error');
-                        return;
+                    const defaultSheet = sheetList.find(s => String(s || '').trim().toUpperCase() === 'SALDOAWAL') || sheetList[0];
+                    saiImportState.workbook = wb;
+                    saiImportState.fileName = file.name;
+                    saiImportState.sheetList = sheetList;
+                    saiImportState.selectedSheet = defaultSheet;
+
+                    const nameEl = document.getElementById('sai-import-filename');
+                    const sheetEl = document.getElementById('sai-import-worksheet');
+                    if (nameEl) nameEl.value = file.name;
+                    if (sheetEl) {
+                        sheetEl.innerHTML = sheetList.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+                        sheetEl.value = defaultSheet;
+                        sheetEl.disabled = false;
                     }
-
-                    const headerRow = aoa[0] || [];
-                    const parsedKeys = headerRow.map(saiMatchHeaderKey);
-                    const hasCodeCol = parsedKeys.includes('code');
-                    const defaultMap = ['no', 'code', 'name', 'warehouse', 'qty', 'unit', 'cost', 'price', 'total'];
-                    const colMap = hasCodeCol ? parsedKeys : defaultMap;
-
-                    const masterByCode = new Map();
-                    (appState.items || []).forEach(it => {
-                        const c = String(it?.code || '').trim().toUpperCase();
-                        if (c) masterByCode.set(c, it);
-                    });
-
-                    const existingDraftMap = new Map();
-                    saldoAwalDraftRows.forEach(r => {
-                        const c = String(r?.code || '').trim().toUpperCase();
-                        if (c) existingDraftMap.set(c, r);
-                    });
-
-                    let importedCount = 0;
-                    let skippedUnknown = 0;
-                    const unknownCodes = [];
-
-                    for (let rIdx = 1; rIdx < aoa.length; rIdx++) {
-                        const rowArr = aoa[rIdx];
-                        if (!Array.isArray(rowArr) || rowArr.every(c => String(c ?? '').trim() === '')) continue;
-
-                        const rec = {};
-                        colMap.forEach((key, colIdx) => {
-                            if (key) rec[key] = rowArr[colIdx] !== undefined ? rowArr[colIdx] : '';
-                        });
-
-                        const rawCode = String(rec.code ?? '').trim().toUpperCase();
-                        if (!rawCode || rawCode === 'SUB TOTAL' || rawCode === 'SUBTOTAL') continue;
-                        if (String(rec.warehouse || '').trim().toUpperCase() === 'SUB TOTAL') continue;
-
-                        const master = masterByCode.get(rawCode);
-                        if (!master) {
-                            skippedUnknown++;
-                            if (unknownCodes.length < 5) unknownCodes.push(rawCode);
-                            continue;
-                        }
-
-                        const norm = normalizeSaldoAwalRow({
-                            code: master.code,
-                            name: String(rec.name ?? '').trim() || master.name,
-                            warehouse: String(rec.warehouse ?? '').trim().toUpperCase() || 'UTM',
-                            qty: rec.qty !== '' ? Math.max(0, itemIoNum(rec.qty)) : 0,
-                            unit: String(rec.unit ?? '').trim().toUpperCase() || master.unit || 'PCS',
-                            cost: rec.cost !== '' ? Math.max(0, itemIoNum(rec.cost)) : (Number(master.cost) || 0),
-                            price: rec.price !== '' ? Math.max(0, itemIoNum(rec.price)) : (Number(master.price) || 0)
-                        }, master);
-
-                        existingDraftMap.set(master.code.toUpperCase(), norm);
-                        importedCount++;
-                    }
-
-                    saldoAwalDraftRows = [...existingDraftMap.values()];
-                    clearSaldoAwalWarning();
-                    renderSaldoAwalItemTable();
-
-                    if (skippedUnknown > 0) {
-                        showSaldoAwalWarning(
-                            `<i class="fas fa-info-circle mr-1"></i> ${importedCount} baris berhasil dimuat, ` +
-                            `<b>${skippedUnknown} kode item</b> tidak ditemukan di Master Barang dan dilewati (${esc(unknownCodes.join(', '))}${skippedUnknown > 5 ? ', ...' : ''}).`
-                        );
-                    }
-                    if (importedCount > 0) {
-                        showToast(`Import berhasil: ${importedCount} item dimuat ke tabel. Klik "Simpan Saldo Awal" untuk menerapkan ke Master Item.`, 'success');
-                    } else {
-                        showToast('Tidak ada kode item valid yang berhasil diimpor dari file tersebut.', 'error');
-                    }
+                    setSaiImportProgress(0, `Siap memproses sheet "${defaultSheet}"`);
                 } catch (err) {
                     console.error(err);
-                    showToast('Gagal mengimpor file Excel: ' + (err.message || err), 'error');
-                } finally {
-                    input.value = '';
+                    showToast('Gagal membaca workbook Excel: ' + (err.message || err), 'error');
+                    setSaiImportProgress(0, 'Format file tidak valid');
                 }
             };
             reader.readAsArrayBuffer(file);
         }
 
-        function exportSaldoAwalItemExcel() {
+        function onSaiImportSheetChanged() {
+            const sheetEl = document.getElementById('sai-import-worksheet');
+            if (!sheetEl) return;
+            saiImportState.selectedSheet = sheetEl.value || '';
+            setSaiImportProgress(0, saiImportState.selectedSheet ? `Siap memproses sheet "${saiImportState.selectedSheet}"` : 'Siap');
+        }
+
+        function saiMatchHeaderKey(h) {
+            const k = String(h ?? '').toLowerCase().replace(/[^a-z]/g, '');
+            if (!k) return null;
+            if (k === 'no' || k === 'nomor') return 'no';
+            if (['kodeitem', 'kode', 'kodebarang', 'kditem', 'kdbarang', 'code', 'barcode'].includes(k)) return 'code';
+            if (['keterangan', 'namaitem', 'namabarang', 'nama', 'uraian', 'description', 'name'].includes(k)) return 'name';
+            if (['kodegudang', 'gudang', 'warehouse', 'wh', 'lokasi', 'gdg'].includes(k)) return 'warehouse';
+            if (['jumlah', 'qty', 'stok', 'stokawal', 'saldoawal', 'quantity'].includes(k)) return 'qty';
+            if (['satuan', 'sat', 'unit', 'uom'].includes(k)) return 'unit';
+            if (k.includes('hpp') || ['harga', 'hargapokok', 'modal', 'cost', 'hargabeli'].includes(k)) return 'cost';
+            if (k === 'total' || k.includes('subtotal')) return 'total';
+            return null;
+        }
+
+        async function processSaldoAwalImportExcel() {
             if (!itemIoCheckLib()) return;
-            syncSaldoAwalDraftFromState(false);
-            if (!saldoAwalDraftRows.length) {
-                showToast('Belum ada data Saldo Awal Item untuk di-export.', 'info');
+            if (!saiImportState.workbook) {
+                showToast('Pilih file Excel terlebih dahulu lewat tombol Browse...', 'info');
                 return;
             }
-            const { totalQty, totalValue } = computeSaldoAwalTotals(saldoAwalDraftRows);
-            const dataRows = saldoAwalDraftRows.map((r, i) => {
-                const qty = Math.max(0, Number(r.qty) || 0);
-                const cost = Math.max(0, Number(r.cost) || 0);
-                const price = Math.max(0, Number(r.price) || 0);
-                return [
-                    i + 1,
-                    r.code || '',
-                    r.name || '',
-                    r.warehouse || 'UTM',
-                    qty,
-                    r.unit || 'PCS',
-                    cost,
-                    price,
-                    qty * cost
-                ];
+            const sheetEl = document.getElementById('sai-import-worksheet');
+            const hdrEl = document.getElementById('sai-import-header');
+            const sheetName = sheetEl?.value || saiImportState.selectedSheet || saiImportState.sheetList[0];
+            const ws = sheetName ? saiImportState.workbook.Sheets[sheetName] : null;
+            if (!ws) {
+                showToast(`Worksheet "${sheetName || '-'}" tidak ditemukan.`, 'error');
+                return;
+            }
+
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            const importHeader = Boolean(hdrEl && hdrEl.checked);
+            const startIdx = importHeader ? 0 : 1;
+            if (aoa.length <= startIdx) {
+                showToast('Worksheet tidak memiliki baris data untuk diimpor.', 'error');
+                return;
+            }
+
+            setSaiImportProgress(15, 'Membaca baris worksheet...');
+
+            const headerKeys = (!importHeader && Array.isArray(aoa[0])) ? aoa[0].map(saiMatchHeaderKey) : [];
+            const hasHeaderCols = headerKeys.includes('code');
+            const positionalMap = ['code', 'warehouse', 'qty', 'unit', 'cost'];
+            const colMap = hasHeaderCols ? headerKeys : positionalMap;
+
+            const masterByCode = new Map();
+            (appState.items || []).forEach(it => {
+                const c = String(it?.code || '').trim().toUpperCase();
+                if (c) masterByCode.set(c, it);
             });
-            const footerRow = ['', '', '', 'SUB TOTAL', totalQty, '', '', '', totalValue];
+
+            const existingDraftMap = new Map();
+            saldoAwalDraftRows.forEach(r => {
+                const c = String(r?.code || '').trim().toUpperCase();
+                if (c) existingDraftMap.set(c, r);
+            });
+
+            let importedCount = 0;
+            let skippedUnknown = 0;
+            const unknownCodes = [];
+            const totalRows = Math.max(1, aoa.length - startIdx);
+
+            for (let rIdx = startIdx; rIdx < aoa.length; rIdx++) {
+                const rowArr = aoa[rIdx];
+                if (!Array.isArray(rowArr) || rowArr.every(c => String(c ?? '').trim() === '')) continue;
+
+                const rec = {};
+                colMap.forEach((key, colIdx) => {
+                    if (key) rec[key] = rowArr[colIdx] !== undefined ? rowArr[colIdx] : '';
+                });
+
+                const rawCode = String(rec.code ?? '').trim().toUpperCase();
+                if (!rawCode || rawCode === 'SUB TOTAL' || rawCode === 'SUBTOTAL' || rawCode.startsWith('KODE ITEM')) continue;
+
+                const master = masterByCode.get(rawCode);
+                if (!master) {
+                    skippedUnknown++;
+                    if (unknownCodes.length < 5) unknownCodes.push(rawCode);
+                    continue;
+                }
+
+                const norm = normalizeSaldoAwalRow({
+                    code: master.code,
+                    name: master.name,
+                    warehouse: String(rec.warehouse ?? '').trim().toUpperCase() || 'UTM',
+                    qty: rec.qty !== '' ? Math.max(0, itemIoNum(rec.qty)) : 0,
+                    unit: String(rec.unit ?? '').trim().toUpperCase() || master.unit || 'PCS',
+                    cost: rec.cost !== '' ? Math.max(0, itemIoNum(rec.cost)) : (Number(master.cost) || 0),
+                    price: Number(master.price) || 0
+                }, master);
+
+                existingDraftMap.set(master.code.toUpperCase(), norm);
+                importedCount++;
+
+                const pct = 15 + Math.round(((rIdx - startIdx + 1) / totalRows) * 80);
+                setSaiImportProgress(pct, `Memproses baris ${rIdx - startIdx + 1} / ${totalRows}...`);
+            }
+
+            saldoAwalDraftRows = [...existingDraftMap.values()];
+            saldoAwalDraftInitialized = true;
+            selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? 0 : -1;
+            clearSaldoAwalWarning();
+            renderSaldoAwalItemTable();
+
+            setSaiImportProgress(100, `Selesai: ${importedCount} item dimuat`);
+
+            if (skippedUnknown > 0) {
+                showSaldoAwalWarning(
+                    `<i class="fas fa-info-circle mr-1"></i> ${importedCount} baris berhasil dimuat, ` +
+                    `<b>${skippedUnknown} kode item</b> tidak ditemukan di Master Barang dan dilewati (${esc(unknownCodes.join(', '))}${skippedUnknown > 5 ? ', ...' : ''}).`
+                );
+            }
+            if (importedCount > 0) {
+                showToast(`Import berhasil: ${importedCount} item dimasukkan ke tabel Saldo Awal Item. Klik "Simpan" untuk menerapkan.`, 'success');
+                setTimeout(() => closeSaldoAwalImportModal(), 250);
+            } else {
+                showToast('Tidak ada kode item valid yang cocok dengan Master Barang.', 'error');
+            }
+        }
+
+        function downloadSaldoAwalItemContohFile() {
+            if (!itemIoCheckLib()) return;
+            const headers = ['KODE ITEM (1)', 'KODE GUDANG (2)', 'JUMLAH (3)', 'SATUAN (4)', 'HARGA (5)'];
+            const sampleItems = (appState.items || []).slice(0, 3);
+            const sampleRows = sampleItems.length > 0
+                ? sampleItems.map(it => [
+                    it.code || '',
+                    'UTM',
+                    Number(it.stock) > 0 ? Number(it.stock) : 10,
+                    it.unit || 'PCS',
+                    Number(it.cost) || 0
+                ])
+                : [
+                    ['VCR-TSEL-3', 'UTM', 45, 'PCS', 11500],
+                    ['AKS-KBL-C', 'UTM', 25, 'PCS', 12000],
+                    ['PRD-TSEL-0', 'UTM', 18, 'PCS', 14000]
+                ];
+
+            const keteranganRows = [
+                ['KETERANGAN FORMAT IMPORT SALDO AWAL ITEM (iPOS 5.0)'],
+                ['Kolom', 'Nama Kolom', 'Wajib', 'Keterangan'],
+                ['Kolom 1', 'KODE ITEM (1)', 'Ya', 'Kode barang harus sudah terdaftar pada Master Barang.'],
+                ['Kolom 2', 'KODE GUDANG (2)', 'Tidak', 'Kode gudang tujuan (default: UTM jika dikosongkan).'],
+                ['Kolom 3', 'JUMLAH (3)', 'Ya', 'Jumlah stok awal item (angka >= 0).'],
+                ['Kolom 4', 'SATUAN (4)', 'Tidak', 'Satuan item (otomatis mengikuti Master Barang jika dikosongkan).'],
+                ['Kolom 5', 'HARGA (5)', 'Ya', 'Harga pokok / HPP per satuan (angka >= 0).'],
+                [],
+                ['Catatan Tambahan:'],
+                ['1. Biarkan nama worksheet data tetap "SALDOAWAL".'],
+                ['2. Jangan centang "Import Header" jika baris pertama adalah judul kolom.']
+            ];
 
             const wb = XLSX.utils.book_new();
-            const ws = XLSX.utils.aoa_to_sheet([SAI_EXCEL_HEADERS, ...dataRows, footerRow]);
-            ws['!cols'] = SAI_EXCEL_COLS;
-            XLSX.utils.book_append_sheet(wb, ws, 'Saldo Awal Item');
-            XLSX.writeFile(wb, `Saldo_Awal_Item_${activeDatabaseName}_${itemIoToday()}.xlsx`);
-            showToast(`${saldoAwalDraftRows.length} baris Saldo Awal Item berhasil di-export ke Excel.`, 'success');
+            const wsData = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+            wsData['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+            const wsKet = XLSX.utils.aoa_to_sheet(keteranganRows);
+            wsKet['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 10 }, { wch: 62 }];
+
+            XLSX.utils.book_append_sheet(wb, wsData, 'SALDOAWAL');
+            XLSX.utils.book_append_sheet(wb, wsKet, 'KETERANGAN');
+            XLSX.writeFile(wb, 'IMPORT_SALDOAWAL_ITEM.xlsx');
+            showToast('File contoh IMPORT_SALDOAWAL_ITEM.xlsx berhasil diunduh.', 'success');
         }
+
+        // Shortcut Keyboard khusus tab Saldo Awal Item:
+        // [UP/DOWN] : Pilih Item, [DEL] : Hapus Detail, [PG DN/PG UP] : Detail/Header, [F11] : Simpan, [F12] : Hapus
+        document.addEventListener('keydown', (e) => {
+            if (!isLoggedIn || typeof activeTabId === 'undefined' || activeTabId !== 'saldo-awal-item') return;
+            const importModalOpen = !document.getElementById('sai-import-modal')?.classList.contains('hidden');
+            const pickerModalOpen = !document.getElementById('sai-item-picker-modal')?.classList.contains('hidden');
+            if (importModalOpen || pickerModalOpen || _iposDialogOpen) {
+                if (e.key === 'Escape') {
+                    if (pickerModalOpen) { e.preventDefault(); closeSaiItemPicker(); }
+                    else if (importModalOpen) { e.preventDefault(); closeSaldoAwalImportModal(); }
+                }
+                return;
+            }
+
+            if (e.key === 'F11') {
+                e.preventDefault();
+                saveSaldoAwalItems();
+                return;
+            }
+            if (e.key === 'F12') {
+                e.preventDefault();
+                deleteAllSaldoAwalItems();
+                return;
+            }
+            if (e.key === 'PageDown') {
+                e.preventDefault();
+                const targetRow = (selectedSaldoAwalIdx >= 0 && selectedSaldoAwalIdx <= saldoAwalDraftRows.length)
+                    ? selectedSaldoAwalIdx
+                    : 0;
+                saiFocusGridCell(targetRow, 'code');
+                return;
+            }
+            if (e.key === 'PageUp') {
+                e.preventDefault();
+                document.getElementById('sai-header-panel')?.focus();
+                return;
+            }
+            if (e.key === 'Delete') {
+                const activeEl = document.activeElement;
+                if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable)) {
+                    return;
+                }
+                e.preventDefault();
+                deleteSaldoAwalDetail();
+            }
+        });
 
         // Kartu Stok iPOS 5.0 Ledger State & Helpers
         const KARTU_STOK_MONTH_NAMES = [
@@ -15099,7 +15620,11 @@ END $$;</div>
             let totalMasuk = 0;
             let totalKeluar = 0;
 
-            const saDate = new Date(year, month - 1, 1, 0, 0, 0, 0);
+            const tsaMs = parseKartuStokDateMs(appState.settings?.tanggal_saldo_awal);
+            const tsaDate = tsaMs ? new Date(tsaMs) : null;
+            const saDate = (tsaDate && tsaDate.getFullYear() === year && (tsaDate.getMonth() + 1) === month)
+                ? tsaDate
+                : new Date(year, month - 1, 1, 0, 0, 0, 0);
             const ledgerRows = [{
                 isSaldoAwal: true,
                 ref: '',
@@ -28951,6 +29476,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             appState.settings.bookEpoch = nextEpoch;
             appState.settings.lastClosedAt = nowIso;
+            appState.settings.tanggal_saldo_awal = nowIso;
 
             // 1. Kosongkan seluruh riwayat transaksi penjualan, PPOB/BRILink, service HP, pembelian, PO, retur, biaya, opname & mutasi
             appState.transactions = [];
@@ -29059,6 +29585,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.settings = appState.settings || {};
             appState.settings.bookEpoch = (Number(appState.settings.bookEpoch) || 0) + 1;
             appState.settings.lastClosedAt = nowIso;
+            appState.settings.tanggal_saldo_awal = nowIso;
 
             // 1. Hapus seluruh riwayat transaksi
             appState.transactions = [];
@@ -29696,6 +30223,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         setInterval(() => {
             const clk = document.getElementById('status-clock');
             if (clk) clk.textContent = new Date().toLocaleTimeString('id-ID');
+            const saiClk = document.getElementById('sai-header-time');
+            if (saiClk && typeof formatSaiRealtimeClock === 'function') saiClk.value = formatSaiRealtimeClock();
             const netEl = document.getElementById('footer-internet-status');
             if (netEl) {
                 netEl.innerHTML = navigator.onLine
