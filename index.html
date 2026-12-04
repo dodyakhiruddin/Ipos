@@ -552,13 +552,19 @@
         #mdi-tab-bar {
             display: flex !important;
             flex-wrap: nowrap;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
+            align-items: flex-end;
+            justify-content: space-between;
             background: #C6DAF2;
             border-bottom: 1px solid #96B5DA;
         }
-        #mdi-tab-bar::-webkit-scrollbar { display: none; }
+        #mdi-tabs-scroll {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        #mdi-tabs-scroll::-webkit-scrollbar { display: none; }
         .ipos-tab {
             background: #DCE8F8;
             border: 1px solid #9CB8DC;
@@ -580,6 +586,20 @@
             border-top-color: #1967D2;
             margin-bottom: -1px;
             z-index: 10;
+        }
+        .ipos-tab-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            line-height: 1;
+            font-size: 13px;
+        }
+        .ipos-tab-close:hover {
+            background: rgba(220, 38, 38, 0.14);
+            color: #dc2626;
         }
 
         /* Sembunyikan elemen drawer lama yang tidak diperlukan */
@@ -2142,11 +2162,20 @@
             <div id="desktop-ipos-ribbon" class="shrink-0 select-none"></div>
 
             <!-- BARIS 3: MDI Tab Bar -->
-            <div id="mdi-tab-bar" class="px-2 pt-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
-                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active px-3 py-1 rounded-t text-xs flex items-center gap-2 shrink-0">
-                    <span>Dashboard</span>
-                </button>
+            <div id="mdi-tab-bar" class="px-2 pt-1.5 flex items-end justify-between gap-1 shrink-0 select-none">
+                <div id="mdi-tabs-scroll" class="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto">
+                    <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active px-3 py-1 rounded-t text-xs flex items-center gap-2 shrink-0">
+                        <span>Dashboard</span>
+                    </button>
+                </div>
+                <div id="mdi-tab-bar-actions" class="hidden shrink-0 flex items-center gap-1 pl-2 pb-1 ml-1 border-l border-slate-300/80">
+                    <button type="button" onclick="closeAllTabs()" id="mdi-close-all-btn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white/85 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 transition flex items-center gap-1 shadow-2xs" title="Tutup Semua Tab Terbuka">
+                        <i class="fas fa-times-circle text-rose-600 text-[10px]"></i>
+                        <span>Tutup Semua</span>
+                    </button>
+                </div>
             </div>
+            <div id="mdi-tab-context-menu" class="hidden fixed z-[120] min-w-[180px] bg-white border border-slate-300 rounded shadow-xl py-1 text-xs text-slate-800 select-none"></div>
 
             <!-- WORKSPACE VIEWS CONTAINER (KEEP-ALIVE MULTI-TAB HOST) -->
             <div id="mdi-workspace-host" class="flex-1 min-h-0 flex flex-col overflow-hidden ipos-workspace relative">
@@ -8349,6 +8378,7 @@ END $$;</div>
             document.getElementById('ipos-db-select-modal')?.classList.add('hidden');
             if (typeof closeModal === 'function') closeModal('setting-database-modal');
             await loadDatabaseForActiveTenant();
+            if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
             if (wasLoggedIn) {
                 hideLoggedOutScreen();
                 activatePrimarySessionUser();
@@ -9025,8 +9055,11 @@ END $$;</div>
         let appState = createDefaultState(activeDatabaseName);
         let posCart = [];
         let supabaseClient = null;
+        let appDataVersion = 1;
+        let _lastFullUiVersion = 0;
+        function bumpAppDataVersion() { appDataVersion++; }
         let globalTabs = [
-            { id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Dashboard', ribbonTab: 'dashboard', closable: false }
+            { id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Dashboard', ribbonTab: 'dashboard', closable: false, lastDataVersion: 0 }
         ];
         let activeTabId = 'dashboard';
         let tabHistory = ['dashboard'];
@@ -9381,6 +9414,7 @@ END $$;</div>
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
             try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal(); } catch (e) {}
             saveStateToIndexedDBForDb(activeDatabaseName, appState).catch(() => {});
+            if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
             try { refreshAllUI(); } catch (e) {}
         }
         const syncMetaKey = () => '__sync_' + getSyncMode() + '_' + activeDatabaseName;
@@ -9732,6 +9766,7 @@ END $$;</div>
         let lastSyncErrorToastAt = 0;
         async function saveAppState(opts = {}) {
             await saveStateToIndexedDBForDb(activeDatabaseName, appState);
+            if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
             refreshAllUI();
             if (isLoggedIn) {
                 syncDirty = true;
@@ -10309,15 +10344,191 @@ END $$;</div>
                 ribbonTab: viewId
             };
         }
+        function captureTabScrollState(tab) {
+            if (!tab) return;
+            const viewsShell = document.getElementById('mdi-views-shell');
+            const snaps = [];
+            if (tab.kind === 'form') {
+                if (tab.paneEl) {
+                    const els = [tab.paneEl, ...tab.paneEl.querySelectorAll('*')];
+                    els.forEach(el => {
+                        if (el.scrollTop > 0 || el.scrollLeft > 0) {
+                            snaps.push({ el, id: el.id || el.dataset?.origId || '', top: el.scrollTop, left: el.scrollLeft });
+                        }
+                    });
+                }
+            } else {
+                if (viewsShell) {
+                    tab.shellScroll = { top: viewsShell.scrollTop, left: viewsShell.scrollLeft };
+                }
+                const sec = document.getElementById(`view-${tab.viewId}`);
+                if (sec) {
+                    const els = [sec, ...sec.querySelectorAll('*')];
+                    els.forEach(el => {
+                        if (el.scrollTop > 0 || el.scrollLeft > 0) {
+                            snaps.push({ el, id: el.id || '', top: el.scrollTop, left: el.scrollLeft });
+                        }
+                    });
+                }
+            }
+            tab.scrollSnapshots = snaps;
+        }
+        function restoreTabScrollState(tab) {
+            if (!tab) return;
+            const apply = () => {
+                const viewsShell = document.getElementById('mdi-views-shell');
+                if (tab.kind !== 'form' && viewsShell) {
+                    viewsShell.scrollTop = tab.shellScroll?.top || 0;
+                    viewsShell.scrollLeft = tab.shellScroll?.left || 0;
+                }
+                if (Array.isArray(tab.scrollSnapshots)) {
+                    tab.scrollSnapshots.forEach(s => {
+                        const target = (s.el && s.el.isConnected)
+                            ? s.el
+                            : (s.id ? document.getElementById(s.id) : null);
+                        if (target) {
+                            target.scrollTop = s.top || 0;
+                            target.scrollLeft = s.left || 0;
+                        }
+                    });
+                }
+            };
+            apply();
+            requestAnimationFrame(apply);
+        }
+        function savePpobTabViewState(tab) {
+            if (!tab || tab.viewId !== 'ppob') return;
+            const getV = id => document.getElementById(id)?.value ?? '';
+            tab.viewState = {
+                initialized: true,
+                mode: tab.subOpt || getV('ppob-mode') || 'pulsa',
+                provider: getV('ppob-provider'),
+                targetNumber: getV('ppob-target-number'),
+                ref: getV('ppob-ref'),
+                productDesc: getV('ppob-product-desc'),
+                customerName: getV('ppob-customer-name'),
+                sourceWallet: getV('ppob-source-wallet'),
+                destWallet: getV('ppob-dest-wallet'),
+                modalAmount: getV('ppob-modal-amount'),
+                sellAmount: getV('ppob-sell-amount'),
+                profitPreview: getV('ppob-profit-preview'),
+                calcDriver: typeof ppobCalcDriver !== 'undefined' ? ppobCalcDriver : 'sell'
+            };
+        }
+        function restorePpobTabViewState(tab) {
+            if (!tab || !tab.viewState || !tab.viewState.initialized) return false;
+            const st = tab.viewState;
+            const setV = (id, v) => {
+                const el = document.getElementById(id);
+                if (el && v !== undefined && v !== null) el.value = v;
+            };
+            setV('ppob-provider', st.provider);
+            setV('ppob-target-number', st.targetNumber);
+            setV('ppob-ref', st.ref);
+            setV('ppob-product-desc', st.productDesc);
+            setV('ppob-customer-name', st.customerName);
+            setV('ppob-source-wallet', st.sourceWallet);
+            setV('ppob-dest-wallet', st.destWallet);
+            setV('ppob-modal-amount', st.modalAmount);
+            setV('ppob-sell-amount', st.sellAmount);
+            setV('ppob-profit-preview', st.profitPreview);
+            if (typeof ppobCalcDriver !== 'undefined') ppobCalcDriver = st.calcDriver || 'sell';
+            if (typeof recalcPpobProfit === 'function') recalcPpobProfit(ppobCalcDriver === 'fee' ? 'fee' : 'auto');
+            return true;
+        }
+        function saveAkuntansiTabViewState(tab) {
+            if (!tab || tab.viewId !== 'akuntansi') return;
+            if (!tab.viewState) tab.viewState = {};
+            const st = tab.viewState;
+            st.initialized = true;
+            const perEl = document.getElementById('acc-period');
+            if (perEl) st.period = perEl.value;
+            const sub = tab.subOpt || activeSubState.akuntansi || 'ringkasan';
+            if (sub === 'kas') {
+                const kf = document.getElementById('acc-kas-filter');
+                if (kf) st.kasFilter = kf.value;
+            } else if (sub === 'biaya') {
+                const exDesc = document.getElementById('ex-desc');
+                if (exDesc) {
+                    st.exDraft = {
+                        date: document.getElementById('ex-date')?.value || '',
+                        cat: document.getElementById('ex-cat')?.value || '',
+                        desc: exDesc.value || '',
+                        amount: document.getElementById('ex-amount')?.value || '',
+                        wallet: document.getElementById('ex-wallet')?.value || ''
+                    };
+                }
+            } else if (sub === 'saldoawal') {
+                const obDateEl = document.getElementById('ob-date');
+                if (obDateEl) {
+                    const obValues = {};
+                    document.querySelectorAll('#acc-body [data-ob]').forEach(inp => {
+                        obValues[inp.dataset.ob] = inp.value;
+                    });
+                    st.obDraft = { date: obDateEl.value || '', values: obValues };
+                }
+            }
+        }
+        function restoreAkuntansiTabViewState(tab) {
+            if (!tab || tab.viewId !== 'akuntansi') return;
+            const st = tab.viewState || {};
+            const perEl = document.getElementById('acc-period');
+            if (perEl) perEl.value = st.period || 'BULAN_INI';
+        }
+        const RPT_FILTER_IDS = [
+            'rpt-from', 'rpt-to', 'rpt-doc-no', 'rpt-item-code', 'rpt-category', 'rpt-party', 'rpt-status',
+            'rpt-rkt-no', 'rpt-rkt-wallet', 'rpt-rkt-zero', 'rpt-rkt-target', 'rpt-rkt-user',
+            'up-search-input', 'up-filter-category', 'up-filter-status',
+            'rpt-sd-from', 'rpt-sd-to', 'rpt-sd-search'
+        ];
+        function saveLaporanTabViewState(tab) {
+            if (!tab || tab.viewId !== 'laporan') return;
+            if (!tab.viewState) tab.viewState = {};
+            const st = tab.viewState;
+            st.initialized = true;
+            st.activeReportFormat = typeof activeReportFormat !== 'undefined' ? activeReportFormat : 'rekap';
+            const filters = {};
+            RPT_FILTER_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) filters[id] = el.value;
+            });
+            st.filters = filters;
+            const rptSub = tab.subOpt || activeReportTab;
+            const isCustom = ['hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(rptSub);
+            if (!isCustom) {
+                const sumEl = document.getElementById('rpt-summary');
+                const bodyEl = document.getElementById('rpt-body');
+                const noteEl = document.getElementById('rpt-note');
+                if (sumEl && bodyEl) {
+                    st.cachedStandard = {
+                        summaryHtml: sumEl.innerHTML,
+                        bodyHtml: bodyEl.innerHTML,
+                        noteText: noteEl ? noteEl.textContent : '',
+                        reportData: typeof currentReportData !== 'undefined' ? currentReportData : null,
+                        dataVersion: appDataVersion
+                    };
+                }
+            }
+        }
         function setActiveGlobalTab(tabId) {
             if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+            if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
             const target = globalTabs.find(t => t.id === tabId) || globalTabs[0];
             if (!target) return;
             if (activeTabId && activeTabId !== target.id) {
                 const prev = globalTabs.find(t => t.id === activeTabId);
-                if (prev && prev.kind === 'form') {
-                    saveFormTabDraftState(prev);
-                    stashTabIds(prev.paneEl);
+                if (prev) {
+                    captureTabScrollState(prev);
+                    if (prev.kind === 'form') {
+                        saveFormTabDraftState(prev);
+                        stashTabIds(prev.paneEl);
+                    } else if (prev.viewId === 'ppob') {
+                        savePpobTabViewState(prev);
+                    } else if (prev.viewId === 'laporan') {
+                        saveLaporanTabViewState(prev);
+                    } else if (prev.viewId === 'akuntansi') {
+                        saveAkuntansiTabViewState(prev);
+                    }
                 }
             }
             activeTabId = target.id;
@@ -10347,8 +10558,10 @@ END $$;</div>
                 });
                 const isOpnameView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'opname';
                 const isSaldoAwalItemView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'saldoawalitem';
+                const isKartuStokView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'kartustok';
                 const isLockedShellView = isOpnameView
                     || isSaldoAwalItemView
+                    || isKartuStokView
                     || target.viewId === 'cetakvoucher'
                     || target.viewId === 'pembelian'
                     || (target.viewId === 'kasir' && (target.subOpt || activeSubState.kasir) !== 'kasir');
@@ -10366,17 +10579,21 @@ END $$;</div>
                     sec.classList.toggle('w-full', show);
                 });
 
-                if (viewId === 'ppob' && target.subOpt && typeof applyPpobSubMode === 'function') applyPpobSubMode(target.subOpt);
+                const needsDataRefresh = (_lastFullUiVersion !== appDataVersion);
+                if (needsDataRefresh && typeof refreshAllUI === 'function') refreshAllUI();
+
+                if (viewId === 'ppob' && target.subOpt && typeof applyPpobSubMode === 'function') applyPpobSubMode(target.subOpt, target);
                 if (viewId === 'laporan' && target.subOpt) {
                     activeReportTab = target.subOpt;
                     activeSubState.laporan = target.subOpt;
                 }
-                if (typeof refreshAllUI === 'function') refreshAllUI();
-                if (viewId === 'masterdata' && typeof applyMasterSubPane === 'function') applyMasterSubPane(target.subOpt || activeSubState.masterdata || 'items');
-                if (viewId === 'pembelian' && typeof applyPurchaseSubPane === 'function') applyPurchaseSubPane(target.subOpt || activeSubState.pembelian || 'po');
-                if (viewId === 'kasir' && typeof applySalesSubPane === 'function') applySalesSubPane(target.subOpt || activeSubState.kasir || 'so');
-                if (viewId === 'akuntansi' && typeof applyAccSubPane === 'function') applyAccSubPane(target.subOpt || activeSubState.akuntansi || 'ringkasan');
-                if (viewId === 'laporan' && typeof applyReportSubPane === 'function') applyReportSubPane(target.subOpt || activeReportTab || 'master_items');
+                if (viewId === 'masterdata' && typeof applyMasterSubPane === 'function') applyMasterSubPane(target.subOpt || activeSubState.masterdata || 'items', target);
+                if (viewId === 'pembelian' && typeof applyPurchaseSubPane === 'function') applyPurchaseSubPane(target.subOpt || activeSubState.pembelian || 'po', target);
+                if (viewId === 'kasir' && typeof applySalesSubPane === 'function') applySalesSubPane(target.subOpt || activeSubState.kasir || 'so', target);
+                if (viewId === 'akuntansi' && typeof applyAccSubPane === 'function') applyAccSubPane(target.subOpt || activeSubState.akuntansi || 'ringkasan', target);
+                if (viewId === 'laporan' && typeof applyReportSubPane === 'function') applyReportSubPane(target.subOpt || activeReportTab || 'master_items', target);
+                target._renderedOnce = true;
+                target.lastDataVersion = appDataVersion;
             }
 
             activeRibbonMenu = activeRibbonTab;
@@ -10388,6 +10605,7 @@ END $$;</div>
             renderMdiTabs(activeTabId);
             if (typeof syncCloseBar === 'function') syncCloseBar();
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
+            restoreTabScrollState(target);
         }
         function openGlobalViewTab(viewId, subOpt = null) {
             const meta = resolveStaticViewTabMeta(viewId, subOpt);
@@ -10400,7 +10618,12 @@ END $$;</div>
                     subOpt: meta.subOpt,
                     title: meta.title,
                     ribbonTab: meta.ribbonTab,
-                    closable: meta.id !== 'dashboard'
+                    closable: meta.id !== 'dashboard',
+                    viewState: {},
+                    scrollSnapshots: [],
+                    shellScroll: { top: 0, left: 0 },
+                    lastDataVersion: 0,
+                    _renderedOnce: false
                 };
                 globalTabs.push(existing);
             }
@@ -10441,6 +10664,7 @@ END $$;</div>
                 ribbonTab,
                 paneEl,
                 draftState: {},
+                scrollSnapshots: [],
                 closable: true
             };
             globalTabs.push(tabObj);
@@ -10449,18 +10673,22 @@ END $$;</div>
             if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(paneEl);
             return true;
         }
-        function closeGlobalTab(tabId) {
-            if (tabId === 'dashboard') return;
-            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
-            const idx = globalTabs.findIndex(t => t.id === tabId);
-            if (idx < 0) return;
-            const tab = globalTabs[idx];
-            if (tab.kind === 'form' && tab.paneEl) {
+        function cleanupFormTabPane(tab) {
+            if (tab && tab.kind === 'form' && tab.paneEl) {
                 tab.paneEl.querySelectorAll('select').forEach(sel => {
                     if (sel._acDropdown && sel._acDropdown.parentNode) sel._acDropdown.remove();
                 });
                 tab.paneEl.remove();
             }
+        }
+        function closeGlobalTab(tabId) {
+            if (tabId === 'dashboard') return;
+            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+            if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
+            const idx = globalTabs.findIndex(t => t.id === tabId);
+            if (idx < 0) return;
+            const tab = globalTabs[idx];
+            cleanupFormTabPane(tab);
             globalTabs.splice(idx, 1);
             tabHistory = tabHistory.filter(x => x !== tabId);
             openTabs = globalTabs.map(t => t.id);
@@ -10474,11 +10702,48 @@ END $$;</div>
                 setActiveGlobalTab(fallbackId);
             } else {
                 renderMdiTabs(activeTabId);
+                if (typeof syncCloseBar === 'function') syncCloseBar();
             }
+        }
+        function closeOtherTabs(keepTabId) {
+            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+            if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
+            const toRemove = globalTabs.filter(t => t.closable !== false && t.id !== keepTabId);
+            if (!toRemove.length) return;
+            toRemove.forEach(cleanupFormTabPane);
+            const keepSet = new Set([keepTabId]);
+            globalTabs = globalTabs.filter(t => t.closable === false || keepSet.has(t.id));
+            const aliveSet = new Set(globalTabs.map(t => t.id));
+            tabHistory = tabHistory.filter(id => aliveSet.has(id));
+            openTabs = globalTabs.map(t => t.id);
+            const focusId = aliveSet.has(keepTabId) ? keepTabId : 'dashboard';
+            if (activeTabId !== focusId) {
+                activeTabId = null;
+                setActiveGlobalTab(focusId);
+            } else {
+                renderMdiTabs(activeTabId);
+                if (typeof syncCloseBar === 'function') syncCloseBar();
+            }
+        }
+        function closeAllTabs() {
+            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+            if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
+            const closables = globalTabs.filter(t => t.closable !== false);
+            if (!closables.length) return;
+            closables.forEach(cleanupFormTabPane);
+            globalTabs = globalTabs.filter(t => t.closable === false);
+            if (!globalTabs.length) {
+                globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Dashboard', ribbonTab: 'dashboard', closable: false, lastDataVersion: 0 }];
+            }
+            tabHistory = [globalTabs[0].id];
+            openTabs = globalTabs.map(t => t.id);
+            activeTabId = null;
+            setActiveGlobalTab(globalTabs[0].id);
         }
 
         function switchTab(tabId, subOpt = null) {
             if (typeof closeRibbonDropdown === 'function') closeRibbonDropdown();
+            if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
             const directTab = !subOpt && globalTabs.find(t => t.id === tabId);
             if (directTab) {
                 setActiveGlobalTab(directTab.id);
@@ -11200,7 +11465,7 @@ END $$;</div>
                 if (cur.kind !== 'view') return false;
                 if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
-                if (cur.viewId === 'masterdata' && (cur.subOpt || activeSubState.masterdata) === 'saldoawalitem') return true;
+                if (cur.viewId === 'masterdata' && ['saldoawalitem', 'kartustok'].includes(cur.subOpt || activeSubState.masterdata)) return true;
                 return false;
             }
             const ws = document.querySelector('main .ipos-workspace');
@@ -11208,7 +11473,7 @@ END $$;</div>
             if (!sec) return false;
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
-            if (sec.id === 'view-masterdata' && activeSubState.masterdata === 'saldoawalitem') return true;
+            if (sec.id === 'view-masterdata' && ['saldoawalitem', 'kartustok'].includes(activeSubState.masterdata)) return true;
             return false;
         }
         function syncCloseBar() {
@@ -11776,6 +12041,9 @@ END $$;</div>
         }
         function handleSidebarNavClick(tabId) {
             setActiveRibbonMenu(tabId);
+            if (tabId === 'dashboard' || tabId === 'servicehp' || tabId === 'sumberdana' || tabId === 'petunjuk') {
+                switchTab(tabId);
+            }
             if (isMobileViewport() && document.getElementById('app-sidebar')?.classList.contains('mobile-open')) {
                 const subs = getMobileSubItems(tabId);
                 if (subs.length > 0) {
@@ -11786,8 +12054,20 @@ END $$;</div>
                 }
             }
         }
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileDrawer(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMobileDrawer();
+                closeMdiTabContextMenu();
+            }
+        });
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('mdi-tab-context-menu');
+            if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target)) {
+                closeMdiTabContextMenu();
+            }
+        });
         window.addEventListener('resize', () => {
+            closeMdiTabContextMenu();
             if (!isMobileViewport()) {
                 closeMobileDrawer();
                 const searchEl = document.getElementById('mobile-menu-search');
@@ -11804,20 +12084,92 @@ END $$;</div>
             closeGlobalTab(tabId);
         }
 
+        function handleMdiTabAuxClick(e, tabId) {
+            if (e && e.button === 1) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeGlobalTab(tabId);
+            }
+        }
+
+        function closeMdiTabContextMenu() {
+            const menu = document.getElementById('mdi-tab-context-menu');
+            if (menu) {
+                menu.classList.add('hidden');
+                menu.innerHTML = '';
+            }
+        }
+
+        function openMdiTabContextMenu(e, tabId) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            const menu = document.getElementById('mdi-tab-context-menu');
+            const tab = globalTabs.find(t => t.id === tabId);
+            if (!menu || !tab) return;
+
+            const closables = globalTabs.filter(t => t.closable !== false);
+            const hasOthers = closables.some(t => t.id !== tabId);
+            const hasAnyClosable = closables.length > 0;
+            const canCloseSelf = tab.closable !== false;
+
+            const itemCls = (enabled) => enabled
+                ? 'w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-sky-50 text-slate-800 cursor-pointer'
+                : 'w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-400 cursor-not-allowed';
+
+            menu.innerHTML = `
+                <button type="button" ${canCloseSelf ? `onclick="closeGlobalTab('${escJs(tabId)}')"` : 'disabled'} class="${itemCls(canCloseSelf)}">
+                    <i class="fas fa-times w-3.5 text-center ${canCloseSelf ? 'text-rose-600' : 'text-slate-300'}"></i>
+                    <span>Tutup Tab Ini</span>
+                </button>
+                <button type="button" ${hasOthers ? `onclick="closeOtherTabs('${escJs(tabId)}')"` : 'disabled'} class="${itemCls(hasOthers)}">
+                    <i class="fas fa-window-restore w-3.5 text-center ${hasOthers ? 'text-amber-600' : 'text-slate-300'}"></i>
+                    <span>Tutup Tab Lainnya</span>
+                </button>
+                <div class="my-1 border-t border-slate-200"></div>
+                <button type="button" ${hasAnyClosable ? 'onclick="closeAllTabs()"' : 'disabled'} class="${itemCls(hasAnyClosable)}">
+                    <i class="fas fa-times-circle w-3.5 text-center ${hasAnyClosable ? 'text-rose-700' : 'text-slate-300'}"></i>
+                    <span class="font-semibold">Tutup Semua Tab</span>
+                </button>
+            `;
+            menu.classList.remove('hidden');
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const mw = menu.offsetWidth || 185;
+            const mh = menu.offsetHeight || 110;
+            const x = Math.max(8, Math.min((e?.clientX || 20), vw - mw - 8));
+            const y = Math.max(8, Math.min((e?.clientY || 20), vh - mh - 8));
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+        }
+
         function renderMdiTabs(curTabId) {
-            const bar = document.getElementById('mdi-tab-bar');
-            if (!bar) return;
+            const scrollEl = document.getElementById('mdi-tabs-scroll');
+            const actionsEl = document.getElementById('mdi-tab-bar-actions');
+            const target = scrollEl || document.getElementById('mdi-tab-bar');
+            if (!target) return;
             const cur = curTabId || activeTabId;
-            bar.innerHTML = globalTabs.map(t => {
+            target.innerHTML = globalTabs.map(t => {
                 const isActive = t.id === cur;
                 return `
-                    <button type="button" onclick="switchTab('${escJs(t.id)}')" id="tab-${esc(t.id)}" class="ipos-tab ${isActive ? 'active' : ''} px-3 py-1 rounded-t text-xs flex items-center gap-2 shrink-0">
-                        <span>${esc(t.title)}</span>
-                        ${t.closable !== false ? `<span onclick="closeMdiTab(event, '${escJs(t.id)}')" class="hover:text-red-600 font-bold ml-1" title="Tutup Tab">&times;</span>` : ''}
+                    <button type="button"
+                        onclick="switchTab('${escJs(t.id)}')"
+                        onauxclick="handleMdiTabAuxClick(event, '${escJs(t.id)}')"
+                        oncontextmenu="openMdiTabContextMenu(event, '${escJs(t.id)}')"
+                        id="tab-${esc(t.id)}"
+                        title="${esc(t.title)} (Klik kanan untuk opsi tab)"
+                        class="ipos-tab ${isActive ? 'active' : ''} px-3 py-1 rounded-t text-xs flex items-center gap-1.5 shrink-0">
+                        <span class="truncate max-w-[180px]">${esc(t.title)}</span>
+                        ${t.closable !== false ? `<span onclick="closeMdiTab(event, '${escJs(t.id)}')" class="ipos-tab-close font-bold ml-0.5" title="Tutup Tab">&times;</span>` : ''}
                     </button>
                 `;
             }).join('');
-            bar.querySelector('.ipos-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const closableCount = globalTabs.filter(t => t.closable !== false).length;
+            if (actionsEl) {
+                actionsEl.classList.toggle('hidden', closableCount < 2);
+            }
+            target.querySelector('.ipos-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
 
         function refreshAllUI() {
@@ -11902,6 +12254,7 @@ END $$;</div>
             populateVoucherDatalists();
             renderVoucherAssemblyHistory();
             renderUtangPiutangTable();
+            _lastFullUiVersion = appDataVersion;
         }
 
         function renderDynamicWalletsUI() {
@@ -12210,7 +12563,7 @@ END $$;</div>
         // =========================================================================
         // 4. MASTER DATA (BARANG, SUPPLIER, PELANGGAN)
         // =========================================================================
-        function applyMasterSubPane(sub) {
+        function applyMasterSubPane(sub, targetTab = null) {
             activeSubState.masterdata = sub;
             ['items', 'suppliers', 'customers', 'saldoawalitem', 'kartustok', 'opname', 'opnamecetak', 'daftarharga'].forEach(s => {
                 document.getElementById(`mpane-${s}`)?.classList.add('hidden');
@@ -12252,14 +12605,17 @@ END $$;</div>
                 }
             }
 
-            if (sub === 'saldoawalitem' && typeof renderSaldoAwalItemView === 'function') renderSaldoAwalItemView();
-            if (sub === 'kartustok') {
-                if (typeof initKartuStokFilters === 'function') initKartuStokFilters(false);
-                renderStockLedgerTable();
+            const shouldRender = !targetTab || !targetTab._renderedOnce || targetTab.lastDataVersion !== appDataVersion;
+            if (shouldRender) {
+                if (sub === 'saldoawalitem' && typeof renderSaldoAwalItemView === 'function') renderSaldoAwalItemView();
+                if (sub === 'kartustok') {
+                    if (typeof initKartuStokFilters === 'function') initKartuStokFilters(false);
+                    renderStockLedgerTable();
+                }
+                if (sub === 'opname') renderStockOpname();
+                if (sub === 'opnamecetak') renderOpnameCetak(true);
+                if (sub === 'daftarharga') renderPriceList();
             }
-            if (sub === 'opname') renderStockOpname();
-            if (sub === 'opnamecetak') renderOpnameCetak(true);
-            if (sub === 'daftarharga') renderPriceList();
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
         function switchMasterSubTab(sub) {
@@ -15959,7 +16315,7 @@ END $$;</div>
             return [];
         }
 
-        function applyPurchaseSubPane(sub) {
+        function applyPurchaseSubPane(sub, targetTab = null) {
             activeSubState.pembelian = sub;
             ['po', 'pembelian', 'retur', 'cashback'].forEach(s => {
                 document.getElementById(`ppane-${s}`)?.classList.add('hidden');
@@ -15967,11 +16323,14 @@ END $$;</div>
             });
             document.getElementById(`ppane-${sub}`)?.classList.remove('hidden');
             document.getElementById(`psub-${sub}`)?.classList.add('active');
-            populatePurchaseDropdowns();
-            renderPoTable();
-            renderPurchasesTable();
-            renderPurchaseReturnsTable();
-            renderPurchaseCashbacksTable();
+            const shouldRender = !targetTab || !targetTab._renderedOnce || targetTab.lastDataVersion !== appDataVersion;
+            if (shouldRender) {
+                populatePurchaseDropdowns();
+                renderPoTable();
+                renderPurchasesTable();
+                renderPurchaseReturnsTable();
+                renderPurchaseCashbacksTable();
+            }
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
         function switchPurchaseSubTab(sub) {
@@ -19493,7 +19852,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
         }
 
-        function applySalesSubPane(sub) {
+        function applySalesSubPane(sub, targetTab = null) {
             if (!['so', 'jual', 'retur', 'kasir'].includes(sub)) sub = 'so';
             activeSubState.kasir = sub;
             ['so', 'jual', 'retur', 'kasir'].forEach(s => {
@@ -19517,13 +19876,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ? 'flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-slate-50'
                     : 'flex flex-col flex-1 h-full overflow-y-auto';
             }
-            populateSalesDropdowns();
-            renderSoTable();
-            renderSalesTable();
-            renderSalesReturnsTable();
-            if (sub === 'kasir') {
-                renderPosCart();
-                renderPosQuickGrid();
+            const shouldRender = !targetTab || !targetTab._renderedOnce || targetTab.lastDataVersion !== appDataVersion;
+            if (shouldRender) {
+                populateSalesDropdowns();
+                renderSoTable();
+                renderSalesTable();
+                renderSalesReturnsTable();
+                if (sub === 'kasir') {
+                    renderPosCart();
+                    renderPosQuickGrid();
+                }
             }
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
@@ -20909,7 +21271,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             openGlobalViewTab('ppob', mode);
         }
 
-        function applyPpobSubMode(mode) {
+        function applyPpobSubMode(mode, targetTab = null) {
             activeSubState.ppob = mode;
             document.getElementById('ppob-mode').value = mode;
             document.querySelectorAll('.ppob-mode-btn').forEach(b => b.classList.remove('active'));
@@ -20919,7 +21281,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const provSel = document.getElementById('ppob-provider');
             const provList = document.getElementById('ppob-provider-list');
             if (provList) provList.innerHTML = cfg.providers.map(p => `<option value="${esc(p)}"></option>`).join('');
-            if (provSel) provSel.value = cfg.providers[0] || '';
 
             const presetBox = document.getElementById('ppob-quick-presets');
             if (presetBox) {
@@ -20930,6 +21291,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     </button>
                 `).join('');
             }
+
+            if (targetTab && restorePpobTabViewState(targetTab)) {
+                if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
+                return;
+            }
+
+            if (provSel) provSel.value = cfg.providers[0] || '';
+            const tNum = document.getElementById('ppob-target-number'); if (tNum) tNum.value = '';
+            const refEl = document.getElementById('ppob-ref'); if (refEl) refEl.value = '';
+            const custEl = document.getElementById('ppob-customer-name'); if (custEl) custEl.value = '';
 
             if (mode === 'transfer') {
                 document.getElementById('ppob-source-wallet').value = 'SALDO_BRILINK';
@@ -20942,6 +21313,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('ppob-dest-wallet').value = 'KAS_TOKO';
             }
             applyPpobPreset(mode, 0);
+            if (targetTab && typeof savePpobTabViewState === 'function') savePpobTabViewState(targetTab);
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
         }
 
@@ -21066,6 +21438,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.transactions.unshift(trx);
             document.getElementById('ppob-target-number').value = '';
             const refEl2 = document.getElementById('ppob-ref'); if (refEl2) refEl2.value = '';
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.viewId === 'ppob' && typeof savePpobTabViewState === 'function') {
+                savePpobTabViewState(curTab);
+            }
             await saveAppState();
             showReceiptModal(trx);
             showToast(`Transaksi ${trxId} berhasil diproses!`, 'success');
@@ -23811,7 +24187,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         let accSub = 'ringkasan';
         const ACC_CATS = ['Listrik & Air', 'Sewa Tempat', 'Gaji Karyawan', 'Internet & Pulsa Operasional', 'Transportasi', 'Perlengkapan / ATK', 'Lain-lain'];
-        function applyAccSubPane(k) { accSub = k; activeSubState.akuntansi = k; renderAccounting(); }
+        function applyAccSubPane(k, targetTab = null) {
+            accSub = k;
+            activeSubState.akuntansi = k;
+            if (targetTab && typeof restoreAkuntansiTabViewState === 'function') restoreAkuntansiTabViewState(targetTab);
+            renderAccounting(targetTab);
+        }
         function switchAccSubTab(k) { openGlobalViewTab('akuntansi', k); }
         function accInRange(d) {
             const per = document.getElementById('acc-period')?.value || 'BULAN_INI';
@@ -23880,12 +24261,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return { pos, ppob, bri, svc, pendapatan, cogs, kotor: pendapatan - cogs, byCat, biaya, opn, bersih: pendapatan - cogs - biaya + opn, exps };
         }
 
-        function renderAccounting() {
+        function renderAccounting(targetTab = null) {
             const body = document.getElementById('acc-body');
             const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
             const perLbl = document.getElementById('acc-period-label');
             const perSel = document.getElementById('acc-period');
             if (!body) return;
+            const curTab = targetTab || (typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null);
+            const isTabMatch = curTab && curTab.viewId === 'akuntansi' && (curTab.subOpt || 'ringkasan') === accSub;
+            // Tangkap draft input apabila renderAccounting() dipanggil ulang pada sub-tab yang sama (mis. ganti periode / saveAppState)
+            if (!targetTab && isTabMatch) {
+                if (typeof saveAkuntansiTabViewState === 'function') saveAkuntansiTabViewState(curTab);
+            }
             ['ringkasan', 'kas', 'labarugi', 'biaya', 'neraca', 'saldoawal', 'saldoawal_hp'].forEach(k => document.getElementById('acc-tab-' + k)?.classList.toggle('active', k === accSub));
             const isSahp = accSub === 'saldoawal_hp';
             body.classList.toggle('hidden', isSahp);
@@ -23936,7 +24323,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ${accPanel('Hasil Usaha (periode terpilih)', accRow('Pendapatan', formatRp(pl.pendapatan)) + accRow('HPP / Modal', `(${formatRp(pl.cogs)})`, 'text-red-700') + accRow('Biaya Operasional', `(${formatRp(pl.biaya)})`, 'text-red-700') + accRow(pl.bersih >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH', formatRp(pl.bersih), red(pl.bersih), true) + (hasSaHp ? accRow('Modal / Ekuitas Saldo Awal (H/P)', formatRp(ekuitasSaldoAwal), red(ekuitasSaldoAwal)) : '') + accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), '', true))}
                 </div>`;
             } else if (accSub === 'kas') {
-                const only = document.getElementById('acc-kas-filter')?.value || 'ALL';
+                const only = (isTabMatch && curTab.viewState?.kasFilter)
+                    ? curTab.viewState.kasFilter
+                    : (document.getElementById('acc-kas-filter')?.value || 'ALL');
                 const { mv } = collectCashMovements();
                 let list = mv.filter(m => accInRange(m.date));
                 if (only === 'DEBT') list = list.filter(m => m.src === 'DEBT');
@@ -24011,6 +24400,32 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <div class="text-[11px] text-slate-600 mt-2 flex flex-wrap items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded p-2"><span>Untuk mencatat <b>Saldo Awal Hutang Suplayer &amp; Piutang Pelanggan</b> tanpa merusak Penjualan, Pembelian, Stok, atau Laba/Rugi, gunakan tab <b>Saldo Awal H/P</b>.</span><button type="button" onclick="switchAccSubTab('saldoawal_hp')" class="ipos-btn px-2.5 py-1 rounded font-bold text-sky-900 shrink-0"><i class="fas fa-file-invoice-dollar mr-1"></i> Input Saldo Awal H/P</button></div>`);
             }
             body.innerHTML = h;
+            if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(body);
+
+            // Pulihkan draft input yang belum disimpan agar tab Biaya Ops / Saldo Awal tetap utuh saat berpindah tab
+            if (isTabMatch && curTab.viewState) {
+                if (accSub === 'biaya' && curTab.viewState.exDraft) {
+                    const d = curTab.viewState.exDraft;
+                    const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== '') el.value = v; };
+                    setV('ex-date', d.date);
+                    setV('ex-cat', d.cat);
+                    setV('ex-desc', d.desc);
+                    const amtEl = document.getElementById('ex-amount');
+                    if (amtEl && d.amount !== undefined) amtEl.value = d.amount;
+                    setV('ex-wallet', d.wallet);
+                } else if (accSub === 'saldoawal' && curTab.viewState.obDraft) {
+                    const d = curTab.viewState.obDraft;
+                    const obDateEl = document.getElementById('ob-date');
+                    if (obDateEl && d.date) obDateEl.value = d.date;
+                    if (d.values) {
+                        document.querySelectorAll('#acc-body [data-ob]').forEach(inp => {
+                            if (Object.prototype.hasOwnProperty.call(d.values, inp.dataset.ob)) {
+                                inp.value = d.values[inp.dataset.ob];
+                            }
+                        });
+                    }
+                }
+            }
         }
 
         // ---------- Input Saldo Awal & Transaksi Non-Dagang Hutang & Piutang ----------
@@ -24754,6 +25169,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const w = {};
             document.querySelectorAll('#acc-body [data-ob]').forEach(inp => { w[inp.dataset.ob] = Number(inp.value) || 0; });
             appState.openingBalances = { date: document.getElementById('ob-date').value || getTodayIsoDate(), wallets: w };
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.viewState) delete curTab.viewState.obDraft;
             await saveAppState();
             showToast('Saldo awal tersimpan.', 'success');
         }
@@ -24770,6 +25187,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!Array.isArray(appState.expenses)) appState.expenses = [];
             appState.expenses.unshift({ id: generateInvoiceId('BYA'), date: d === getTodayIsoDate() ? new Date().toISOString() : d, category: document.getElementById('ex-cat').value, desc, amount: amt, wallet: w });
             appState.wallets[w] -= amt;
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.viewState) delete curTab.viewState.exDraft;
+            const exDescEl = document.getElementById('ex-desc'); if (exDescEl) exDescEl.value = '';
+            const exAmtEl = document.getElementById('ex-amount'); if (exAmtEl) exAmtEl.value = '';
             await saveAppState();
             showToast(`Biaya Rp ${formatRp(amt)} tersimpan.`, 'success');
         }
@@ -25343,19 +25764,69 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderReport();
         }
 
-        function applyReportSubPane(key) {
+        function applyReportSubPane(key, targetTab = null) {
             const mapped = REPORT_LEGACY_MAP[key] || key;
             activeReportTab = REPORT_KEYS.includes(mapped) ? mapped : 'master_items';
             activeSubState.laporan = activeReportTab;
             const fmts = REPORT_FORMATS_BY_SUB[activeReportTab] || [];
-            activeReportFormat = fmts.length ? fmts[0].id : 'rekap';
+            const isCustom = ['hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(activeReportTab);
 
-            // Reset status dropdown ke opsi pertama saat berpindah submenu (mis. hutang_beredar -> BELUM_LUNAS)
+            if (targetTab && targetTab.viewState && targetTab.viewState.initialized) {
+                const st = targetTab.viewState;
+                activeReportFormat = (st.activeReportFormat && (!fmts.length || fmts.some(f => f.id === st.activeReportFormat)))
+                    ? st.activeReportFormat
+                    : (fmts.length ? fmts[0].id : 'rekap');
+                renderReportTopBar();
+                if (!isCustom) {
+                    configureReportFilterPanel();
+                    renderReportFormatPanel();
+                }
+                if (st.filters) {
+                    RPT_FILTER_IDS.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el && Object.prototype.hasOwnProperty.call(st.filters, id)) {
+                            el.value = st.filters[id];
+                        }
+                    });
+                }
+                if (!isCustom && st.cachedStandard && st.cachedStandard.dataVersion === appDataVersion) {
+                    const view = document.getElementById('view-laporan');
+                    if (view && !view.classList.contains('hidden')) {
+                        document.getElementById('rpt-3panel-wrap')?.classList.remove('hidden');
+                        document.getElementById('rpt-standard-output')?.classList.remove('hidden');
+                        document.getElementById('rpt-debt-ledger-host')?.classList.add('hidden');
+                        document.getElementById('rpt-setoran-host')?.classList.add('hidden');
+                        document.getElementById('rpt-sumber-dana-host')?.classList.add('hidden');
+                        const sumEl = document.getElementById('rpt-summary');
+                        const bodyEl = document.getElementById('rpt-body');
+                        const noteEl = document.getElementById('rpt-note');
+                        if (sumEl) sumEl.innerHTML = st.cachedStandard.summaryHtml || '';
+                        if (bodyEl) bodyEl.innerHTML = st.cachedStandard.bodyHtml || '';
+                        if (noteEl) noteEl.textContent = st.cachedStandard.noteText || '';
+                        currentReportData = st.cachedStandard.reportData;
+                        return;
+                    }
+                }
+                renderReport();
+                return;
+            }
+
+            activeReportFormat = fmts.length ? fmts[0].id : 'rekap';
+            // Reset filter standar saat membuka tab laporan baru agar filter tab laporan lain tidak bocor
+            ['rpt-from', 'rpt-to', 'rpt-doc-no', 'rpt-item-code', 'rpt-category', 'rpt-party', 'rpt-rkt-no', 'rpt-rkt-wallet', 'rpt-rkt-zero', 'rpt-rkt-target', 'rpt-rkt-user', 'up-search-input', 'rpt-sd-from', 'rpt-sd-to', 'rpt-sd-search'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            const upCatEl = document.getElementById('up-filter-category'); if (upCatEl) upCatEl.value = 'ALL';
+            const upStEl = document.getElementById('up-filter-status'); if (upStEl) upStEl.value = 'BELUM_LUNAS';
             const stEl = document.getElementById('rpt-status');
             if (stEl) stEl.value = '';
 
             renderReportTopBar();
             renderReport();
+            if (targetTab && typeof saveLaporanTabViewState === 'function') {
+                saveLaporanTabViewState(targetTab);
+            }
         }
         function switchReportSubTab(key) {
             openGlobalViewTab('laporan', key);
@@ -26638,6 +27109,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function closeReportBackToDashboard() {
+            if (typeof closeActiveTab === 'function') {
+                closeActiveTab();
+                return;
+            }
             switchTab('dashboard');
         }
 
@@ -28818,13 +29293,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 renderSyncDiagnosticsBox();
                 if (isLoggedIn && navigator.onLine) syncNow();
             } else if (tab === 'backup') {
-                cancelTutupBukuConfirm();
-                cancelKosongkanTanpaSaldoConfirm();
+                if (isNew) {
+                    cancelTutupBukuConfirm();
+                    cancelKosongkanTanpaSaldoConfirm();
+                }
                 renderSnapshotPanel();
                 initBackupFolderUI();
             } else if (tab === 'database') {
-                selectedDbCandidate = activeDatabaseName;
-                cancelDbForm();
+                if (isNew) {
+                    selectedDbCandidate = activeDatabaseName;
+                    cancelDbForm();
+                }
                 renderDbList();
             }
         }
