@@ -29,6 +29,7 @@
         targetText: '',
         nominalRaw: '',
         adminRaw: '0',
+        totalRaw: '',
         searchOpen: false,
         searchQuery: '',
         recentFilter: 'ALL',
@@ -164,6 +165,17 @@
         if (state.activeTab === 'tarik') laba = Math.abs(admin);
         else if (state.activeTab === 'mutasi') laba = 0;
         return { nominal, admin, totalAkhir, laba };
+    }
+
+    function syncTotalFromNominalAdmin() {
+        const hasNom = String(state.nominalRaw || '').replace(/[^0-9]/g, '').length > 0;
+        const adm = parseSignedNumber(state.adminRaw);
+        if (!hasNom && adm === 0) {
+            state.totalRaw = '';
+        } else {
+            const nom = Math.max(0, parseSignedNumber(state.nominalRaw));
+            state.totalRaw = formatSignedLive(String(Math.round(nom + adm)), true);
+        }
     }
 
     function getTabMeta(tabId) {
@@ -372,9 +384,18 @@
                                 </div>
 
                                 <div>
-                                    <div class="text-[11px] font-semibold text-slate-700 mb-0.5">Total Akhir</div>
-                                    <div id="ppob-desk-total" class="text-xl font-extrabold font-mono text-slate-900 leading-tight py-1">
-                                        Rp ${fmtRp(totalAkhir)}
+                                    <label for="ppob-desk-total" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Total Akhir</label>
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                        <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
+                                        <input type="text"
+                                            inputmode="text"
+                                            id="ppob-desk-total"
+                                            value="${escHtml(state.totalRaw)}"
+                                            oninput="PpobTransferModule.onTotalInput(this, 'desk')"
+                                            onkeydown="if(event.key==='Enter'){event.preventDefault();PpobTransferModule.submit(true);}"
+                                            placeholder="0"
+                                            autocomplete="off"
+                                            class="w-full text-sm font-mono font-extrabold ${totalAkhir < 0 ? 'text-red-600' : 'text-slate-900'} bg-transparent focus:outline-none">
                                     </div>
                                 </div>
                             </div>
@@ -555,6 +576,21 @@
                             </div>
                         </div>
 
+                        <div>
+                            <label for="ppob-mob-total" class="block text-[11px] font-semibold text-slate-600 mb-1">Total Akhir</label>
+                            <div class="flex items-center border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus-within:border-[#EA580C]">
+                                <span class="text-xs font-semibold text-slate-500 mr-1">Rp</span>
+                                <input type="text"
+                                    inputmode="text"
+                                    id="ppob-mob-total"
+                                    value="${escHtml(state.totalRaw)}"
+                                    oninput="PpobTransferModule.onTotalInput(this, 'mob')"
+                                    placeholder="0"
+                                    autocomplete="off"
+                                    class="w-full text-xs font-mono font-extrabold ${totalAkhir < 0 ? 'text-red-600' : 'text-slate-900'} focus:outline-none">
+                            </div>
+                        </div>
+
                         <div id="ppob-mob-hint" class="text-[10.5px] text-slate-500">
                             ${buildAccountingHintHtml(nominal, admin, laba)}
                         </div>
@@ -574,7 +610,7 @@
                     <div class="sticky bottom-0 z-30 -mx-2 px-3 py-2.5 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,41,74,0.08)] flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold text-slate-500">Total Akhir</div>
-                            <div id="ppob-mob-total" class="text-base font-extrabold font-mono text-slate-900 truncate">Rp ${fmtRp(totalAkhir)}</div>
+                            <div id="ppob-mob-total-display" class="text-base font-extrabold font-mono text-slate-900 truncate">Rp ${fmtRp(totalAkhir)}</div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button type="button"
@@ -719,13 +755,10 @@
         `).join('');
     }
 
-    function updateLiveOutputsOnly() {
+    function updateLiveOutputsOnly(source, activeField) {
         const { nominal, admin, totalAkhir, laba } = getComputedValues();
-        const totalText = `Rp ${fmtRp(totalAkhir)}`;
-        const dTot = document.getElementById('ppob-desk-total');
-        const mTot = document.getElementById('ppob-mob-total');
-        if (dTot) dTot.textContent = totalText;
-        if (mTot) mTot.textContent = totalText;
+        const mTotDisp = document.getElementById('ppob-mob-total-display');
+        if (mTotDisp) mTotDisp.textContent = `Rp ${fmtRp(totalAkhir)}`;
 
         const hintHtml = buildAccountingHintHtml(nominal, admin, laba);
         const dHint = document.getElementById('ppob-desk-hint');
@@ -740,31 +773,37 @@
             el.classList.toggle('text-red-600', admin < 0);
             el.classList.toggle('text-slate-900', admin >= 0);
         });
+
+        const dTot = document.getElementById('ppob-desk-total');
+        const mTot = document.getElementById('ppob-mob-total');
+        [dTot, mTot].forEach(el => {
+            if (!el) return;
+            const isEditingThis = (activeField === 'total') && ((el === dTot && source === 'desk') || (el === mTot && source === 'mob'));
+            if (!isEditingThis && el.value !== state.totalRaw) el.value = state.totalRaw;
+            el.classList.toggle('text-red-600', totalAkhir < 0);
+            el.classList.toggle('text-slate-900', totalAkhir >= 0);
+        });
     }
 
-    function syncPeerInputs(source) {
-        if (source !== 'desk') {
-            const dt = document.getElementById('ppob-desk-target');
-            const dn = document.getElementById('ppob-desk-nominal');
-            const da = document.getElementById('ppob-desk-admin');
-            if (dt && dt.value !== state.targetText) dt.value = state.targetText;
-            if (dn && dn.value !== state.nominalRaw) dn.value = state.nominalRaw;
-            if (da && da.value !== state.adminRaw) da.value = state.adminRaw;
-        }
-        if (source !== 'mob') {
-            const mt = document.getElementById('ppob-mob-target');
-            const mn = document.getElementById('ppob-mob-nominal');
-            const ma = document.getElementById('ppob-mob-admin');
-            if (mt && mt.value !== state.targetText) mt.value = state.targetText;
-            if (mn && mn.value !== state.nominalRaw) mn.value = state.nominalRaw;
-            if (ma && ma.value !== state.adminRaw) ma.value = state.adminRaw;
-        }
-        updateLiveOutputsOnly();
+    function syncPeerInputs(source, activeField) {
+        const setVal = (id, val, skip) => {
+            if (skip) return;
+            const el = document.getElementById(id);
+            if (el && el.value !== val) el.value = val;
+        };
+        setVal('ppob-desk-target', state.targetText, source === 'desk' && activeField === 'target');
+        setVal('ppob-mob-target', state.targetText, source === 'mob' && activeField === 'target');
+        setVal('ppob-desk-nominal', state.nominalRaw, source === 'desk' && activeField === 'nominal');
+        setVal('ppob-mob-nominal', state.nominalRaw, source === 'mob' && activeField === 'nominal');
+        setVal('ppob-desk-admin', state.adminRaw, source === 'desk' && activeField === 'admin');
+        setVal('ppob-mob-admin', state.adminRaw, source === 'mob' && activeField === 'admin');
+        setVal('ppob-desk-total', state.totalRaw, source === 'desk' && activeField === 'total');
+        setVal('ppob-mob-total', state.totalRaw, source === 'mob' && activeField === 'total');
+        updateLiveOutputsOnly(source, activeField);
     }
 
     function setTab(mode, options = {}) {
         const nextTab = normalizeTabId(mode);
-        const changed = state.activeTab !== nextTab;
         state.activeTab = nextTab;
         state.initialized = true;
         if (typeof global.activeSubState === 'object' && global.activeSubState) {
@@ -772,9 +811,6 @@
         }
         if (!options.preserveWallets) {
             applyDefaultWalletsForTab(nextTab);
-        }
-        if (changed && nextTab === 'mutasi') {
-            state.adminRaw = '0';
         }
         state.searchOpen = false;
         render();
@@ -826,21 +862,34 @@
 
     function onTargetInput(val, source) {
         state.targetText = val;
-        syncPeerInputs(source);
+        syncPeerInputs(source, 'target');
     }
 
     function onNominalInput(el, source) {
         const formatted = formatSignedLive(el.value, false);
         if (el.value !== formatted) el.value = formatted;
         state.nominalRaw = formatted;
-        syncPeerInputs(source);
+        syncTotalFromNominalAdmin();
+        syncPeerInputs(source, 'nominal');
     }
 
     function onAdminInput(el, source) {
         const formatted = formatSignedLive(el.value, true);
         if (el.value !== formatted) el.value = formatted;
         state.adminRaw = formatted;
-        syncPeerInputs(source);
+        syncTotalFromNominalAdmin();
+        syncPeerInputs(source, 'admin');
+    }
+
+    function onTotalInput(el, source) {
+        const formatted = formatSignedLive(el.value, true);
+        if (el.value !== formatted) el.value = formatted;
+        state.totalRaw = formatted;
+        const totalVal = parseSignedNumber(formatted);
+        const nominal = Math.max(0, parseSignedNumber(state.nominalRaw));
+        const nextAdmin = Math.round(totalVal - nominal);
+        state.adminRaw = nextAdmin === 0 ? '0' : formatSignedLive(String(nextAdmin), true);
+        syncPeerInputs(source, 'total');
     }
 
     function flipAdminSign() {
@@ -850,11 +899,13 @@
         } else {
             state.adminRaw = formatSignedLive(String(-current), true);
         }
-        syncPeerInputs('none');
+        syncTotalFromNominalAdmin();
+        syncPeerInputs('none', 'flip');
     }
 
     function setQuickNominal(val) {
         state.nominalRaw = formatSignedLive(String(val), false);
+        syncTotalFromNominalAdmin();
         render();
     }
 
@@ -886,6 +937,7 @@
             const adm = trx.ppob?.admin ?? (Number(trx.total || 0) - Number(trx.modal || 0));
             if (nom > 0) state.nominalRaw = formatSignedLive(String(Math.round(nom)), false);
             state.adminRaw = formatSignedLive(String(Math.round(adm)), true);
+            syncTotalFromNominalAdmin();
         }
         state.searchOpen = false;
         render();
@@ -894,7 +946,8 @@
     function resetForm() {
         state.targetText = '';
         state.nominalRaw = '';
-        state.adminRaw = state.activeTab === 'mutasi' ? '0' : '0';
+        state.adminRaw = '0';
+        state.totalRaw = '';
         state.searchOpen = false;
         applyDefaultWalletsForTab(state.activeTab);
         render();
@@ -1052,6 +1105,7 @@
         state.targetText = '';
         state.nominalRaw = '';
         state.adminRaw = '0';
+        state.totalRaw = '';
         state.searchOpen = false;
 
         if (typeof global.saveAppState === 'function') {
@@ -1177,6 +1231,7 @@
         state.targetText = txtParts.join(' - ');
         if (Number(amount) > 0) state.nominalRaw = formatSignedLive(String(Math.round(Number(amount))), false);
         if (margin !== undefined && margin !== null) state.adminRaw = formatSignedLive(String(Math.round(Number(margin))), true);
+        syncTotalFromNominalAdmin();
         render();
     }
 
@@ -1188,7 +1243,8 @@
             toWalletId: state.toWalletId,
             targetText: state.targetText,
             nominalRaw: state.nominalRaw,
-            adminRaw: state.adminRaw
+            adminRaw: state.adminRaw,
+            totalRaw: state.totalRaw
         };
     }
 
@@ -1200,6 +1256,11 @@
         state.targetText = snap.targetText || '';
         state.nominalRaw = snap.nominalRaw || '';
         state.adminRaw = snap.adminRaw ?? '0';
+        if (snap.totalRaw !== undefined) {
+            state.totalRaw = snap.totalRaw;
+        } else {
+            syncTotalFromNominalAdmin();
+        }
         state.initialized = true;
         render();
         return true;
@@ -1266,6 +1327,7 @@
         onTargetInput,
         onNominalInput,
         onAdminInput,
+        onTotalInput,
         flipAdminSign,
         setQuickNominal,
         toggleSearch,
