@@ -72,12 +72,29 @@
         return TABS.some(t => t.id === mode) ? mode : 'transfer';
     }
 
+    function isPhysicalAssetWallet(w) {
+        if (!w || !w.id) return true;
+        const t = String(w.type || '').trim().toUpperCase();
+        const id = String(w.id || '').trim().toUpperCase();
+        const name = String(w.name || '').trim().toUpperCase();
+        return t === 'ASET FISIK' || t === 'ASET_FISIK' || t === 'ASSET_FISIK'
+            || id === 'ASET_BARANG_FISIK' || id === 'ASET_VOUCHER'
+            || name.includes('NILAI STOK BARANG FISIK');
+    }
+
     function getWallets() {
+        if (typeof global.getSumberDanaWallets === 'function') {
+            return global.getSumberDanaWallets().filter(w => !isPhysicalAssetWallet(w));
+        }
         const app = global.appState || {};
-        return Array.isArray(app.walletList) ? app.walletList : [];
+        const list = Array.isArray(app.walletList) ? app.walletList : [];
+        return list.filter(w => !isPhysicalAssetWallet(w));
     }
 
     function getWalletBalance(id) {
+        if (typeof global.getSumberDanaBalance === 'function') {
+            return global.getSumberDanaBalance(id);
+        }
         const app = global.appState || {};
         if (!id || !app.wallets) return 0;
         return Number(app.wallets[id]) || 0;
@@ -158,16 +175,12 @@
         if (!root) return;
 
         const wallets = getWallets();
-        if (!state.initialized) {
+        if (!wallets.length) {
+            state.fromWalletId = '';
+            state.toWalletId = '';
+        } else if (!state.initialized || !wallets.some(w => w.id === state.fromWalletId) || !wallets.some(w => w.id === state.toWalletId)) {
             applyDefaultWalletsForTab(state.activeTab);
             state.initialized = true;
-        } else {
-            if (!wallets.some(w => w.id === state.fromWalletId)) {
-                state.fromWalletId = wallets[0]?.id || '';
-            }
-            if (!wallets.some(w => w.id === state.toWalletId)) {
-                state.toWalletId = (wallets.find(w => w.id !== state.fromWalletId) || wallets[0])?.id || '';
-            }
         }
 
         const fromW = getWalletMeta(state.fromWalletId);
@@ -188,13 +201,13 @@
                 <!-- ==================== DESKTOP VIEW (GAYA iPOS 5 ORANYE + NAVY) ==================== -->
                 <div class="hidden md:block bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
                     <!-- 1. Header Modul -->
-                    <div class="bg-[#EA580C] text-white px-5 py-2.5 flex items-center justify-between">
-                        <h2 class="font-bold text-base tracking-tight">PPOB &amp; Transfer</h2>
-                        <span class="text-xs font-medium text-orange-50">BRILink / Transfer / Topup E-Wallet / Mutasi</span>
+                    <div class="bg-[#EA580C] text-white px-4 py-1.5 flex items-center justify-between">
+                        <h2 class="font-bold text-sm tracking-tight">PPOB &amp; Transfer</h2>
+                        <span class="text-[11px] font-medium text-orange-50">BRILink / Transfer / Topup E-Wallet / Mutasi</span>
                     </div>
 
                     <!-- 2. 5 Tab Mode Segmented (Full-Width Bar) -->
-                    <div class="px-4 pt-3 pb-2 bg-white border-b border-slate-200">
+                    <div class="px-3 pt-2 pb-1.5 bg-white border-b border-slate-200">
                         <div class="grid grid-cols-5 gap-1.5">
                             ${TABS.map(t => {
                                 const isActive = state.activeTab === t.id;
@@ -202,7 +215,7 @@
                                     <button type="button"
                                         data-ppob-tab="${t.id}"
                                         onclick="PpobTransferModule.setTab('${t.id}')"
-                                        class="px-3 py-2 rounded-md text-xs sm:text-[13px] transition text-center truncate ${
+                                        class="px-2.5 py-1.5 rounded-md text-xs transition text-center truncate ${
                                             isActive
                                                 ? 'bg-[#EA580C] text-white font-bold shadow-xs'
                                                 : 'bg-white text-slate-800 hover:bg-orange-50/70 font-semibold'
@@ -215,39 +228,39 @@
                     </div>
 
                     <!-- Workspace Body -->
-                    <div class="p-5 bg-[#FAFBFD] space-y-4">
+                    <div class="px-4 py-2.5 bg-[#FAFBFD] space-y-2.5">
                         <!-- 3. Kartu Perpindahan Saldo (Center-Aligned) -->
-                        <div class="max-w-3xl mx-auto flex items-stretch justify-center gap-4">
+                        <div class="max-w-3xl mx-auto flex items-stretch justify-center gap-3">
                             <!-- Kartu Kiri: DARI -->
                             <div class="flex-1 min-w-0 bg-[#FFF7ED] border border-orange-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
-                                <div class="bg-[#13294B] text-white text-center text-[11px] font-bold tracking-wider py-1.5 uppercase">
+                                <div class="bg-[#13294B] text-white text-center text-[10.5px] font-bold tracking-wider py-1 uppercase">
                                     DARI
                                 </div>
-                                <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                                <div class="px-3.5 py-2.5 flex-1 flex flex-col justify-between gap-1.5">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0 flex-1">
                                             <div class="relative inline-flex items-center max-w-full">
                                                 <select id="ppob-desk-from"
                                                     onchange="PpobTransferModule.setWallet('from', this.value)"
-                                                    class="appearance-none bg-transparent pr-5 text-sm font-extrabold text-slate-900 uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
+                                                    class="appearance-none bg-transparent pr-5 text-[13px] font-extrabold text-slate-900 uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
                                                     ${walletOpts(state.fromWalletId)}
                                                 </select>
                                                 <i class="fas fa-chevron-down text-[10px] text-slate-500 pointer-events-none -ml-4"></i>
                                             </div>
-                                            <div class="text-[11px] text-slate-500 truncate mt-0.5">${escHtml(getWalletSubLabel(fromW))}</div>
+                                            <div class="text-[10.5px] text-slate-500 truncate">${escHtml(getWalletSubLabel(fromW))}</div>
                                         </div>
-                                        <i class="fas fa-wallet text-slate-500 text-lg shrink-0 mt-0.5"></i>
+                                        <i class="fas fa-wallet text-slate-500 text-base shrink-0 mt-0.5"></i>
                                     </div>
                                     <div class="flex items-end justify-between gap-2">
                                         <div>
-                                            <div class="text-[11px] text-slate-500 font-medium">Balance</div>
-                                            <div id="ppob-desk-from-bal" class="text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-tight">
+                                            <div class="text-[10px] text-slate-500 font-medium leading-none">Balance</div>
+                                            <div id="ppob-desk-from-bal" class="text-xl font-extrabold font-mono text-slate-900 tracking-tight leading-tight mt-0.5">
                                                 Rp ${fmtRp(fromBal)}
                                             </div>
                                         </div>
                                         <div class="flex items-center -space-x-1.5 shrink-0 pb-0.5" aria-hidden="true">
-                                            <span class="w-4 h-4 rounded-full bg-[#EB001B]/90 inline-block"></span>
-                                            <span class="w-4 h-4 rounded-full bg-[#F79E1B]/90 inline-block"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full bg-[#EB001B]/90 inline-block"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full bg-[#F79E1B]/90 inline-block"></span>
                                         </div>
                                     </div>
                                 </div>
@@ -256,41 +269,41 @@
                             <!-- Panah Oranye Tengah -->
                             <div class="flex items-center justify-center shrink-0">
                                 <button type="button" onclick="PpobTransferModule.swapWallets()" title="Tukar Dompet Dari ↔ Ke"
-                                    class="w-9 h-9 rounded-full hover:bg-orange-50 flex items-center justify-center text-[#EA580C] text-xl transition">
+                                    class="w-8 h-8 rounded-full hover:bg-orange-50 flex items-center justify-center text-[#EA580C] text-lg transition">
                                     <i class="fas fa-arrow-right"></i>
                                 </button>
                             </div>
 
                             <!-- Kartu Kanan: KE -->
                             <div class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
-                                <div class="bg-[#13294B] text-white text-center text-[11px] font-bold tracking-wider py-1.5 uppercase">
+                                <div class="bg-[#13294B] text-white text-center text-[10.5px] font-bold tracking-wider py-1 uppercase">
                                     KE
                                 </div>
-                                <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                                <div class="px-3.5 py-2.5 flex-1 flex flex-col justify-between gap-1.5">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0 flex-1">
                                             <div class="relative inline-flex items-center max-w-full">
                                                 <select id="ppob-desk-to"
                                                     onchange="PpobTransferModule.setWallet('to', this.value)"
-                                                    class="appearance-none bg-transparent pr-5 text-sm font-extrabold text-slate-900 uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
+                                                    class="appearance-none bg-transparent pr-5 text-[13px] font-extrabold text-slate-900 uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
                                                     ${walletOpts(state.toWalletId)}
                                                 </select>
                                                 <i class="fas fa-chevron-down text-[10px] text-slate-500 pointer-events-none -ml-4"></i>
                                             </div>
-                                            <div class="text-[11px] text-slate-500 truncate mt-0.5">${escHtml(getWalletSubLabel(toW))}</div>
+                                            <div class="text-[10.5px] text-slate-500 truncate">${escHtml(getWalletSubLabel(toW))}</div>
                                         </div>
-                                        <i class="far fa-credit-card text-slate-400 text-lg shrink-0 mt-0.5"></i>
+                                        <i class="far fa-credit-card text-slate-400 text-base shrink-0 mt-0.5"></i>
                                     </div>
                                     <div class="flex items-end justify-between gap-2">
                                         <div>
-                                            <div class="text-[11px] text-slate-500 font-medium">Balance</div>
-                                            <div id="ppob-desk-to-bal" class="text-2xl font-extrabold font-mono text-slate-900 tracking-tight leading-tight">
+                                            <div class="text-[10px] text-slate-500 font-medium leading-none">Balance</div>
+                                            <div id="ppob-desk-to-bal" class="text-xl font-extrabold font-mono text-slate-900 tracking-tight leading-tight mt-0.5">
                                                 Rp ${fmtRp(toBal)}
                                             </div>
                                         </div>
                                         <div class="flex items-center -space-x-1.5 shrink-0 pb-0.5" aria-hidden="true">
-                                            <span class="w-4 h-4 rounded-full bg-[#EB001B]/90 inline-block"></span>
-                                            <span class="w-4 h-4 rounded-full bg-[#F79E1B]/90 inline-block"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full bg-[#EB001B]/90 inline-block"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full bg-[#F79E1B]/90 inline-block"></span>
                                         </div>
                                     </div>
                                 </div>
@@ -298,9 +311,9 @@
                         </div>
 
                         <!-- 4. Panel Kotak Input Statis (Sama di Semua 5 Tab) -->
-                        <div class="max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3.5 relative">
+                        <div class="max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-sm space-y-2 relative">
                             <!-- Baris Atas: Nomor Tujuan / Keterangan + Tombol Cari -->
-                            <div class="flex items-center gap-2.5">
+                            <div class="flex items-center gap-2">
                                 <input type="text"
                                     id="ppob-desk-target"
                                     value="${escHtml(state.targetText)}"
@@ -308,10 +321,10 @@
                                     onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ppob-desk-nominal')?.focus();}"
                                     placeholder="Nomor Tujuan / Keterangan"
                                     autocomplete="off"
-                                    class="flex-1 bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-orange-100">
+                                    class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-orange-100">
                                 <button type="button"
                                     onclick="PpobTransferModule.toggleSearch()"
-                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-6 py-2 rounded-lg text-sm shadow-xs transition shrink-0">
+                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-5 py-1.5 rounded-lg text-sm shadow-xs transition shrink-0">
                                     Cari
                                 </button>
                             </div>
@@ -319,11 +332,11 @@
                             ${state.searchOpen ? buildLookupPanelHtml() : ''}
 
                             <!-- Baris Bawah: 3 Kolom Sejajar (Nominal Transaksi, Biaya Admin, Total Akhir) -->
-                            <div class="grid grid-cols-3 gap-4 items-end">
+                            <div class="grid grid-cols-3 gap-3 items-end">
                                 <div>
-                                    <label for="ppob-desk-nominal" class="block text-xs font-semibold text-slate-700 mb-1">Nominal Transaksi</label>
-                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-3 py-2 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
-                                        <span class="text-sm font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
+                                    <label for="ppob-desk-nominal" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Nominal Transaksi</label>
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                        <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
                                         <input type="text"
                                             inputmode="numeric"
                                             id="ppob-desk-nominal"
@@ -337,9 +350,9 @@
                                 </div>
 
                                 <div>
-                                    <label for="ppob-desk-admin" class="block text-xs font-semibold text-slate-700 mb-1">Biaya Admin (+ / -)</label>
-                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white pl-3 pr-1.5 py-2 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
-                                        <span class="text-sm font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
+                                    <label for="ppob-desk-admin" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Biaya Admin (+ / -)</label>
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white pl-2.5 pr-1.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                        <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
                                         <input type="text"
                                             inputmode="text"
                                             id="ppob-desk-admin"
@@ -359,8 +372,8 @@
                                 </div>
 
                                 <div>
-                                    <div class="text-xs font-semibold text-slate-700 mb-1">Total Akhir</div>
-                                    <div id="ppob-desk-total" class="text-2xl font-extrabold font-mono text-slate-900 leading-tight py-1">
+                                    <div class="text-[11px] font-semibold text-slate-700 mb-0.5">Total Akhir</div>
+                                    <div id="ppob-desk-total" class="text-xl font-extrabold font-mono text-slate-900 leading-tight py-1">
                                         Rp ${fmtRp(totalAkhir)}
                                     </div>
                                 </div>
@@ -368,39 +381,39 @@
                         </div>
 
                         <!-- 5. Bar Tombol Aksi Kanan Bawah -->
-                        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
                             <div id="ppob-desk-hint" class="text-[11px] text-slate-500">
                                 ${buildAccountingHintHtml(nominal, admin, laba)}
                             </div>
                             <div class="flex items-center gap-2 ml-auto">
                                 <button type="button"
                                     onclick="PpobTransferModule.submit(true)"
-                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-5 py-2 rounded-lg text-xs sm:text-sm shadow-sm transition">
+                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-4 py-1.5 rounded-lg text-xs sm:text-sm shadow-sm transition">
                                     Simpan &amp; Cetak Struk (F12)
                                 </button>
                                 <button type="button"
                                     onclick="PpobTransferModule.submit(false)"
-                                    class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs sm:text-sm transition">
+                                    class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition">
                                     Catat Saja
                                 </button>
                                 <button type="button"
                                     onclick="PpobTransferModule.resetForm()"
-                                    class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold px-4 py-2 rounded-lg text-xs sm:text-sm transition">
+                                    class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition">
                                     Batal (Esc)
                                 </button>
                             </div>
                         </div>
 
                         <!-- Riwayat Transaksi Loket Terakhir (Ringkas) -->
-                        <div class="max-w-3xl mx-auto pt-2">
+                        <div class="max-w-3xl mx-auto pt-1">
                             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                                <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                <div class="px-3.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                                     <span class="text-xs font-bold text-slate-700"><i class="fas fa-history mr-1.5 text-[#EA580C]"></i>Riwayat PPOB, Transfer &amp; Mutasi Terakhir</span>
                                     <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] font-bold text-[#EA580C] hover:underline">
                                         <i class="fas fa-camera mr-1"></i>Scan Bukti (F4)
                                     </button>
                                 </div>
-                                <div id="ppob-recent-list" class="divide-y divide-slate-100 max-h-56 overflow-y-auto text-xs">
+                                <div id="ppob-recent-list" class="divide-y divide-slate-100 max-h-44 overflow-y-auto text-xs">
                                     ${recentHtml}
                                 </div>
                             </div>
@@ -936,12 +949,15 @@
             laba = admin;
         }
 
-        if (fromDeduct > 0 && typeof global.confirmIfInsufficient === 'function') {
-            if (!global.confirmIfInsufficient(fromId, fromDeduct)) return;
+        if (typeof global.applySumberDanaMutasiSaldo === 'function') {
+            if (!global.applySumberDanaMutasiSaldo(fromId, toId, fromDeduct, toAdd)) return;
+        } else {
+            if (fromDeduct > 0 && typeof global.confirmIfInsufficient === 'function') {
+                if (!global.confirmIfInsufficient(fromId, fromDeduct)) return;
+            }
+            app.wallets[fromId] = (Number(app.wallets[fromId]) || 0) - fromDeduct;
+            app.wallets[toId] = (Number(app.wallets[toId]) || 0) + toAdd;
         }
-
-        app.wallets[fromId] = (Number(app.wallets[fromId]) || 0) - fromDeduct;
-        app.wallets[toId] = (Number(app.wallets[toId]) || 0) + toAdd;
 
         const nowIso = new Date().toISOString();
         const fromName = getWalletMeta(fromId)?.name || fromId;
@@ -1212,9 +1228,38 @@
         }
     });
 
+    function refresh() {
+        const root = document.getElementById('view-ppob');
+        const activeEl = document.activeElement;
+        let focusId = '';
+        let selStart = null;
+        let selEnd = null;
+        if (root && activeEl && root.contains(activeEl) && activeEl.id) {
+            focusId = activeEl.id;
+            try {
+                if (typeof activeEl.selectionStart === 'number') {
+                    selStart = activeEl.selectionStart;
+                    selEnd = activeEl.selectionEnd;
+                }
+            } catch (_) {}
+        }
+        render();
+        if (focusId) {
+            const restored = document.getElementById(focusId);
+            if (restored) {
+                try {
+                    restored.focus();
+                    if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+                        restored.setSelectionRange(selStart, selEnd ?? selStart);
+                    }
+                } catch (_) {}
+            }
+        }
+    }
+
     global.PpobTransferModule = {
         render,
-        refresh: render,
+        refresh,
         setTab,
         setWallet,
         swapWallets,

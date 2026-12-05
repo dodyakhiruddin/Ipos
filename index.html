@@ -3612,7 +3612,7 @@
                 </section>
 
                 <!-- ==================== MENU 5: TRANSAKSI PPOB & AGEN BRILINK ==================== -->
-                <section id="view-ppob" class="hidden p-2 sm:p-4 max-w-6xl mx-auto"></section>
+                <section id="view-ppob" class="hidden p-2 sm:p-2.5 max-w-6xl mx-auto"></section>
 
                 <!-- ==================== MENU 6: SERVICE HP (TAHAP 1 TANDA TERIMA PRINT & TAHAP 2 BIAYA INTERNAL) ==================== -->
                 <section id="view-servicehp" class="hidden p-3 sm:p-4 max-w-7xl mx-auto">
@@ -9016,6 +9016,11 @@ END $$;</div>
             akuntansi: 'ringkasan',
             laporan: 'master_items'
         };
+        try {
+            Object.defineProperty(window, 'appState', { get: () => appState, set: (v) => { appState = v; }, configurable: true });
+            Object.defineProperty(window, 'isLoggedIn', { get: () => isLoggedIn, set: (v) => { isLoggedIn = v; }, configurable: true });
+            Object.defineProperty(window, 'activeSubState', { get: () => activeSubState, configurable: true });
+        } catch (_) {}
 
         // =========================================================================
         // 2. INDEXEDDB STORAGE & SUPABASE SYNC ENGINE
@@ -23788,6 +23793,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('doc-preview-modal')?.classList.remove('hidden');
         }
 
+        function isPhysicalAssetWalletEntry(w) {
+            if (!w || !w.id) return true;
+            const t = String(w.type || '').trim().toUpperCase();
+            const id = String(w.id || '').trim().toUpperCase();
+            const name = String(w.name || '').trim().toUpperCase();
+            return t === 'ASET FISIK' || t === 'ASET_FISIK' || t === 'ASSET_FISIK'
+                || id === 'ASET_BARANG_FISIK' || id === 'ASET_VOUCHER'
+                || name.includes('NILAI STOK BARANG FISIK');
+        }
+
+        function getSumberDanaWallets() {
+            ensureWalletListIntegrity();
+            return (appState.walletList || []).filter(w => !isPhysicalAssetWalletEntry(w));
+        }
+
+        function getSumberDanaBalance(walletId) {
+            if (!walletId || !appState.wallets) return 0;
+            return Number(appState.wallets[walletId]) || 0;
+        }
+
+        function applySumberDanaMutasiSaldo(fromId, toId, fromDeduct, toAdd) {
+            const deduct = Number(fromDeduct) || 0;
+            const add = Number(toAdd) || 0;
+            if (deduct > 0 && !confirmIfInsufficient(fromId, deduct)) return false;
+            if (fromId && appState.wallets[fromId] !== undefined) {
+                appState.wallets[fromId] = (Number(appState.wallets[fromId]) || 0) - deduct;
+            }
+            if (toId && appState.wallets[toId] !== undefined) {
+                appState.wallets[toId] = (Number(appState.wallets[toId]) || 0) + add;
+            }
+            return true;
+        }
+
         async function submitMutasiSumberDana(e) {
             e.preventDefault();
             const from = document.getElementById('sd-from').value;
@@ -23798,9 +23836,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Pilih sumber dan tujuan dana yang berbeda!', 'error');
                 return;
             }
-            if (!confirmIfInsufficient(from, amount)) return;
-            if (appState.wallets[from] !== undefined) appState.wallets[from] -= amount;
-            if (appState.wallets[to] !== undefined) appState.wallets[to] += amount;
+            if (!applySumberDanaMutasiSaldo(from, to, amount, amount)) return;
 
             appState.fundTransfers.unshift({
                 date: new Date().toISOString(),
