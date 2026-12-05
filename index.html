@@ -1163,11 +1163,15 @@
             border-color: #1a73e8 !important; outline: none; box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.14) !important;
         }
 
-        /* Tab dokumen (multi-tab workspace) */
+        /* Tab dokumen (multi-tab workspace - Gaya MDI Desktop Klasik iPos 5) */
         #mdi-tab-bar {
             background: #eef2f6 !important;
-            border-bottom: 1px solid #d5dce6 !important;
+            border-bottom: 1px solid #cbd5e1 !important;
             padding-top: 5px;
+        }
+        #mdi-tabs-scroll {
+            gap: 0 !important;
+            margin-bottom: -1px;
         }
         .ipos-tab {
             background: transparent;
@@ -1189,6 +1193,58 @@
             border-top: 2px solid #1a73e8;
             border-bottom: 1px solid #ffffff;
             margin-bottom: -1px;
+        }
+        #mdi-tabs-scroll .ipos-tab {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+            color: #475569;
+            font-weight: 400;
+            border-radius: 0;
+            margin: 0;
+            white-space: nowrap;
+            transition: background-color 0.12s ease, color 0.12s ease;
+        }
+        #mdi-tabs-scroll .ipos-tab + .ipos-tab {
+            margin-left: -1px;
+        }
+        #mdi-tabs-scroll .ipos-tab:hover {
+            background: #f8fafc;
+            color: #334155;
+        }
+        #mdi-tabs-scroll .ipos-tab.active {
+            background: #ffffff;
+            color: #0284c7;
+            font-weight: 500;
+            border: 1px solid #cbd5e1;
+            border-top: 2px solid #0ea5e9;
+            border-bottom: 1px solid #ffffff;
+            margin-bottom: 0;
+            position: relative;
+            z-index: 10;
+        }
+        #mdi-tabs-scroll .ipos-tab.active:hover {
+            background: #ffffff;
+            color: #0284c7;
+        }
+        #mdi-tabs-scroll .ipos-tab-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: auto;
+            height: auto;
+            margin-left: 0.5rem;
+            padding: 0 2px;
+            border-radius: 0;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.75rem;
+            line-height: 1;
+            font-weight: 600;
+        }
+        #mdi-tabs-scroll .ipos-tab-close:hover {
+            background: transparent;
+            color: #ef4444;
         }
 
         /* Tombol dokumen laporan */
@@ -2087,9 +2143,9 @@
             <div id="desktop-ipos-ribbon" class="shrink-0 select-none"></div>
 
             <!-- BARIS 3: MDI Tab Bar -->
-            <div id="mdi-tab-bar" class="px-2 pt-1.5 flex items-end justify-between gap-1 shrink-0 select-none">
-                <div id="mdi-tabs-scroll" class="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto">
-                    <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active px-3 py-1 rounded-t text-xs flex items-center gap-2 shrink-0">
+            <div id="mdi-tab-bar" class="px-2 pt-1.5 flex items-end justify-between gap-1 shrink-0 select-none border-b border-slate-300">
+                <div id="mdi-tabs-scroll" class="flex-1 min-w-0 flex items-end gap-0 overflow-x-auto -mb-[1px] relative z-10">
+                    <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active ml-0 bg-white text-sky-600 font-medium border border-slate-300 border-t-2 border-t-sky-500 border-b-white relative z-10 px-3 py-1 m-0 rounded-none text-xs flex items-center gap-0 shrink-0">
                         <span>Dashboard</span>
                     </button>
                 </div>
@@ -12056,8 +12112,12 @@ END $$;</div>
             const target = scrollEl || document.getElementById('mdi-tab-bar');
             if (!target) return;
             const cur = curTabId || activeTabId;
-            target.innerHTML = globalTabs.map(t => {
+            target.innerHTML = globalTabs.map((t, idx) => {
                 const isActive = t.id === cur;
+                const overlapCls = idx > 0 ? '-ml-[1px]' : 'ml-0';
+                const stateCls = isActive
+                    ? 'active bg-white text-sky-600 font-medium border border-slate-300 border-t-2 border-t-sky-500 border-b-white relative z-10'
+                    : 'bg-slate-100 text-slate-600 border border-slate-300 border-b-slate-300 hover:bg-slate-50 hover:text-slate-800';
                 return `
                     <button type="button"
                         onclick="switchTab('${escJs(t.id)}')"
@@ -12065,9 +12125,9 @@ END $$;</div>
                         oncontextmenu="openMdiTabContextMenu(event, '${escJs(t.id)}')"
                         id="tab-${esc(t.id)}"
                         title="${esc(t.title)} (Klik kanan untuk opsi tab)"
-                        class="ipos-tab ${isActive ? 'active' : ''} px-3 py-1 rounded-t text-xs flex items-center gap-1.5 shrink-0">
+                        class="ipos-tab ${overlapCls} ${stateCls} px-3 py-1 m-0 rounded-none text-xs flex items-center gap-0 shrink-0">
                         <span class="truncate max-w-[180px]">${esc(t.title)}</span>
-                        ${t.closable !== false ? `<span onclick="closeMdiTab(event, '${escJs(t.id)}')" class="ipos-tab-close font-bold ml-0.5" title="Tutup Tab">&times;</span>` : ''}
+                        ${t.closable !== false ? `<span onclick="closeMdiTab(event, '${escJs(t.id)}')" class="ipos-tab-close text-xs ml-2 text-slate-400 hover:text-red-500 leading-none" title="Tutup Tab">&times;</span>` : ''}
                     </button>
                 `;
             }).join('');
