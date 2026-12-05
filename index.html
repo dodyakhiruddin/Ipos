@@ -7237,30 +7237,36 @@ END $$;</div>
                     </table>
                 </div>
 
-                <!-- Footer Ringkasan Satu Baris -->
-                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex justify-between items-start text-xs font-normal">
-                    <div class="flex flex-col gap-2">
-                        <div class="text-slate-800 font-normal text-xs">Jml Item : <span id="sale-draft-total-qty" class="font-mono font-normal">0</span></div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="submit" id="sale-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
-                            <button type="button" onclick="previewSaleFromModal()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
-                            <button type="button" onclick="resetSaleFormForNew()" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
-                            <button type="button" onclick="closeModal('sale-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal">Tutup</button>
+                <!-- Footer Ringkasan -->
+                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex flex-col gap-1.5 text-xs font-normal shrink-0">
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="text-slate-800 font-normal text-xs pt-0.5">Jml Item : <span id="sale-draft-total-qty" class="font-mono font-normal">0</span></div>
+                        <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[250px] shrink-0">
+                            <div class="flex justify-between items-center h-[21px]">
+                                <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
+                                <span class="font-normal">: <span id="sale-draft-subtotal" class="font-normal">0</span></span>
+                            </div>
+                            <div class="flex justify-between items-center h-[21px]">
+                                <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
+                                <span class="font-normal">: <span id="sale-draft-grand-total" class="font-normal">0</span></span>
+                            </div>
+                            <div class="flex justify-between items-center h-[21px]">
+                                <span class="text-left font-sans text-slate-800 font-normal">Titip / DP</span>
+                                <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="sale-pay-amount" value="0" oninput="recalcTxFooterChange('sale')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
+                            </div>
+                            <div class="flex justify-between items-center h-[21px]">
+                                <span class="text-left font-sans text-slate-800 font-normal">Kekurangan</span>
+                                <span class="font-normal">: <span id="sale-draft-kekurangan" class="font-normal">0</span></span>
+                            </div>
                         </div>
                     </div>
-                    <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[240px]">
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
-                            <span class="font-normal">: <span id="sale-draft-subtotal" class="font-normal">0</span></span>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openSaleFormModal(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
+                            <button type="submit" id="sale-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
+                            <button type="button" onclick="previewSaleFromModal()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
                         </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
-                            <span class="font-normal">: <span id="sale-draft-grand-total" class="font-normal">0</span></span>
-                        </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">DP</span>
-                            <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="sale-pay-amount" value="0" oninput="recalcTxFooterChange('sale')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
-                        </div>
+                        <button type="button" onclick="closeModal('sale-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal ml-auto">Tutup</button>
                     </div>
                 </div>
             </form>
@@ -16700,7 +16706,7 @@ END $$;</div>
 
         function recalcTxFooterChange(kind) {
             const payEl = document.getElementById(`${kind}-pay-amount`);
-            if (kind === 'po' || kind === 'buy' || kind === 'so') {
+            if (kind === 'po' || kind === 'buy' || kind === 'so' || kind === 'sale') {
                 const kekuranganEl = document.getElementById(`${kind}-draft-kekurangan`);
                 if (kekuranganEl) {
                     const cfg = TX_GRID_CFG[kind];
@@ -20953,7 +20959,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isEdit = idx >= 0 && t && t.module === 'POS';
             const tabMeta = isEdit
                 ? { id: `edit-jual-${sanitizeTabId(t.id || idx)}`, title: `Edit Jual: ${t.id}`, isEdit: true }
-                : { id: makeUniqueFormTabId('penjualan-baru'), title: `Penjualan Baru #${nextTabSeq('penjualan-baru')}`, isEdit: false };
+                : { id: makeUniqueFormTabId('penjualan-baru'), title: 'Penjualan', isEdit: false };
             if (!activateOrCreateFormTab('sale-form-modal', tabMeta, 'kasir')) return;
             populateSalesDropdowns();
             document.getElementById('edit-sale-index').value = isEdit ? idx : -1;
@@ -20962,7 +20968,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('sale-linked-so-id').value = '';
             const soInp = document.getElementById('sale-import-so-input');
             const payEl = document.getElementById('sale-pay-amount');
-            if (payEl) payEl.value = '0';
+            const debt = (isEdit && t.paymentMethod === 'PIUTANG_TEMPO')
+                ? appState.debtsReceivables.find(d => d.id === findLinkedReceivableId(t)) : null;
+            const initDp = isEdit ? Math.max(0, Number(t.dp ?? (debt ? debt.paidAmount : 0)) || 0) : 0;
+            if (payEl) payEl.value = String(initDp);
             if (isEdit) {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Transaksi Penjualan: ${esc(t.id)}`;
                 document.getElementById('sale-form-no').value = t.id;
@@ -20971,8 +20980,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('sale-form-customer').value = t.customer;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
                 document.getElementById('sale-form-payment').value = t.paymentMethod || 'KAS_TOKO';
-                const debt = t.paymentMethod === 'PIUTANG_TEMPO'
-                    ? appState.debtsReceivables.find(d => d.id === findLinkedReceivableId(t)) : null;
                 document.getElementById('sale-due-date').value = debt ? (debt.dueDate || '') : '';
                 document.getElementById('sale-linked-so-id').value = t.soRef || '';
                 if (soInp) soInp.value = t.soRef || '';
@@ -21023,7 +21030,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 docNo: t.id, soRef: t.soRef || '', date: isoToLocalDate(t.date), dateTime: t.date, customer: t.customer,
                 paymentInfo: salePaymentInfo(t.paymentMethod, debt && debt.dueDate),
                 note: t.soRef ? `Ref SO: ${t.soRef}` : '',
-                dp: debt ? (Number(debt.paidAmount) || 0) : 0,
+                dp: debt ? (Number(debt.paidAmount) || 0) : (Math.max(0, Number(t.dp) || 0)),
                 items: normalizeSalesItems(t)
             } };
         }
@@ -21044,6 +21051,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const soRef = document.getElementById('sale-linked-so-id').value;
+            const saleDp = Math.max(0, Number(document.getElementById('sale-pay-amount')?.value) || 0);
             showSalesDocumentPreview('FAKTUR', {
                 docNo: document.getElementById('sale-form-no').value,
                 soRef,
@@ -21051,6 +21059,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 customer: document.getElementById('sale-form-customer').value,
                 paymentInfo: salePaymentInfo(document.getElementById('sale-form-payment').value, document.getElementById('sale-due-date').value),
                 note: soRef ? `Ref SO: ${soRef}` : '',
+                dp: saleDp,
                 items: saleDraftItems
             });
         }
@@ -21063,9 +21072,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Daftar barang penjualan masih kosong! Tambahkan produk terlebih dahulu.', 'error');
                 return;
             }
-            const idx = Number(document.getElementById('edit-sale-index').value);
-            const old = (idx >= 0 && appState.transactions[idx] && appState.transactions[idx].module === 'POS') ? appState.transactions[idx] : null;
             const docNo = document.getElementById('sale-form-no').value;
+            let idx = Number(document.getElementById('edit-sale-index').value);
+            if (idx >= 0 && (!appState.transactions[idx] || appState.transactions[idx].id !== docNo || appState.transactions[idx].module !== 'POS')) {
+                idx = appState.transactions.findIndex(x => x && x.id === docNo && x.module === 'POS');
+            }
+            const old = (idx >= 0 && appState.transactions[idx] && appState.transactions[idx].module === 'POS') ? appState.transactions[idx] : null;
             const customer = document.getElementById('sale-form-customer').value || 'UMUM';
             const payWallet = document.getElementById('sale-form-payment').value;
             if (!payWallet) { showToast('Pilih akun pembayaran untuk mode ini terlebih dahulu!', 'error'); return; }
@@ -21218,6 +21230,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (walletExists(payWallet)) appState.wallets[payWallet] += total;
                 }
 
+                const dpVal = Math.max(0, Number(document.getElementById('sale-pay-amount')?.value) || 0);
                 const rec = {
                     id: docNo,
                     date: dateIso,
@@ -21226,6 +21239,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     customer,
                     modal: totalModal,
                     total,
+                    dp: dpVal,
                     profit: total - totalModal,
                     paymentMethod: payWallet,
                     items: soldItems,
@@ -21305,7 +21319,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderSaleDraftItemsTable();
             payModeFromValue('sale');
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('sale');
-            updateActiveFormTabTitle(`Penjualan Baru #${nextTabSeq('penjualan-baru')}`);
+            updateActiveFormTabTitle('Penjualan');
             txFocusGridCell('sale', 0, 'kode');
         }
 
