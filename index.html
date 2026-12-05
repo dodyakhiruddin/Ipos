@@ -3612,97 +3612,7 @@
                 </section>
 
                 <!-- ==================== MENU 5: TRANSAKSI PPOB & AGEN BRILINK ==================== -->
-                <section id="view-ppob" class="hidden p-3 sm:p-4 max-w-6xl mx-auto space-y-3">
-                    <div class="ipos-panel rounded-lg overflow-hidden">
-                        <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-                            <div class="hidden sm:flex items-center gap-2">
-                                <i class="fas fa-bolt text-amber-500"></i>
-                                <h2 class="font-bold text-sm text-slate-800">Transaksi PPOB &amp; Agen BRILink</h2>
-                            </div>
-                            <div class="flex sm:hidden flex-wrap gap-1.5 text-xs">
-                                <button type="button" onclick="setPpobMode('pulsa')" id="ppob-tab-pulsa" class="ppob-mode-btn ipos-tab active px-3 py-1 rounded-t font-bold">Pulsa & Paket Data</button>
-                                <button type="button" onclick="setPpobMode('transfer')" id="ppob-tab-transfer" class="ppob-mode-btn ipos-tab px-3 py-1 rounded-t font-bold">Transfer Bank (BRILink)</button>
-                                <button type="button" onclick="setPpobMode('tarik')" id="ppob-tab-tarik" class="ppob-mode-btn ipos-tab px-3 py-1 rounded-t font-bold">Tarik Tunai ATM/PKH</button>
-                                <button type="button" onclick="setPpobMode('ewallet')" id="ppob-tab-ewallet" class="ppob-mode-btn ipos-tab px-3 py-1 rounded-t font-bold">E-Wallet & Token PLN</button>
-                            </div>
-                            <button type="button" onclick="openOcrScannerModal('ppob')" class="ipos-btn px-2.5 py-1 rounded text-xs font-bold text-sky-800">
-                                <i class="fas fa-camera mr-1"></i> Scan Bukti Transfer
-                            </button>
-                        </div>
-
-                        <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-                            <form onsubmit="submitPpobTransaction(event)" class="lg:col-span-7 space-y-3">
-                                <input type="hidden" id="ppob-mode" value="pulsa">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <div>
-                                        <label class="block font-bold mb-1">Provider / Bank Layanan</label>
-                                        <input type="text" id="ppob-provider" list="ppob-provider-list" required autocomplete="off" placeholder="Pilih atau ketik sendiri, mis. Token Listrik / Bank Mandiri" onfocus="this.dataset.prev=this.value;this.value=''" onblur="if(!this.value.trim())this.value=this.dataset.prev||''" oninput="autoFillPpobPreset()" onchange="autoFillPpobPreset()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-bold"><datalist id="ppob-provider-list"></datalist><div class="text-[10.5px] text-slate-500 mt-0.5">Ketuk kolom untuk memilih daftar, atau ketik nama layanan/bank sendiri.</div>
-                                    </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">No. HP / Rekening / ID Pelanggan</label>
-                                        <input type="text" id="ppob-target-number" required placeholder="0812xxxx / No. Rek Tujuan" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                                    </div>
-                                </div>
-                                <div class="bg-sky-50 border border-sky-200 rounded p-2 flex flex-col sm:flex-row gap-2 sm:items-end">
-                                    <div class="flex-1">
-                                        <label class="block font-bold mb-1">No. Ref / SN / Token Listrik</label>
-                                        <input type="text" id="ppob-ref" autocomplete="off" placeholder="Ketik, atau scan otomatis dari bukti" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold uppercase">
-                                    </div>
-                                    <button type="button" onclick="openOcrScannerModal('ppob')" class="ipos-btn-success px-3 py-1.5 rounded font-bold whitespace-nowrap"><i class="fas fa-camera mr-1"></i> Scan Bukti (OCR)</button>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <div>
-                                        <label class="block font-bold mb-1">Uraian Produk / Nominal</label>
-                                        <input type="text" id="ppob-product-desc" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                                    </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">Nama Pelanggan / Pengirim</label>
-                                        <input type="text" id="ppob-customer-name" placeholder="Pelanggan Umum" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <div>
-                                        <label class="block font-bold mb-1">Sumber Saldo Keluar (Modal)</label>
-                                        <select id="ppob-source-wallet" onchange="recalcPpobProfit()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                    </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">Tujuan Uang Masuk (Bayar)</label>
-                                        <select id="ppob-dest-wallet" onchange="recalcPpobProfit()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-3 gap-2.5">
-                                    <div>
-                                        <label class="block font-bold mb-1">Modal / Pokok (Rp)</label>
-                                        <input type="text" inputmode="decimal" data-money id="ppob-modal-amount" oninput="recalcPpobProfit('modal')" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold">
-                                    </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">Harga Jual / Total (Rp)</label>
-                                        <input type="text" inputmode="decimal" data-money id="ppob-sell-amount" oninput="recalcPpobProfit('sell')" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-800">
-                                    </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">Fee / Laba Bersih</label>
-                                        <input type="text" inputmode="decimal" data-money id="ppob-profit-preview" oninput="recalcPpobProfit('fee')" value="0" class="w-full bg-emerald-50 border border-emerald-300 rounded px-2.5 py-1.5 font-mono font-extrabold text-emerald-700 focus:outline-none focus:border-emerald-600">
-                                    </div>
-                                </div>
-                                <div id="ppob-accounting-info" class="bg-sky-50 border border-sky-200 rounded p-2 text-[11px] text-sky-900"></div>
-                                <button type="submit" class="w-full ipos-btn-primary py-2 rounded font-bold shadow">
-                                    <i class="fas fa-paper-plane mr-1"></i> Proses Transaksi & Cetak Struk
-                                </button>
-                            </form>
-
-                            <div class="lg:col-span-5 space-y-3">
-                                <div>
-                                    <div class="font-bold text-slate-700 mb-1.5">Pilihan Nominal Cepat:</div>
-                                    <div id="ppob-quick-presets" class="grid grid-cols-2 gap-2"></div>
-                                </div>
-                                <div>
-                                    <div class="font-bold text-slate-700 mb-1.5">Transaksi Loket Terakhir:</div>
-                                    <div id="ppob-recent-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <section id="view-ppob" class="hidden p-2 sm:p-4 max-w-6xl mx-auto"></section>
 
                 <!-- ==================== MENU 6: SERVICE HP (TAHAP 1 TANDA TERIMA PRINT & TAHAP 2 BIAYA INTERNAL) ==================== -->
                 <section id="view-servicehp" class="hidden p-3 sm:p-4 max-w-7xl mx-auto">
@@ -10307,14 +10217,16 @@ END $$;</div>
                 return { id: m.id, viewId: 'kasir', subOpt: sub, title: m.title, ribbonTab: 'kasir' };
             }
             if (viewId === 'ppob') {
-                const sub = subOpt || activeSubState.ppob || 'pulsa';
+                const rawSub = subOpt || activeSubState.ppob || 'transfer';
+                const sub = rawSub === 'ewallet' ? 'pln' : rawSub;
                 const map = {
-                    pulsa: { id: 'ppob-pulsa', title: 'Pulsa & Data' },
                     transfer: { id: 'ppob-transfer', title: 'Transfer BRILink' },
                     tarik: { id: 'ppob-tarik', title: 'Tarik Tunai' },
-                    ewallet: { id: 'ppob-ewallet', title: 'E-Wallet & PLN' }
+                    pulsa: { id: 'ppob-pulsa', title: 'Pulsa & Data' },
+                    pln: { id: 'ppob-pln', title: 'PLN (Token & Tagihan)' },
+                    mutasi: { id: 'ppob-mutasi', title: 'Mutasi Saldo' }
                 };
-                const m = map[sub] || map.pulsa;
+                const m = map[sub] || map.transfer;
                 return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob' };
             }
             if (viewId === 'akuntansi') {
@@ -10407,43 +10319,16 @@ END $$;</div>
         }
         function savePpobTabViewState(tab) {
             if (!tab || tab.viewId !== 'ppob') return;
-            const getV = id => document.getElementById(id)?.value ?? '';
-            tab.viewState = {
-                initialized: true,
-                mode: tab.subOpt || getV('ppob-mode') || 'pulsa',
-                provider: getV('ppob-provider'),
-                targetNumber: getV('ppob-target-number'),
-                ref: getV('ppob-ref'),
-                productDesc: getV('ppob-product-desc'),
-                customerName: getV('ppob-customer-name'),
-                sourceWallet: getV('ppob-source-wallet'),
-                destWallet: getV('ppob-dest-wallet'),
-                modalAmount: getV('ppob-modal-amount'),
-                sellAmount: getV('ppob-sell-amount'),
-                profitPreview: getV('ppob-profit-preview'),
-                calcDriver: typeof ppobCalcDriver !== 'undefined' ? ppobCalcDriver : 'sell'
-            };
+            if (typeof PpobTransferModule !== 'undefined') {
+                tab.viewState = PpobTransferModule.getStateSnapshot();
+            }
         }
         function restorePpobTabViewState(tab) {
             if (!tab || !tab.viewState || !tab.viewState.initialized) return false;
-            const st = tab.viewState;
-            const setV = (id, v) => {
-                const el = document.getElementById(id);
-                if (el && v !== undefined && v !== null) el.value = v;
-            };
-            setV('ppob-provider', st.provider);
-            setV('ppob-target-number', st.targetNumber);
-            setV('ppob-ref', st.ref);
-            setV('ppob-product-desc', st.productDesc);
-            setV('ppob-customer-name', st.customerName);
-            setV('ppob-source-wallet', st.sourceWallet);
-            setV('ppob-dest-wallet', st.destWallet);
-            setV('ppob-modal-amount', st.modalAmount);
-            setV('ppob-sell-amount', st.sellAmount);
-            setV('ppob-profit-preview', st.profitPreview);
-            if (typeof ppobCalcDriver !== 'undefined') ppobCalcDriver = st.calcDriver || 'sell';
-            if (typeof recalcPpobProfit === 'function') recalcPpobProfit(ppobCalcDriver === 'fee' ? 'fee' : 'auto');
-            return true;
+            if (typeof PpobTransferModule !== 'undefined') {
+                return PpobTransferModule.restoreStateSnapshot(tab.viewState);
+            }
+            return false;
         }
         function saveAkuntansiTabViewState(tab) {
             if (!tab || tab.viewId !== 'akuntansi') return;
@@ -18859,8 +18744,9 @@ END $$;</div>
                 showToast('Pop-up diblokir browser! Izinkan pop-up untuk mencetak.', 'error');
                 return;
             }
+            const receiptMm = (isReceipt && lastReceiptTrx?.ppob?.isNewPpob) ? '58mm' : '80mm';
             const body = isReceipt
-                ? `<div style="width:80mm;font-family:'Courier New',Courier,monospace;font-size:11px;color:#000">${content}</div>`
+                ? `<div style="width:${receiptMm};font-family:'Courier New',Courier,monospace;font-size:11px;color:#000">${content}</div>`
                 : content;
             win.document.write(`<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -18996,6 +18882,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const push = (txt, o = {}) => btWrap(txt, cols).forEach(t => L.push({ t, ...o }));
             if (printContext === 'receipt' && lastReceiptTrx) {
                 const trx = lastReceiptTrx;
+                if (trx.ppob?.isNewPpob && typeof PpobTransferModule !== 'undefined') {
+                    return PpobTransferModule.buildThermalReceiptLines(trx, cols);
+                }
                 push(st.storeName || '', { a: 'c', b: true });
                 if (st.storeAddress) push(st.storeAddress, { a: 'c' });
                 if (st.storePhone) push('Telp: ' + st.storePhone, { a: 'c' });
@@ -21729,206 +21618,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         };
 
         function setPpobMode(mode) {
-            openGlobalViewTab('ppob', mode);
+            openGlobalViewTab('ppob', mode === 'ewallet' ? 'pln' : mode);
         }
 
         function applyPpobSubMode(mode, targetTab = null) {
-            activeSubState.ppob = mode;
-            document.getElementById('ppob-mode').value = mode;
-            document.querySelectorAll('.ppob-mode-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById(`ppob-tab-${mode}`)?.classList.add('active');
-
-            const cfg = PPOB_CONFIG[mode] || PPOB_CONFIG.pulsa;
-            const provSel = document.getElementById('ppob-provider');
-            const provList = document.getElementById('ppob-provider-list');
-            if (provList) provList.innerHTML = cfg.providers.map(p => `<option value="${esc(p)}"></option>`).join('');
-
-            const presetBox = document.getElementById('ppob-quick-presets');
-            if (presetBox) {
-                presetBox.innerHTML = cfg.presets.map((pr, idx) => `
-                    <button type="button" onclick="applyPpobPreset('${escJs(mode)}', ${idx})" class="ipos-btn p-2 rounded text-left">
-                        <div class="font-bold text-slate-800">${esc(pr.desc)}</div>
-                        <div class="text-[11px] font-mono text-blue-800 font-bold">Jual: ${formatRp(pr.sell)}</div>
-                    </button>
-                `).join('');
+            const norm = mode === 'ewallet' ? 'pln' : mode;
+            activeSubState.ppob = norm;
+            if (typeof PpobTransferModule !== 'undefined') {
+                if (targetTab && restorePpobTabViewState(targetTab)) {
+                    if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
+                    return;
+                }
+                PpobTransferModule.setTab(norm, { skipGlobalSync: true });
+                if (targetTab && typeof savePpobTabViewState === 'function') savePpobTabViewState(targetTab);
             }
-
-            if (targetTab && restorePpobTabViewState(targetTab)) {
-                if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
-                return;
-            }
-
-            if (provSel) provSel.value = cfg.providers[0] || '';
-            const tNum = document.getElementById('ppob-target-number'); if (tNum) tNum.value = '';
-            const refEl = document.getElementById('ppob-ref'); if (refEl) refEl.value = '';
-            const custEl = document.getElementById('ppob-customer-name'); if (custEl) custEl.value = '';
-
-            if (mode === 'transfer') {
-                document.getElementById('ppob-source-wallet').value = 'SALDO_BRILINK';
-                document.getElementById('ppob-dest-wallet').value = 'KAS_TOKO';
-            } else if (mode === 'tarik') {
-                document.getElementById('ppob-source-wallet').value = 'KAS_TOKO';
-                document.getElementById('ppob-dest-wallet').value = 'SALDO_BRILINK';
-            } else {
-                document.getElementById('ppob-source-wallet').value = 'SALDO_PULSA';
-                document.getElementById('ppob-dest-wallet').value = 'KAS_TOKO';
-            }
-            applyPpobPreset(mode, 0);
-            if (targetTab && typeof savePpobTabViewState === 'function') savePpobTabViewState(targetTab);
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
         }
 
-        let ppobCalcDriver = 'sell';
-
-        function applyPpobPreset(mode, idx) {
-            const pr = PPOB_CONFIG[mode]?.presets[idx];
-            if (!pr) return;
-            ppobCalcDriver = 'sell';
-            document.getElementById('ppob-product-desc').value = pr.desc;
-            document.getElementById('ppob-modal-amount').value = pr.modal;
-            document.getElementById('ppob-sell-amount').value = pr.sell;
-            recalcPpobProfit('sell');
-        }
-
-        function autoFillPpobPreset() {
-            recalcPpobProfit();
-        }
-
-        function recalcPpobProfit(source = 'auto') {
-            const modalEl = document.getElementById('ppob-modal-amount');
-            const sellEl = document.getElementById('ppob-sell-amount');
-            const feeEl = document.getElementById('ppob-profit-preview');
-            const modal = Number(modalEl?.value) || 0;
-            let sell = Number(sellEl?.value) || 0;
-            let profit = Number(feeEl?.value) || 0;
-
-            if (source === 'fee') {
-                ppobCalcDriver = 'fee';
-                sell = modal + profit;
-                if (sellEl) sellEl.value = sell;
-            } else if (source === 'sell') {
-                ppobCalcDriver = 'sell';
-                profit = sell - modal;
-                if (feeEl) feeEl.value = profit;
-            } else if (source === 'modal') {
-                if (ppobCalcDriver === 'fee') {
-                    sell = modal + profit;
-                    if (sellEl) sellEl.value = sell;
-                } else {
-                    profit = sell - modal;
-                    if (feeEl) feeEl.value = profit;
-                }
-            } else {
-                profit = sell - modal;
-                if (feeEl) feeEl.value = profit;
-            }
-
-            if (feeEl) {
-                feeEl.className = `w-full border rounded px-2.5 py-1.5 font-mono font-extrabold focus:outline-none ${
-                    profit < 0
-                        ? 'bg-red-50 border-red-300 text-red-700 focus:border-red-600'
-                        : 'bg-emerald-50 border-emerald-300 text-emerald-700 focus:border-emerald-600'
-                }`;
-            }
-
-            const infoEl = document.getElementById('ppob-accounting-info');
-            if (infoEl) {
-                const src = getWalletNameById(document.getElementById('ppob-source-wallet')?.value);
-                const dst = getWalletNameById(document.getElementById('ppob-dest-wallet')?.value);
-                infoEl.innerHTML = `<i class="fas fa-info-circle mr-1"></i> <b>Jurnal Otomatis:</b> Saldo <b>${esc(src)}</b> berkurang <b>${formatRp(modal)}</b>, dan <b>${esc(dst)}</b> bertambah <b>${formatRp(sell)}</b>.`;
-            }
-        }
-
-        async function submitPpobTransaction(e) {
-            e.preventDefault();
-            const mode = document.getElementById('ppob-mode').value;
-            const provider = document.getElementById('ppob-provider').value.trim();
-            const target = document.getElementById('ppob-target-number').value.trim();
-            const prodDesc = document.getElementById('ppob-product-desc').value.trim();
-            const cust = document.getElementById('ppob-customer-name').value.trim() || 'Pelanggan Umum';
-            const srcWallet = document.getElementById('ppob-source-wallet').value;
-            const dstWallet = document.getElementById('ppob-dest-wallet').value;
-            const modal = Number(document.getElementById('ppob-modal-amount').value) || 0;
-            const sell = Number(document.getElementById('ppob-sell-amount').value) || 0;
-            const ref = (document.getElementById('ppob-ref')?.value || '').trim().toUpperCase();
-
-            if (modal <= 0 || sell <= 0) {
-                showToast('Harga modal dan harga jual harus lebih dari 0!', 'error');
-                return;
-            }
-            if (sell < modal && !confirm(`Harga jual (Rp ${formatRp(sell)}) lebih kecil dari modal (Rp ${formatRp(modal)}). Transaksi ini rugi.\n\nTetap lanjutkan?`)) return;
-            if (!confirmIfInsufficient(srcWallet, modal)) return;
-
-            if (appState.wallets[srcWallet] !== undefined) {
-                appState.wallets[srcWallet] -= modal;
-            }
-            const trxId = generateInvoiceId(mode === 'transfer' || mode === 'tarik' ? 'BRI' : 'PPB');
-
-            if (dstWallet === 'PIUTANG_TEMPO') {
-                appState.debtsReceivables.unshift({
-                    id: trxId.replace(/^(BRI|PPB)/, 'PIU'),
-                    type: 'PIUTANG',
-                    date: new Date().toISOString(),
-                    dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-                    party: cust,
-                    description: `${provider} - ${prodDesc} (${target})`,
-                    totalAmount: sell,
-                    paidAmount: 0,
-                    status: 'BELUM_LUNAS',
-                    payments: []
-                });
-            } else if (appState.wallets[dstWallet] !== undefined) {
-                appState.wallets[dstWallet] += sell;
-            }
-
-            const trx = {
-                id: trxId,
-                date: new Date().toISOString(),
-                module: (mode === 'transfer' || mode === 'tarik') ? 'BRILINK' : 'PPOB',
-                description: `${provider} - ${prodDesc} ke ${target}`,
-                customer: cust,
-                modal,
-                total: sell,
-                profit: sell - modal,
-                paymentMethod: dstWallet,
-                sourceWallet: srcWallet,
-                ppob: { mode, provider, target, prodDesc, ref },
-                items: [{ name: `${provider} (${prodDesc}) - ${target}`, qty: 1, price: sell }]
-            };
-
-            appState.transactions.unshift(trx);
-            document.getElementById('ppob-target-number').value = '';
-            const refEl2 = document.getElementById('ppob-ref'); if (refEl2) refEl2.value = '';
-            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (curTab && curTab.viewId === 'ppob' && typeof savePpobTabViewState === 'function') {
-                savePpobTabViewState(curTab);
-            }
-            await saveAppState();
-            showReceiptModal(trx);
-            showToast(`Transaksi ${trxId} berhasil diproses!`, 'success');
-        }
-
         function renderPpobRecentList() {
-            const box = document.getElementById('ppob-recent-list');
-            if (!box) return;
-            const list = appState.transactions.filter(t => t.module === 'PPOB' || t.module === 'BRILINK').slice(0, 30);
-            box.innerHTML = list.map(t => `
-                <div class="bg-white border border-slate-200 rounded p-2 flex items-center justify-between">
-                    <div class="truncate pr-2">
-                        <div class="font-bold text-slate-800 truncate">${esc(t.description)}</div>
-                        <div class="text-[10px] text-slate-500 font-mono">${esc(t.id)} &bull; ${esc(t.customer)}</div>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <div class="font-mono font-bold text-blue-800">${formatRp(t.total)}</div>
-                        <div class="text-[10px] font-mono text-emerald-700">+${formatRp(t.profit)}</div>
-                    </div>
-                    <div class="flex items-center gap-1 ml-2 shrink-0">
-                        <button type="button" onclick="reprintTransactionById('${escJs(t.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak / Kirim Nota"><i class="fas fa-print text-blue-700"></i></button>
-                        <button type="button" onclick="openEditTransactionModal('${escJs(t.id)}')" class="ipos-btn px-2 py-1 rounded" title="Edit Transaksi"><i class="fas fa-edit text-sky-700"></i></button>
-                        <button type="button" onclick="openDeleteTransactionModal('${escJs(t.id)}')" class="ipos-btn px-2 py-1 rounded" title="Hapus Transaksi (Admin)"><i class="fas fa-trash text-red-600"></i></button>
-                    </div>
-                </div>
-            `).join('') || '<div class="text-slate-400 italic">Belum ada riwayat loket.</div>';
+            if (typeof PpobTransferModule !== 'undefined') {
+                PpobTransferModule.refresh();
+            }
         }
 
         // =========================================================================
@@ -29038,6 +28748,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             lastReceiptTrx = trx;
             const waEl = document.getElementById('receipt-wa-phone');
             if (waEl) waEl.value = /^08\d{8,12}$/.test(trx.ppob?.target || '') ? trx.ppob.target : '';
+            if (trx.ppob?.isNewPpob && typeof PpobTransferModule !== 'undefined') {
+                area.innerHTML = PpobTransferModule.buildThermalReceiptHtml(trx);
+                document.getElementById('receipt-modal').classList.remove('hidden');
+                return;
+            }
             area.innerHTML = `
                 <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
                     <div class="font-bold text-sm">${esc(appState.settings.storeName)}</div>
@@ -31100,16 +30815,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             } else {
                 switchTab('ppob');
-                document.getElementById('ppob-target-number').value = target;
-                document.getElementById('ppob-product-desc').value = desc;
                 const provRaw = (document.getElementById('ocr-ext-provider')?.value || '').trim();
-                if (provRaw) document.getElementById('ppob-provider').value = /^PLN$/i.test(provRaw) ? 'Token Listrik PLN' : provRaw;
-                document.getElementById('ppob-ref').value = (document.getElementById('ocr-ext-sn')?.value || '').trim();
-                document.getElementById('ppob-modal-amount').value = amount;
+                const refRaw = (document.getElementById('ocr-ext-sn')?.value || '').trim();
                 const margin = Math.max(0, Number(document.getElementById('ocr-ext-margin')?.value) || 0);
                 appState.settings.ocrPpobMargin = margin; // jadi default scan berikutnya
-                document.getElementById('ppob-sell-amount').value = amount + margin;
-                recalcPpobProfit();
+                if (typeof PpobTransferModule !== 'undefined') {
+                    PpobTransferModule.applyOcr({
+                        target,
+                        desc,
+                        provider: /^PLN$/i.test(provRaw) ? 'Token Listrik PLN' : provRaw,
+                        ref: refRaw,
+                        amount,
+                        margin
+                    });
+                }
             }
             showToast('Hasil scan OCR diterapkan ke form!', 'success');
         }
@@ -32239,5 +31958,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         });
     </script>
+    <script src="src/components/PpobTransferModule.js"></script>
 </body>
 </html>
