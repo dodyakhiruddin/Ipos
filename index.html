@@ -1404,6 +1404,9 @@
             align-items: stretch !important;
             box-shadow: none !important;
         }
+        #desktop-ipos-ribbon.ribbon-empty {
+            display: none !important;
+        }
         .ipos-rib-group {
             justify-content: center;
         }
@@ -2479,9 +2482,9 @@
                     </button>
                     <div id="mobile-sub-kasir" class="mobile-sub-list hidden"></div>
 
-                    <button onclick="handleSidebarNavClick('cetakvoucher')" id="nav-cetakvoucher" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Perakitan Voucher Fisik">
+                    <button onclick="handleSidebarNavClick('cetakvoucher')" id="nav-cetakvoucher" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Perakitan">
                         <i class="fas fa-sim-card w-4 text-center text-cyan-300"></i>
-                        <span>Voucher Fisik</span>
+                        <span>Perakitan</span>
                     </button>
 
                     <button onclick="handleSidebarNavClick('ppob')" id="nav-ppob" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Transaksi PPOB & BRILink">
@@ -2777,7 +2780,7 @@
                                 </button>
                                 <button onclick="switchTab('cetakvoucher')" class="ipos-btn p-2.5 rounded flex flex-col items-center gap-1.5 text-center">
                                     <i class="fas fa-sim-card text-lg text-cyan-600"></i>
-                                    <span class="font-semibold">Pembuatan Voucher Fisik</span>
+                                    <span class="font-semibold">Perakitan</span>
                                 </button>
                                 <button onclick="switchTab('sumberdana')" class="ipos-btn p-2.5 rounded flex flex-col items-center gap-1.5 text-center">
                                     <i class="fas fa-wallet text-lg text-teal-600"></i>
@@ -12868,9 +12871,6 @@ END $$;</div>
                             g(C.indigo, 'fa-tasks', 'Stok Opname', () => switchMasterSubTab('opname'), activeSubState.masterdata === 'opname', null, false, hasPermission('master.opname')),
                             g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), activeSubState.masterdata === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
                             g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), activeSubState.masterdata === 'daftarharga', null, false, hasPermission('master.view'))
-                        ]),
-                        grp('Aksi', [
-                            g(C.teal, 'fa-plus-circle', 'Barang Baru', () => openItemModal(-1), false, null, false, hasPermission('master.create_edit'))
                         ])
                     ]);
                 case 'pembelian':
@@ -12900,18 +12900,7 @@ END $$;</div>
                         ])
                     ]);
                 case 'ppob':
-                    return pack([
-                        grp('Layanan PPOB & BRILink', [
-                            g(C.sky, 'fa-mobile-alt', 'Pulsa & Data', () => switchTab('ppob', 'pulsa'), activeSubState.ppob === 'pulsa', null, false, hasPermission('ppob.transact')),
-                            g(C.blue, 'fa-exchange-alt', 'Transfer BRILink', () => switchTab('ppob', 'transfer'), activeSubState.ppob === 'transfer', null, false, hasPermission('ppob.transact')),
-                            g(C.emerald, 'fa-money-bill-wave', 'Tarik Tunai', () => switchTab('ppob', 'tarik'), activeSubState.ppob === 'tarik', null, false, hasPermission('ppob.transact')),
-                            g(C.purple, 'fa-bolt', 'E-Wallet & PLN', () => switchTab('ppob', 'ewallet'), activeSubState.ppob === 'ewallet', null, false, hasPermission('ppob.transact'))
-                        ]),
-                        grp('Pintasan', [
-                            g(C.amber, 'fa-camera', 'Scan Bukti (OCR)', () => openOcrScannerModal('ppob'), false, null, false, hasPermission('ppob.transact')),
-                            g(C.teal, 'fa-wallet', 'Cek Sumber Dana', () => switchTab('sumberdana'), false, null, false, hasPermission('wallet.view'))
-                        ])
-                    ]);
+                    return [];
                 case 'servicehp':
                     return pack([
                         grp('Service HP', [
@@ -12919,7 +12908,6 @@ END $$;</div>
                             g(C.blue, 'fa-receipt', 'Input Service Baru', () => { switchTab('servicehp'); setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 30); }, false, null, false, hasPermission('service.manage'))
                         ]),
                         grp('Terkait', [
-                            g(C.indigo, 'fa-users', 'Data Pelanggan', () => switchTab('masterdata', 'customers'), false, null, false, hasPermission('master.view')),
                             g(C.teal, 'fa-coins', 'Alur Kas Service', () => switchTab('akuntansi', 'kas'), false, null, false, hasPermission('acc.view'))
                         ])
                     ]);
@@ -12928,11 +12916,6 @@ END $$;</div>
                         grp('Perakitan Voucher', [
                             g(C.cyan, 'fa-list-alt', 'Daftar Perakitan', () => switchTab('cetakvoucher'), activeTabId === 'cetakvoucher', null, false, hasPermission('voucher.assemble')),
                             g(C.blue, 'fa-sim-card', 'Perakitan Baru', () => startNewVoucherAssembly(), activeTabId.startsWith('rakit-baru-'), null, false, hasPermission('voucher.assemble'))
-                        ]),
-                        grp('Stok & Harga', [
-                            g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchTab('masterdata', 'daftarharga'), false, null, false, hasPermission('master.view')),
-                            g(C.sky, 'fa-print', 'Opname Voucher', () => switchTab('masterdata', 'opnamecetak'), false, null, false, hasAnyPermission(['master.view', 'master.opname'])),
-                            g(C.indigo, 'fa-clipboard-list', 'Kartu Stok', () => switchTab('masterdata', 'kartustok'), false, null, false, hasPermission('master.view'))
                         ])
                     ]);
                 case 'sumberdana':
@@ -13042,6 +13025,7 @@ END $$;</div>
             const bar = document.getElementById('desktop-ipos-ribbon');
             if (!bar) return;
             const groups = getDesktopRibbonGroups(activeRibbonTab);
+            bar.classList.toggle('ribbon-empty', !groups.length);
             _ribbonHandlers = [];
             _ribbonDropdownData = [];
             const renderIco = (ic) => RIBBON_OUTLINE_SVGS[ic] || `<i class="fas ${ic}"></i>`;
@@ -13127,12 +13111,7 @@ END $$;</div>
                         { key: 'kasir', label: 'Kasir Cepat (F2)', fn: () => switchTab('kasir', 'kasir'), allow: hasPermission('sales.kasir') }
                     ]);
                 case 'ppob':
-                    return hasPermission('ppob.transact') ? [
-                        { key: 'pulsa', label: 'Pulsa & Paket Data', fn: () => switchTab('ppob', 'pulsa') },
-                        { key: 'transfer', label: 'Transfer Bank (BRILink)', fn: () => switchTab('ppob', 'transfer') },
-                        { key: 'tarik', label: 'Tarik Tunai ATM/PKH', fn: () => switchTab('ppob', 'tarik') },
-                        { key: 'ewallet', label: 'E-Wallet & Token PLN', fn: () => switchTab('ppob', 'ewallet') }
-                    ] : [];
+                    return [];
                 case 'akuntansi':
                     return list([
                         { key: 'ringkasan', label: 'Ringkasan', fn: () => switchTab('akuntansi', 'ringkasan'), allow: hasPermission('acc.view') },
@@ -13246,7 +13225,7 @@ END $$;</div>
         }
         function handleSidebarNavClick(tabId) {
             setActiveRibbonMenu(tabId);
-            if (tabId === 'dashboard' || tabId === 'servicehp' || tabId === 'sumberdana' || tabId === 'petunjuk') {
+            if (tabId === 'dashboard' || tabId === 'ppob' || tabId === 'servicehp' || tabId === 'sumberdana' || tabId === 'petunjuk') {
                 switchTab(tabId);
             }
             if (isMobileViewport() && document.getElementById('app-sidebar')?.classList.contains('mobile-open')) {
@@ -13347,7 +13326,6 @@ END $$;</div>
             return [
                 sec('Master Data', [
                     item(C.amber, 'fa-boxes', 'Master Item', () => switchTab('masterdata', 'items'), hasPermission('master.view')),
-                    item(C.emerald, 'fa-plus-circle', 'Barang Baru', () => openItemModal(-1), hasPermission('master.create_edit')),
                     item(C.blue, 'fa-truck', 'Data Supplier', () => switchTab('masterdata', 'suppliers'), hasPermission('master.view')),
                     item(C.indigo, 'fa-users', 'Pelanggan & Grup', () => switchTab('masterdata', 'customers'), hasPermission('master.view')),
                     item(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchTab('masterdata', 'saldoawalitem'), hasPermission('master.saldo_awal')),
@@ -13374,16 +13352,14 @@ END $$;</div>
                     item(C.amber, 'fa-search', 'Cari Barang', () => openItemPickerModal(), hasAnyPermission(['sales.kasir', 'sales.faktur', 'master.view']))
                 ]),
                 sec('PPOB & BRILink', [
-                    item(C.blue, 'fa-mobile-alt', 'Pulsa & Data', () => switchTab('ppob', 'pulsa'), hasPermission('ppob.transact')),
-                    item(C.cobalt, 'fa-university', 'Transfer BRILink', () => switchTab('ppob', 'transfer'), hasPermission('ppob.transact')),
-                    item(C.emerald, 'fa-money-bill-wave', 'Tarik Tunai', () => switchTab('ppob', 'tarik'), hasPermission('ppob.transact')),
-                    item(C.purple, 'fa-bolt', 'E-Wallet & PLN', () => switchTab('ppob', 'ewallet'), hasPermission('ppob.transact')),
-                    item(C.amber, 'fa-camera', 'Scan Bukti OCR', () => openOcrScannerModal('ppob'), hasPermission('ppob.transact'))
+                    item(C.amber, 'fa-bolt', 'Transaksi PPOB', () => switchTab('ppob'), hasPermission('ppob.transact'))
                 ]),
-                sec('Service HP & Voucher Fisik', [
-                    item(C.rose, 'fa-tools', 'Service HP', () => switchTab('servicehp'), hasPermission('service.manage')),
-                    item(C.cyan, 'fa-sim-card', 'Voucher Fisik', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
-                    item(C.teal, 'fa-plus-circle', 'Rakit Voucher', () => startNewVoucherAssembly(), hasPermission('voucher.assemble'))
+                sec('Service HP', [
+                    item(C.rose, 'fa-tools', 'Service HP', () => switchTab('servicehp'), hasPermission('service.manage'))
+                ]),
+                sec('Perakitan', [
+                    item(C.cyan, 'fa-sim-card', 'Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
+                    item(C.teal, 'fa-plus-circle', 'Perakitan Baru', () => startNewVoucherAssembly(), hasPermission('voucher.assemble'))
                 ]),
                 sec('Sumber Dana & Akuntansi', [
                     item(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), hasPermission('wallet.view')),
