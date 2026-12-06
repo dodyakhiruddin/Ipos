@@ -3521,13 +3521,14 @@
                                         <thead>
                                             <tr>
                                                 <th class="w-14 text-center">No</th>
-                                                <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal &amp; Jam</th>
-                                                <th class="w-36 text-left whitespace-nowrap">No. Faktur</th>
+                                                <th class="w-40 text-left whitespace-nowrap">No. Transaksi</th>
+                                                <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal / Waktu</th>
                                                 <th class="text-left min-w-[150px]">Supplier</th>
-                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Item</th>
-                                                <th class="w-32 text-right whitespace-nowrap">Total Nominal</th>
-                                                <th class="w-32 text-center whitespace-nowrap">Status</th>
-                                                <th class="w-32 text-left whitespace-nowrap">User Buat</th>
+                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Pesanan</th>
+                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Diterima</th>
+                                                <th class="text-left min-w-[140px]">Keterangan</th>
+                                                <th class="w-32 text-right whitespace-nowrap">Total</th>
+                                                <th class="w-28 text-left whitespace-nowrap">User</th>
                                             </tr>
                                         </thead>
                                         <tbody id="po-list-tbody"></tbody>
@@ -18120,7 +18121,7 @@ END $$;</div>
                 const info = computeOrderLinesFulfillment('po', p);
                 const items = info.lines;
                 const totalQty = info.totalQtyPesan;
-                const totalEst = items.reduce((s, it) => s + (Number(it.subtotal) || (it.qty * it.cost)), 0);
+                const totalEst = computePoGrandTotalFromLines(p, items);
                 return { p, realIdx: idx, items, info, totalQty, totalEst };
             }).filter(({ p, items }) => {
                 if (!inHistoryDateRange(p.date, dateFrom, dateTo)) return false;
@@ -18128,6 +18129,7 @@ END $$;</div>
                 const itemNames = items.map(i => `${i.code} ${i.name}`).join(' ').toLowerCase();
                 return (p.id || '').toLowerCase().includes(q) ||
                        (p.supplier || '').toLowerCase().includes(q) ||
+                       (p.note || '').toLowerCase().includes(q) ||
                        itemNames.includes(q);
             });
 
@@ -18141,7 +18143,7 @@ END $$;</div>
             setHistoryTotalCount('po', list.length);
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Pembelian (PO) pada periode/filter ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Pembelian (PO) pada periode/filter ini.</td></tr>`;
                 selectedPoIndex = -1;
                 document.getElementById('selected-po-label').textContent = 'Belum ada yang dipilih';
                 syncPoDeleteBtnState();
@@ -18150,10 +18152,12 @@ END $$;</div>
 
             tbody.innerHTML = list.map(({ p, realIdx, info, totalQty, totalEst }, rowIdx) => {
                 const isSelected = realIdx === selectedPoIndex;
-                const stMeta = getOrderStatusMeta(info.status);
-                const progressHint = (info.totalQtyTerproses > 0 && info.totalSisaQty > 0)
-                    ? `<div class="text-[9.5px] font-mono text-amber-700 mt-0.5">${formatNum(info.totalQtyTerproses)}/${formatNum(totalQty)} (sisa ${formatNum(info.totalSisaQty)})</div>`
-                    : '';
+                const recv = info.totalQtyTerproses;
+                const recvCls = recv <= 0 ? 'text-slate-400'
+                    : (info.totalSisaQty > 0 ? 'text-amber-700' : 'text-emerald-700');
+                const recvTitle = recv <= 0 ? 'Belum ada yang diterima (belum dibuat Pembelian)'
+                    : (info.totalSisaQty > 0 ? `Sisa ${formatNum(info.totalSisaQty)} masih bisa ditarik ke Pembelian` : 'Seluruh pesanan sudah diterima');
+                const ket = String(p.note || '').trim();
                 return `
                     <tr onclick="selectPoRow(${realIdx})" ondblclick="openPoFormModal(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
                         <td class="text-center whitespace-nowrap">
@@ -18162,15 +18166,13 @@ END $$;</div>
                                 <span>${rowIdx + 1}</span>
                             </label>
                         </td>
-                        <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(p.date))}</td>
                         <td class="font-mono font-bold text-amber-900 whitespace-nowrap">${esc(p.id)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(p.date))}</td>
                         <td class="truncate" title="${esc(p.supplier)}">${esc(p.supplier)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(totalQty)}</td>
+                        <td class="text-right font-mono font-bold whitespace-nowrap ${recvCls}" title="${esc(recvTitle)}">${formatNum(recv)}</td>
+                        <td class="truncate max-w-[220px]" title="${esc(ket)}">${esc(ket)}</td>
                         <td class="text-right font-mono font-bold text-blue-900 whitespace-nowrap">${formatRp(totalEst)}</td>
-                        <td class="text-center whitespace-nowrap">
-                            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${stMeta.badgeClass}">${esc(stMeta.label)}</span>
-                            ${progressHint}
-                        </td>
                         <td class="whitespace-nowrap truncate">${esc(getRecordUserLabel(p))}</td>
                     </tr>
                 `;
@@ -18435,6 +18437,7 @@ END $$;</div>
                 const sisaQty = isOrderKind ? Math.max(0, q - qtyTerproses) : 0;
                 const isOrderLineLocked = isOrderKind && qtyTerproses > 0;
                 const isInvoiceOrderLocked = isInvoiceKind && Boolean(it.fromOrder);
+                const rowSavedLocked = (kind === 'buy') && Boolean(it.fromOrder && it.lockedSaved && q > 0);
                 const codeLocked = isOrderLineLocked || isInvoiceOrderLocked;
 
                 let orderProgressCols = '';
@@ -18486,29 +18489,29 @@ END $$;</div>
                         </td>
                         <td class="font-semibold text-slate-800">
                             <span>${esc(it.name)}</span>
-                            ${isInvoiceOrderLocked ? '<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>' : ''}
+                            ${isInvoiceOrderLocked ? `<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>${rowSavedLocked ? '<i class="fas fa-lock ml-1 text-[9px] text-slate-500" title="Qty & harga terkunci"></i>' : ''}` : ''}
                         </td>
                         ${isIposKind ? `<td class="text-center text-slate-700">${esc(buyMasterJenis(it.code))}</td>` : ''}
                         ${isIposKind ? `<td class="text-center font-mono text-[11px] text-slate-600">${txOrderedQty(kind, it)}</td>` : ''}
                         <td class="text-center">
-                            <input type="text" inputmode="numeric" value="${q}"
+                            <input type="text" inputmode="numeric" value="${q}" ${rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian. Tekan Delete / Hapus Detail untuk menolkan."' : ''}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'qty', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'qty', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'qty', this)"
                                 onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
-                                class="w-full text-center font-mono font-bold">
+                                class="w-full text-center font-mono font-bold ${rowSavedLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${orderProgressCols}
                         ${isIposKind ? `<td class="text-center text-slate-700 uppercase">${esc(buyMasterUnit(it))}</td>` : ''}
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" data-money value="${formatNum(p)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
+                            <input type="text" inputmode="decimal" data-money value="${formatNum(p)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : (rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian"' : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="harga"
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'harga', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
                                 onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
-                                class="w-full text-right font-mono ${lockSalesPrice ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="w-full text-right font-mono ${(lockSalesPrice || rowSavedLocked) ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${isIposKind ? '<td class="text-right font-mono text-slate-500">0</td>' : ''}
                         <td class="tx-row-subtotal text-right font-mono font-bold text-blue-900">${formatRp(sub)}</td>
@@ -18751,6 +18754,7 @@ END $$;</div>
             const item = list?.[rowIdx];
             if (!item) return;
             const isOrderKind = (kind === 'po' || kind === 'so');
+            if (kind === 'buy' && item.lockedSaved && item.fromOrder) return;
 
             if (colName === 'qty') {
                 const digits = String(inputEl.value || '').replace(/\D/g, '');
@@ -18797,6 +18801,7 @@ END $$;</div>
             if (!item) return;
             const isOrderKind = (kind === 'po' || kind === 'so');
             const isInvoiceKind = (kind === 'buy' || kind === 'sale');
+            if (kind === 'buy' && item.lockedSaved && item.fromOrder) return;
 
             if (colName === 'qty') {
                 const rawDigits = String(inputEl.value || '').replace(/\D/g, '');
@@ -20710,15 +20715,42 @@ END $$;</div>
         function removePurchaseDraftItem(idx) {
             const item = purchaseDraftItems[idx];
             if (!item) return;
-            if (item.fromOrder) {
-                showToast('Item berasal dari Pesanan (PO) dan tidak dapat dihapus! Isi Qty = 0 jika belum diproses.', 'error');
+            if (item.fromOrder && item.lockedSaved && (Number(item.qty) || 0) > 0) {
+                // Item sudah masuk Pembelian: dinolkan dulu (qty & harga terbuka lagi). Qty baru kembali ke sisa PO setelah disimpan.
+                item.qty = 0;
+                item.subtotal = 0;
+                item.lockedSaved = false;
+                renderPurchaseDraftItemsTable();
+                showToast(`${item.name || item.code} dinolkan. Qty kembali ke sisa PO setelah disimpan; tekan Hapus lagi untuk membuang baris.`, 'info');
                 return;
             }
             purchaseDraftItems.splice(idx, 1);
             renderPurchaseDraftItemsTable();
         }
 
+        // Supplier dikunci selama Pembelian ditarik dari Pesanan (PO): supplier harus sama dengan PO.
+        function syncBuySupplierLock() {
+            const linked = String(document.getElementById('buy-linked-po-id')?.value || '').trim();
+            const sel = document.getElementById('buy-item-supplier');
+            if (!sel) return;
+            sel.disabled = Boolean(linked);
+            sel.title = linked ? `Supplier dikunci mengikuti Pesanan ${linked}` : '';
+            sel.classList.toggle('bg-slate-100', Boolean(linked));
+            const acWrap = sel.closest('.ac-wrap');
+            const row = (acWrap || sel).parentElement;
+            const lock = Boolean(linked);
+            const acInp = acWrap ? acWrap.querySelector('input.ac-input') : null;
+            if (acInp) { acInp.disabled = lock; acInp.classList.toggle('bg-slate-100', lock); }
+            if (row) row.querySelectorAll('button').forEach(b => {
+                b.disabled = lock;
+                b.classList.toggle('opacity-40', lock);
+                b.classList.toggle('pointer-events-none', lock);
+            });
+            if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
+        }
+
         function setPurchaseRefChip(poId) {
+            setTimeout(syncBuySupplierLock, 0);
             const lbl = document.getElementById('buy-ref-label');
             if (!lbl) return;
             if (poId) {
@@ -20746,6 +20778,14 @@ END $$;</div>
                 return;
             }
 
+            const curLinkedId = String(document.getElementById('buy-linked-po-id')?.value || '').trim().toUpperCase();
+            if (curLinkedId && curLinkedId !== String(po.id || '').trim().toUpperCase()) {
+                const curSup = String(document.getElementById('buy-item-supplier')?.value || '').trim().toLowerCase();
+                if (curSup && curSup !== String(po.supplier || '').trim().toLowerCase()) {
+                    showToast(`Supplier dikunci (${document.getElementById('buy-item-supplier').value}). PO "${po.id}" milik supplier ${po.supplier}, tidak dapat ditarik di transaksi ini.`, 'error');
+                    return;
+                }
+            }
             const info = computeOrderLinesFulfillment('po', po);
             const remainingLines = info.lines.filter(l => l.sisaQty > 0);
             if (remainingLines.length === 0) {
@@ -20776,9 +20816,10 @@ END $$;</div>
                 const savedQty = savedQtyByCode.get(ck) || 0;
                 if (existingIdx >= 0) {
                     const row = purchaseDraftItems[existingIdx];
+                    if (row.lockedSaved && row.fromOrder) return; // sudah ditarik & terkunci
                     const curQty = Math.max(0, Number(row.qty) || 0);
-                    const unstagedAdd = Math.max(0, curQty - savedQty);
-                    const pullQty = Math.max(0, line.sisaQty - unstagedAdd);
+                    const targetQty = savedQty + line.sisaQty; // qty yang dinolkan ikut kembali tersedia
+                    const pullQty = Math.max(0, targetQty - curQty);
                     row.qty = curQty + pullQty;
                     row.fromOrder = true;
                     row.subtotal = row.qty * (Number(row.cost) || 0);
@@ -20845,7 +20886,7 @@ END $$;</div>
                 purchaseDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(p))).map(it => ({
                     ...it,
                     fromOrder: Boolean(it.fromOrder || (p.poRef && (poCodeSet.size === 0 || poCodeSet.has(normalizeOrderCodeKey(it.code)))))
-                }));
+                })).map(it => ({ ...it, lockedSaved: Boolean(it.fromOrder && (Number(it.qty) || 0) > 0) }));
             } else {
                 document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
                 document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
@@ -21101,7 +21142,7 @@ END $$;</div>
             if (prevLinkedPoId && prevLinkedPoId !== linkedPoId) recomputeOrderFulfillment('po', prevLinkedPoId);
             if (linkedPoId) recomputeOrderFulfillment('po', linkedPoId);
 
-            purchaseDraftItems = JSON.parse(JSON.stringify(savedItems));
+            purchaseDraftItems = JSON.parse(JSON.stringify(savedItems)).map(it => ({ ...it, lockedSaved: Boolean(it.fromOrder && (Number(it.qty) || 0) > 0) }));
             const titleEl = document.getElementById('purchase-modal-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Transaksi Pembelian: ${esc(docNo)}`;
             updateActiveFormTabTitle(`Edit Beli: ${docNo}`);
