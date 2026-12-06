@@ -4064,77 +4064,73 @@
                 <!-- ==================== MENU 5: TRANSAKSI PPOB & AGEN BRILINK ==================== -->
                 <section id="view-ppob" class="hidden p-2 sm:p-2.5 max-w-6xl mx-auto"></section>
 
-                <!-- ==================== MENU 6: SERVICE HP (TAHAP 1 TANDA TERIMA PRINT & TAHAP 2 BIAYA INTERNAL) ==================== -->
-                <section id="view-servicehp" class="hidden p-3 sm:p-4 max-w-7xl mx-auto">
-                    <div class="ipos-panel rounded-lg overflow-hidden">
-                        <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+                <!-- ==================== MENU 6: SERVICE HP (DAFTAR TIKET SERVICE & PENYELESAIAN BIAYA) ==================== -->
+                <section id="view-servicehp" class="hidden ipos-fullheight-section p-0 bg-slate-50">
+                    <div class="ipos-panel flex-1 min-h-0 flex flex-col rounded-none border-0 overflow-hidden">
+                        <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
-                                <i class="fas fa-tools text-rose-600"></i>
-                                <h2 class="font-bold text-sm text-slate-800">Manajemen Penerimaan & Penyelesaian Service HP</h2>
+                                <i class="fas fa-tools text-amber-300"></i>
+                                <h2 class="font-bold text-sm">Daftar Unit Service HP &amp; Penyelesaian Biaya Toko</h2>
                             </div>
-                            <span class="text-xs bg-rose-100 text-rose-800 border border-rose-300 px-2.5 py-0.5 rounded-full font-bold">
-                                Antrian Dalam Proses: <span id="srv-active-count">0</span> Unit
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-0.5 rounded-full font-bold">
+                                    Dalam Proses: <span id="srv-active-count">0</span> Unit
+                                </span>
+                                <button type="button" onclick="openServiceIntakeFormTab()" class="ipos-btn-primary px-3 py-1 rounded text-xs font-bold shadow flex items-center gap-1.5">
+                                    <i class="fas fa-plus"></i> Input Service Baru
+                                </button>
+                            </div>
                         </div>
 
-                        <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-                            <!-- Tahap 1: Form Tanda Terima Service (Diberikan & Dicetak ke Pelanggan) -->
-                            <form onsubmit="submitServiceHp(event)" class="lg:col-span-5 border border-slate-300 rounded-lg p-3.5 bg-rose-50/40 space-y-2.5">
-                                <div class="font-bold text-sm text-rose-950 border-b border-rose-200 pb-1.5 flex items-center justify-between">
-                                    <span><i class="fas fa-receipt mr-1 text-rose-600"></i> 1. Tanda Terima Service (Print)</span>
-                                    <span class="text-[10px] font-normal bg-white border border-rose-200 px-1.5 py-0.5 rounded text-rose-800">Nota Pelanggan</span>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <div>
-                                        <label class="block font-bold mb-1">Nomor Transaksi (Auto)</label>
-                                        <input type="text" id="srv-trx-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-rose-900">
+                        <div class="flex-1 min-h-0 flex flex-col gap-1.5 text-xs overflow-hidden">
+                            <div class="ipos-history-filterbar mx-2 mt-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="relative flex items-center">
+                                        <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                        <input type="text" id="srv-search-input" oninput="renderServiceHpTable()" onkeyup="renderServiceHpTable()" placeholder="No. Transaksi / Pelanggan / HP / Keluhan..." class="ipos-history-filter-ctrl pl-6 pr-6 w-60">
+                                        <button type="button" onclick="document.getElementById('srv-search-input').value=''; renderServiceHpTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs" title="Bersihkan">&times;</button>
                                     </div>
-                                    <div>
-                                        <label class="block font-bold mb-1">Tanggal Masuk (Auto)</label>
-                                        <input type="text" id="srv-date-display" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-700">
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-slate-600 font-semibold">Status:</span>
+                                        <select id="srv-status-filter" onchange="renderServiceHpTable()" class="ipos-history-filter-ctrl font-semibold">
+                                            <option value="ALL">Semua Status</option>
+                                            <option value="PROSES">PROSES</option>
+                                            <option value="SELESAI">SELESAI</option>
+                                            <option value="BATAL">BATAL</option>
+                                        </select>
                                     </div>
                                 </div>
-                                <div>
-                                    <label class="block font-bold mb-1">Nama Lengkap Pelanggan</label>
-                                    <input type="text" id="srv-cust-name" required placeholder="Contoh: Bpk. Ahmad Fauzi" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                                <div class="text-[11px] text-slate-600 ml-auto">
+                                    Klik <b>Input Biaya</b> saat unit selesai atau <b>Print</b> untuk cetak ulang nota 2 rangkap
                                 </div>
-                                <div>
-                                    <label class="block font-bold mb-1">Nomor HP / WA</label>
-                                    <input type="text" id="srv-cust-phone" required placeholder="0812-xxxx-xxxx" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
-                                </div>
-                                <div>
-                                    <label class="block font-bold mb-1">Merk & Tipe HP</label>
-                                    <input type="text" id="srv-device" required placeholder="Contoh: Samsung Galaxy A52 / Redmi Note 11" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                                </div>
-                                <div>
-                                    <label class="block font-bold mb-1">Keluhan / Kerusakan</label>
-                                    <textarea id="srv-issue" rows="2" required placeholder="Contoh: LCD pecah bergaris, baterai kembung, ganti konektor cas..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"></textarea>
-                                </div>
-                                <button type="submit" class="w-full ipos-btn-primary py-2 rounded font-bold shadow flex items-center justify-center gap-1.5">
-                                    <i class="fas fa-print"></i> Simpan & Cetak Tanda Terima
-                                </button>
-                            </form>
+                            </div>
 
-                            <!-- Daftar Tiket Service & Penyelesaian Biaya Internal -->
-                            <div class="lg:col-span-7 space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="font-bold text-slate-700">Daftar Unit Service Masuk & Penyelesaian Biaya Toko</div>
-                                    <span class="text-[11px] text-slate-500">Klik <b>Input Biaya</b> saat unit selesai</span>
+                            <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                <table class="w-full table-grid border-collapse">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-36 text-left">No. Transaksi</th>
+                                            <th class="w-24 text-left">Tanggal</th>
+                                            <th class="text-left">Pelanggan &amp; Merk/Tipe</th>
+                                            <th class="text-left">Keluhan / Estimasi &amp; Biaya</th>
+                                            <th class="w-20 text-center">Status</th>
+                                            <th class="w-52 text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="service-hp-tbody"></tbody>
+                                </table>
+                            </div>
+
+                            <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="openServiceIntakeFormTab()" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                        <i class="fas fa-receipt"></i> Input Service Baru (Tanda Terima)
+                                    </button>
                                 </div>
-                                <div class="overflow-x-auto border border-slate-300 rounded bg-white max-h-[62vh]">
-                                    <table class="w-full table-grid border-collapse">
-                                        <thead>
-                                            <tr>
-                                                <th class="w-32 text-left">No. Transaksi</th>
-                                                <th class="w-24 text-left">Tanggal</th>
-                                                <th class="text-left">Pelanggan & Merk/Tipe</th>
-                                                <th class="text-left">Keluhan / Biaya Internal</th>
-                                                <th class="w-20 text-center">Status</th>
-                                                <th class="w-48 text-center">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="service-hp-tbody"></tbody>
-                                    </table>
+                                <div class="flex items-center gap-2 ml-auto">
+                                    <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5" title="Tutup tab ini">
+                                        <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -7075,6 +7071,85 @@ END $$;</div>
         </div>
     </div>
 
+    <!-- ==================== FORM TAB: 1. TANDA TERIMA SERVICE HP ==================== -->
+    <div id="service-intake-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
+                <span class="font-bold text-xs sm:text-sm">
+                    <i class="fas fa-receipt mr-1.5"></i> Tanda Terima Service HP (Nota Pelanggan - 2 Rangkap)
+                </span>
+                <button type="button" onclick="closeModal('service-intake-modal')" class="text-slate-300 hover:text-white font-bold px-2">&times;</button>
+            </div>
+            <form onsubmit="submitServiceHp(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+                <div class="flex-1 overflow-y-auto p-3 sm:p-4">
+                    <div class="max-w-3xl mx-auto bg-white border border-slate-300 rounded-lg p-3.5 sm:p-4 space-y-3 shadow-sm">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block font-bold mb-1">Nomor Transaksi (Auto)</label>
+                                <input type="text" id="srv-trx-no" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-rose-900">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Tanggal Masuk (Auto)</label>
+                                <input type="text" id="srv-date-display" readonly class="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-700">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block font-bold mb-1">Nama Lengkap Pelanggan</label>
+                                <input type="text" id="srv-cust-name" required placeholder="Contoh: Bpk. Ahmad Fauzi" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Nomor HP / WA</label>
+                                <input type="text" id="srv-cust-phone" required placeholder="0812-xxxx-xxxx" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Merk &amp; Tipe HP</label>
+                            <input type="text" id="srv-device" required placeholder="Contoh: Samsung Galaxy A52 / Redmi Note 11" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Keluhan / Kerusakan</label>
+                            <textarea id="srv-issue" rows="2" required placeholder="Contoh: LCD pecah bergaris, baterai kembung, ganti konektor cas..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"></textarea>
+                        </div>
+                        <div class="border border-amber-200 bg-amber-50/60 rounded-lg p-3 space-y-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                    <label class="block font-bold mb-1 text-slate-800">Estimasi Biaya (Rp)</label>
+                                    <input type="text" inputmode="decimal" data-money id="srv-est-cost" data-min="0" value="0" oninput="recalcServiceIntakeSummary()" onfocus="this.select?.()" placeholder="0" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-blue-900">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1 text-slate-800">DP / Uang Muka (Rp)</label>
+                                    <input type="text" inputmode="decimal" data-money id="srv-dp" data-min="0" value="0" oninput="recalcServiceIntakeSummary()" onfocus="this.select?.()" placeholder="0" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-emerald-800">
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1 text-slate-800">Masuk Ke (Kas / Dompet DP)</label>
+                                    <select id="srv-dp-wallet" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200 text-[11px]">
+                                <span class="text-slate-600">Estimasi: <b id="srv-est-summary" class="font-mono text-slate-900">Rp 0</b> | DP: <b id="srv-dp-summary" class="font-mono text-emerald-700">Rp 0</b></span>
+                                <span class="font-bold text-slate-800">Perkiraan Sisa Bayar: <b id="srv-rem-summary" class="font-mono text-blue-900">Rp 0</b></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                            <i class="fas fa-print"></i> Simpan &amp; Cetak Tanda Terima
+                        </button>
+                        <button type="button" onclick="resetServiceIntakeForm()" class="ipos-btn px-3.5 py-1.5 rounded font-semibold flex items-center gap-1.5">
+                            <i class="fas fa-eraser"></i> Reset
+                        </button>
+                    </div>
+                    <button type="button" onclick="closeModal('service-intake-modal')" class="ipos-btn px-4 py-1.5 rounded font-bold inline-flex items-center gap-1.5 ml-auto">
+                        <i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: TAHAP 2 BIAYA SERVICE HP (KONSUMSI INTERNAL TOKO) ==================== -->
     <div id="service-complete-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded-lg w-full max-w-lg overflow-hidden shadow-2xl">
@@ -7092,10 +7167,14 @@ END $$;</div>
                         <span id="sc-display-id" class="font-mono font-bold text-rose-900">-</span>
                     </div>
                     <div class="flex justify-between">
-                        <span class="text-slate-500">Pelanggan & Unit:</span>
+                        <span class="text-slate-500">Pelanggan &amp; Unit:</span>
                         <span id="sc-display-device" class="font-bold text-slate-800">-</span>
                     </div>
                     <div class="text-[11px] text-slate-600">Keluhan: <span id="sc-display-issue">-</span></div>
+                    <div class="flex justify-between text-[11px] pt-1 border-t border-slate-200">
+                        <span class="text-slate-600">Estimasi Awal: <b id="sc-display-est" class="font-mono text-slate-800">Rp 0</b></span>
+                        <span class="text-slate-600">DP Masuk: <b id="sc-display-dp" class="font-mono text-emerald-700">Rp 0</b></span>
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <div class="sm:col-span-4">
@@ -7121,10 +7200,14 @@ END $$;</div>
                         <input type="text" inputmode="decimal" data-money id="sc-service-price" data-min="0" value="0" oninput="recalcServiceCompletion()" required class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold text-blue-800">
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5 items-center">
+                <div class="grid grid-cols-3 gap-2 items-center">
                     <div>
-                        <label class="block font-bold mb-1">Pembayaran Masuk Ke</label>
+                        <label class="block font-bold mb-1">Pelunasan Masuk Ke</label>
                         <select id="sc-dest-wallet" onchange="toggleServiceDueDateBox()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Sisa Tagihan (Rp)</label>
+                        <div id="sc-remaining-preview" class="bg-sky-100 border border-sky-300 rounded px-2.5 py-1.5 font-mono font-extrabold text-sky-900">0</div>
                     </div>
                     <div>
                         <label class="block font-bold mb-1">Laba Bersih Jasa</label>
@@ -7189,6 +7272,20 @@ END $$;</div>
                         <label class="block font-bold mb-1">Keluhan / Kerusakan</label>
                         <textarea id="se-issue" rows="2" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"></textarea>
                     </div>
+                    <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-200">
+                        <div>
+                            <label class="block font-bold mb-1">Estimasi Biaya (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="se-est-cost" data-min="0" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold text-blue-900">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">DP / Uang Muka (Rp)</label>
+                            <input type="text" inputmode="decimal" data-money id="se-dp" data-min="0" value="0" oninput="recalcServiceEdit()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono font-bold text-emerald-800">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Dompet DP</label>
+                            <select id="se-dp-wallet" class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-semibold"></select>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="se-selesai-fields" class="hidden space-y-2.5 border border-emerald-200 bg-emerald-50/40 rounded p-2.5">
@@ -7219,7 +7316,7 @@ END $$;</div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5 items-center">
                         <div>
-                            <label class="block font-bold mb-1">Pembayaran Masuk Ke</label>
+                            <label class="block font-bold mb-1">Pelunasan Masuk Ke</label>
                             <select id="se-dest-wallet" onchange="toggleServiceEditDueDateBox()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
                         </div>
                         <div>
@@ -7257,7 +7354,7 @@ END $$;</div>
                 <button onclick="closeModal('receipt-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
             </div>
             <div class="p-4 bg-slate-100 max-h-[70vh] overflow-y-auto flex justify-center">
-                <div id="receipt-print-area" class="bg-white p-3 shadow border border-slate-300 w-full max-w-[300px] font-mono text-[11px] text-slate-900"></div>
+                <div id="receipt-print-area" class="bg-white p-3 shadow border border-slate-300 w-full max-w-[300px] h-fit self-start font-mono text-[11px] text-slate-900"></div>
             </div>
             <div class="p-3 bg-white border-t border-slate-200 space-y-2 text-xs">
                 <input type="tel" id="receipt-wa-phone" placeholder="No. WA pelanggan (opsional), mis. 0812xxxx" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
@@ -8824,7 +8921,10 @@ END $$;</div>
                     if (r.unknownPaid > 0) notes.push(`cicilan lama Rp ${formatRp(r.unknownPaid)} tidak tercatat dompetnya, cek manual`);
                 }
             } else if (walletExists(trx.paymentMethod)) {
-                appState.wallets[trx.paymentMethod] -= Number(trx.total) || 0;
+                const revAmt = trx.module === 'SERVICE'
+                    ? ((Number(trx.total) || 0) - Math.max(0, Number(trx.dp) || 0))
+                    : (Number(trx.total) || 0);
+                appState.wallets[trx.paymentMethod] -= revAmt;
             }
 
             if (trx.module === 'PPOB' || trx.module === 'BRILINK') {
@@ -10378,7 +10478,7 @@ END $$;</div>
             'item-modal', 'supplier-modal', 'customer-modal',
             'po-form-modal', 'purchase-form-modal', 'return-form-modal', 'cashback-form-modal', 'deposit-form-modal',
             'so-form-modal', 'sale-form-modal', 'sret-form-modal',
-            'vf-form-modal', 'wallet-modal', 'debt-modal',
+            'service-intake-modal', 'vf-form-modal', 'wallet-modal', 'debt-modal',
             'setting-perusahaan-modal', 'setting-printer-modal', 'setting-user-modal', 'setting-sync-modal', 'setting-backup-modal', 'setting-database-modal'
         ];
         let openTabs = ['dashboard'];
@@ -11473,7 +11573,7 @@ END $$;</div>
                 const panel = modalEl?.querySelector('.ipos-panel');
                 if (panel) {
                     FORM_TAB_TEMPLATES[modalId] = panel.outerHTML;
-                    if (modalId.startsWith('setting-') || modalId === 'vf-form-modal') modalEl.innerHTML = '';
+                    if (modalId.startsWith('setting-') || modalId === 'vf-form-modal' || modalId === 'service-intake-modal') modalEl.innerHTML = '';
                 }
             });
         }
@@ -11634,6 +11734,9 @@ END $$;</div>
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
                 vfDraftItems = st.vfDraftItems || [];
                 if (typeof refreshVoucherGridRefs === 'function') refreshVoucherGridRefs(tab.paneEl);
+            } else if (tab.modalId === 'service-intake-modal') {
+                if (typeof refreshServiceHpIntakeHeader === 'function') refreshServiceHpIntakeHeader();
+                if (typeof recalcServiceIntakeSummary === 'function') recalcServiceIntakeSummary();
             }
             const payKeyMap = {
                 'po-form-modal': 'po',
@@ -11945,6 +12048,7 @@ END $$;</div>
                     || isSaldoAwalItemView
                     || isKartuStokView
                     || target.viewId === 'cetakvoucher'
+                    || target.viewId === 'servicehp'
                     || target.viewId === 'pembelian'
                     || (target.viewId === 'kasir' && (target.subOpt || activeSubState.kasir) !== 'kasir');
                 if (viewsShell) {
@@ -12923,7 +13027,7 @@ END $$;</div>
             const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (cur) {
                 if (cur.kind !== 'view') return false;
-                if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher') return true;
+                if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
                 if (cur.viewId === 'masterdata' && ['saldoawalitem', 'kartustok'].includes(cur.subOpt || activeSubState.masterdata)) return true;
                 return false;
@@ -12931,7 +13035,7 @@ END $$;</div>
             const ws = document.querySelector('main .ipos-workspace');
             const sec = ws ? [...ws.querySelectorAll('section[id^="view-"]')].find(x => !x.classList.contains('hidden')) : null;
             if (!sec) return false;
-            if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher') return true;
+            if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher' || sec.id === 'view-servicehp') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
             if (sec.id === 'view-masterdata' && ['saldoawalitem', 'kartustok'].includes(activeSubState.masterdata)) return true;
             return false;
@@ -13166,7 +13270,7 @@ END $$;</div>
                     return pack([
                         grp('Service HP', [
                             g(C.rose, 'fa-tools', 'Tiket Service', () => switchTab('servicehp'), activeTabId === 'servicehp', null, false, hasPermission('service.manage')),
-                            g(C.blue, 'fa-receipt', 'Input\nService Baru', () => { switchTab('servicehp'); setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 30); }, false, null, false, hasPermission('service.manage'))
+                            g(C.blue, 'fa-receipt', 'Input\nService Baru', () => openServiceIntakeFormTab(), activeTabId === 'service-intake-form', null, false, hasPermission('service.manage'))
                         ]),
                         grp('Terkait', [
                             g(C.teal, 'fa-coins', 'Alur Kas\nService', () => switchTab('akuntansi', 'kas'), false, null, false, hasPermission('acc.view'))
@@ -13616,7 +13720,8 @@ END $$;</div>
                     item(C.amber, 'fa-bolt', 'Transaksi PPOB', () => switchTab('ppob'), hasPermission('ppob.transact'))
                 ]),
                 sec('Service HP', [
-                    item(C.rose, 'fa-tools', 'Service HP', () => switchTab('servicehp'), hasPermission('service.manage'))
+                    item(C.rose, 'fa-tools', 'Tiket Service', () => switchTab('servicehp'), hasPermission('service.manage')),
+                    item(C.blue, 'fa-receipt', 'Input Service Baru', () => openServiceIntakeFormTab(), hasPermission('service.manage'))
                 ]),
                 sec('Perakitan', [
                     item(C.cyan, 'fa-sim-card', 'Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
@@ -14029,6 +14134,8 @@ END $$;</div>
             syncSelect('edit-trx-source-wallet');
             syncSelect('edit-trx-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('vf-source-wallet');
+            syncSelect('srv-dp-wallet');
+            syncSelect('se-dp-wallet');
             syncSelect('sc-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('se-dest-wallet', '', '<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>');
             syncSelect('dp-wallet-select');
@@ -14205,7 +14312,7 @@ END $$;</div>
             cnt('Retur Pembelian', L(appState.purchaseReturns).filter(r => r && r.wallet === id).length);
             cnt('Cashback Pembelian', L(appState.purchaseCashbacks).filter(r => r && r.wallet === id).length);
             cnt('Retur Penjualan', L(appState.salesReturns).filter(r => r && r.wallet === id).length);
-            cnt('Service HP', L(appState.serviceTickets).filter(t => t && (t.paymentMethod === id || t.wallet === id || t.sourceWallet === id)).length);
+            cnt('Service HP', L(appState.serviceTickets).filter(t => t && (t.paymentMethod === id || t.wallet === id || t.sourceWallet === id || t.dpWallet === id || t.destWallet === id)).length);
             cnt('Bayar Utang/Piutang', L(appState.debtsReceivables).reduce((n, d) => n + L(d && d.payments).filter(p => p && p.wallet === id).length, 0));
             cnt('Mutasi Dana', L(appState.fundTransfers).filter(f => f && (f.from === name || f.to === name || f.from === id || f.to === id)).length);
             const bal = Number(appState.wallets && appState.wallets[id]) || 0;
@@ -21963,9 +22070,12 @@ END $$;</div>
                 showToast('Pop-up diblokir browser! Izinkan pop-up untuk mencetak.', 'error');
                 return;
             }
+            const isServiceTwoCopy = Boolean(isReceipt && !lastReceiptTrx && lastServiceIntakeTicket);
             const receiptMm = (isReceipt && lastReceiptTrx?.ppob?.isNewPpob) ? '58mm' : '80mm';
             const body = isReceipt
-                ? `<div style="width:${receiptMm};font-family:'Courier New',Courier,monospace;font-size:11px;color:#000">${content}</div>`
+                ? (isServiceTwoCopy
+                    ? `<div style="width:100%;max-width:196mm;margin:0 auto;font-family:'Courier New',Courier,monospace;font-size:10px;color:#000">${content}</div>`
+                    : `<div style="width:${receiptMm};font-family:'Courier New',Courier,monospace;font-size:11px;color:#000">${content}</div>`)
                 : content;
             win.document.write(`<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -21975,6 +22085,8 @@ END $$;</div>
 @page { size: ${paper.w}mm ${paper.h}mm; margin: ${isReceipt ? '4mm' : '8mm'}; }
 html, body { margin: 0; background: #fff; }
 body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000; }
+.srv-two-copy-sheet { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important; align-items: stretch !important; width: 100% !important; }
+.srv-receipt-copy { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; height: 100%; page-break-inside: avoid; break-inside: avoid; }
 .ipos-compact-print { background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.3; }
 .ipos-cp-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
 .ipos-cp-title { font-size: 15px; font-weight: 800; letter-spacing: 0.3px; line-height: 1.15; margin-bottom: 3px; text-transform: uppercase; }
@@ -22120,6 +22232,40 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 btTwoCol('TOTAL', 'Rp ' + formatRp(trx.total), cols).forEach(t => L.push({ t, b: true }));
                 L.push(dash);
                 if (st.storeFooter) push(st.storeFooter, { a: 'c' });
+            } else if (printContext === 'receipt' && !lastReceiptTrx && lastServiceIntakeTicket) {
+                const t = lastServiceIntakeTicket;
+                const estCost = Math.max(0, Number(t.estimatedCost) || 0);
+                const dp = Math.max(0, Number(t.dp) || 0);
+                const sisaEst = Math.max(0, estCost - dp);
+                ['FORM TEKNISI', 'FORM PELANGGAN'].forEach((copyLabel, idx) => {
+                    if (idx > 0) {
+                        L.push({ t: '' });
+                        L.push({ t: '- '.repeat(Math.floor(cols / 2)) });
+                        L.push({ t: '' });
+                    }
+                    push(`[ ${copyLabel} ]`, { a: 'c', b: true });
+                    push(st.storeName || '', { a: 'c', b: true });
+                    if (st.storeAddress) push(st.storeAddress, { a: 'c' });
+                    if (st.storePhone) push('WA/Telp: ' + st.storePhone, { a: 'c' });
+                    push('TANDA TERIMA SERVICE HP', { a: 'c', b: true });
+                    L.push(dash);
+                    btTwoCol('No. Transaksi:', t.id, cols).forEach(x => L.push({ t: x }));
+                    btTwoCol('Tgl Masuk:', new Date(t.date).toLocaleString('id-ID'), cols).forEach(x => L.push({ t: x }));
+                    btTwoCol('Pelanggan:', t.customer, cols).forEach(x => L.push({ t: x }));
+                    btTwoCol('No. HP / WA:', t.phone || '-', cols).forEach(x => L.push({ t: x }));
+                    L.push(dash);
+                    push('Merk / Tipe HP:');
+                    push(' ' + (t.device || '-'), { b: true });
+                    push('Keluhan / Kerusakan:');
+                    push(' ' + (t.issue || '-'));
+                    L.push(dash);
+                    btTwoCol('Estimasi Biaya:', 'Rp ' + formatRp(estCost), cols).forEach(x => L.push({ t: x, b: true }));
+                    btTwoCol('DP:', 'Rp ' + formatRp(dp), cols).forEach(x => L.push({ t: x, b: true }));
+                    btTwoCol('Sisa Estimasi:', 'Rp ' + formatRp(sisaEst), cols).forEach(x => L.push({ t: x }));
+                    L.push(dash);
+                    push('* Simpan nota ini sebagai bukti pengambilan unit.', { a: 'c' });
+                    if (st.storeFooter) push(st.storeFooter, { a: 'c', b: true });
+                });
             } else {
                 const el = document.getElementById(printContext === 'receipt' ? 'receipt-print-area' : 'doc-print-sheet');
                 btWrap(el ? el.innerText : '', cols).forEach(t => L.push({ t }));
@@ -25767,8 +25913,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         // =========================================================================
-        // 8. SERVICE HP (TAHAP 1 TANDA TERIMA PRINT & TAHAP 2 BIAYA INTERNAL)
+        // 8. SERVICE HP (FORM 1 TAB TANDA TERIMA 2 RANGKAP & PENYELESAIAN BIAYA INTERNAL)
         // =========================================================================
+        function populateServiceDpWalletSelect(selectId, preferredId = '') {
+            const sel = document.getElementById(selectId);
+            if (!sel) return;
+            const prev = preferredId || sel.value;
+            const list = appState.walletList || [];
+            sel.innerHTML = list.map(w =>
+                `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets?.[w.id] || 0)})</option>`
+            ).join('');
+            if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+                sel.value = prev;
+            } else if (sel.options.length > 0) {
+                const kas = list.find(w => w.id === 'KAS_TOKO' || w.type === 'TUNAI');
+                sel.value = kas ? kas.id : sel.options[0].value;
+            }
+        }
+
         function refreshServiceHpIntakeHeader() {
             const noEl = document.getElementById('srv-trx-no');
             if (noEl && !noEl.value) {
@@ -25780,14 +25942,72 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        function recalcServiceIntakeSummary() {
+            const est = Math.max(0, Number(document.getElementById('srv-est-cost')?.value) || 0);
+            const dp = Math.max(0, Number(document.getElementById('srv-dp')?.value) || 0);
+            const rem = Math.max(0, est - dp);
+            const estEl = document.getElementById('srv-est-summary');
+            const dpEl = document.getElementById('srv-dp-summary');
+            const remEl = document.getElementById('srv-rem-summary');
+            if (estEl) estEl.textContent = `Rp ${formatRp(est)}`;
+            if (dpEl) dpEl.textContent = `Rp ${formatRp(dp)}`;
+            if (remEl) remEl.textContent = `Rp ${formatRp(rem)}`;
+        }
+
+        function resetServiceIntakeForm() {
+            const form = document.querySelector('#tab-pane-service-intake-form form') || document.querySelector('#service-intake-modal form');
+            if (form) form.reset();
+            const noEl = document.getElementById('srv-trx-no');
+            if (noEl) noEl.value = generateInvoiceId('SRV');
+            const estEl = document.getElementById('srv-est-cost');
+            if (estEl) estEl.value = '0';
+            const dpEl = document.getElementById('srv-dp');
+            if (dpEl) dpEl.value = '0';
+            populateServiceDpWalletSelect('srv-dp-wallet');
+            refreshServiceHpIntakeHeader();
+            recalcServiceIntakeSummary();
+            setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 30);
+        }
+
+        function openServiceIntakeFormTab() {
+            if (!requirePermission('service.manage', 'Membuka form Tanda Terima Service HP')) return;
+            const isNew = activateOrCreateFormTab('service-intake-modal', {
+                id: 'service-intake-form',
+                title: 'Tanda Terima Service',
+                isEdit: false
+            }, 'servicehp');
+            populateServiceDpWalletSelect('srv-dp-wallet');
+            refreshServiceHpIntakeHeader();
+            if (isNew) {
+                const estEl = document.getElementById('srv-est-cost');
+                if (estEl) estEl.value = '0';
+                const dpEl = document.getElementById('srv-dp');
+                if (dpEl) dpEl.value = '0';
+            }
+            recalcServiceIntakeSummary();
+            setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 40);
+        }
+
         async function submitServiceHp(e) {
             e.preventDefault();
             if (!requirePermission('service.manage', 'Mencatat tanda terima Service HP')) return;
-            const ticketId = document.getElementById('srv-trx-no').value || generateInvoiceId('SRV');
-            const customer = document.getElementById('srv-cust-name').value.trim();
-            const phone = document.getElementById('srv-cust-phone').value.trim();
-            const device = document.getElementById('srv-device').value.trim();
-            const issue = document.getElementById('srv-issue').value.trim();
+            const ticketId = document.getElementById('srv-trx-no')?.value || generateInvoiceId('SRV');
+            const customer = (document.getElementById('srv-cust-name')?.value || '').trim();
+            const phone = (document.getElementById('srv-cust-phone')?.value || '').trim();
+            const device = (document.getElementById('srv-device')?.value || '').trim();
+            const issue = (document.getElementById('srv-issue')?.value || '').trim();
+            const estimatedCost = Math.max(0, Number(document.getElementById('srv-est-cost')?.value) || 0);
+            const dp = Math.max(0, Number(document.getElementById('srv-dp')?.value) || 0);
+            const dpWallet = dp > 0 ? (document.getElementById('srv-dp-wallet')?.value || '') : '';
+
+            if (!customer || !phone || !device || !issue) {
+                showToast('Lengkapi nama pelanggan, nomor HP/WA, merk/tipe HP, dan keluhan!', 'error');
+                return;
+            }
+            if (dp > 0 && (!dpWallet || !walletExists(dpWallet))) {
+                showToast('Pilih kas/dompet tujuan untuk pembayaran DP!', 'error');
+                return;
+            }
 
             const ticket = {
                 id: ticketId,
@@ -25796,6 +26016,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 phone,
                 device,
                 issue,
+                estimatedCost,
+                dp,
+                dpWallet,
                 sparepartCode: '',
                 sparepartQty: 0,
                 cost: 0,
@@ -25804,42 +26027,96 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 status: 'PROSES'
             };
 
+            if (dp > 0 && walletExists(dpWallet)) {
+                appState.wallets[dpWallet] = (Number(appState.wallets[dpWallet]) || 0) + dp;
+            }
+
             appState.serviceTickets.unshift(ticket);
-            e.target.reset();
-            document.getElementById('srv-trx-no').value = generateInvoiceId('SRV');
-            refreshServiceHpIntakeHeader();
+            resetServiceIntakeForm();
             await saveAppState();
             showServiceIntakeReceipt(ticket);
-            showToast(`Tanda terima ${ticketId} tersimpan & siap dicetak!`, 'success');
+            showToast(`Tanda terima ${ticketId} tersimpan & siap dicetak (2 rangkap)!`, 'success');
+        }
+
+        function setReceiptModalLayoutMode(isTwoCopy) {
+            const modal = document.getElementById('receipt-modal');
+            const panel = modal?.querySelector('.ipos-panel');
+            const wrap = modal?.querySelector('.overflow-y-auto, .overflow-auto');
+            const area = document.getElementById('receipt-print-area');
+            if (panel) {
+                panel.classList.toggle('max-w-3xl', Boolean(isTwoCopy));
+                panel.classList.toggle('max-w-sm', !isTwoCopy);
+            }
+            if (wrap) {
+                wrap.classList.toggle('overflow-auto', Boolean(isTwoCopy));
+                wrap.classList.toggle('overflow-y-auto', !isTwoCopy);
+                wrap.classList.toggle('justify-start', Boolean(isTwoCopy));
+                wrap.classList.toggle('sm:justify-center', Boolean(isTwoCopy));
+                wrap.classList.toggle('justify-center', !isTwoCopy);
+            }
+            if (area) {
+                area.classList.toggle('min-w-[540px]', Boolean(isTwoCopy));
+                area.classList.toggle('max-w-[680px]', Boolean(isTwoCopy));
+                area.classList.toggle('max-w-[300px]', !isTwoCopy);
+            }
+        }
+
+        function buildSingleServiceIntakeCopyHtml(t, copyLabel) {
+            const estCost = Math.max(0, Number(t.estimatedCost) || 0);
+            const dp = Math.max(0, Number(t.dp) || 0);
+            const sisaEst = Math.max(0, estCost - dp);
+            return `
+                <div class="srv-receipt-copy min-w-0 border border-slate-300 bg-white p-2.5 flex flex-col justify-between h-full text-[10px] leading-snug">
+                    <div>
+                        <div class="text-center border-b border-dashed border-slate-400 pb-1.5 mb-1.5">
+                            <div class="text-[9px] font-bold uppercase tracking-wider bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 mb-1 text-slate-800">${esc(copyLabel)}</div>
+                            <div class="font-bold text-xs uppercase">${esc(appState.settings.storeName)}</div>
+                            <div class="text-[9.5px]">${esc(appState.settings.storeAddress)}</div>
+                            <div class="text-[9.5px]">WA/Telp: ${esc(appState.settings.storePhone)}</div>
+                            <div class="font-bold text-[10.5px] mt-1 border-y border-slate-800 py-0.5 uppercase">TANDA TERIMA SERVICE HP</div>
+                        </div>
+                        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-1.5 mb-1.5">
+                            <div class="flex justify-between gap-2"><span>No. Transaksi:</span><b class="text-right">${esc(t.id)}</b></div>
+                            <div class="flex justify-between gap-2"><span>Tanggal Masuk:</span><span class="text-right">${new Date(t.date).toLocaleString('id-ID')}</span></div>
+                            <div class="flex justify-between gap-2"><span>Nama Pelanggan:</span><b class="text-right">${esc(t.customer)}</b></div>
+                            <div class="flex justify-between gap-2"><span>No. HP / WA:</span><span class="text-right">${esc(t.phone || '-')}</span></div>
+                        </div>
+                        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-1.5 mb-1.5">
+                            <div><b>Merk / Tipe HP:</b></div>
+                            <div class="pl-1 font-bold">${esc(t.device)}</div>
+                            <div class="mt-1"><b>Keluhan / Kerusakan:</b></div>
+                            <div class="pl-1 break-words">${esc(t.issue)}</div>
+                        </div>
+                        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-1.5 mb-1.5">
+                            <div class="flex justify-between gap-2"><span>Estimasi Biaya:</span><b>Rp ${formatRp(estCost)}</b></div>
+                            <div class="flex justify-between gap-2"><span>DP:</span><b>Rp ${formatRp(dp)}</b></div>
+                            <div class="flex justify-between gap-2"><span>Sisa Estimasi:</span><b>Rp ${formatRp(sisaEst)}</b></div>
+                        </div>
+                    </div>
+                    <div class="text-center text-[9px] text-slate-700 space-y-0.5 pt-0.5">
+                        <div>* Simpan nota ini sebagai bukti pengambilan unit.</div>
+                        <div>* Biaya perbaikan dikonfirmasi setelah pengecekan teknisi.</div>
+                        <div class="pt-0.5 font-bold">${esc(appState.settings.storeFooter)}</div>
+                    </div>
+                </div>
+            `;
         }
 
         function showServiceIntakeReceipt(t) {
             const area = document.getElementById('receipt-print-area');
             if (!area) return;
             lastReceiptTrx = null;
+            lastServiceIntakeTicket = t;
+            const waEl = document.getElementById('receipt-wa-phone');
+            if (waEl) waEl.value = t.phone || '';
+            setReceiptModalLayoutMode(true);
             area.innerHTML = `
-                <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
-                    <div class="font-bold text-sm uppercase">${esc(appState.settings.storeName)}</div>
-                    <div class="text-[10px]">${esc(appState.settings.storeAddress)}</div>
-                    <div class="text-[10px]">WA/Telp: ${esc(appState.settings.storePhone)}</div>
-                    <div class="font-bold text-xs mt-1.5 border-y border-slate-800 py-0.5 uppercase">TANDA TERIMA SERVICE HP</div>
-                </div>
-                <div class="space-y-1 text-[10.5px] border-b border-dashed border-slate-400 pb-2 mb-2">
-                    <div class="flex justify-between"><span>No. Transaksi:</span><b>${esc(t.id)}</b></div>
-                    <div class="flex justify-between"><span>Tanggal Masuk:</span><span>${new Date(t.date).toLocaleString('id-ID')}</span></div>
-                    <div class="flex justify-between"><span>Nama Pelanggan:</span><b>${esc(t.customer)}</b></div>
-                    <div class="flex justify-between"><span>No. HP / WA:</span><span>${esc(t.phone || '-')}</span></div>
-                </div>
-                <div class="space-y-1 text-[10.5px] border-b border-dashed border-slate-400 pb-2 mb-2">
-                    <div><b>Merk / Tipe HP:</b></div>
-                    <div class="pl-1 font-bold">${esc(t.device)}</div>
-                    <div class="mt-1"><b>Keluhan / Kerusakan:</b></div>
-                    <div class="pl-1">${esc(t.issue)}</div>
-                </div>
-                <div class="text-center text-[9.5px] text-slate-700 space-y-1">
-                    <div>* Simpan nota ini sebagai bukti pengambilan unit.</div>
-                    <div>* Biaya perbaikan akan diinformasikan setelah pengecekan teknisi.</div>
-                    <div class="pt-1 font-bold">${esc(appState.settings.storeFooter)}</div>
+                <div class="srv-two-copy-sheet grid items-stretch w-full" style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;width:100%;">
+                    ${buildSingleServiceIntakeCopyHtml(t, 'FORM TEKNISI')}
+                    <div class="srv-cut-divider px-2 flex items-center justify-center">
+                        <div class="h-full border-l-2 border-dashed border-slate-400"></div>
+                    </div>
+                    ${buildSingleServiceIntakeCopyHtml(t, 'FORM PELANGGAN')}
                 </div>
             `;
             document.getElementById('receipt-modal').classList.remove('hidden');
@@ -25864,11 +26141,35 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             refreshServiceHpIntakeHeader();
             const tbody = document.getElementById('service-hp-tbody');
             if (!tbody) return;
-            const activeCount = appState.serviceTickets.filter(t => t.status !== 'SELESAI' && t.status !== 'BATAL').length;
+            const allTickets = appState.serviceTickets || [];
+            const activeCount = allTickets.filter(t => t.status !== 'SELESAI' && t.status !== 'BATAL').length;
             const cntEl = document.getElementById('srv-active-count');
             if (cntEl) cntEl.textContent = activeCount;
 
-            tbody.innerHTML = appState.serviceTickets.map(t => `
+            const q = (document.getElementById('srv-search-input')?.value || '').trim().toLowerCase();
+            const statusFilter = document.getElementById('srv-status-filter')?.value || 'ALL';
+            const filtered = allTickets.filter(t => {
+                if (!t) return false;
+                if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
+                if (!q) return true;
+                return (t.id || '').toLowerCase().includes(q)
+                    || (t.customer || '').toLowerCase().includes(q)
+                    || (t.phone || '').toLowerCase().includes(q)
+                    || (t.device || '').toLowerCase().includes(q)
+                    || (t.issue || '').toLowerCase().includes(q);
+            });
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-slate-400 py-6">Belum ada tiket service yang cocok. Klik <b>Input Service Baru</b> untuk mencatat tanda terima.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => {
+                const estCost = Math.max(0, Number(t.estimatedCost) || 0);
+                const dp = Math.max(0, Number(t.dp) || 0);
+                const dpWalletTxt = dp > 0 && t.dpWallet ? ` (${esc(getWalletNameById(t.dpWallet))})` : '';
+                const sisaFinal = Math.max(0, (Number(t.price) || 0) - dp);
+                return `
                 <tr data-srv-id="${esc(t.id)}">
                     <td class="font-mono font-bold text-rose-900">${esc(t.id)}</td>
                     <td class="font-mono text-[11px]">${new Date(t.date).toLocaleDateString('id-ID')}</td>
@@ -25878,7 +26179,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     </td>
                     <td>
                         <div class="text-[11px]">${esc(t.issue)}</div>
-                        ${t.status === 'SELESAI' ? `<div class="text-[10.5px] font-mono text-emerald-700 font-bold mt-0.5">Biaya: Rp ${formatRp(t.price)} (Modal: Rp ${formatRp(t.cost)})</div>` : ''}
+                        ${(estCost > 0 || dp > 0) ? `<div class="text-[10.5px] font-mono text-slate-700 mt-0.5">Estimasi: Rp ${formatRp(estCost)} | DP: Rp ${formatRp(dp)}${dpWalletTxt}</div>` : ''}
+                        ${t.status === 'SELESAI' ? `<div class="text-[10.5px] font-mono text-emerald-700 font-bold mt-0.5">Biaya Final: Rp ${formatRp(t.price)} | Sisa: Rp ${formatRp(sisaFinal)} (Modal: Rp ${formatRp(t.cost)})</div>` : ''}
                         ${t.status === 'BATAL' ? `<div class="text-[10.5px] text-rose-700 font-bold mt-0.5">Dibatalkan: ${esc(t.cancelReason || '-')}</div>` : ''}
                     </td>
                     <td class="text-center">
@@ -25886,7 +26188,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     </td>
                     <td class="text-center">
                         <div class="flex flex-wrap items-center justify-center gap-1">
-                            <button type="button" onclick="printServiceIntakeById('${escJs(t.id)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px]" title="Cetak Ulang Tanda Terima">
+                            <button type="button" onclick="printServiceIntakeById('${escJs(t.id)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px]" title="Cetak Ulang Tanda Terima (2 Rangkap)">
                                 <i class="fas fa-print text-sky-700"></i>
                             </button>
                             ${t.status === 'SELESAI'
@@ -25904,7 +26206,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         </div>
                     </td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
         }
 
         function computeServiceSparepartFifoCost(partCode, qty, opts = {}) {
@@ -25926,13 +26229,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return { totalCost: Math.round(totalCost), remainingLayers: layers };
         }
 
-        function rollbackServiceEffects(t) {
+        function rollbackServiceEffects(t, opts = {}) {
             if (!t) return { notes: [], oldTrxDate: null };
             const notes = [];
             const oldSpareCode = t.sparepartCode || '';
             const oldSpareQty = Number(t.sparepartQty) || 0;
             const oldStatus = t.status;
             const oldPrice = Number(t.price) || 0;
+            const oldDp = Math.max(0, Number(t.dp) || 0);
             const oldWallet = t.destWallet || '';
 
             const trxIdx = (appState.transactions || []).findIndex(x => x && x.id === t.id && x.module === 'SERVICE');
@@ -25961,7 +26265,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         if (r.unknownPaid > 0) notes.push(`cicilan lama Rp ${formatRp(r.unknownPaid)} tidak tercatat dompetnya, cek manual`);
                     }
                 } else if (oldWallet && walletExists(oldWallet)) {
-                    appState.wallets[oldWallet] -= oldPrice;
+                    appState.wallets[oldWallet] -= (oldPrice - oldDp);
                 }
                 t.status = 'PROSES';
                 t.cost = 0;
@@ -25969,6 +26273,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 t.destWallet = '';
                 t.sparepartCode = '';
                 t.sparepartQty = 0;
+            }
+
+            if (opts && opts.includeDp && oldStatus !== 'BATAL' && oldDp > 0) {
+                if (t.dpWallet && walletExists(t.dpWallet)) {
+                    appState.wallets[t.dpWallet] -= oldDp;
+                } else {
+                    notes.push(`DP lama Rp ${formatRp(oldDp)} tidak tercatat dompetnya, cek manual`);
+                }
             }
 
             appState.stockLedger = (appState.stockLedger || []).filter(r =>
@@ -25990,14 +26302,22 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const t = appState.serviceTickets.find(x => x.id === ticketId);
             if (!t) return;
             if (t.status === 'SELESAI') { showToast('Tiket sudah selesai & dibukukan. Hapus transaksinya di Laporan Penjualan bila ingin membatalkan.', 'error'); return; }
-            const reason = (prompt(`BATALKAN SERVICE ${t.id}\n${t.customer} - ${t.device}\n\nAlasan pembatalan (mis. HP tidak bisa diperbaiki, pelanggan menolak biaya):`, 'HP tidak bisa diperbaiki') || '').trim();
+            const oldDp = Math.max(0, Number(t.dp) || 0);
+            const dpWarn = oldDp > 0 ? `\n• DP sebesar Rp ${formatRp(oldDp)} akan dikembalikan dari ${getWalletNameById(t.dpWallet)}` : '';
+            const reason = (prompt(`BATALKAN SERVICE ${t.id}\n${t.customer} - ${t.device}${dpWarn}\n\nAlasan pembatalan (mis. HP tidak bisa diperbaiki, pelanggan menolak biaya):`, 'HP tidak bisa diperbaiki') || '').trim();
             if (!reason) { showToast('Pembatalan dibatalkan: alasan wajib diisi.', 'info'); return; }
+            if (oldDp > 0 && t.dpWallet && walletExists(t.dpWallet)) {
+                appState.wallets[t.dpWallet] -= oldDp;
+                t.refundedDp = oldDp;
+                t.refundedDpWallet = t.dpWallet;
+                t.dp = 0;
+            }
             t.status = 'BATAL';
             t.cancelReason = reason;
             t.cancelDate = new Date().toISOString();
             closeModal('service-complete-modal');
             await saveAppState();
-            showToast(`Tiket ${t.id} dibatalkan. Tidak ada biaya/saldo yang dibukukan.`, 'info');
+            showToast(`Tiket ${t.id} dibatalkan.${oldDp > 0 ? ` DP Rp ${formatRp(oldDp)} dikembalikan.` : ' Tidak ada biaya/saldo yang dibukukan.'}`, 'info');
         }
 
         async function reopenServiceTicket(ticketId) {
@@ -26020,6 +26340,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('sc-display-id').textContent = t.id;
             document.getElementById('sc-display-device').textContent = `${t.customer} - ${t.device}`;
             document.getElementById('sc-display-issue').textContent = t.issue;
+            const estEl = document.getElementById('sc-display-est');
+            const dpEl = document.getElementById('sc-display-dp');
+            if (estEl) estEl.textContent = `Rp ${formatRp(Number(t.estimatedCost) || 0)}`;
+            if (dpEl) dpEl.textContent = `Rp ${formatRp(Number(t.dp) || 0)}`;
 
             const partSel = document.getElementById('sc-sparepart-item');
             partSel.innerHTML = `<option value="">-- Tanpa Sparepart Fisik (Jasa Saja) --</option>` +
@@ -26028,7 +26352,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (partCodeEl) partCodeEl.value = '';
             document.getElementById('sc-sparepart-qty').value = 0;
             document.getElementById('sc-modal-cost').value = 0;
-            document.getElementById('sc-service-price').value = 0;
+            document.getElementById('sc-service-price').value = Number(t.estimatedCost) || 0;
             recalcServiceCompletion();
             if (typeof initSingleCodeLiveSearch === 'function') initSingleCodeLiveSearch('service');
             document.getElementById('service-complete-modal').classList.remove('hidden');
@@ -26065,8 +26389,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function recalcServiceCompletion() {
+            const id = document.getElementById('sc-ticket-id')?.value || '';
+            const t = (appState.serviceTickets || []).find(x => x.id === id);
+            const dp = Math.max(0, Number(t?.dp) || 0);
             const modal = Number(document.getElementById('sc-modal-cost')?.value) || 0;
             const sell = Number(document.getElementById('sc-service-price')?.value) || 0;
+            const remEl = document.getElementById('sc-remaining-preview');
+            if (remEl) remEl.textContent = formatRp(sell - dp);
             document.getElementById('sc-profit-preview').textContent = formatRp(sell - modal);
         }
 
@@ -26082,6 +26411,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const modal = Number(document.getElementById('sc-modal-cost').value) || 0;
             const sell = Number(document.getElementById('sc-service-price').value) || 0;
             const dstWallet = document.getElementById('sc-dest-wallet').value;
+            const dp = Math.max(0, Number(t.dp) || 0);
+            const remaining = sell - dp;
 
             if (partCode && partQty > 0) {
                 const it = appState.items.find(x => x.code === partCode);
@@ -26129,6 +26460,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 : '';
 
             if (dstWallet === 'PIUTANG_TEMPO') {
+                const paidAmt = Math.min(sell, dp);
                 appState.debtsReceivables.unshift({
                     id: t.id.replace('SRV', 'PIU'),
                     type: 'PIUTANG',
@@ -26137,12 +26469,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     party: t.customer,
                     description: `Service HP ${t.device} (${t.issue})`,
                     totalAmount: sell,
-                    paidAmount: 0,
-                    status: 'BELUM_LUNAS',
-                    payments: []
+                    paidAmount: paidAmt,
+                    status: paidAmt >= sell ? 'LUNAS' : 'BELUM_LUNAS',
+                    payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: t.dpWallet || 'KAS_TOKO', note: 'DP Tanda Terima Service' }] : []
                 });
             } else if (appState.wallets[dstWallet] !== undefined) {
-                appState.wallets[dstWallet] += sell;
+                appState.wallets[dstWallet] += remaining;
             }
 
             const trx = {
@@ -26153,6 +26485,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 customer: t.customer,
                 modal,
                 total: sell,
+                dp,
+                dpWallet: t.dpWallet || '',
+                remaining: Math.max(0, remaining),
                 profit: sell - modal,
                 paymentMethod: dstWallet,
                 stockOut: (partCode && partQty > 0) ? [{ code: partCode, qty: partQty }] : [],
@@ -26160,6 +26495,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             };
             appState.transactions.unshift(trx);
             await saveAppState();
+            closeModal('service-complete-modal');
             showReceiptModal(trx);
             showToast(`Tiket Service ${t.id} selesai & dibukukan!`, 'success');
         }
@@ -26177,6 +26513,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('se-cust-phone').value = t.phone || '';
             document.getElementById('se-device').value = t.device || '';
             document.getElementById('se-issue').value = t.issue || '';
+            document.getElementById('se-est-cost').value = Number(t.estimatedCost) || 0;
+            document.getElementById('se-dp').value = Number(t.dp) || 0;
+            populateServiceDpWalletSelect('se-dp-wallet', t.dpWallet || '');
             document.getElementById('se-cancel-reason').value = t.cancelReason || '';
 
             const partSel = document.getElementById('se-sparepart-item');
@@ -26272,11 +26611,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const phone = (document.getElementById('se-cust-phone')?.value || '').trim();
             const device = (document.getElementById('se-device')?.value || '').trim();
             const issue = (document.getElementById('se-issue')?.value || '').trim();
+            const newEstCost = Math.max(0, Number(document.getElementById('se-est-cost')?.value) || 0);
             const newStatus = document.getElementById('se-status')?.value || 'PROSES';
+            const newDp = newStatus === 'BATAL' ? 0 : Math.max(0, Number(document.getElementById('se-dp')?.value) || 0);
+            const newDpWallet = newDp > 0 ? (document.getElementById('se-dp-wallet')?.value || '') : '';
             const cancelReason = (document.getElementById('se-cancel-reason')?.value || '').trim();
 
             if (!customer || !device || !issue) {
                 showToast('Nama pelanggan, merk/tipe HP, dan keluhan wajib diisi!', 'error');
+                return;
+            }
+            if (newDp > 0 && (!newDpWallet || !walletExists(newDpWallet))) {
+                showToast('Pilih dompet tujuan untuk DP!', 'error');
                 return;
             }
 
@@ -26299,14 +26645,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            // 1. Rollback stok sparepart (FIFO), kas/sumber dana, dan piutang versi lama
-            const { notes, oldTrxDate } = rollbackServiceEffects(t);
+            // 1. Rollback stok sparepart (FIFO), kas/sumber dana (termasuk DP lama), dan piutang versi lama
+            const { notes, oldTrxDate } = rollbackServiceEffects(t, { includeDp: true });
 
             // 2. Perbarui data pokok tiket (No. Transaksi tetap terkunci)
             t.customer = customer;
             t.phone = phone;
             t.device = device;
             t.issue = issue;
+            t.estimatedCost = newEstCost;
+            t.dp = newDp;
+            t.dpWallet = newDpWallet;
+
+            if (newStatus !== 'BATAL' && newDp > 0 && walletExists(newDpWallet)) {
+                appState.wallets[newDpWallet] = (Number(appState.wallets[newDpWallet]) || 0) + newDp;
+            }
 
             if (newStatus === 'PROSES') {
                 t.status = 'PROSES';
@@ -26353,6 +26706,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     }
                 }
 
+                const remaining = sell - newDp;
                 t.status = 'SELESAI';
                 t.sparepartCode = newPartCode;
                 t.sparepartQty = newPartCode ? newPartQty : 0;
@@ -26364,6 +26718,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 delete t.cancelDate;
 
                 if (dstWallet === 'PIUTANG_TEMPO') {
+                    const paidAmt = Math.min(sell, newDp);
                     appState.debtsReceivables.unshift({
                         id: t.id.replace('SRV', 'PIU'),
                         type: 'PIUTANG',
@@ -26372,12 +26727,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         party: t.customer,
                         description: `Service HP ${t.device} (${t.issue})`,
                         totalAmount: sell,
-                        paidAmount: 0,
-                        status: 'BELUM_LUNAS',
-                        payments: []
+                        paidAmount: paidAmt,
+                        status: paidAmt >= sell ? 'LUNAS' : 'BELUM_LUNAS',
+                        payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: newDpWallet || 'KAS_TOKO', note: 'DP Tanda Terima Service' }] : []
                     });
                 } else if (dstWallet && appState.wallets[dstWallet] !== undefined) {
-                    appState.wallets[dstWallet] += sell;
+                    appState.wallets[dstWallet] += remaining;
                 }
 
                 appState.transactions.unshift({
@@ -26388,6 +26743,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     customer: t.customer,
                     modal,
                     total: sell,
+                    dp: newDp,
+                    dpWallet: newDpWallet,
+                    remaining: Math.max(0, remaining),
                     profit: sell - modal,
                     paymentMethod: dstWallet,
                     stockOut: (newPartCode && newPartQty > 0) ? [{ code: newPartCode, qty: newPartQty }] : [],
@@ -26396,6 +26754,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             await saveAppState();
+            closeModal('service-edit-modal');
             const warn = notes.length ? ` (Catatan: ${notes.join('; ')})` : '';
             showToast(`Data Service ${t.id} berhasil diperbarui!${warn}`, 'success');
         }
@@ -26405,12 +26764,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const idx = (appState.serviceTickets || []).findIndex(x => x.id === ticketId);
             if (idx === -1) { showToast('Tiket service tidak ditemukan!', 'error'); return; }
             const t = appState.serviceTickets[idx];
+            const dpAmt = Math.max(0, Number(t.dp) || 0);
             const extraMsg = t.status === 'SELESAI'
                 ? `\n\n• Mengembalikan stok sparepart (FIFO) jika dipakai\n• Membalikkan mutasi kas/saldo atau piutang sebesar Rp ${formatRp(t.price)}`
-                : '';
+                : (dpAmt > 0 && t.status !== 'BATAL' ? `\n\n• Membalikkan DP sebesar Rp ${formatRp(dpAmt)} dari ${getWalletNameById(t.dpWallet)}` : '');
             if (!confirm(`Hapus data Service ${t.id} (${t.customer} - ${t.device})?${extraMsg}`)) return;
 
-            const { notes } = rollbackServiceEffects(t);
+            const { notes } = rollbackServiceEffects(t, { includeDp: true });
             appState.serviceTickets.splice(idx, 1);
             await saveAppState();
             const warn = notes.length ? ` (Catatan: ${notes.join('; ')})` : '';
@@ -29682,9 +30042,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             };
             (appState.transactions || []).forEach(t => {
                 const modCode = t.module || 'POS';
-                add(t.date, t.paymentMethod, t.id, `${modCode}: ${t.description || ''}`, t.total, 0, 'TRX', modCode);
-                if (modCode === 'PPOB' || modCode === 'BRILINK' || modCode === 'TRANSFER') {
-                    add(t.date, t.sourceWallet, t.id, `Modal ${modCode}: ${t.description || ''}`, 0, t.modal, 'TRX_MODAL', `${modCode} (Modal)`);
+                if (modCode === 'SERVICE') {
+                    const tkt = (appState.serviceTickets || []).find(x => x && x.id === t.id);
+                    const dpAmt = Math.max(0, Number(t.dp ?? tkt?.dp) || 0);
+                    const remAmt = (Number(t.total) || 0) - dpAmt;
+                    if (remAmt > 0) add(t.date, t.paymentMethod, t.id, `Pelunasan Service: ${t.description || ''}`, remAmt, 0, 'TRX', 'SERVICE HP');
+                    else if (remAmt < 0) add(t.date, t.paymentMethod, t.id, `Kelebihan DP Service: ${t.description || ''}`, 0, Math.abs(remAmt), 'TRX', 'SERVICE HP');
+                } else {
+                    add(t.date, t.paymentMethod, t.id, `${modCode}: ${t.description || ''}`, t.total, 0, 'TRX', modCode);
+                    if (modCode === 'PPOB' || modCode === 'BRILINK' || modCode === 'TRANSFER') {
+                        add(t.date, t.sourceWallet, t.id, `Modal ${modCode}: ${t.description || ''}`, 0, t.modal, 'TRX_MODAL', `${modCode} (Modal)`);
+                    }
+                }
+            });
+            (appState.serviceTickets || []).forEach(st => {
+                if (!st || st.status === 'BATAL') return;
+                const dpAmt = Math.max(0, Number(st.dp) || 0);
+                if (dpAmt > 0 && st.dpWallet) {
+                    add(st.date, st.dpWallet, st.id, `DP Service HP ${st.device || ''} - ${st.customer || ''}`.trim(), dpAmt, 0, 'SRV_DP', 'SERVICE HP (DP)');
                 }
             });
             (appState.purchaseRecords || []).forEach(r => {
@@ -32940,10 +33315,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         let lastReceiptTrx = null;
+        let lastServiceIntakeTicket = null;
         function showReceiptModal(trx) {
             const area = document.getElementById('receipt-print-area');
             if (!area) return;
             lastReceiptTrx = trx;
+            lastServiceIntakeTicket = null;
+            setReceiptModalLayoutMode(false);
             const waEl = document.getElementById('receipt-wa-phone');
             if (waEl) waEl.value = /^08\d{8,12}$/.test(trx.ppob?.target || '') ? trx.ppob.target : '';
             if (trx.ppob?.isNewPpob && typeof PpobTransferModule !== 'undefined') {
@@ -32983,6 +33361,33 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         // ---------- Kirim nota: teks (WhatsApp) & gambar JPG ----------
         function buildReceiptText(trx) {
+            if (!trx && lastServiceIntakeTicket) {
+                const t = lastServiceIntakeTicket;
+                const st = appState.settings;
+                const estCost = Math.max(0, Number(t.estimatedCost) || 0);
+                const dp = Math.max(0, Number(t.dp) || 0);
+                const sisaEst = Math.max(0, estCost - dp);
+                const L = [`*${st.storeName}*`];
+                if (st.storeAddress) L.push(st.storeAddress);
+                if (st.storePhone) L.push(`Telp/WA: ${st.storePhone}`);
+                L.push(
+                    '------------------------------',
+                    '*TANDA TERIMA SERVICE HP*',
+                    `No. Transaksi: ${t.id}`,
+                    `Tanggal Masuk: ${new Date(t.date).toLocaleString('id-ID')}`,
+                    `Nama Pelanggan: ${t.customer}`,
+                    `No. HP / WA: ${t.phone || '-'}`,
+                    '------------------------------',
+                    `Merk / Tipe HP: ${t.device}`,
+                    `Keluhan: ${t.issue}`,
+                    '------------------------------',
+                    `Estimasi Biaya: Rp ${formatRp(estCost)}`,
+                    `DP: Rp ${formatRp(dp)}`,
+                    `Sisa Estimasi: Rp ${formatRp(sisaEst)}`
+                );
+                if (st.storeFooter) L.push('', st.storeFooter);
+                return L.join('\n');
+            }
             if (!trx) return (document.getElementById('receipt-print-area')?.innerText || '').trim();
             const st = appState.settings, L = [];
             L.push(`*${st.storeName}*`);
@@ -33012,7 +33417,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
         }
 
-        function receiptJpgName() { return `nota-${lastReceiptTrx?.id || 'struk'}.jpg`; }
+        function receiptJpgName() { return `nota-${lastReceiptTrx?.id || lastServiceIntakeTicket?.id || 'struk'}.jpg`; }
 
         async function saveReceiptJpg() {
             try {
