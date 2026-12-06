@@ -1,5 +1,5 @@
 /**
- * PpobTransferModule - Modul Transaksi PPOB & Transfer (Gaya Desktop iPOS 5 Oranye + Navy & Responsif HP)
+ * PpobTransferModule - Modul Transaksi PPOB & Transfer (Gaya Desktop iPOS 5 Hijau Tua + Navy & Responsif HP)
  * Mendukung 5 tab: Transfer, Tarik Tunai, Pulsa, PLN (Token & Tagihan), Mutasi
  * Serta cetak Struk Thermal 58mm.
  */
@@ -210,12 +210,12 @@
 
         root.innerHTML = `
             <div class="w-full">
-                <!-- ==================== DESKTOP VIEW (GAYA iPOS 5 ORANYE + NAVY) ==================== -->
+                <!-- ==================== DESKTOP VIEW (GAYA iPOS 5 HIJAU TUA + NAVY) ==================== -->
                 <div class="hidden md:block bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
                     <!-- 1. Header Modul -->
-                    <div class="bg-[#EA580C] text-white px-4 py-1.5 flex items-center justify-between">
+                    <div class="bg-[#143a2b] text-white px-4 py-1.5 flex items-center justify-between">
                         <h2 class="font-bold text-sm tracking-tight">PPOB &amp; Transfer</h2>
-                        <span class="text-[11px] font-medium text-orange-50">BRILink / Transfer / Topup E-Wallet / Mutasi</span>
+                        <span class="text-[11px] font-medium text-emerald-50">BRILink / Transfer / Topup E-Wallet / Mutasi</span>
                     </div>
 
                     <!-- 2. 5 Tab Mode Segmented (Full-Width Bar) -->
@@ -229,8 +229,8 @@
                                         onclick="PpobTransferModule.setTab('${t.id}')"
                                         class="px-2.5 py-1.5 rounded-md text-xs transition text-center truncate ${
                                             isActive
-                                                ? 'bg-[#EA580C] text-white font-bold shadow-xs'
-                                                : 'bg-white text-slate-800 hover:bg-orange-50/70 font-semibold'
+                                                ? 'bg-[#143a2b] text-white font-bold shadow-xs'
+                                                : 'bg-white text-slate-800 hover:bg-emerald-50/70 font-semibold'
                                         }">
                                         ${escHtml(t.label)}
                                     </button>
@@ -244,7 +244,7 @@
                         <!-- 3. Kartu Perpindahan Saldo (Center-Aligned) -->
                         <div class="max-w-3xl mx-auto flex items-stretch justify-center gap-3">
                             <!-- Kartu Kiri: DARI -->
-                            <div class="flex-1 min-w-0 bg-[#FFF7ED] border border-orange-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+                            <div class="flex-1 min-w-0 bg-[#ecfdf5] border border-emerald-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
                                 <div class="bg-[#13294B] text-white text-center text-[10.5px] font-bold tracking-wider py-1 uppercase">
                                     DARI
                                 </div>
@@ -278,10 +278,10 @@
                                 </div>
                             </div>
 
-                            <!-- Panah Oranye Tengah -->
+                            <!-- Panah Hijau Tua Tengah -->
                             <div class="flex items-center justify-center shrink-0">
                                 <button type="button" onclick="PpobTransferModule.swapWallets()" title="Tukar Dompet Dari ↔ Ke"
-                                    class="w-8 h-8 rounded-full hover:bg-orange-50 flex items-center justify-center text-[#EA580C] text-lg transition">
+                                    class="w-8 h-8 rounded-full hover:bg-emerald-50 flex items-center justify-center text-[#143a2b] text-lg transition">
                                     <i class="fas fa-arrow-right"></i>
                                 </button>
                             </div>
@@ -333,10 +333,10 @@
                                     onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ppob-desk-nominal')?.focus();}"
                                     placeholder="Nomor Tujuan / Keterangan"
                                     autocomplete="off"
-                                    class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-orange-100">
+                                    class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#143a2b] focus:ring-2 focus:ring-emerald-100">
                                 <button type="button"
                                     onclick="PpobTransferModule.toggleSearch()"
-                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-5 py-1.5 rounded-lg text-sm shadow-xs transition shrink-0">
+                                    class="bg-[#143a2b] hover:bg-[#0f2e22] text-white font-bold px-5 py-1.5 rounded-lg text-sm shadow-xs transition shrink-0">
                                     Cari
                                 </button>
                             </div>
@@ -347,7 +347,7 @@
                             <div class="grid grid-cols-3 gap-3 items-end">
                                 <div>
                                     <label for="ppob-desk-nominal" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Nominal Transaksi</label>
-                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#143a2b] focus-within:ring-2 focus-within:ring-emerald-100">
                                         <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
                                         <input type="text"
                                             inputmode="numeric"
@@ -363,7 +363,7 @@
 
                                 <div>
                                     <label for="ppob-desk-admin" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Biaya Admin (+ / -)</label>
-                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white pl-2.5 pr-1.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white pl-2.5 pr-1.5 py-1.5 focus-within:border-[#143a2b] focus-within:ring-2 focus-within:ring-emerald-100">
                                         <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
                                         <input type="text"
                                             inputmode="text"
@@ -377,7 +377,7 @@
                                         <button type="button"
                                             onclick="PpobTransferModule.flipAdminSign()"
                                             title="Ubah tanda + / -"
-                                            class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-orange-100 text-[10px] font-bold text-slate-700 border border-slate-200 shrink-0">
+                                            class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 text-[10px] font-bold text-slate-700 border border-slate-200 shrink-0">
                                             +/&minus;
                                         </button>
                                     </div>
@@ -385,7 +385,7 @@
 
                                 <div>
                                     <label for="ppob-desk-total" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Total Akhir</label>
-                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-orange-100">
+                                    <div class="flex items-center border border-slate-300 rounded-lg bg-white px-2.5 py-1.5 focus-within:border-[#143a2b] focus-within:ring-2 focus-within:ring-emerald-100">
                                         <span class="text-xs font-semibold text-slate-600 mr-1.5 select-none">Rp</span>
                                         <input type="text"
                                             inputmode="text"
@@ -409,7 +409,7 @@
                             <div class="flex items-center gap-2 ml-auto">
                                 <button type="button"
                                     onclick="PpobTransferModule.submit(true)"
-                                    class="bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold px-4 py-1.5 rounded-lg text-xs sm:text-sm shadow-sm transition">
+                                    class="bg-[#143a2b] hover:bg-[#0f2e22] text-white font-bold px-4 py-1.5 rounded-lg text-xs sm:text-sm shadow-sm transition">
                                     Simpan &amp; Cetak Struk (F12)
                                 </button>
                                 <button type="button"
@@ -429,8 +429,8 @@
                         <div class="max-w-3xl mx-auto pt-1">
                             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
                                 <div class="px-3.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-700"><i class="fas fa-history mr-1.5 text-[#EA580C]"></i>Riwayat PPOB, Transfer &amp; Mutasi Terakhir</span>
-                                    <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] font-bold text-[#EA580C] hover:underline">
+                                    <span class="text-xs font-bold text-slate-700"><i class="fas fa-history mr-1.5 text-[#143a2b]"></i>Riwayat PPOB, Transfer &amp; Mutasi Terakhir</span>
+                                    <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] font-bold text-[#143a2b] hover:underline">
                                         <i class="fas fa-camera mr-1"></i>Scan Bukti (F4)
                                     </button>
                                 </div>
@@ -444,8 +444,8 @@
 
                 <!-- ==================== MOBILE VIEW (md:hidden) ==================== -->
                 <div class="md:hidden flex flex-col gap-2.5 pb-20">
-                    <!-- Header Ringkas Oranye -->
-                    <div class="bg-[#EA580C] text-white px-3.5 py-2 rounded-lg flex items-center justify-between shadow-xs">
+                    <!-- Header Ringkas Hijau Tua -->
+                    <div class="bg-[#143a2b] text-white px-3.5 py-2 rounded-lg flex items-center justify-between shadow-xs">
                         <span class="font-bold text-sm">PPOB &amp; Transfer</span>
                         <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] bg-white/20 px-2 py-0.5 rounded font-semibold">
                             <i class="fas fa-camera mr-1"></i>Scan
@@ -471,8 +471,8 @@
                                     onclick="PpobTransferModule.setTab('${t.id}')"
                                     class="py-1.5 px-1 rounded text-[11px] text-center truncate transition ${
                                         isActive
-                                            ? 'bg-[#EA580C] text-white font-bold'
-                                            : 'text-slate-700 font-semibold hover:bg-orange-50'
+                                            ? 'bg-[#143a2b] text-white font-bold'
+                                            : 'text-slate-700 font-semibold hover:bg-emerald-50'
                                     }">
                                     ${escHtml(t.shortLabel)}
                                 </button>
@@ -482,19 +482,19 @@
 
                     <!-- Kartu Dari -> Ke Kompak -->
                     <div class="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1.5">
-                        <div class="bg-[#FFF7ED] border border-orange-200 rounded-lg overflow-hidden flex flex-col">
+                        <div class="bg-[#ecfdf5] border border-emerald-200 rounded-lg overflow-hidden flex flex-col">
                             <div class="bg-[#13294B] text-white text-[10px] font-bold text-center py-0.5">DARI</div>
                             <div class="p-2 space-y-1">
                                 <select id="ppob-mob-from"
                                     onchange="PpobTransferModule.setWallet('from', this.value)"
-                                    class="w-full bg-white border border-orange-200 rounded px-1.5 py-1 text-[11px] font-bold text-slate-900 truncate">
+                                    class="w-full bg-white border border-emerald-200 rounded px-1.5 py-1 text-[11px] font-bold text-slate-900 truncate">
                                     ${walletOpts(state.fromWalletId)}
                                 </select>
                                 <div id="ppob-mob-from-bal" class="text-[11px] font-mono font-extrabold text-slate-900">Rp ${fmtRp(fromBal)}</div>
                             </div>
                         </div>
 
-                        <button type="button" onclick="PpobTransferModule.swapWallets()" class="self-center text-[#EA580C] px-1 text-sm" title="Tukar">
+                        <button type="button" onclick="PpobTransferModule.swapWallets()" class="self-center text-[#143a2b] px-1 text-sm" title="Tukar">
                             <i class="fas fa-arrow-right"></i>
                         </button>
 
@@ -518,8 +518,8 @@
                                 onclick="PpobTransferModule.setQuickNominal(${c.value})"
                                 class="flex-1 min-w-[54px] py-1.5 px-2 rounded-full border text-[11px] font-bold transition ${
                                     nominal === c.value
-                                        ? 'bg-[#EA580C] border-[#EA580C] text-white'
-                                        : 'bg-white border-slate-300 text-slate-700 hover:border-[#EA580C]'
+                                        ? 'bg-[#143a2b] border-[#143a2b] text-white'
+                                        : 'bg-white border-slate-300 text-slate-700 hover:border-[#143a2b]'
                                 }">
                                 ${escHtml(c.label)}
                             </button>
@@ -535,10 +535,10 @@
                                 oninput="PpobTransferModule.onTargetInput(this.value, 'mob')"
                                 placeholder="Nomor Tujuan / Keterangan"
                                 autocomplete="off"
-                                class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#EA580C]">
+                                class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#143a2b]">
                             <button type="button"
                                 onclick="PpobTransferModule.toggleSearch()"
-                                class="bg-[#EA580C] text-white font-bold px-3.5 py-2 rounded-lg text-xs shrink-0">
+                                class="bg-[#143a2b] hover:bg-[#0f2e22] text-white font-bold px-3.5 py-2 rounded-lg text-xs shrink-0">
                                 Cari
                             </button>
                         </div>
@@ -578,7 +578,7 @@
 
                         <div>
                             <label for="ppob-mob-total" class="block text-[11px] font-semibold text-slate-600 mb-1">Total Akhir</label>
-                            <div class="flex items-center border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus-within:border-[#EA580C]">
+                            <div class="flex items-center border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus-within:border-[#143a2b]">
                                 <span class="text-xs font-semibold text-slate-500 mr-1">Rp</span>
                                 <input type="text"
                                     inputmode="text"
@@ -620,7 +620,7 @@
                             </button>
                             <button type="button"
                                 onclick="PpobTransferModule.submit(true)"
-                                class="bg-[#EA580C] text-white font-bold px-4 py-2 rounded-lg text-xs shadow-sm">
+                                class="bg-[#143a2b] hover:bg-[#0f2e22] text-white font-bold px-4 py-2 rounded-lg text-xs shadow-sm">
                                 Struk
                             </button>
                         </div>
@@ -634,13 +634,13 @@
         const fromName = getWalletMeta(state.fromWalletId)?.name || '-';
         const toName = getWalletMeta(state.toWalletId)?.name || '-';
         if (state.activeTab === 'tarik') {
-            return `<i class="fas fa-info-circle text-[#EA580C] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + admin)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)} &bull; Laba: <b>Rp ${fmtRp(laba)}</b>`;
+            return `<i class="fas fa-info-circle text-[#143a2b] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + admin)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)} &bull; Laba: <b>Rp ${fmtRp(laba)}</b>`;
         }
         if (state.activeTab === 'mutasi') {
             const fee = Math.max(0, admin);
-            return `<i class="fas fa-exchange-alt text-[#EA580C] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + fee)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)}${fee > 0 ? ` &bull; Biaya Internal: Rp ${fmtRp(fee)}` : ''} &bull; Laba: Rp 0`;
+            return `<i class="fas fa-exchange-alt text-[#143a2b] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + fee)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)}${fee > 0 ? ` &bull; Biaya Internal: Rp ${fmtRp(fee)}` : ''} &bull; Laba: Rp 0`;
         }
-        return `<i class="fas fa-info-circle text-[#EA580C] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal + admin)} &bull; Laba: <b class="${laba < 0 ? 'text-red-600' : 'text-emerald-700'}">Rp ${fmtRp(laba)}</b>`;
+        return `<i class="fas fa-info-circle text-[#143a2b] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal + admin)} &bull; Laba: <b class="${laba < 0 ? 'text-red-600' : 'text-emerald-700'}">Rp ${fmtRp(laba)}</b>`;
     }
 
     function buildLookupResultsHtml() {
@@ -658,14 +658,14 @@
         return `
             ${recent.map(t => `
                 <button type="button" onclick="PpobTransferModule.pickLookupTrx('${escHtml(t.id)}')"
-                    class="text-left bg-white hover:bg-orange-50 border border-slate-200 rounded px-2.5 py-1.5 transition">
+                    class="text-left bg-white hover:bg-emerald-50 border border-slate-200 rounded px-2.5 py-1.5 transition">
                     <div class="font-bold text-slate-800 truncate">${escHtml(t.ppob?.target || t.description)}</div>
                     <div class="text-[10px] text-slate-500 font-mono">Rp ${fmtRp(t.ppob?.nominal || t.modal || t.total)} &bull; ${escHtml(t.ppob?.tabLabel || t.module)}</div>
                 </button>
             `).join('')}
             ${custs.map(c => `
                 <button type="button" onclick="PpobTransferModule.pickLookupText('${escHtml(c.phone + ' - ' + c.name)}')"
-                    class="text-left bg-white hover:bg-orange-50 border border-slate-200 rounded px-2.5 py-1.5 transition">
+                    class="text-left bg-white hover:bg-emerald-50 border border-slate-200 rounded px-2.5 py-1.5 transition">
                     <div class="font-bold text-slate-800 truncate">${escHtml(c.name)}</div>
                     <div class="text-[10px] text-slate-500 font-mono">${escHtml(c.phone)}</div>
                 </button>
@@ -676,13 +676,13 @@
 
     function buildLookupPanelHtml() {
         return `
-            <div class="border border-orange-200 bg-orange-50/50 rounded-lg p-3 space-y-2 text-xs">
+            <div class="border border-emerald-200 bg-emerald-50/50 rounded-lg p-3 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <input type="text"
                         value="${escHtml(state.searchQuery)}"
                         oninput="PpobTransferModule.onSearchFilter(this.value)"
                         placeholder="Filter no. HP, rekening, ID PLN, atau nama pelanggan..."
-                        class="flex-1 bg-white border border-orange-200 rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#EA580C]">
+                        class="flex-1 bg-white border border-emerald-200 rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#143a2b]">
                     <button type="button" onclick="if(typeof openOcrScannerModal==='function'){PpobTransferModule.toggleSearch(false);openOcrScannerModal('ppob');}"
                         class="bg-[#13294B] text-white px-2.5 py-1 rounded font-semibold text-[11px] shrink-0">
                         <i class="fas fa-camera mr-1"></i>Scan OCR
@@ -734,7 +734,7 @@
             <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                        <span class="px-1.5 py-0.5 rounded bg-orange-100 text-[#EA580C] font-bold text-[9.5px] uppercase shrink-0">${escHtml(item.badge)}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-[#143a2b] font-bold text-[9.5px] uppercase shrink-0">${escHtml(item.badge)}</span>
                         <span class="font-semibold text-slate-800 truncate">${escHtml(item.title)}</span>
                     </div>
                     <div class="text-[10px] text-slate-500 font-mono mt-0.5">${escHtml(item.id || '-')} &bull; ${new Date(item.date).toLocaleString('id-ID')}</div>
@@ -745,10 +745,10 @@
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                     ${item.kind === 'trx' ? `
-                        <button type="button" onclick="reprintTransactionById('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#EA580C]"></i></button>
+                        <button type="button" onclick="reprintTransactionById('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#143a2b]"></i></button>
                         <button type="button" onclick="openDeleteTransactionModal('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Hapus"><i class="fas fa-trash text-red-600"></i></button>
                     ` : `
-                        <button type="button" onclick="PpobTransferModule.reprintMutasi('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#EA580C]"></i></button>
+                        <button type="button" onclick="PpobTransferModule.reprintMutasi('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#143a2b]"></i></button>
                     `}
                 </div>
             </div>
