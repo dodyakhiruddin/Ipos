@@ -6425,6 +6425,7 @@ END $$;</div>
                     <div class="pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="openPurchaseFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
+                            <button type="button" onclick="handlePurchaseModalEditAction()" id="buy-form-edit-btn" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" title="Pilih faktur pembelian untuk diedit atau edit baris item"><i class="fas fa-edit text-[#18492b]"></i><span>Edit</span></button>
                             <button type="submit" id="buy-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span></button>
                             <button type="button" onclick="previewPurchaseFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
                         </div>
@@ -19162,10 +19163,11 @@ END $$;</div>
                 so: '<i class="fas fa-search mr-1 text-sky-700"></i> Pilih Pesanan Penjualan (SO)',
                 po: '<i class="fas fa-search mr-1 text-sky-700"></i> Pilih Pesanan Pembelian (PO)',
                 sale: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Penjualan',
-                purchase: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Pembelian'
+                purchase: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Pembelian',
+                purchase_edit: '<i class="fas fa-edit mr-1 text-emerald-700"></i> Pilih Faktur Pembelian untuk Diedit'
             };
             if (titleEl) titleEl.innerHTML = titles[kind] || titles.so;
-            if (partyHdr) partyHdr.textContent = (kind === 'po' || kind === 'purchase') ? 'Supplier' : 'Pelanggan';
+            if (partyHdr) partyHdr.textContent = (kind === 'po' || kind === 'purchase' || kind === 'purchase_edit') ? 'Supplier' : 'Pelanggan';
             const inp = document.getElementById('tx-order-picker-search');
             if (inp) inp.value = initialQuery || '';
             renderTxOrderPickerList();
@@ -19206,7 +19208,7 @@ END $$;</div>
                         };
                     });
             }
-            if (kind === 'purchase') {
+            if (kind === 'purchase' || kind === 'purchase_edit') {
                 return (appState.purchaseRecords || []).map(p => ({
                     id: p.id, date: (p.date || '').slice(0, 10), party: p.supplier || '-',
                     items: normalizeOrderItems(p), total: Number(p.total) || 0, status: p.isTempo ? 'TEMPO' : 'LUNAS', raw: p
@@ -19311,6 +19313,19 @@ END $$;</div>
                 }));
                 renderRetDraftItemsTable();
                 showToast(`Item dari Faktur ${rec.id} dimuat ke Retur Pembelian.`, 'success');
+            } else if (kind === 'purchase_edit') {
+                const recIdx = (appState.purchaseRecords || []).findIndex(p => p && p.id === id);
+                if (recIdx < 0) return;
+                const prevTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                const curEditIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+                const shouldCloseEmptyNewTab = Boolean(
+                    prevTab && prevTab.modalId === 'purchase-form-modal' && !prevTab.isEdit
+                    && curEditIdx < 0 && Array.isArray(purchaseDraftItems) && purchaseDraftItems.length === 0
+                );
+                openPurchaseFormModal(recIdx);
+                if (shouldCloseEmptyNewTab && prevTab.id !== activeTabId && typeof closeGlobalTab === 'function') {
+                    closeGlobalTab(prevTab.id);
+                }
             } else if (kind === 'sale') {
                 const trx = (appState.transactions || []).find(t => t && t.module === 'POS' && t.id === id);
                 if (!trx) return;
@@ -21127,6 +21142,33 @@ END $$;</div>
                 return;
             }
             openPurchaseFormModal(selectedPurchaseIndex);
+        }
+
+        function handlePurchaseModalEditAction() {
+            if (!requirePermission('purchase.create_edit', 'Mengedit Faktur Pembelian')) return;
+            const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+            if (editIdx < 0 && (!Array.isArray(purchaseDraftItems) || purchaseDraftItems.length === 0)) {
+                const records = appState.purchaseRecords || [];
+                if (!records.length) {
+                    showToast('Belum ada data faktur pembelian untuk diedit.', 'info');
+                    txFocusGridCell('buy', 0, 'kode');
+                    return;
+                }
+                openTxOrderPicker('purchase_edit');
+                return;
+            }
+            if (Array.isArray(purchaseDraftItems) && purchaseDraftItems.length > 0) {
+                const selIdx = (activeTxSelected && activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0 && activeTxSelected.idx < purchaseDraftItems.length)
+                    ? activeTxSelected.idx
+                    : 0;
+                const targetItem = purchaseDraftItems[selIdx];
+                if (targetItem && targetItem.fromOrder && targetItem.lockedSaved && (Number(targetItem.qty) || 0) > 0) {
+                    showToast('Baris item dari PO sudah tersimpan dan terkunci. Klik Hapus Detail untuk menolkan jika ingin mengubah.', 'info');
+                }
+                txFocusGridCell('buy', selIdx, 'qty');
+            } else {
+                txFocusGridCell('buy', 0, 'kode');
+            }
         }
 
         function getSelectedPurchaseDoc(verb = 'dicetak') {
