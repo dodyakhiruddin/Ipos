@@ -7932,128 +7932,260 @@ END $$;</div>
     <!-- ==================== FORM TAB: TAMBAH / EDIT PESANAN PENJUALAN (SO MULTI-ITEM) ==================== -->
     <div id="so-form-modal" class="hidden">
         <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-white">
-            <form onsubmit="saveSoRecord(event)" class="ipos-tx-form">
+            <form onsubmit="saveSoRecord(event)" class="po-form-root flex-1 min-h-0 flex flex-col bg-white overflow-hidden" autocomplete="off">
                 <span id="so-modal-title" class="hidden"></span>
                 <input type="hidden" id="edit-so-index" value="-1">
+                <select id="so-form-status" class="hidden">
+                    <option value="TERBUKA">TERBUKA</option>
+                    <option value="TERPROSES SEBAGIAN">TERPROSES SEBAGIAN</option>
+                    <option value="SELESAI">SELESAI</option>
+                    <option value="BATAL">BATAL</option>
+                </select>
 
-                <div class="ipos-tx-hdr">
-                    <!-- Kolom Kiri -->
-                    <div class="ipos-tx-col">
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-form-no">No. Pesanan</label>
-                            <input type="text" id="so-form-no" readonly class="ipos-tx-ctrl font-mono font-bold">
-                        </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-form-date">Tanggal</label>
-                            <input type="date" id="so-form-date" required class="ipos-tx-ctrl font-mono">
-                        </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-form-customer">Pelanggan</label>
-                            <div class="ipos-tx-ctrl-group">
-                                <select id="so-form-customer" onchange="syncSoItemPrice()" class="ipos-tx-ctrl ipos-tx-ctrl-xs font-semibold"></select>
-                                <button type="button" onclick="openTxPartyEdit('customer', 'so-form-customer')" class="ipos-tx-iconbtn ipos-btn text-sky-800" title="Edit / Tambah Pelanggan"><i class="fas fa-pencil-alt"></i></button>
-                                <button type="button" onclick="openTxPartyPicker('customer', 'so-form-customer')" class="ipos-tx-iconbtn ipos-btn text-sky-800" title="Cari Pelanggan"><i class="fas fa-search"></i></button>
+                <!-- FORM HEADER ATAS (STATIS, RAPAT) -->
+                <div class="po-hdr-4col po-hdr-compact shrink-0 bg-[#f8fafc] border-b border-slate-200 px-2.5 py-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-x-3 gap-y-[2px] items-start">
+
+                        <!-- BLOK 1 (Kiri): No Transaksi, Tanggal, Pelanggan -->
+                        <div class="xl:col-span-4 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="so-form-no">No Transaksi :</label>
+                                <input type="text" id="so-form-no" readonly class="po-hdr-ctrl font-bold bg-white border border-slate-300 rounded text-[#133b22]">
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="so-form-date">Tanggal :</label>
+                                <input type="date" id="so-form-date" required class="po-hdr-ctrl bg-white border border-slate-300 rounded text-slate-800">
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="so-form-customer">Pelanggan :</label>
+                                <div class="flex items-center gap-1 h-[22px] min-w-0">
+                                    <select id="so-form-customer" onchange="onSoCustomerChanged()" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
+                                    <button type="button" onclick="openTxPartyEdit('customer', 'so-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Edit / Tambah Pelanggan"><i class="fas fa-pencil-alt text-[10px]"></i></button>
+                                    <button type="button" onclick="openTxPartyPicker('customer', 'so-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Cari Pelanggan"><i class="fas fa-search text-[11px]"></i></button>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Kolom Tengah -->
-                    <div class="ipos-tx-col">
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl">Tarik SO/PO</label>
-                            <div class="ipos-tx-ctrl-group">
-                                <input type="text" readonly disabled value="-" class="ipos-tx-ctrl ipos-tx-ctrl-sm font-mono">
-                                <button type="button" disabled class="ipos-tx-iconbtn ipos-btn opacity-40" title="Tidak berlaku untuk SO"><i class="fas fa-search"></i></button>
+                        <!-- BLOK 2: Jenis -->
+                        <div class="xl:col-span-3 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] xl:grid-cols-[54px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl xl:!w-[54px]" for="so-form-jenis">Jenis :</label>
+                                <select id="so-form-jenis" class="h-[22px] w-[140px] px-1.5 text-[11px] font-medium bg-white border border-slate-300 rounded text-slate-800">
+                                    <option value="Penjualan">Penjualan</option>
+                                    <option value="Konsinyasi">Konsinyasi</option>
+                                </select>
                             </div>
                         </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-form-status">Status SO</label>
-                            <select id="so-form-status" class="ipos-tx-ctrl font-semibold">
-                                <option value="TERBUKA">TERBUKA</option>
-                                <option value="TERPROSES SEBAGIAN">TERPROSES SEBAGIAN</option>
-                                <option value="SELESAI">SELESAI</option>
-                                <option value="BATAL">BATAL</option>
-                            </select>
-                        </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-due-date">Jatuh Tempo</label>
-                            <input type="date" id="so-due-date" disabled class="ipos-tx-ctrl font-mono">
-                        </div>
-                    </div>
 
-                    <!-- Kolom Kanan -->
-                    <div class="ipos-tx-col">
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl">Kas / Bank</label>
-                            <div class="ipos-tx-ctrl-group">
-                                <select disabled class="ipos-tx-ctrl ipos-tx-ctrl-xs font-semibold"><option>- Pesanan SO -</option></select>
-                                <button type="button" onclick="openOcrScannerModal('penjualan')" class="ipos-tx-iconbtn ipos-btn text-sky-800" title="Scan Bukti / Nota"><i class="fas fa-camera"></i> Scan</button>
+                        <!-- Elemen tersembunyi (Gudang & PPN default tetap dipakai sistem) -->
+                        <div class="hidden"><select id="so-form-warehouse" class="h-[22px] px-2 text-[11px] font-medium bg-white border border-slate-300 rounded text-slate-800">
+                                    <option value="UTM">UTM - Gudang Utama</option>
+                                    <option value="GDG-01">GDG-01 - Gudang Aksesoris</option>
+                                    <option value="GDG-02">GDG-02 - Gudang Voucher</option>
+                                </select><select id="so-form-ppn" onchange="onSoPpnModeChanged()" class="h-[22px] px-2 text-[11px] font-semibold bg-white border border-slate-300 rounded text-slate-800">
+                                    <option value="Non PPN">Non PPN</option>
+                                    <option value="Include">Include</option>
+                                    <option value="Exclude">Exclude (11%)</option>
+                                </select></div>
+                        <!-- BLOK 3: (info pelanggan disembunyikan) -->
+                        <div class="hidden xl:block xl:col-span-3">
+                            <span id="so-cust-info-nama" class="hidden"></span><span id="so-cust-info-alamat" class="hidden"></span><span id="so-cust-info-kota" class="hidden"></span><span id="so-cust-info-telepon" class="hidden"></span><span id="so-cust-info-npwp" class="hidden"></span><span id="so-cust-info-ket" class="hidden"></span><span id="so-cust-info-kontak" class="hidden"></span>
+                        </div>
+
+                        <!-- BLOK 4 (Pojok Kanan): Jam, User, Dept -->
+                        <div class="xl:col-span-2 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="so-form-time">Jam :</label>
+                                <input type="text" id="so-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                            </div>
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="so-form-user">User :</label>
+                                <input type="text" id="so-form-user" value="ADMIN" readonly title="User" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
+                            </div>
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="so-form-dept">Dept :</label>
+                                <input type="text" id="so-form-dept" value="GROSIRDONET" readonly title="Dept." class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
                             </div>
                         </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="so-form-note">Catatan</label>
-                            <input type="text" id="so-form-note" placeholder="Keterangan SO..." class="ipos-tx-ctrl">
-                        </div>
-                        <div class="ipos-tx-row">
-                            <span class="ipos-tx-lbl text-slate-400">Ket.</span>
-                            <span class="text-[10px] text-slate-500">Enter: Kode &rarr; Qty &rarr; Harga</span>
-                        </div>
+
                     </div>
                 </div>
 
-                <!-- Tabel Item Polos Tanpa Garis -->
-                <div class="ipos-tx-table-wrap">
-                    <table class="ipos-grid-plain">
+                <!-- TABEL RINCIAN ITEM PESANAN (HANYA AREA INI YANG SCROLL) -->
+                <div class="po-grid-scroll w-full bg-white border-b border-slate-300">
+                    <table id="so-draft-items-table" class="po-grid-table po-grid-compact">
+                        <colgroup>
+                            <col class="w-[26px]">
+                            <col class="w-[40px]">
+                            <col class="w-[140px]">
+                            <col>
+                            <col class="w-[120px]">
+                            <col class="w-[95px]">
+                            <col class="w-[70px]">
+                            <col class="w-[110px]">
+                            <col class="w-[70px]">
+                            <col class="w-[125px]">
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th class="w-9 text-center">No</th>
-                                <th class="w-36 text-left">Kode / Cari</th>
-                                <th class="text-left min-w-[180px]">Nama Barang</th>
-                                <th class="w-20 text-center">Qty Pesan</th>
-                                <th class="w-20 text-center">Terproses</th>
-                                <th class="w-20 text-center">Sisa</th>
-                                <th class="w-28 text-right">Harga Jual</th>
-                                <th class="w-28 text-right">Subtotal</th>
-                                <th class="w-12 text-center">Aksi</th>
+                                <th class="po-gutter"></th>
+                                <th class="text-center">No</th>
+                                <th class="text-left">Kode Item</th>
+                                <th class="text-left">Keterangan</th>
+                                <th class="text-center">Jenis</th>
+                                <th class="text-right">Jumlah Pesan</th>
+                                <th class="text-center">Satuan</th>
+                                <th class="text-right">Harga</th>
+                                <th class="text-right">Pot(%)</th>
+                                <th class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody id="so-draft-items-tbody"></tbody>
+                        <tfoot id="so-draft-items-tfoot"></tfoot>
                     </table>
                 </div>
 
-                <!-- Footer Ringkasan -->
-                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex flex-col gap-1.5 text-xs font-normal shrink-0">
-                    <div class="flex justify-between items-start gap-3">
-                        <div class="text-slate-800 font-normal text-xs pt-0.5">Jml Item : <span id="so-draft-total-qty" class="font-mono font-normal">0</span></div>
-                        <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[250px] shrink-0">
-                            <div class="flex justify-between items-center h-[21px]">
-                                <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
-                                <span class="font-normal">: <span id="so-draft-subtotal" class="font-normal">0</span></span>
+                <!-- PANEL RINGKASAN BAWAH (STATIS, RAPAT) -->
+                <div class="po-bottom-fixed po-ftr-compact bg-[#f8fafc] border-t border-slate-300 px-2.5 py-1.5 shrink-0 z-20">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start mb-1.5">
+
+                        <!-- Kiri: Hapus Detail, Detail Item, Tgl Kirim, Keterangan -->
+                        <div class="lg:col-span-6 flex flex-col gap-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="removeSelectedSoDetail()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Detail</button>
+                                <button type="button" onclick="openSoDetailItemModal()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors">Detail Item</button>
                             </div>
-                            <div class="flex justify-between items-center h-[21px]">
-                                <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
-                                <span class="font-normal">: <span id="so-draft-grand-total" class="font-normal">0</span></span>
+                            <div class="grid grid-cols-[78px_auto] items-center gap-1.5 h-[22px]">
+                                <label for="so-form-delivery-date" class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap">Tgl Kirim :</label>
+                                <input type="date" id="so-form-delivery-date" class="h-[22px] w-[150px] px-1.5 text-[11px] bg-white border border-slate-300 rounded text-slate-800">
                             </div>
-                            <div class="flex justify-between items-center h-[21px]">
-                                <span class="text-left font-sans text-slate-800 font-normal">Titip / DP</span>
-                                <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="so-pay-amount" value="0" oninput="recalcTxFooterChange('so')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
-                            </div>
-                            <div class="flex justify-between items-center h-[21px]">
-                                <span class="text-left font-sans text-slate-800 font-normal">Kekurangan</span>
-                                <span class="font-normal">: <span id="so-draft-kekurangan" class="font-normal">0</span></span>
+                            <div class="grid grid-cols-[78px_auto] items-start gap-1.5">
+                                <label for="so-form-note" class="text-[11px] text-right font-semibold text-slate-700 pt-1 whitespace-nowrap">Keterangan :</label>
+                                <textarea id="so-form-note" rows="2" placeholder="Catatan pesanan" class="po-note-box bg-white border border-slate-300 rounded text-slate-800"></textarea>
                             </div>
                         </div>
+
+                        <!-- Kanan: panel total sejajar (kolom kecil & rapat) -->
+                        <div class="lg:col-span-6 flex justify-end">
+                            <div class="po-ft-grid">
+                                <!-- Baris 1 -->
+                                <span class="po-ft-label" style="grid-column:1/3">Sub Total Item :</span>
+                                <div class="po-ft-box ro"><span id="so-draft-total-qty">0</span></div><span id="so-draft-subtotal-item" class="hidden"></span>
+                                <span></span>
+                                <span class="po-ft-label">Sub Total :</span>
+                                <div class="po-ft-box ro"><span id="so-draft-subtotal">0</span></div><span></span>
+                                <!-- Baris 2 -->
+                                <span class="po-ft-label" style="grid-column:1/3">Sub Total Terima :</span>
+                                <div class="po-ft-box ro"><span id="so-draft-terima-qty">0</span></div><span id="so-draft-subtotal-terima" class="hidden"></span>
+                                <span></span>
+                                <span class="po-ft-label">Total Akhir :</span>
+                                <div class="po-ft-box ro"><span id="so-draft-grand-total">0</span></div><span></span>
+                                <!-- Baris 3 -->
+                                <label for="so-disc-nom" class="po-ft-label">Potongan :</label>
+                                <div class="relative"><input id="so-disc-pct" type="number" min="0" max="100" step="any" value="0" oninput="recalcSoSummary('pot-pct')" onfocus="this.select?.()" class="po-ft-box pr-4" title="Potongan (%)"><span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">%</span></div>
+                                <input id="so-disc-nom" type="text" inputmode="decimal" data-money value="0" oninput="recalcSoSummary('pot-nom')" onfocus="this.select?.()" class="po-ft-box">
+                                <span></span>
+                                <label for="so-pay-amount" class="po-ft-label">Titip/DP :</label>
+                                <input type="text" inputmode="decimal" data-money id="so-pay-amount" value="0" oninput="recalcTxFooterChange('so')" onfocus="this.select?.()" class="po-ft-box">
+                                <button type="button" onclick="openSoFundModal()" title="Sumber Dana (Kode Perkiraan)" class="po-fund-btn"><i class="fas fa-pencil-alt"></i></button>
+                                <!-- Baris 4 -->
+                                <label for="so-disc-nota" class="po-ft-label">Potongan Nota :</label>
+                                <span></span>
+                                <input id="so-disc-nota" type="text" inputmode="decimal" data-money value="0" oninput="recalcSoSummary()" onfocus="this.select?.()" class="po-ft-box">
+                                <span></span>
+                                <span class="po-ft-label">Kekurangan :</span>
+                                <div class="po-ft-box ro" style="color:#92400e;font-weight:700"><span id="so-draft-kekurangan">0</span></div><span></span>
+                                <!-- Baris 5 -->
+                                <span class="po-ft-label">Pajak :</span>
+                                <span></span>
+                                <div class="po-ft-box ro"><span id="so-draft-tax">0</span></div>
+                                <span></span><span></span><span></span><span></span>
+                            </div>
+                        </div>
+
                     </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="openSoFormModal(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
-                            <button type="submit" id="so-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
-                            <button type="button" onclick="previewSoFromModal()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
+
+                    <!-- Toolbar Tombol Bawah (100px x 30px) -->
+                    <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="openSoFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-plus text-[#18492b]"></i>
+                                <span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span>
+                            </button>
+                            <button type="submit" id="so-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors">
+                                <i class="fas fa-save text-[#eab308]"></i>
+                                <span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span>
+                            </button>
+                            <button type="button" onclick="focusSoEditMode()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-edit text-[#18492b]"></i>
+                                <span>Edit</span>
+                            </button>
+                            <button type="button" onclick="previewSoFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-print text-[#18492b]"></i>
+                                <span>Preview &amp; Print</span>
+                            </button>
+                            <button type="button" onclick="deleteCurrentSoFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors">
+                                <i class="fas fa-trash-alt"></i>
+                                <span>Hapus</span>
+                            </button>
                         </div>
-                        <button type="button" onclick="closeModal('so-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal ml-auto"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                        <button type="button" onclick="closeModal('so-form-modal')" class="po-ftr-action-btn po-tb-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
+                        </button>
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL SO: SUMBER DANA / KODE PERKIRAAN -->
+    <div id="so-fund-modal" class="fixed inset-0 bg-slate-950/55 z-[90] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded border border-slate-300 shadow-2xl w-full max-w-sm overflow-hidden text-xs">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-200">
+                <div class="flex items-center gap-2 font-semibold text-sm text-slate-800">
+                    <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-white text-[10px]" style="background:#7e57c2"><i class="fas fa-pencil-alt"></i></span>
+                    <span>Kode Perkiraan</span>
+                </div>
+                <button type="button" onclick="closeSoFundModal()" class="text-slate-500 hover:text-slate-800 text-lg leading-none px-1">&times;</button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div class="border border-slate-300 rounded p-3 space-y-2">
+                    <div class="text-slate-700">Kode Akun Uang Muka Pesanan Jual / SO diterima ke Kas :</div>
+                    <div class="grid grid-cols-[48px_1fr] items-center gap-2"><label for="so-fund-cash-code" class="text-slate-700">Kode :</label>
+                        <select id="so-fund-cash-code" onchange="onSoFundCodeChange('cash')" class="h-[26px] px-2 bg-white border border-slate-300 rounded text-slate-800 font-mono"></select></div>
+                    <div class="grid grid-cols-[48px_1fr] items-center gap-2"><label for="so-fund-cash-name" class="text-slate-700">Nama :</label>
+                        <input id="so-fund-cash-name" type="text" readonly class="h-[26px] px-2 bg-white border border-slate-300 rounded text-slate-800"></div>
+                </div>
+                <div class="border border-slate-300 rounded p-3 space-y-2">
+                    <div class="text-slate-700">Kode Akun Perkiraan Sementara untuk Uang Muka Pesanan Jual / SO :</div>
+                    <div class="grid grid-cols-[48px_1fr] items-center gap-2"><label for="so-fund-temp-code" class="text-slate-700">Kode :</label>
+                        <select id="so-fund-temp-code" onchange="onSoFundCodeChange('temp')" class="h-[26px] px-2 bg-white border border-slate-300 rounded text-slate-800 font-mono"></select></div>
+                    <div class="grid grid-cols-[48px_1fr] items-center gap-2"><label for="so-fund-temp-name" class="text-slate-700">Nama :</label>
+                        <input id="so-fund-temp-name" type="text" readonly class="h-[26px] px-2 bg-white border border-slate-300 rounded text-slate-800"></div>
+                </div>
+            </div>
+            <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button" onclick="applySoFundModal()" class="px-5 py-1.5 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-emerald-50 text-slate-800 inline-flex items-center gap-1.5 min-w-[84px] justify-center"><i class="fas fa-check text-[#18492b]"></i><span>Ok</span></button>
+                <button type="button" onclick="closeSoFundModal()" class="px-5 py-1.5 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-red-50 text-slate-800 inline-flex items-center gap-1.5 min-w-[84px] justify-center"><i class="fas fa-undo text-red-600"></i><span>Batal</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SO: DETAIL ITEM -->
+    <div id="so-detail-item-modal" class="fixed inset-0 bg-slate-950/55 z-[85] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded border border-slate-300 shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="bg-[#133b22] text-white px-3.5 py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2 font-semibold text-xs">
+                    <i class="fas fa-info-circle text-[#eab308]"></i>
+                    <span>Informasi Detail Item</span>
+                </div>
+                <button type="button" onclick="closeSoDetailItemModal()" class="text-emerald-200 hover:text-white font-bold px-1">&times;</button>
+            </div>
+            <div id="so-detail-item-body" class="p-4 text-xs space-y-2"></div>
+            <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button type="button" onclick="closeSoDetailItemModal()" class="ipos-btn px-4 py-1.5 text-xs font-semibold rounded inline-flex items-center gap-1.5"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+            </div>
         </div>
     </div>
 
@@ -11567,6 +11699,24 @@ END $$;</div>
                 tab.draftState.retDraftItems = retDraftItems;
             } else if (tab.modalId === 'so-form-modal' && typeof soDraftItems !== 'undefined') {
                 tab.draftState.soDraftItems = soDraftItems;
+                if (typeof soSelectedRowIdx !== 'undefined') tab.draftState.soSelectedRowIdx = soSelectedRowIdx;
+                if (typeof soSelectedColName !== 'undefined') tab.draftState.soSelectedColName = soSelectedColName;
+                if (typeof soQuickAddDraft !== 'undefined') tab.draftState.soQuickAddDraft = { ...soQuickAddDraft };
+                if (typeof soFundSource !== 'undefined') tab.draftState.soFundSource = { ...soFundSource };
+                const getVal = (id) => {
+                    const el = tab.paneEl?.querySelector(`#${id}, [data-orig-id="${id}"]`);
+                    return el ? el.value : undefined;
+                };
+                tab.draftState.soHeader = {
+                    jenis: getVal('so-form-jenis'),
+                    warehouse: getVal('so-form-warehouse'),
+                    ppn: getVal('so-form-ppn'),
+                    deliveryDate: getVal('so-form-delivery-date'),
+                    time: getVal('so-form-time'),
+                    discPct: getVal('so-disc-pct'),
+                    discNom: getVal('so-disc-nom'),
+                    discNota: getVal('so-disc-nota')
+                };
             } else if (tab.modalId === 'sale-form-modal') {
                 if (typeof saleDraftItems !== 'undefined') tab.draftState.saleDraftItems = saleDraftItems;
                 if (typeof saleTransferProof !== 'undefined') tab.draftState.saleTransferProof = saleTransferProof;
@@ -11609,7 +11759,30 @@ END $$;</div>
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('ret', tab.paneEl);
             } else if (tab.modalId === 'so-form-modal' && typeof soDraftItems !== 'undefined') {
                 soDraftItems = st.soDraftItems || [];
-                if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('so', tab.paneEl);
+                if (typeof soSelectedRowIdx !== 'undefined') soSelectedRowIdx = st.soSelectedRowIdx ?? -1;
+                if (typeof soSelectedColName !== 'undefined') soSelectedColName = st.soSelectedColName || 'kode';
+                if (typeof soQuickAddDraft !== 'undefined' && st.soQuickAddDraft) {
+                    soQuickAddDraft = { ...st.soQuickAddDraft };
+                }
+                if (typeof soFundSource !== 'undefined' && st.soFundSource) {
+                    soFundSource = { ...st.soFundSource };
+                }
+                const h = st.soHeader || {};
+                const setVal = (id, v) => {
+                    if (v === undefined) return;
+                    const el = document.getElementById(id);
+                    if (el) el.value = v;
+                };
+                setVal('so-form-jenis', h.jenis);
+                setVal('so-form-warehouse', h.warehouse);
+                setVal('so-form-ppn', h.ppn);
+                setVal('so-form-delivery-date', h.deliveryDate);
+                setVal('so-form-time', h.time);
+                setVal('so-disc-pct', h.discPct);
+                setVal('so-disc-nom', h.discNom);
+                setVal('so-disc-nota', h.discNota);
+                if (typeof updateSoCustomerInfoPanel === 'function') updateSoCustomerInfoPanel();
+                if (typeof renderSoDraftItemsTable === 'function') renderSoDraftItemsTable();
             } else if (tab.modalId === 'sale-form-modal') {
                 if (typeof saleDraftItems !== 'undefined') saleDraftItems = st.saleDraftItems || [];
                 if (typeof saleTransferProof !== 'undefined') saleTransferProof = st.saleTransferProof ?? null;
@@ -11637,6 +11810,8 @@ END $$;</div>
                 if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange(pk);
             } else if (pk === 'po' && typeof recalcPoSummary === 'function') {
                 recalcPoSummary();
+            } else if (pk === 'so' && typeof recalcSoSummary === 'function') {
+                recalcSoSummary();
             }
         }
         function resolveStaticViewTabMeta(viewId, subOpt = null) {
@@ -15471,15 +15646,15 @@ END $$;</div>
                 if (ck) remainingPool.set(ck, Math.max(0, availPool - qtyTerproses));
                 const sisaQty = Math.max(0, qtyPesan - qtyTerproses);
                 const priceVal = type === 'po' ? (Number(it?.cost) || 0) : (Number(it?.price) || 0);
-                const potPct = type === 'po' ? Math.max(0, Math.min(100, Number(it?.potPct) || 0)) : 0;
-                const taxPct = type === 'po' ? Math.max(0, Math.min(100, Number(it?.taxPct) || 0)) : 0;
+                const potPct = (type === 'po' || type === 'so') ? Math.max(0, Math.min(100, Number(it?.potPct) || 0)) : 0;
+                const taxPct = (type === 'po' || type === 'so') ? Math.max(0, Math.min(100, Number(it?.taxPct) || 0)) : 0;
                 const out = {
                     code: it?.code || '',
                     name: it?.name || it?.code || '',
                     qty: qtyPesan,
                     qtyTerproses,
                     sisaQty,
-                    subtotal: type === 'po'
+                    subtotal: (type === 'po' || type === 'so')
                         ? Math.round(qtyPesan * priceVal * (1 - potPct / 100))
                         : (qtyPesan * priceVal)
                 };
@@ -15491,6 +15666,12 @@ END $$;</div>
                     out.taxPct = taxPct;
                 } else {
                     out.price = priceVal;
+                    if (type === 'so') {
+                        out.jenis = it?.jenis || 'Barang';
+                        out.unit = it?.unit || 'PCS';
+                        out.potPct = potPct;
+                        out.taxPct = taxPct;
+                    }
                 }
                 return out;
             });
@@ -15550,9 +15731,7 @@ END $$;</div>
             order.qty = res.totalQtyPesan;
             order.qtyTerproses = res.totalQtyTerproses;
             order.sisaQty = res.totalSisaQty;
-            order.total = type === 'po'
-                ? computePoGrandTotalFromLines(order, res.lines)
-                : res.lines.reduce((s, l) => s + (Number(l.subtotal) || 0), 0);
+            order.total = computePoGrandTotalFromLines(order, res.lines);
             order.status = res.status;
             return order;
         }
@@ -15575,7 +15754,7 @@ END $$;</div>
                 so.qty = res.totalQtyPesan;
                 so.qtyTerproses = res.totalQtyTerproses;
                 so.sisaQty = res.totalSisaQty;
-                so.total = res.lines.reduce((s, l) => s + (Number(l.subtotal) || 0), 0);
+                so.total = computePoGrandTotalFromLines(so, res.lines);
                 so.status = res.status;
             });
         }
@@ -18304,6 +18483,20 @@ END $$;</div>
                     focusPoGridCell(nextRow, 'kode');
                     return;
                 }
+                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'so-form-modal' && typeof focusSoGridCell === 'function') {
+                    e.preventDefault();
+                    const curRow = (typeof soSelectedRowIdx === 'number' && soSelectedRowIdx >= 0) ? soSelectedRowIdx : 0;
+                    const curCol = (typeof soSelectedColName === 'string' && typeof SO_EDITABLE_COLS !== 'undefined' && SO_EDITABLE_COLS.includes(soSelectedColName)) ? soSelectedColName : 'kode';
+                    const colIdx = typeof SO_EDITABLE_COLS !== 'undefined' ? SO_EDITABLE_COLS.indexOf(curCol) : 0;
+                    let nextRow = curRow;
+                    let nextCol = curCol;
+                    if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
+                    else if (e.key === 'ArrowDown') nextRow = Math.min(soDraftItems.length, curRow + 1);
+                    else if (e.key === 'ArrowLeft' && typeof SO_EDITABLE_COLS !== 'undefined') nextCol = SO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
+                    else if (e.key === 'ArrowRight' && typeof SO_EDITABLE_COLS !== 'undefined') nextCol = SO_EDITABLE_COLS[Math.min(SO_EDITABLE_COLS.length - 1, colIdx + 1)];
+                    focusSoGridCell(nextRow, nextCol);
+                    return;
+                }
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal' && typeof purchaseDraftItems !== 'undefined') {
                     e.preventDefault();
                     const curRow = (activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
@@ -18335,7 +18528,10 @@ END $$;</div>
                         txFocusGridCell('buy', Math.min(idx, purchaseDraftItems.length), 'kode');
                     }
                     else if (k === 'ret' && typeof removeRetDraftItem === 'function') removeRetDraftItem(idx);
-                    else if (k === 'so' && typeof removeSoDraftItem === 'function') removeSoDraftItem(idx);
+                    else if (k === 'so' && typeof removeSoDraftItem === 'function') {
+                        removeSoDraftItem(idx);
+                        if (typeof focusSoGridCell === 'function') focusSoGridCell(Math.min(idx, soDraftItems.length), 'kode');
+                    }
                     else if (k === 'sale' && typeof removeSaleDraftItem === 'function') removeSaleDraftItem(idx);
                     else if (k === 'sret' && typeof removeSretDraftItem === 'function') removeSretDraftItem(idx);
                     else if (k === 'vf' && typeof removeVoucherDraftRow === 'function') removeVoucherDraftRow(idx);
@@ -18388,6 +18584,9 @@ END $$;</div>
             if (kind === 'po' && typeof focusPoGridCell === 'function') {
                 return focusPoGridCell(rowIdx, colName || 'kode');
             }
+            if (kind === 'so' && typeof focusSoGridCell === 'function') {
+                return focusSoGridCell(rowIdx, colName || 'kode');
+            }
             let refs = txGridRefs[kind] || [];
             if (!refs.length) {
                 refreshTxGridRefs(kind);
@@ -18437,6 +18636,15 @@ END $$;</div>
                     if (!focusPoGridCell(targetIdx, 'qty')) focusPoGridCell(targetIdx, 'kode');
                     return;
                 }
+                if (kind === 'so' && typeof selectSoGridRow === 'function') {
+                    selectSoGridRow(targetIdx);
+                    const tr = document.querySelector(`#so-draft-items-tbody tr[data-so-row="${targetIdx}"]`);
+                    if (tr) {
+                        try { tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+                    }
+                    if (!focusSoGridCell(targetIdx, 'qty')) focusSoGridCell(targetIdx, 'kode');
+                    return;
+                }
                 refreshTxGridRefs(kind);
                 const tbody = document.getElementById(cfg.tbodyId);
                 const tr = tbody?.querySelector(`tr[data-grid-row="${targetIdx}"]`);
@@ -18455,6 +18663,10 @@ END $$;</div>
         function recalcTxFooterChange(kind) {
             if (kind === 'po' && typeof recalcPoSummary === 'function') {
                 recalcPoSummary('dp');
+                return;
+            }
+            if (kind === 'so' && typeof recalcSoSummary === 'function') {
+                recalcSoSummary('dp');
                 return;
             }
             const payEl = document.getElementById(`${kind}-pay-amount`);
@@ -23233,8 +23445,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return arr.map(it => {
                 const qty = Number(it.qty) || 0;
                 const price = Number(it.price) || 0;
-                const out = { code: it.code, name: it.name || it.code, qty, price, subtotal: qty * price };
+                const potPct = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                const subtotal = potPct > 0 ? Math.round(qty * price * (1 - potPct / 100)) : (qty * price);
+                const out = { code: it.code, name: it.name || it.code, qty, price, subtotal };
                 if (it.cost !== undefined && it.cost !== null && it.cost !== '') out.cost = Number(it.cost) || 0;
+                if (it.jenis !== undefined) out.jenis = it.jenis;
+                if (it.unit !== undefined) out.unit = it.unit;
+                if (it.potPct !== undefined) out.potPct = potPct;
+                if (it.taxPct !== undefined) out.taxPct = Math.max(0, Math.min(100, Number(it.taxPct) || 0));
                 return out;
             });
         }
@@ -23292,10 +23510,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get(id)?.();
                 }
             });
+            if (typeof updateSoCustomerInfoPanel === 'function') updateSoCustomerInfoPanel();
 
             const itemHtml = appState.items.map(it =>
                 `<option value="${esc(it.code)}">${esc(it.code)} - ${esc(it.name)} (Stok: ${it.stock})</option>`).join('');
-            ['so-form-item', 'sret-form-item'].forEach(id => {
+            ['sret-form-item'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
                     const prev = el.value;
@@ -23350,7 +23569,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const info = computeOrderLinesFulfillment('so', p);
                 const items = info.lines;
                 const totalQty = info.totalQtyPesan;
-                const totalEst = items.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
+                const totalEst = computePoGrandTotalFromLines(p, items);
                 return { p, realIdx: idx, items, info, totalQty, totalEst };
             }).filter(({ p, items }) => {
                 if (!inHistoryDateRange(p.date, dateFrom, dateTo)) return false;
@@ -23358,6 +23577,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const itemNames = items.map(i => `${i.code} ${i.name}`).join(' ').toLowerCase();
                 return (p.id || '').toLowerCase().includes(q) ||
                        (p.customer || '').toLowerCase().includes(q) ||
+                       (p.note || '').toLowerCase().includes(q) ||
                        itemNames.includes(q);
             });
 
@@ -23415,9 +23635,669 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderSoTable();
         }
 
+        // =========================================================================
+        // SO 10-KOLOM: TABEL RINCIAN, INPUT CEPAT (*), NAVIGASI KEYBOARD & SUMMARY
+        // =========================================================================
+        let soSelectedRowIdx = -1;
+        let soSelectedColName = 'kode';
+        let soQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', price: 0, potPct: 0, taxPct: 0 };
+        const SO_EDITABLE_COLS = ['kode', 'ket', 'qty', 'satuan', 'harga', 'pot'];
+
+        function getDefaultSoTaxPct() {
+            const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
+            return ppnMode === 'Non PPN' ? 0 : 11;
+        }
+
+        function resetSoQuickAddDraft() {
+            soQuickAddDraft = {
+                code: '',
+                name: '',
+                jenis: 'Barang',
+                qty: 1,
+                qtyTerproses: 0,
+                unit: 'PCS',
+                price: 0,
+                potPct: 0,
+                taxPct: getDefaultSoTaxPct()
+            };
+        }
+
+        function updateSoCustomerInfoPanel() {
+            const selVal = (document.getElementById('so-form-customer')?.value || '').trim();
+            const cust = (appState.customers || []).find(c =>
+                c && (String(c.name || '').trim().toLowerCase() === selVal.toLowerCase() ||
+                      String(c.code || '').trim().toLowerCase() === selVal.toLowerCase())
+            ) || null;
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = (val && String(val).trim()) ? String(val).trim() : '-';
+            };
+            setText('so-cust-info-nama', cust?.name || selVal || '-');
+            setText('so-cust-info-alamat', cust?.address);
+            setText('so-cust-info-kota', cust?.city);
+            setText('so-cust-info-telepon', cust?.phone);
+            setText('so-cust-info-kontak', cust?.contact);
+            setText('so-cust-info-npwp', cust?.npwp || cust?.taxId || cust?.taxNo);
+            setText('so-cust-info-ket', cust?.note);
+        }
+
+        function onSoCustomerChanged() {
+            updateSoCustomerInfoPanel();
+        }
+
+        function syncSoItemPrice() {
+            onSoCustomerChanged();
+        }
+
+        function onSoPpnModeChanged() {
+            const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
+            const defTax = ppnMode === 'Non PPN' ? 0 : 11;
+            soDraftItems.forEach(it => { it.taxPct = defTax; });
+            soQuickAddDraft.taxPct = defTax;
+            renderSoDraftItemsTable();
+        }
+
+        function selectSoGridRow(idx) {
+            soSelectedRowIdx = idx;
+            activeTxSelected = (idx >= 0 && idx < soDraftItems.length) ? { kind: 'so', idx } : { kind: null, idx: -1 };
+            const table = document.getElementById('so-draft-items-table');
+            if (!table) return;
+            table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+                const rIdx = Number(tr.dataset.soRow);
+                tr.classList.toggle('po-row-selected', rIdx === idx);
+                const g = tr.querySelector('td.po-gutter');
+                if (g) {
+                    if (rIdx === idx) g.innerHTML = '<i class="fas fa-caret-right"></i>';
+                    else g.innerHTML = tr.dataset.soQa === '1' ? '<i class="fas fa-circle" style="font-size:5px"></i>' : '';
+                }
+            });
+        }
+
+        function focusSoGridCell(rowIdx, colName = 'kode') {
+            const table = document.getElementById('so-draft-items-table');
+            if (!table) return false;
+            const maxIdx = soDraftItems.length;
+            const targetRow = Math.max(0, Math.min(rowIdx, maxIdx));
+            const targetCol = SO_EDITABLE_COLS.includes(colName) ? colName : 'kode';
+            const el = table.querySelector(`[data-so-row="${targetRow}"][data-so-col="${targetCol}"]`);
+            if (!el) return false;
+            soSelectedColName = targetCol;
+            selectSoGridRow(targetRow);
+            try { el.closest('tr')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+            el.focus();
+            setTimeout(() => { try { if (el.select) el.select(); } catch (_) {} }, 0);
+            return true;
+        }
+
+        function handleSoGridKeydown(ev, rowIdx, colName, inputEl) {
+            const isQa = rowIdx >= soDraftItems.length;
+            if (!isQa && isGridInputDeleteRowTrigger(ev, inputEl)) {
+                ev.preventDefault();
+                removeSoDraftItem(rowIdx);
+                focusSoGridCell(Math.min(rowIdx, soDraftItems.length), 'kode');
+                return;
+            }
+            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+                if (colName === 'kode' && inputEl?._iclsOpen) return;
+                ev.preventDefault();
+                const colIdx = SO_EDITABLE_COLS.indexOf(colName);
+                let nextRow = rowIdx;
+                let nextCol = colName;
+                if (ev.key === 'ArrowUp') nextRow = Math.max(0, rowIdx - 1);
+                else if (ev.key === 'ArrowDown') nextRow = Math.min(soDraftItems.length, rowIdx + 1);
+                else if (ev.key === 'ArrowLeft') nextCol = SO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
+                else if (ev.key === 'ArrowRight') nextCol = SO_EDITABLE_COLS[Math.min(SO_EDITABLE_COLS.length - 1, colIdx + 1)];
+                focusSoGridCell(nextRow, nextCol);
+                return;
+            }
+            if (ev.key === 'Enter') {
+                if (colName === 'kode') return; // Ditangani oleh attachItemCodeLiveSearch
+                ev.preventDefault();
+                if (isQa) {
+                    commitSoQuickAddRow();
+                } else {
+                    commitSoRowEdit(rowIdx);
+                    const nextRow = Math.min(soDraftItems.length, rowIdx + 1);
+                    focusSoGridCell(nextRow, nextRow >= soDraftItems.length ? 'kode' : colName);
+                }
+            }
+        }
+
+        function calcSoLineSubtotal(it) {
+            const qty = Math.max(0, Number(it?.qty) || 0);
+            const price = Math.max(0, Number(it?.price) || 0);
+            const potPct = Math.max(0, Math.min(100, Number(it?.potPct) || 0));
+            return Math.round(qty * price * (1 - potPct / 100));
+        }
+
+        function onSoRowFieldInput(idx, field, el) {
+            const item = soDraftItems[idx];
+            if (!item) return;
+            if (field === 'ket') {
+                item.name = el.value;
+            } else if (field === 'jenis') {
+                item.jenis = el.value;
+            } else if (field === 'satuan') {
+                item.unit = String(el.value || 'PCS').toUpperCase();
+            } else if (field === 'qty') {
+                const digits = String(el.value || '').replace(/[^0-9]/g, '');
+                if (digits !== String(el.value)) el.value = digits;
+                const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+                const q = parseInt(digits, 10) || 0;
+                item.qty = q;
+                item.sisaQty = Math.max(0, q - proc);
+            } else if (field === 'harga') {
+                item.price = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+            } else if (field === 'pot') {
+                const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                if (raw !== String(el.value)) el.value = raw;
+                item.potPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+            } else if (field === 'tax') {
+                const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                if (raw !== String(el.value)) el.value = raw;
+                item.taxPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+            }
+            item.subtotal = calcSoLineSubtotal(item);
+            const tr = el.closest('tr');
+            const totalCell = tr?.querySelector('.po-row-total');
+            if (totalCell) totalCell.textContent = formatNum(item.subtotal);
+            recalcSoSummary();
+            syncSoFormStatusPreview();
+        }
+
+        function commitSoRowEdit(idx) {
+            const item = soDraftItems[idx];
+            if (!item) return;
+            const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+            const minQty = Math.max(1, proc);
+            if ((Number(item.qty) || 0) < minQty) {
+                if (proc > 0) showToast(`Qty pesan tidak boleh kurang dari qty terproses (${proc})!`, 'error');
+                item.qty = minQty;
+                const qtyEl = document.querySelector(`#so-draft-items-tbody [data-so-row="${idx}"][data-so-col="qty"]`);
+                if (qtyEl) qtyEl.value = String(minQty);
+            }
+            item.unit = String(item.unit || 'PCS').trim().toUpperCase() || 'PCS';
+            item.name = String(item.name || item.code || '').trim() || item.code;
+            item.sisaQty = Math.max(0, item.qty - proc);
+            item.subtotal = calcSoLineSubtotal(item);
+            const tr = document.querySelector(`#so-draft-items-tbody tr[data-so-row="${idx}"]`);
+            const totalCell = tr?.querySelector('.po-row-total');
+            if (totalCell) totalCell.textContent = formatRp(item.subtotal);
+            recalcSoSummary();
+            syncSoFormStatusPreview();
+        }
+
+        function syncSoQuickAddInputsFromDraft() {
+            const setEl = (id, v) => {
+                const el = document.getElementById(id);
+                if (el) el.value = v;
+            };
+            setEl('so-qa-kode', soQuickAddDraft.code || '');
+            setEl('so-qa-ket', soQuickAddDraft.name || '');
+            setEl('so-qa-jenis', soQuickAddDraft.jenis || 'Barang');
+            setEl('so-qa-qty', soQuickAddDraft.qty || 1);
+            setEl('so-qa-satuan', soQuickAddDraft.unit || 'PCS');
+            setEl('so-qa-harga', soQuickAddDraft.price ? formatNum(soQuickAddDraft.price) : '0');
+            setEl('so-qa-pot', soQuickAddDraft.potPct || 0);
+            setEl('so-qa-tax', soQuickAddDraft.taxPct ?? getDefaultSoTaxPct());
+            const totEl = document.getElementById('so-qa-total');
+            if (totEl) totEl.textContent = formatNum(calcSoLineSubtotal(soQuickAddDraft));
+        }
+
+        function onSoQuickAddInput(field, el) {
+            if (field === 'kode') {
+                soQuickAddDraft.code = String(el.value || '').trim().toUpperCase();
+                return;
+            }
+            if (field === 'ket') soQuickAddDraft.name = el.value;
+            else if (field === 'jenis') soQuickAddDraft.jenis = el.value;
+            else if (field === 'satuan') soQuickAddDraft.unit = String(el.value || 'PCS').toUpperCase();
+            else if (field === 'qty') {
+                const digits = String(el.value || '').replace(/[^0-9]/g, '');
+                if (digits !== String(el.value)) el.value = digits;
+                soQuickAddDraft.qty = Math.max(0, parseInt(digits, 10) || 0);
+            } else if (field === 'harga') {
+                soQuickAddDraft.price = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+            } else if (field === 'pot') {
+                const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                if (raw !== String(el.value)) el.value = raw;
+                soQuickAddDraft.potPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+            } else if (field === 'tax') {
+                const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                if (raw !== String(el.value)) el.value = raw;
+                soQuickAddDraft.taxPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+            }
+            const totEl = document.getElementById('so-qa-total');
+            if (totEl) totEl.textContent = formatNum(calcSoLineSubtotal(soQuickAddDraft));
+        }
+
+        function applyMatchedItemToSoQuickAdd(matched) {
+            if (!matched) return;
+            const custName = document.getElementById('so-form-customer')?.value;
+            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
+            soQuickAddDraft = {
+                code: matched.code,
+                name: matched.name,
+                jenis: normalizePoItemJenis(matched.category),
+                qty: 1,
+                qtyTerproses: 0,
+                unit: String(matched.unit || 'PCS').toUpperCase(),
+                price: defPrice,
+                potPct: 0,
+                taxPct: getDefaultSoTaxPct()
+            };
+            syncSoQuickAddInputsFromDraft();
+            focusSoGridCell(soDraftItems.length, 'qty');
+        }
+
+        function commitSoQuickAddRow() {
+            const rawCode = String(document.getElementById('so-qa-kode')?.value || soQuickAddDraft.code || '').trim().toUpperCase();
+            if (!rawCode) {
+                showToast('Masukkan Kode Item atau cari nama barang pada baris * terlebih dahulu.', 'error');
+                focusSoGridCell(soDraftItems.length, 'kode');
+                return false;
+            }
+            const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === rawCode);
+            if (!matched && !String(soQuickAddDraft.name || '').trim()) {
+                showToast(`Kode barang "${rawCode}" tidak ditemukan di Master Data.`, 'error');
+                focusSoGridCell(soDraftItems.length, 'kode');
+                return false;
+            }
+            const custName = document.getElementById('so-form-customer')?.value;
+            const qty = Math.max(1, Number(soQuickAddDraft.qty) || 1);
+            const price = Math.max(0, Number(soQuickAddDraft.price) || (matched ? Number(getItemPriceForCustomer(matched, custName)) || 0 : 0));
+            const potPct = Math.max(0, Math.min(100, Number(soQuickAddDraft.potPct) || 0));
+            const taxPct = Math.max(0, Math.min(100, Number(soQuickAddDraft.taxPct) ?? getDefaultSoTaxPct()));
+            const newItem = {
+                code: matched ? matched.code : rawCode,
+                name: String(soQuickAddDraft.name || matched?.name || rawCode).trim(),
+                jenis: matched ? normalizePoItemJenis(matched.category) : (soQuickAddDraft.jenis || 'Barang'),
+                qty,
+                qtyTerproses: 0,
+                sisaQty: qty,
+                unit: String(soQuickAddDraft.unit || matched?.unit || 'PCS').trim().toUpperCase() || 'PCS',
+                price,
+                potPct,
+                taxPct,
+                subtotal: 0
+            };
+            newItem.subtotal = calcSoLineSubtotal(newItem);
+            soDraftItems.push(newItem);
+            soSelectedRowIdx = soDraftItems.length - 1;
+            resetSoQuickAddDraft();
+            renderSoDraftItemsTable();
+            focusSoGridCell(soDraftItems.length, 'kode');
+            return true;
+        }
+
+        function attachSoTableCodeLiveSearch() {
+            if (typeof attachItemCodeLiveSearch !== 'function') return;
+            const table = document.getElementById('so-draft-items-table');
+            if (!table) return;
+            table.querySelectorAll('input[data-so-col="kode"]').forEach(kodeInp => {
+                if (kodeInp.readOnly) return;
+                const rIdx = Number(kodeInp.dataset.soRow);
+                const isQa = rIdx >= soDraftItems.length;
+                attachItemCodeLiveSearch(kodeInp, {
+                    priceLabel: 'Harga',
+                    getPrice: (it) => Number(getItemPriceForCustomer(it, document.getElementById('so-form-customer')?.value)) || 0,
+                    onSelect: (matched) => {
+                        if (isQa) {
+                            applyMatchedItemToSoQuickAdd(matched);
+                        } else if (soDraftItems[rIdx]) {
+                            const prevQty = Math.max(1, Number(soDraftItems[rIdx].qty) || 1);
+                            const custName = document.getElementById('so-form-customer')?.value;
+                            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
+                            const updated = {
+                                ...soDraftItems[rIdx],
+                                code: matched.code,
+                                name: matched.name,
+                                jenis: normalizePoItemJenis(matched.category),
+                                unit: String(matched.unit || 'PCS').toUpperCase(),
+                                price: defPrice,
+                                qty: prevQty,
+                                sisaQty: prevQty
+                            };
+                            updated.subtotal = calcSoLineSubtotal(updated);
+                            soDraftItems[rIdx] = updated;
+                            renderSoDraftItemsTable();
+                            focusSoGridCell(rIdx, 'qty');
+                        }
+                    },
+                    onExactEnter: (matched) => {
+                        if (isQa) {
+                            applyMatchedItemToSoQuickAdd(matched);
+                        } else if (soDraftItems[rIdx]) {
+                            const prevQty = Math.max(1, Number(soDraftItems[rIdx].qty) || 1);
+                            const custName = document.getElementById('so-form-customer')?.value;
+                            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
+                            const updated = {
+                                ...soDraftItems[rIdx],
+                                code: matched.code,
+                                name: matched.name,
+                                jenis: normalizePoItemJenis(matched.category),
+                                unit: String(matched.unit || 'PCS').toUpperCase(),
+                                price: defPrice,
+                                qty: prevQty,
+                                sisaQty: prevQty
+                            };
+                            updated.subtotal = calcSoLineSubtotal(updated);
+                            soDraftItems[rIdx] = updated;
+                            renderSoDraftItemsTable();
+                            focusSoGridCell(rIdx, 'qty');
+                        }
+                    },
+                    onEmptyEnter: () => {
+                        if (isQa && soQuickAddDraft.code) {
+                            commitSoQuickAddRow();
+                        } else {
+                            focusSoGridCell(rIdx, 'ket');
+                        }
+                    },
+                    onFallbackArrow: (ev) => handleSoGridKeydown(ev, rIdx, 'kode', kodeInp)
+                });
+            });
+        }
+
+        function recalcSoSummary(source = 'auto') {
+            const list = Array.isArray(soDraftItems) ? soDraftItems : [];
+            let totalQty = 0;
+            let totalTerimaQty = 0;
+            let subTotalItem = 0;
+            let subTotalTerima = 0;
+
+            list.forEach(it => {
+                const q = Math.max(0, Number(it.qty) || 0);
+                const qt = Math.max(0, Number(it.qtyTerproses) || 0);
+                const price = Math.max(0, Number(it.price) || 0);
+                const pot = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                const factor = 1 - pot / 100;
+                const lineTot = Math.round(q * price * factor);
+                it.subtotal = lineTot;
+                totalQty += q;
+                totalTerimaQty += qt;
+                subTotalItem += lineTot;
+                subTotalTerima += Math.round(qt * price * factor);
+            });
+
+            const pctEl = document.getElementById('so-disc-pct');
+            const nomEl = document.getElementById('so-disc-nom');
+            const notaEl = document.getElementById('so-disc-nota');
+            const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
+
+            let discPct = Math.max(0, Math.min(100, parseFloat(pctEl?.value) || 0));
+            let discNom = Math.max(0, Number(nomEl?.value) || parsePoMoneyNum(nomEl?.value));
+
+            if (source === 'pot-pct') {
+                discNom = Math.round(subTotalItem * discPct / 100);
+                if (nomEl) nomEl.value = String(discNom);
+            } else if (source === 'pot-nom') {
+                discNom = Math.min(subTotalItem, discNom);
+                discPct = subTotalItem > 0 ? Number(((discNom / subTotalItem) * 100).toFixed(2)) : 0;
+                if (pctEl) pctEl.value = String(discPct);
+            } else if (discPct > 0) {
+                discNom = Math.round(subTotalItem * discPct / 100);
+                if (nomEl) nomEl.value = String(discNom);
+            } else {
+                discNom = Math.min(subTotalItem, discNom);
+            }
+
+            const discNota = Math.max(0, Number(notaEl?.value) || parsePoMoneyNum(notaEl?.value));
+            const subTotalAfterDisc = Math.max(0, subTotalItem - discNom - discNota);
+
+            let taxAmount = 0;
+            let grandTotal = subTotalAfterDisc;
+            if (ppnMode === 'Include') {
+                taxAmount = Math.round(subTotalAfterDisc * 11 / 111);
+                grandTotal = subTotalAfterDisc;
+            } else if (ppnMode === 'Exclude') {
+                const ratio = subTotalItem > 0 ? (subTotalAfterDisc / subTotalItem) : 1;
+                taxAmount = Math.round(list.reduce((s, it) => {
+                    const tp = (it.taxPct !== undefined && it.taxPct !== null) ? Number(it.taxPct) : 11;
+                    return s + ((Number(it.subtotal) || 0) * ratio * (tp / 100));
+                }, 0));
+                grandTotal = subTotalAfterDisc + taxAmount;
+            } else {
+                const ratio = subTotalItem > 0 ? (subTotalAfterDisc / subTotalItem) : 1;
+                taxAmount = Math.round(list.reduce((s, it) => s + ((Number(it.subtotal) || 0) * ratio * ((Number(it.taxPct) || 0) / 100)), 0));
+                grandTotal = subTotalAfterDisc + taxAmount;
+            }
+
+            const payEl = document.getElementById('so-pay-amount');
+            const dpPaid = Math.max(0, Number(payEl?.value) || parsePoMoneyNum(payEl?.value));
+            const kekurangan = Math.max(0, grandTotal - dpPaid);
+
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('so-draft-total-qty', formatNum(totalQty));
+            setText('so-draft-subtotal-item', formatRp(subTotalItem));
+            setText('so-draft-terima-qty', formatNum(totalTerimaQty));
+            setText('so-draft-subtotal-terima', formatRp(subTotalTerima));
+            setText('so-draft-tax', formatNum(taxAmount));
+            setText('so-draft-subtotal', formatNum(subTotalAfterDisc));
+            setText('so-draft-grand-total', formatNum(grandTotal));
+            setText('so-draft-kekurangan', formatNum(kekurangan));
+
+            return {
+                totalQty,
+                totalTerimaQty,
+                subTotalItem,
+                subTotalTerima,
+                discPct,
+                discNom,
+                discNota,
+                taxAmount,
+                subTotalAfterDisc,
+                grandTotal,
+                dpPaid,
+                kekurangan
+            };
+        }
+
+        // ===== Sumber dana (Kode Perkiraan) untuk Titip / DP pada Pesanan Penjualan =====
+        const SO_FUND_CASH_ACCOUNTS = [
+            { code: '1-1110', name: 'KAS KECIL' },
+            { code: '1-1120', name: 'KAS BESAR' },
+            { code: '1-1210', name: 'BANK' }
+        ];
+        const SO_FUND_TEMP_ACCOUNTS = [
+            { code: '2-9100', name: 'UANG MUKA PESANAN PENJUALAN' }
+        ];
+        function getDefaultSoFundSource() {
+            return {
+                cashCode: SO_FUND_CASH_ACCOUNTS[0].code, cashName: SO_FUND_CASH_ACCOUNTS[0].name,
+                tempCode: SO_FUND_TEMP_ACCOUNTS[0].code, tempName: SO_FUND_TEMP_ACCOUNTS[0].name
+            };
+        }
+        let soFundSource = getDefaultSoFundSource();
+        function onSoFundCodeChange(kind) {
+            const list = kind === 'cash' ? SO_FUND_CASH_ACCOUNTS : SO_FUND_TEMP_ACCOUNTS;
+            const codeEl = document.getElementById('so-fund-' + kind + '-code');
+            const nameEl = document.getElementById('so-fund-' + kind + '-name');
+            const acc = list.find(a => a.code === codeEl?.value);
+            if (nameEl) nameEl.value = acc ? acc.name : '';
+        }
+        function openSoFundModal() {
+            const modal = document.getElementById('so-fund-modal');
+            if (!modal) return;
+            const fill = (kind, list, cur) => {
+                const sel = document.getElementById('so-fund-' + kind + '-code');
+                if (!sel) return;
+                sel.innerHTML = list.map(a => `<option value="${a.code}" ${a.code === cur ? 'selected' : ''}>${a.code}</option>`).join('');
+                onSoFundCodeChange(kind);
+            };
+            fill('cash', SO_FUND_CASH_ACCOUNTS, soFundSource.cashCode);
+            fill('temp', SO_FUND_TEMP_ACCOUNTS, soFundSource.tempCode);
+            modal.classList.remove('hidden');
+        }
+        function closeSoFundModal() {
+            document.getElementById('so-fund-modal')?.classList.add('hidden');
+        }
+        function applySoFundModal() {
+            soFundSource = {
+                cashCode: document.getElementById('so-fund-cash-code')?.value || '',
+                cashName: document.getElementById('so-fund-cash-name')?.value || '',
+                tempCode: document.getElementById('so-fund-temp-code')?.value || '',
+                tempName: document.getElementById('so-fund-temp-name')?.value || ''
+            };
+            closeSoFundModal();
+            if (typeof showToast === 'function') showToast('Sumber dana DP: ' + soFundSource.cashCode + ' - ' + soFundSource.cashName, 'success');
+        }
+
         function renderSoDraftItemsTable() {
-            renderTxGridTable('so');
-            if (typeof syncSoFormStatusPreview === 'function') syncSoFormStatusPreview();
+            const tbody = document.getElementById('so-draft-items-tbody');
+            const tfoot = document.getElementById('so-draft-items-tfoot');
+            if (!tbody || !tfoot) return;
+
+            const list = Array.isArray(soDraftItems) ? soDraftItems : [];
+            if (soSelectedRowIdx >= list.length) soSelectedRowIdx = list.length - 1;
+            const lockSalesPrice = !hasPermission('sales.edit_price');
+
+            const rowsHtml = list.map((it, idx) => {
+                const qty = Math.max(1, Number(it.qty) || 1);
+                const proc = Math.max(0, Number(it.qtyTerproses) || 0);
+                const price = Math.max(0, Number(it.price) || 0);
+                const potPct = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                const unit = String(it.unit || 'PCS').toUpperCase();
+                const jenis = it.jenis || 'Barang';
+                const sub = calcSoLineSubtotal({ qty, price, potPct });
+                const locked = proc > 0;
+                const isSel = idx === soSelectedRowIdx;
+
+                return `
+                    <tr onclick="selectSoGridRow(${idx})" data-so-row="${idx}" class="${isSel ? 'po-row-selected' : ''}">
+                        <td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : ''}</td>
+                        <td class="text-center font-mono text-slate-700 tabular-nums">${idx + 1}</td>
+                        <td>
+                            <input type="text" autocomplete="off" value="${esc(it.code || '')}" placeholder="Kode / Nama..." ${locked ? 'readonly' : ''}
+                                title="${locked ? 'Kode terkunci karena sudah ada pemrosesan penjualan' : ''}"
+                                data-so-row="${idx}" data-so-col="kode"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'kode', this)"
+                                onfocus="soSelectedColName='kode'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="po-cell-input font-mono font-bold uppercase ${locked ? 'text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
+                        </td>
+                        <td>
+                            <input type="text" autocomplete="off" value="${esc(it.name || '')}"
+                                data-so-row="${idx}" data-so-col="ket"
+                                oninput="onSoRowFieldInput(${idx}, 'ket', this)"
+                                onblur="commitSoRowEdit(${idx})"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'ket', this)"
+                                onfocus="soSelectedColName='ket'; selectSoGridRow(${idx})"
+                                class="po-cell-input font-medium text-slate-800 truncate">
+                        </td>
+                        <td class="text-center text-slate-700">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
+                        <td class="text-right">
+                            <input type="text" inputmode="numeric" value="${qty}"
+                                data-so-row="${idx}" data-so-col="qty"
+                                oninput="onSoRowFieldInput(${idx}, 'qty', this)"
+                                onblur="commitSoRowEdit(${idx})"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'qty', this)"
+                                onfocus="soSelectedColName='qty'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="po-cell-input text-right font-mono font-bold tabular-nums text-slate-900">
+                        </td>
+                        <td class="text-center">
+                            <input type="text" autocomplete="off" value="${esc(unit)}"
+                                data-so-row="${idx}" data-so-col="satuan"
+                                oninput="onSoRowFieldInput(${idx}, 'satuan', this)"
+                                onblur="commitSoRowEdit(${idx})"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'satuan', this)"
+                                onfocus="soSelectedColName='satuan'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="po-cell-input text-center font-medium uppercase text-slate-700">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" inputmode="decimal" data-money value="${formatNum(price)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
+                                data-so-row="${idx}" data-so-col="harga"
+                                oninput="onSoRowFieldInput(${idx}, 'harga', this)"
+                                onblur="commitSoRowEdit(${idx})"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'harga', this)"
+                                onfocus="soSelectedColName='harga'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" inputmode="decimal" value="${potPct}"
+                                data-so-row="${idx}" data-so-col="pot"
+                                oninput="onSoRowFieldInput(${idx}, 'pot', this)"
+                                onblur="commitSoRowEdit(${idx})"
+                                onkeydown="handleSoGridKeydown(event, ${idx}, 'pot', this)"
+                                onfocus="soSelectedColName='pot'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                class="po-cell-input text-right font-mono tabular-nums text-slate-700">
+                        </td>
+                        <td class="po-row-total text-right font-mono font-bold tabular-nums text-[#133b22]">${formatNum(sub)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const qaIdx = list.length;
+            const isQaSel = soSelectedRowIdx === qaIdx;
+            const qaTot = calcSoLineSubtotal(soQuickAddDraft);
+            const tfootHtml = `
+                <tr onclick="selectSoGridRow(${qaIdx})" data-so-row="${qaIdx}" data-so-qa="1" class="${isQaSel ? 'po-row-selected' : ''}">
+                    <td class="po-gutter text-center">${isQaSel ? '<i class="fas fa-caret-right"></i>' : '<i class="fas fa-circle" style="font-size:5px"></i>'}</td>
+                    <td></td>
+                    <td>
+                        <input type="text" id="so-qa-kode" autocomplete="off" value="${esc(soQuickAddDraft.code || '')}" placeholder="Kode / Nama + Enter..."
+                            data-so-row="${qaIdx}" data-so-col="kode"
+                            oninput="onSoQuickAddInput('kode', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'kode', this)"
+                            onfocus="soSelectedColName='kode'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            class="po-cell-input font-mono font-bold uppercase text-[#133b22]">
+                    </td>
+                    <td>
+                        <input type="text" id="so-qa-ket" autocomplete="off" value="${esc(soQuickAddDraft.name || '')}" placeholder="Keterangan barang..."
+                            data-so-row="${qaIdx}" data-so-col="ket"
+                            oninput="onSoQuickAddInput('ket', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'ket', this)"
+                            onfocus="soSelectedColName='ket'; selectSoGridRow(${qaIdx})"
+                            class="po-cell-input text-slate-700">
+                    </td>
+                    <td class="text-center text-slate-500">${esc(soQuickAddDraft.code ? getPoItemJenisLabel(soQuickAddDraft.code, soQuickAddDraft.jenis) : '')}</td>
+                    <td class="text-right">
+                        <input type="text" id="so-qa-qty" inputmode="numeric" value="${soQuickAddDraft.qty || 1}"
+                            data-so-row="${qaIdx}" data-so-col="qty"
+                            oninput="onSoQuickAddInput('qty', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'qty', this)"
+                            onfocus="soSelectedColName='qty'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            class="po-cell-input text-right font-mono font-semibold tabular-nums text-slate-800">
+                    </td>
+                    <td class="text-center">
+                        <input type="text" id="so-qa-satuan" autocomplete="off" value="${esc(soQuickAddDraft.unit || 'PCS')}"
+                            data-so-row="${qaIdx}" data-so-col="satuan"
+                            oninput="onSoQuickAddInput('satuan', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'satuan', this)"
+                            onfocus="soSelectedColName='satuan'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            class="po-cell-input text-center font-medium uppercase text-slate-700">
+                    </td>
+                    <td class="text-right">
+                        <input type="text" id="so-qa-harga" inputmode="decimal" data-money value="${soQuickAddDraft.price ? formatNum(soQuickAddDraft.price) : '0'}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
+                            data-so-row="${qaIdx}" data-so-col="harga"
+                            oninput="onSoQuickAddInput('harga', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'harga', this)"
+                            onfocus="soSelectedColName='harga'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
+                    </td>
+                    <td class="text-right">
+                        <input type="text" id="so-qa-pot" inputmode="decimal" value="${soQuickAddDraft.potPct || 0}"
+                            data-so-row="${qaIdx}" data-so-col="pot"
+                            oninput="onSoQuickAddInput('pot', this)"
+                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'pot', this)"
+                            onfocus="soSelectedColName='pot'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            class="po-cell-input text-right font-mono tabular-nums text-slate-700">
+                    </td>
+                    <td id="so-qa-total" class="text-right font-mono font-semibold tabular-nums text-slate-500">${formatNum(qaTot)}</td>
+                </tr>
+            `;
+
+            tbody.innerHTML = rowsHtml;
+            tfoot.innerHTML = tfootHtml;
+            if (typeof enhanceMoneyAll === 'function') {
+                enhanceMoneyAll(tbody);
+                enhanceMoneyAll(tfoot);
+            }
+            attachSoTableCodeLiveSearch();
+            recalcSoSummary();
+            syncSoFormStatusPreview();
         }
 
         function syncSoFormStatusPreview() {
@@ -23447,7 +24327,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 item.sisaQty = Math.max(0, nextQty - proc);
             }
             if (field === 'price') item.price = Math.max(0, Number(val) || 0);
-            item.subtotal = item.qty * item.price;
+            item.subtotal = calcSoLineSubtotal(item);
             renderSoDraftItemsTable();
             syncSoFormStatusPreview();
         }
@@ -23460,11 +24340,123 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             soDraftItems.splice(idx, 1);
+            if (soSelectedRowIdx >= soDraftItems.length) soSelectedRowIdx = soDraftItems.length - 1;
             renderSoDraftItemsTable();
             syncSoFormStatusPreview();
         }
 
-        function syncSoItemPrice() {}
+        function removeSelectedSoDetail() {
+            if (soSelectedRowIdx < 0 || soSelectedRowIdx >= soDraftItems.length) {
+                showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error');
+                return;
+            }
+            removeSoDraftItem(soSelectedRowIdx);
+        }
+
+        function openSoDetailItemModal() {
+            const modal = document.getElementById('so-detail-item-modal');
+            const body = document.getElementById('so-detail-item-body');
+            if (!modal || !body) return;
+
+            const rowItem = (soSelectedRowIdx >= 0 && soSelectedRowIdx < soDraftItems.length)
+                ? soDraftItems[soSelectedRowIdx]
+                : (soQuickAddDraft.code ? soQuickAddDraft : null);
+            if (!rowItem || !rowItem.code) {
+                showToast('Pilih baris item atau isi Kode Item terlebih dahulu untuk melihat detail!', 'info');
+                return;
+            }
+            const master = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === String(rowItem.code || '').trim().toUpperCase());
+            const qty = Math.max(0, Number(rowItem.qty) || 0);
+            const proc = Math.max(0, Number(rowItem.qtyTerproses) || 0);
+            const sisa = Math.max(0, qty - proc);
+            const sub = calcSoLineSubtotal(rowItem);
+
+            body.innerHTML = `
+                <div class="bg-[#f8fafc] border border-slate-200 rounded p-2.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wide text-[#18492b]">${esc(rowItem.code)}</div>
+                        <div class="text-xs font-bold text-slate-900 mt-0.5">${esc(rowItem.name || master?.name || '-')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-[#133b22] text-[10px] font-bold">${esc(rowItem.jenis || normalizePoItemJenis(master?.category))}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">Kategori Master</div>
+                        <div class="font-semibold text-slate-800">${esc(master?.category || '-')}</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">Satuan / Stok Gudang</div>
+                        <div class="font-semibold text-slate-800 tabular-nums">${esc(rowItem.unit || master?.unit || 'PCS')} • Stok: ${formatNum(master?.stock ?? 0)}</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">HPP Master / Harga Pesan</div>
+                        <div class="font-semibold text-slate-800 font-mono tabular-nums">Rp ${formatRp(master?.cost ?? 0)} / Rp ${formatRp(rowItem.price ?? 0)}</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">Harga Jual Ecer / Grosir</div>
+                        <div class="font-semibold text-slate-800 font-mono tabular-nums">Rp ${formatRp(master?.price ?? 0)} / Rp ${formatRp(master?.wholesalePrice ?? 0)}</div>
+                    </div>
+                </div>
+                <div class="border-t border-slate-200 pt-2 grid grid-cols-4 gap-2 text-center text-[11px]">
+                    <div class="bg-slate-50 rounded p-1.5">
+                        <div class="text-slate-500">Pesan</div>
+                        <div class="font-bold text-slate-900 tabular-nums">${formatNum(qty)}</div>
+                    </div>
+                    <div class="bg-slate-50 rounded p-1.5">
+                        <div class="text-slate-500">Terproses</div>
+                        <div class="font-bold text-[#18492b] tabular-nums">${formatNum(proc)}</div>
+                    </div>
+                    <div class="bg-slate-50 rounded p-1.5">
+                        <div class="text-slate-500">Sisa</div>
+                        <div class="font-bold text-amber-700 tabular-nums">${formatNum(sisa)}</div>
+                    </div>
+                    <div class="bg-emerald-50 rounded p-1.5">
+                        <div class="text-slate-500">Total</div>
+                        <div class="font-bold text-[#133b22] font-mono tabular-nums">${formatRp(sub)}</div>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        function closeSoDetailItemModal() {
+            document.getElementById('so-detail-item-modal')?.classList.add('hidden');
+        }
+
+        function focusSoEditMode() {
+            if (soDraftItems.length > 0) {
+                focusSoGridCell(0, 'qty');
+            } else {
+                focusSoGridCell(0, 'kode');
+            }
+        }
+
+        async function deleteCurrentSoFromModal() {
+            const soNo = document.getElementById('so-form-no')?.value;
+            let idx = Number(document.getElementById('edit-so-index')?.value ?? -1);
+            if (idx >= 0 && appState.salesOrders[idx]?.id !== soNo) {
+                idx = appState.salesOrders.findIndex(p => p && p.id === soNo);
+            }
+            if (idx < 0 || !appState.salesOrders[idx]) {
+                resetSoFormForNew();
+                showToast('Draft pesanan baru dibersihkan.', 'info');
+                return;
+            }
+            if (!requirePermission('sales.delete', 'Menghapus Pesanan Penjualan (SO)')) return;
+            const target = appState.salesOrders[idx];
+            const lockSo = getSoLockReason(target);
+            if (lockSo) {
+                showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo}.`, 'error');
+                return;
+            }
+            const removed = appState.salesOrders.splice(idx, 1)[0];
+            selectedSoIndex = -1;
+            const selLbl = document.getElementById('selected-so-label');
+            if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
+            await saveAppState();
+            showToast(`Pesanan ${removed.id} berhasil dihapus!`, 'info');
+            closeModal('so-form-modal');
+        }
 
         function openSoFormModal(idx = -1) {
             if (!requirePermission('sales.create_edit', 'Membuat / mengedit Pesanan Penjualan (SO)')) return;
@@ -23477,11 +24469,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('edit-so-index').value = p ? idx : -1;
             const payEl = document.getElementById('so-pay-amount');
             if (payEl) payEl.value = p ? String(Math.max(0, Number(p.dp) || 0)) : '0';
+
+            const userEl = document.getElementById('so-form-user');
+            const deptEl = document.getElementById('so-form-dept');
+            if (userEl) userEl.value = String((p && (p.createdBy || p.user)) || getActiveUserLabel() || 'ADMIN').toUpperCase();
+            if (deptEl) deptEl.value = String(appState.settings?.branchName || 'GROSIRDONET').toUpperCase();
+
+            resetSoQuickAddDraft();
+            soSelectedRowIdx = -1;
+            soSelectedColName = 'kode';
+
             if (p) {
                 const info = computeOrderLinesFulfillment('so', p);
-                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5 text-amber-600"></i> Edit Pesanan Penjualan: ${esc(p.id)}`;
+                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan: ${esc(p.id)}`;
                 document.getElementById('so-form-no').value = p.id;
                 document.getElementById('so-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
+                const delivEl = document.getElementById('so-form-delivery-date');
+                if (delivEl) delivEl.value = p.deliveryDate || isoToLocalDate(p.date) || getTodayIsoDate();
+                const timeEl = document.getElementById('so-form-time');
+                if (timeEl) timeEl.value = p.time || formatSaiRealtimeClock(p.date ? new Date(p.date) : new Date());
+                const jenisEl = document.getElementById('so-form-jenis');
+                if (jenisEl) jenisEl.value = p.jenis || 'Penjualan';
+                const whEl = document.getElementById('so-form-warehouse');
+                if (whEl) whEl.value = p.warehouse || 'UTM';
+                const ppnEl = document.getElementById('so-form-ppn');
+                if (ppnEl) ppnEl.value = p.ppnMode || 'Non PPN';
+                soFundSource = p.fundSource ? { ...getDefaultSoFundSource(), ...p.fundSource } : getDefaultSoFundSource();
+                const pctEl = document.getElementById('so-disc-pct');
+                if (pctEl) pctEl.value = String(Number(p.discPct) || 0);
+                const nomEl = document.getElementById('so-disc-nom');
+                if (nomEl) nomEl.value = String(Number(p.discNom) || 0);
+                const notaEl = document.getElementById('so-disc-nota');
+                if (notaEl) notaEl.value = String(Number(p.discNota) || 0);
+
                 const stEl = document.getElementById('so-form-status');
                 stEl.value = info.status;
                 const batalOpt = stEl.querySelector('option[value="BATAL"]');
@@ -23492,9 +24512,28 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('so-form-note').value = p.note || '';
                 soDraftItems = JSON.parse(JSON.stringify(info.lines));
             } else {
-                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Tambah Pesanan Penjualan (SO)`;
+                const today = getTodayIsoDate();
+                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)`;
                 document.getElementById('so-form-no').value = generateInvoiceId('SO');
-                document.getElementById('so-form-date').value = getTodayIsoDate();
+                document.getElementById('so-form-date').value = today;
+                const delivEl = document.getElementById('so-form-delivery-date');
+                if (delivEl) delivEl.value = today;
+                const timeEl = document.getElementById('so-form-time');
+                if (timeEl) timeEl.value = formatSaiRealtimeClock();
+                const jenisEl = document.getElementById('so-form-jenis');
+                if (jenisEl) jenisEl.value = 'Penjualan';
+                const whEl = document.getElementById('so-form-warehouse');
+                if (whEl) whEl.value = 'UTM';
+                const ppnEl = document.getElementById('so-form-ppn');
+                if (ppnEl) ppnEl.value = 'Non PPN';
+                soFundSource = getDefaultSoFundSource();
+                const pctEl = document.getElementById('so-disc-pct');
+                if (pctEl) pctEl.value = '0';
+                const nomEl = document.getElementById('so-disc-nom');
+                if (nomEl) nomEl.value = '0';
+                const notaEl = document.getElementById('so-disc-nota');
+                if (notaEl) notaEl.value = '0';
+
                 const stEl = document.getElementById('so-form-status');
                 stEl.value = 'TERBUKA';
                 const batalOpt = stEl.querySelector('option[value="BATAL"]');
@@ -23502,8 +24541,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('so-form-note').value = '';
                 soDraftItems = [];
             }
+
+            if (typeof enhanceMoneyAll === 'function') {
+                enhanceMoneyAll(document.getElementById('so-disc-nom')?.closest('.bg-\\[\\#f8fafc\\]'));
+            }
+            updateSoCustomerInfoPanel();
             renderSoDraftItemsTable();
-            if (!p) txFocusGridCell('so', 0, 'kode');
+            if (!p) focusSoGridCell(0, 'kode');
         }
 
         function editSelectedSo() {
@@ -23522,7 +24566,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const p = appState.salesOrders[selectedSoIndex];
             const info = computeOrderLinesFulfillment('so', p);
             return { kind: 'sales', docType: 'SO', data: {
-                docNo: p.id, date: p.date, dateTime: p.date, customer: p.customer, status: info.status,
+                docNo: p.id, date: p.date, dateTime: p.createdAt || p.date, customer: p.customer, status: info.status,
                 paymentInfo: `SO (${getOrderStatusMeta(info.status).label})`,
                 note: p.note || '-', dp: Math.max(0, Number(p.dp) || 0), items: info.lines
             } };
@@ -23543,14 +24587,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Tambahkan minimal 1 produk terlebih dahulu untuk preview SO!', 'error');
                 return;
             }
+            const summary = recalcSoSummary();
             const soSt = document.getElementById('so-form-status').value || 'TERBUKA';
-            const soDp = Math.max(0, Number(document.getElementById('so-pay-amount')?.value) || 0);
+            const soDp = summary.dpPaid;
             showSalesDocumentPreview('SO', {
                 docNo: document.getElementById('so-form-no').value,
                 date: document.getElementById('so-form-date').value,
                 customer: document.getElementById('so-form-customer').value,
                 status: soSt,
-                paymentInfo: `SO (${getOrderStatusMeta(soSt).label})`,
+                paymentInfo: `SO (${getOrderStatusMeta(soSt).label}) • ${document.getElementById('so-form-ppn')?.value || 'Non PPN'}`,
                 note: document.getElementById('so-form-note').value || '-',
                 dp: soDp,
                 items: soDraftItems
@@ -23560,8 +24605,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         async function saveSoRecord(e) {
             e.preventDefault();
             if (!requirePermission('sales.create_edit', 'Menyimpan Pesanan Penjualan (SO)')) return;
+            if (soDraftItems.length === 0 && (document.getElementById('so-qa-kode')?.value || soQuickAddDraft?.code || '').trim()) {
+                commitSoQuickAddRow();
+            }
             if (soDraftItems.length === 0) {
-                showToast('Daftar produk SO masih kosong! Klik Tambah pada produk terlebih dahulu.', 'error');
+                showToast('Daftar produk SO masih kosong! Tambahkan minimal 1 barang pada baris * terlebih dahulu.', 'error');
+                focusSoGridCell(0, 'kode');
                 return;
             }
             const soNo = document.getElementById('so-form-no').value;
@@ -23584,7 +24633,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rawItems = soDraftItems.map(it => {
                 const qty = Math.max(1, Number(it.qty) || 1);
                 const price = Math.max(0, Number(it.price) || 0);
-                return { code: it.code, name: it.name, qty, price, subtotal: qty * price };
+                const potPct = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                const taxPct = Math.max(0, Math.min(100, Number(it.taxPct) || 0));
+                return {
+                    code: it.code,
+                    name: it.name,
+                    jenis: it.jenis || 'Barang',
+                    unit: String(it.unit || 'PCS').toUpperCase(),
+                    qty,
+                    price,
+                    potPct,
+                    taxPct,
+                    subtotal: Math.round(qty * price * (1 - potPct / 100))
+                };
             });
             const info = computeOrderLinesFulfillment('so', { id: soNo, status: selectedStatus }, rawItems);
             if (selectedStatus === 'BATAL' && info.hasAnyProcessed) {
@@ -23592,17 +24653,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            const dpVal = Math.max(0, Number(document.getElementById('so-pay-amount')?.value) || 0);
+            const summary = recalcSoSummary();
+            const dpVal = summary.dpPaid;
+            const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
+
             const rec = {
                 id: soNo,
                 date: dateInputToIso(document.getElementById('so-form-date').value, old && old.date),
+                deliveryDate: document.getElementById('so-form-delivery-date')?.value || getTodayIsoDate(),
+                time: document.getElementById('so-form-time')?.value || formatSaiRealtimeClock(),
+                jenis: document.getElementById('so-form-jenis')?.value || 'Penjualan',
+                warehouse: document.getElementById('so-form-warehouse')?.value || 'UTM',
+                ppnMode,
+                fundSource: { ...soFundSource },
+                discPct: summary.discPct,
+                discNom: summary.discNom,
+                discNota: summary.discNota,
+                taxAmount: summary.taxAmount,
                 status: info.status,
                 customer: document.getElementById('so-form-customer').value,
                 items: info.lines,
                 qty: info.totalQtyPesan,
                 qtyTerproses: info.totalQtyTerproses,
                 sisaQty: info.totalSisaQty,
-                total: info.lines.reduce((s, it) => s + (Number(it.subtotal) || 0), 0),
+                total: summary.grandTotal,
                 dp: dpVal,
                 note: document.getElementById('so-form-note').value.trim(),
                 createdBy: (old && (old.createdBy || old.user)) || getActiveUserLabel()
@@ -23619,22 +24693,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             soDraftItems = JSON.parse(JSON.stringify(rec.items));
             const titleEl = document.getElementById('so-modal-title');
-            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5 text-amber-600"></i> Edit Pesanan Penjualan: ${esc(rec.id)}`;
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan: ${esc(rec.id)}`;
             updateActiveFormTabTitle(`Edit SO: ${rec.id}`);
             await saveAppState();
             renderSoDraftItemsTable();
-            if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('so');
             showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
         }
 
         function resetSoFormForNew() {
+            const today = getTodayIsoDate();
             document.getElementById('edit-so-index').value = '-1';
             const payEl = document.getElementById('so-pay-amount');
             if (payEl) payEl.value = '0';
             const titleEl = document.getElementById('so-modal-title');
-            if (titleEl) titleEl.innerHTML = `<i class="fas fa-clipboard-list mr-1.5 text-amber-600"></i> Tambah Pesanan Penjualan (SO)`;
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)`;
             document.getElementById('so-form-no').value = generateInvoiceId('SO');
-            document.getElementById('so-form-date').value = getTodayIsoDate();
+            document.getElementById('so-form-date').value = today;
+            const delivEl = document.getElementById('so-form-delivery-date');
+            if (delivEl) delivEl.value = today;
+            const timeEl = document.getElementById('so-form-time');
+            if (timeEl) timeEl.value = formatSaiRealtimeClock();
+            const jenisEl = document.getElementById('so-form-jenis');
+            if (jenisEl) jenisEl.value = 'Penjualan';
+            const whEl = document.getElementById('so-form-warehouse');
+            if (whEl) whEl.value = 'UTM';
+            const ppnEl = document.getElementById('so-form-ppn');
+            if (ppnEl) ppnEl.value = 'Non PPN';
+            soFundSource = getDefaultSoFundSource();
+            const pctEl = document.getElementById('so-disc-pct');
+            if (pctEl) pctEl.value = '0';
+            const nomEl = document.getElementById('so-disc-nom');
+            if (nomEl) nomEl.value = '0';
+            const notaEl = document.getElementById('so-disc-nota');
+            if (notaEl) notaEl.value = '0';
             const stEl = document.getElementById('so-form-status');
             if (stEl) {
                 stEl.value = 'TERBUKA';
@@ -23643,10 +24734,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             document.getElementById('so-form-note').value = '';
             soDraftItems = [];
+            soSelectedRowIdx = -1;
+            soSelectedColName = 'kode';
+            resetSoQuickAddDraft();
+            updateSoCustomerInfoPanel();
             renderSoDraftItemsTable();
-            if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('so');
             updateActiveFormTabTitle('Tambah Pesanan');
-            txFocusGridCell('so', 0, 'kode');
+            focusSoGridCell(0, 'kode');
         }
 
         async function deleteSelectedSo() {
@@ -34890,6 +35984,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (e.key === 'F9') { e.preventDefault(); openPoFormModal(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('po-form-submit-btn')?.click(); return; }
             }
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'so-form-modal') {
+                if (e.key === 'F9') { e.preventDefault(); openSoFormModal(-1); return; }
+                if (e.key === 'F11') { e.preventDefault(); document.getElementById('so-form-submit-btn')?.click(); return; }
+            }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal') {
                 if (e.key === 'F9') { e.preventDefault(); openPurchaseFormModal(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('buy-form-submit-btn')?.click(); return; }
@@ -34920,6 +36018,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const poEditIdx = document.getElementById('edit-po-index')?.value;
             if (poClk && poEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
                 poClk.value = formatSaiRealtimeClock();
+            }
+            const soClk = document.getElementById('so-form-time');
+            const soEditIdx = document.getElementById('edit-so-index')?.value;
+            if (soClk && soEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
+                soClk.value = formatSaiRealtimeClock();
             }
             const netEl = document.getElementById('footer-internet-status');
             if (netEl) {
