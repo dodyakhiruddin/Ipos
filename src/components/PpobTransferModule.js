@@ -957,6 +957,7 @@
     }
 
     async function submit(shouldPrint) {
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Transaksi PPOB & BRILink')) return;
         const app = global.appState;
         if (!app || !app.wallets) return;
 
