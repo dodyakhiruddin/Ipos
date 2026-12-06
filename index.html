@@ -2240,6 +2240,24 @@
         .po-buy-grid tbody td { border-top: none !important; border-bottom: none !important; border-left: none !important; border-right: 1px solid #e2e8f0 !important; padding: 4px 8px !important; font-size: 12.5px; vertical-align: middle; }
         .po-buy-grid tbody td:last-child { border-right: none !important; }
         .po-buy-grid .tx-row-subtotal { color: #133b22 !important; }
+
+        /* ===== Pembelian (gaya iPOS): header & footer statis, hanya baris item yang scroll ===== */
+        .buy-form-root { overflow: hidden !important; }
+        .buy-form-root .buy-grid-scroll { flex: 1 1 0%; min-height: 90px; overflow-x: auto; overflow-y: auto; }
+        @media (max-width: 1023px) {
+            .buy-form-root { overflow-y: auto !important; }
+            .buy-form-root .buy-grid-scroll { flex: none; min-height: 240px; max-height: 50vh; }
+        }
+        .buy-sup-info { font-size: 11px; line-height: 14px; color: #0f172a; padding-top: 2px; min-width: 0; }
+        .buy-sup-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .buy-sup-info b { font-weight: 700; color: #334155; }
+        .buy-ft-tab { font-size: 11px; padding: 3px 14px; border: 1px solid #cbd5e1; border-bottom: none; background: #e2e8f0; color: #475569; border-radius: 3px 3px 0 0; margin-right: 2px; }
+        .buy-ft-tab.active { background: #fff; color: #0369a1; font-weight: 600; }
+        .buy-ft-tab.disabled { opacity: .55; cursor: not-allowed; }
+        .buy-ftr-static { border-top: 1px solid #cbd5e1; }
+        .po-ft-grid .buy-ft-off { background: #f1f5f9; color: #94a3b8; }
+        .po-buy-grid thead th { text-align: center; }
+        .po-buy-grid tbody td { height: 26px; }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col text-slate-800 pb-[28px]">
@@ -6122,26 +6140,28 @@ END $$;</div>
     <!-- ==================== FORM TAB: TAMBAH / EDIT PEMBELIAN STOK (MULTI-ITEM) ==================== -->
     <div id="purchase-form-modal" class="hidden">
         <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-white">
-            <form onsubmit="submitPurchaseStock(event)" class="flex-1 min-h-0 flex flex-col bg-white overflow-y-auto overflow-x-hidden" autocomplete="off">
+            <form onsubmit="submitPurchaseStock(event)" class="buy-form-root flex-1 min-h-0 flex flex-col bg-white overflow-hidden" autocomplete="off">
                 <span id="purchase-modal-title" class="hidden"></span>
                 <input type="hidden" id="edit-purchase-index" value="-1">
                 <input type="hidden" id="buy-linked-po-id" value="">
                 <select id="buy-import-po-select" class="hidden"></select>
                 <datalist id="buy-import-po-datalist"></datalist>
 
-                <!-- HEADER (sama dengan Tambah Pesanan; baris Jenis diganti Pesanan + cari) -->
-                <div class="po-hdr-4col shrink-0 bg-[#f8fafc] border-b border-slate-200 px-3 py-1.5">
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-x-3 gap-y-1 items-stretch">
+                <!-- HEADER (STATIS, TIDAK ikut scroll) -->
+                <div class="po-hdr-4col buy-hdr-static shrink-0 bg-[#f8fafc] border-b border-slate-200 px-3 py-1.5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-x-3 gap-y-1 items-start">
+
+                        <!-- Kolom 1: No Transaksi, Tanggal, Supplier -->
                         <div class="xl:col-span-3 flex flex-col justify-start gap-1">
-                            <div class="grid grid-cols-[78px_1fr] items-center gap-1 h-[24px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-form-no">No Faktur :</label>
+                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[24px]">
+                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-form-no">No Transaksi :</label>
                                 <input type="text" id="buy-form-no" readonly class="h-[24px] px-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded text-[#133b22]">
                             </div>
-                            <div class="grid grid-cols-[78px_1fr] items-center gap-1 h-[24px]">
+                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-form-date">Tanggal :</label>
-                                <input type="date" id="buy-form-date" required class="h-[24px] px-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                <input type="date" id="buy-form-date" required onchange="updateBuyDueDaysFromDate()" class="h-[24px] px-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
                             </div>
-                            <div class="grid grid-cols-[78px_1fr] items-center gap-1 h-[24px]">
+                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-item-supplier">Supplier :</label>
                                 <div class="flex items-center gap-1 h-[24px] min-w-0">
                                     <select id="buy-item-supplier" class="flex-1 min-w-0 h-[24px] px-2 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
@@ -6151,6 +6171,7 @@ END $$;</div>
                             </div>
                         </div>
 
+                        <!-- Kolom 2: Pesanan, Masuk ke, Mode Bayar -->
                         <div class="xl:col-span-3 flex flex-col justify-start gap-1">
                             <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-import-po-input">Pesanan :</label>
@@ -6160,118 +6181,173 @@ END $$;</div>
                                 </div>
                             </div>
                             <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[24px]">
+                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-form-masuk">Masuk ke :</label>
+                                <input type="text" id="buy-form-masuk" value="GROSIRDONET" readonly disabled title="Gudang / departemen tujuan stok" class="h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-slate-500 truncate">
+                            </div>
+                            <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-pay-mode">Mode Bayar :</label>
-                                <select id="buy-pay-mode" onchange="applyPayMode('buy')" class="h-[24px] px-2 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-800">
+                                <select id="buy-pay-mode" onchange="applyPayMode('buy'); syncBuyDueDaysState()" class="h-[24px] px-2 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-800">
                                     <option value="TUNAI">Tunai</option>
                                     <option value="TRANSFER">Transfer</option>
                                     <option value="UTANG">Kredit (Tempo)</option>
                                 </select>
                             </div>
-                            <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[24px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-due-date">Jatuh Tempo :</label>
-                                <input type="date" id="buy-due-date" class="h-[24px] px-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
-                            </div>
                         </div>
 
-                        <div class="xl:col-span-4 flex flex-col justify-start gap-1">
-                            <div class="grid grid-cols-[78px_1fr] items-center gap-1 h-[24px]">
-                                <label id="buy-pay-label" class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-item-source">Akun Keluar :</label>
-                                <div class="flex items-center gap-1 h-[24px] min-w-0">
-                                    <select id="buy-item-source" onchange="recalcTxFooterChange('buy')" class="flex-1 min-w-0 h-[24px] px-2 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
-                                    <button type="button" onclick="openOcrScannerModal('pembelian')" class="h-[24px] px-2 shrink-0 inline-flex items-center gap-1 rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b] text-[11px] font-semibold" title="Scan Nota Pembelian"><i class="fas fa-camera"></i> Scan</button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-[78px_1fr] items-center gap-1 h-[24px]">
-                                <span class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">Ref PO :</span>
-                                <span id="buy-ref-label" class="text-[10.5px] font-mono text-slate-500 truncate">-</span>
-                            </div>
+                        <!-- Kolom 3: Info Supplier -->
+                        <div class="xl:col-span-4 buy-sup-info">
+                            <div><b>NAMA :</b> <span id="buy-sup-info-nama"></span></div>
+                            <div><b>ALAMAT :</b> <span id="buy-sup-info-alamat"></span></div>
+                            <div><b>KOTA :</b> <span id="buy-sup-info-kota"></span></div>
+                            <div><b>TELEPON :</b> <span id="buy-sup-info-telepon"></span></div>
+                            <div><b>KONTAK :</b> <span id="buy-sup-info-kontak"></span></div>
+                            <div><b>KET. :</b> <span id="buy-sup-info-ket"></span></div>
                         </div>
 
+                        <!-- Kolom 4 (kanan): Jam, User, Dept, PPN -->
                         <div class="xl:col-span-2 flex flex-col justify-start gap-1">
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700" for="buy-form-time">Jam :</label>
-                                <input type="text" id="buy-form-time" readonly class="h-[24px] px-2 text-xs font-mono tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                                <input type="text" id="buy-form-time" readonly class="w-full min-w-0 h-[24px] px-2 text-xs font-mono tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[24px]">
                                 <label class="text-[11px] font-semibold text-slate-700" for="buy-form-user">User :</label>
-                                <input type="text" id="buy-form-user" value="ADMIN" readonly class="h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
+                                <input type="text" id="buy-form-user" value="ADMIN" readonly class="w-full min-w-0 h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[24px]">
-                                <label class="text-[11px] font-semibold text-slate-700" for="buy-form-dept">Dept :</label>
-                                <input type="text" id="buy-form-dept" value="GROSIRDONET" readonly class="h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
+                                <label class="text-[11px] font-semibold text-slate-700" for="buy-form-dept">Dept. :</label>
+                                <input type="text" id="buy-form-dept" value="GROSIRDONET" readonly class="w-full min-w-0 h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
+                            </div>
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[24px]">
+                                <label class="text-[11px] font-semibold text-slate-700" for="buy-form-ppn">PPN :</label>
+                                <select id="buy-form-ppn" disabled title="Pajak belum dihitung pada transaksi pembelian" class="w-full min-w-0 h-[24px] px-2 text-xs font-semibold bg-slate-100 border border-slate-300 rounded text-slate-500">
+                                    <option value="Non PPN">Non PPN</option>
+                                </select>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- TABEL ITEM (kolom sama dengan Tambah Pesanan) -->
-                <div class="flex-1 min-h-[340px] w-full overflow-auto bg-white">
+                <!-- TABEL ITEM: hanya area ini yang bisa di-scroll -->
+                <div class="buy-grid-scroll w-full bg-white border-b border-slate-300">
                     <table id="buy-draft-items-table" class="po-grid-table po-buy-grid">
                         <colgroup>
                             <col class="w-[26px]">
-                            <col class="w-[44px]">
-                            <col class="w-[150px]">
+                            <col class="w-[40px]">
+                            <col class="w-[120px]">
                             <col>
-                            <col class="w-[130px]">
+                            <col class="w-[120px]">
                             <col class="w-[100px]">
                             <col class="w-[80px]">
+                            <col class="w-[70px]">
+                            <col class="w-[110px]">
+                            <col class="w-[70px]">
                             <col class="w-[120px]">
-                            <col class="w-[140px]">
-                            <col class="w-[52px]">
+                            <col class="w-[70px]">
+                            <col class="w-[40px]">
                         </colgroup>
                         <thead>
                             <tr>
                                 <th class="po-gutter"></th>
                                 <th class="text-center">No</th>
                                 <th class="text-left">Kode Item</th>
-                                <th class="text-left">Keterangan</th>
+                                <th class="text-center">Keterangan</th>
                                 <th class="text-center">Jenis</th>
+                                <th class="text-center">Pesanan</th>
                                 <th class="text-center">Jumlah</th>
                                 <th class="text-center">Satuan</th>
-                                <th class="text-right">Harga</th>
-                                <th class="text-right">Total</th>
-                                <th class="text-center">Aksi</th>
+                                <th class="text-center">Harga</th>
+                                <th class="text-center">Pot (%)</th>
+                                <th class="text-center">Total</th>
+                                <th class="text-center">Tax (%)</th>
+                                <th class="text-center" title="Hapus baris"><i class="fas fa-trash-alt text-[10px]"></i></th>
                             </tr>
                         </thead>
                         <tbody id="buy-draft-items-tbody"></tbody>
                     </table>
                 </div>
 
-                <!-- FOOTER TETAP -->
-                <div class="po-bottom-fixed bg-[#f8fafc] border-t border-slate-300 px-3 py-2 shrink-0 sticky bottom-0 z-20">
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start mb-2.5">
-                        <div class="lg:col-span-6 flex flex-col gap-2">
-                            <div class="grid grid-cols-[84px_1fr] items-start gap-2">
-                                <label for="buy-form-note" class="text-xs font-semibold text-slate-700 pt-1">Keterangan :</label>
-                                <textarea id="buy-form-note" rows="2" placeholder="Catatan pembelian" class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded text-slate-800 resize-none"></textarea>
+                <!-- FOOTER (STATIS, TIDAK ikut scroll) -->
+                <div class="po-bottom-fixed buy-ftr-static bg-[#f8fafc] px-3 pt-0 pb-2 shrink-0 z-20">
+                    <div class="flex items-end gap-0 mb-1.5">
+                        <span class="buy-ft-tab active">Rincian</span>
+                        <span class="buy-ft-tab disabled" title="Potongan belum tersedia pada transaksi pembelian">Potongan</span>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start mb-2">
+
+                        <!-- Kiri -->
+                        <div class="lg:col-span-6 flex flex-col gap-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="removeSelectedPurchaseDetail()" class="px-3 py-1 text-xs font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-red-50 transition-colors">Hapus Detail</button>
+                                <button type="button" onclick="openOcrScannerModal('pembelian')" class="px-3 py-1 text-xs font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Scan Nota Pembelian"><i class="fas fa-camera mr-1"></i>Scan Nota</button>
+                                <span class="text-[11px] font-semibold text-slate-700 ml-1">Ref PO :</span>
+                                <span id="buy-ref-label" class="text-[10.5px] font-mono text-slate-500 truncate">-</span>
+                            </div>
+                            <div class="grid grid-cols-[124px_1fr] items-center gap-2">
+                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">Faktur Pajak :</label>
+                                <input type="text" disabled title="Faktur pajak belum tersedia pada transaksi pembelian" class="h-[24px] px-2 text-xs bg-slate-100 border border-slate-300 rounded text-slate-500">
+                            </div>
+                            <div class="grid grid-cols-[124px_1fr] items-center gap-2">
+                                <label id="buy-pay-label" class="text-[11px] font-semibold text-slate-700 leading-tight" for="buy-item-source">Akun Keluar :</label>
+                                <select id="buy-item-source" onchange="recalcTxFooterChange('buy')" class="min-w-0 h-[24px] px-2 text-xs font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
+                            </div>
+                            <div class="grid grid-cols-[124px_auto_64px] items-center gap-2">
+                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="buy-due-date">Jatuh Tempo :</label>
+                                <input type="date" id="buy-due-date" onchange="updateBuyDueDaysFromDate()" class="h-[24px] px-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                <input type="number" id="buy-due-days" min="0" step="1" placeholder="Hari" oninput="onBuyDueDaysInput()" title="Jumlah hari dari tanggal transaksi" class="h-[24px] px-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                            </div>
+                            <div class="grid grid-cols-[124px_1fr] items-start gap-2">
+                                <label for="buy-form-note" class="text-[11px] font-semibold text-slate-700 pt-1">Keterangan :</label>
+                                <textarea id="buy-form-note" rows="1" placeholder="Catatan pembelian" class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded text-slate-800 resize-none"></textarea>
                             </div>
                         </div>
+
+                        <!-- Kanan: ringkasan total -->
                         <div class="lg:col-span-6 flex justify-end">
                             <div class="po-ft-grid">
-                                <span class="po-ft-label" style="grid-column:1/3">Sub Total Item :</span>
-                                <div class="po-ft-box ro"><span id="buy-draft-total-qty">0</span></div><span></span>
                                 <span class="po-ft-label">Sub Total :</span>
-                                <div class="po-ft-box ro"><span id="buy-draft-subtotal">0</span></div><span></span>
-
-                                <span style="grid-column:1/5"></span>
+                                <div class="po-ft-box ro"><span id="buy-draft-total-qty">0</span></div>
+                                <div class="po-ft-box ro"><span id="buy-draft-subtotal">0</span></div>
+                                <span></span>
                                 <span class="po-ft-label">Total Akhir :</span>
                                 <div class="po-ft-box ro"><span id="buy-draft-grand-total">0</span></div><span></span>
 
-                                <span style="grid-column:1/5"></span>
-                                <label for="buy-pay-amount" class="po-ft-label">Titip/DP :</label>
+                                <span class="po-ft-label">Potongan :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">DP PO :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+
+                                <span class="po-ft-label">Potongan Nota :</span>
+                                <span></span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Deposit :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+
+                                <span class="po-ft-label">Pajak :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <label for="buy-pay-amount" class="po-ft-label">Tunai / DP :</label>
                                 <input type="text" inputmode="decimal" data-money id="buy-pay-amount" value="0" oninput="recalcTxFooterChange('buy')" onfocus="this.select?.()" class="po-ft-box font-mono"><span></span>
 
-                                <span style="grid-column:1/5"></span>
-                                <span class="po-ft-label">Kekurangan :</span>
+                                <span class="po-ft-label">Biaya Lain :</span>
+                                <span></span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Kredit :</span>
                                 <div class="po-ft-box ro" style="color:#92400e;font-weight:700"><span id="buy-draft-kekurangan">0</span></div><span></span>
                             </div>
                         </div>
                     </div>
+
                     <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="openPurchaseFormModal(-1)" class="px-4 py-2 text-xs font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
+                            <button type="button" onclick="openPurchaseFormModal(-1)" class="px-4 py-2 text-xs font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Tambah <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
                             <button type="submit" id="buy-form-submit-btn" class="px-4 py-2 text-xs font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span></button>
-                            <button type="button" onclick="previewPurchaseFromModal()" class="px-4 py-2 text-xs font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Preview &amp; Print</span></button>
+                            <button type="button" onclick="previewPurchaseFromModal()" class="px-4 py-2 text-xs font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
                         </div>
                         <button type="button" onclick="closeModal('purchase-form-modal')" class="px-4 py-2 text-xs font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors ml-auto" style="min-height:36px;min-width:110px"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
                     </div>
@@ -18331,6 +18407,7 @@ END $$;</div>
                             ${isInvoiceOrderLocked ? '<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>' : ''}
                         </td>
                         ${kind === 'buy' ? `<td class="text-center text-slate-700">${esc(buyMasterJenis(it.code))}</td>` : ''}
+                        ${kind === 'buy' ? `<td class="text-center font-mono text-[11px] text-slate-600">${it.fromOrder ? esc(String(document.getElementById('buy-linked-po-id')?.value || '')) : ''}</td>` : ''}
                         <td class="text-center">
                             <input type="text" inputmode="numeric" value="${q}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
@@ -18351,7 +18428,9 @@ END $$;</div>
                                 onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 class="w-full text-right font-mono ${lockSalesPrice ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
+                        ${kind === 'buy' ? '<td class="text-right font-mono text-slate-500">0</td>' : ''}
                         <td class="tx-row-subtotal text-right font-mono font-bold text-blue-900">${formatRp(sub)}</td>
+                        ${kind === 'buy' ? '<td class="text-right font-mono text-slate-500">0</td>' : ''}
                         ${actionCellHtml}
                     </tr>
                 `;
@@ -18372,7 +18451,7 @@ END $$;</div>
                             onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full font-mono font-bold uppercase">
                     </td>
-                    <td class="text-slate-400 italic text-[11px]">Ketik/scan kode atau nama barang lalu Enter...</td>${kind === 'buy' ? '<td></td>' : ''}
+                    <td class="text-slate-400 italic text-[11px]">Ketik/scan kode atau nama barang lalu Enter...</td>${kind === 'buy' ? '<td></td><td></td>' : ''}
                     <td class="text-center">
                         <input type="text" inputmode="numeric" value="" placeholder="1"
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="qty"
@@ -18388,7 +18467,9 @@ END $$;</div>
                             onfocus="const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full text-right font-mono text-slate-500 ${lockSalesPrice ? 'bg-slate-100 cursor-not-allowed' : ''}">
                     </td>
+                    ${kind === 'buy' ? '<td class="text-right font-mono text-slate-400">0</td>' : ''}
                     <td class="tx-row-subtotal text-right font-mono text-slate-400">0</td>
+                    ${kind === 'buy' ? '<td class="text-right font-mono text-slate-400">0</td>' : ''}
                     <td class="text-center text-slate-300">-</td>
                 </tr>
             `;
@@ -18398,6 +18479,7 @@ END $$;</div>
             refreshTxGridRefs(kind);
             recalcTxGridTotals(kind);
             if (typeof attachTxGridCodeLiveSearch === 'function') attachTxGridCodeLiveSearch(kind);
+            if (kind === 'buy' && typeof updateBuySupplierInfoPanel === 'function') updateBuySupplierInfoPanel();
         }
 
         function resolveTxGridCode(kind, rowIdx, inputEl, fromEnter = false) {
@@ -20419,6 +20501,71 @@ END $$;</div>
             renderPurchaseDraftItemsTable();
         }
 
+        function removeSelectedPurchaseDetail() {
+            const sel = activeTxSelected;
+            if (!sel || sel.kind !== 'buy' || sel.idx < 0 || sel.idx >= purchaseDraftItems.length) {
+                showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error');
+                return;
+            }
+            const idx = sel.idx;
+            activeTxSelected = { kind: null, idx: -1 };
+            removePurchaseDraftItem(idx);
+        }
+
+        function updateBuySupplierInfoPanel() {
+            const selVal = String(document.getElementById('buy-item-supplier')?.value || '').trim();
+            const low = selVal.toLowerCase();
+            const sup = selVal ? ((appState.suppliers || []).find(s => s &&
+                (String(s.name || '').trim().toLowerCase() === low || String(s.code || '').trim().toLowerCase() === low)) || null) : null;
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = (val && String(val).trim()) ? String(val).trim() : '';
+            };
+            setText('buy-sup-info-nama', sup?.name || selVal);
+            setText('buy-sup-info-alamat', sup?.address);
+            setText('buy-sup-info-kota', sup?.city);
+            setText('buy-sup-info-telepon', sup?.phone);
+            setText('buy-sup-info-kontak', sup?.contact);
+            setText('buy-sup-info-ket', sup?.note);
+        }
+        document.addEventListener('change', (ev) => {
+            if (ev.target && ev.target.id === 'buy-item-supplier') updateBuySupplierInfoPanel();
+        });
+
+        function _buyIsoLocal(d) {
+            const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+        function onBuyDueDaysInput() {
+            const due = document.getElementById('buy-due-date');
+            const daysEl = document.getElementById('buy-due-days');
+            const base = document.getElementById('buy-form-date')?.value;
+            if (!due || !daysEl || due.disabled || daysEl.value === '' || !base) return;
+            const n = Math.max(0, parseInt(daysEl.value, 10) || 0);
+            const d = new Date(`${base}T00:00:00`);
+            if (isNaN(d.getTime())) return;
+            d.setDate(d.getDate() + n);
+            due.value = _buyIsoLocal(d);
+        }
+        function updateBuyDueDaysFromDate() {
+            const due = document.getElementById('buy-due-date');
+            const daysEl = document.getElementById('buy-due-days');
+            const base = document.getElementById('buy-form-date')?.value;
+            if (!due || !daysEl) return;
+            if (!due.value || !base) { daysEl.value = ''; return; }
+            const diff = Math.round((new Date(`${due.value}T00:00:00`) - new Date(`${base}T00:00:00`)) / 86400000);
+            daysEl.value = (isFinite(diff) && diff >= 0) ? String(diff) : '';
+        }
+        function syncBuyDueDaysState() {
+            const due = document.getElementById('buy-due-date');
+            const daysEl = document.getElementById('buy-due-days');
+            if (!due || !daysEl) return;
+            daysEl.disabled = due.disabled;
+            daysEl.classList.toggle('bg-slate-100', due.disabled);
+            if (due.disabled) daysEl.value = '';
+            else updateBuyDueDaysFromDate();
+        }
+
         function removePurchaseDraftItem(idx) {
             const item = purchaseDraftItems[idx];
             if (!item) return;
@@ -20525,7 +20672,7 @@ END $$;</div>
             const p = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx] : null;
             const tabMeta = p
                 ? { id: `edit-beli-${sanitizeTabId(p.id || idx)}`, title: `Edit Beli: ${p.id}`, isEdit: true }
-                : { id: makeUniqueFormTabId('pembelian-baru'), title: 'Pembelian', isEdit: false };
+                : { id: makeUniqueFormTabId('pembelian-baru'), title: 'Tambah Pembelian', isEdit: false };
             if (!activateOrCreateFormTab('purchase-form-modal', tabMeta, 'pembelian')) return;
             populatePurchaseDropdowns();
             document.getElementById('edit-purchase-index').value = p ? idx : -1;
@@ -20575,7 +20722,11 @@ END $$;</div>
             const bDept = document.getElementById('buy-form-dept');
             if (bDept) bDept.value = String(appState.settings?.branchName || 'GROSIRDONET').toUpperCase();
             renderPurchaseDraftItemsTable();
+            const bMasuk = document.getElementById('buy-form-masuk');
+            if (bMasuk) bMasuk.value = String(appState.settings?.branchName || 'GROSIRDONET').toUpperCase();
             payModeFromValue('buy');
+            syncBuyDueDaysState();
+            updateBuySupplierInfoPanel();
             if (!p) txFocusGridCell('buy', 0, 'kode');
         }
 
