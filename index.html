@@ -2393,6 +2393,54 @@
         .buy-compact-form .buy-ftr-static button.po-ftr-action-btn { width: 100px; min-width: 100px; height: 30px; min-height: 30px !important; padding: 0 2px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; overflow: hidden; }
         .buy-compact-form .buy-ftr-static .po-fund-btn { width: 20px; height: 20px; min-height: 20px !important; font-size: 9px; }
 
+        /* ===== Footer Form Perakitan Voucher Baru ===== */
+        .vf-footer-panel {
+            background: #eef3fb;
+            border-top: 1px solid #b8c7dc;
+            font-size: 12px;
+        }
+        .vf-footer-panel .vf-ft-textarea {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 3px !important;
+            background: #ffffff !important;
+            color: #0f172a;
+            min-height: 44px;
+            line-height: 1.35;
+        }
+        .vf-footer-panel .vf-ft-num-input {
+            width: 120px !important;
+            height: 24px !important;
+            min-height: 24px !important;
+            line-height: 22px !important;
+            padding: 0 7px !important;
+            background: #e6ecf5 !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 3px !important;
+            text-align: right !important;
+            font-family: Consolas, 'Courier New', monospace !important;
+            font-size: 12px !important;
+            font-variant-numeric: tabular-nums;
+            color: #0f172a;
+        }
+        .vf-footer-panel .vf-ft-num-input:focus {
+            border-color: #cbd5e1 !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        .vf-footer-panel .vf-ft-action-btn {
+            height: 28px;
+            min-height: 28px;
+            padding: 0 12px;
+            font-size: 12px;
+            border-radius: 3px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
         /* ===== EMPTY GRID ROWS KHUSUS LAYAR HP / MOBILE / PORTRAIT (DESKTOP TIDAK DIUBAH) ===== */
         tr.mobile-empty-grid-row,
         tr.mobile-empty-grid-msg-row {
@@ -9144,31 +9192,73 @@ END $$;</div>
                     </table>
                 </div>
 
-                <!-- Footer Ringkasan Satu Baris -->
-                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex justify-between items-start text-xs font-normal">
-                    <div class="flex flex-col gap-2">
-                        <div class="text-slate-800 font-normal text-xs">Jml Item : <span id="vf-total-qty" class="font-mono font-normal">0</span></div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="submit" id="vf-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm"><i class="fas fa-cogs mr-1"></i> Proses Perakitan Voucher</button>
-                            <button type="button" onclick="previewVoucherFromForm()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
-                            <button type="button" onclick="openVoucherFormTab(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
-                            <button type="button" onclick="closeModal('vf-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
-                            <button type="button" id="vf-form-delete-btn" onclick="deleteCurrentVoucherForm()" class="hidden ipos-btn-danger ipos-tx-footer-btn font-normal shadow-sm">Hapus</button>
+                <!-- Footer Form Perakitan Voucher Baru -->
+                <div class="vf-footer-panel bg-[#eef3fb] border-t border-[#b8c7dc] px-4 py-3 text-[12px] shrink-0 z-20">
+                    <!-- Bagian Atas Footer: Kiri & Kanan -->
+                    <div class="flex flex-wrap lg:flex-nowrap items-start justify-between gap-4">
+                        <!-- Sisi Kiri (Sejajar Horizontal dalam 1 Baris) -->
+                        <div class="flex flex-wrap sm:flex-nowrap items-start gap-2 min-w-0">
+                            <button type="button" onclick="removeSelectedVoucherDetail()" class="h-[26px] px-2.5 text-[12px] font-medium rounded-[3px] border border-[#fca5a5] bg-white text-[#dc2626] hover:bg-red-50 transition-colors whitespace-nowrap shrink-0">Hapus Detail</button>
+                            <button type="button" onclick="openVoucherDetailItemModal()" class="h-[26px] px-2.5 text-[12px] font-medium rounded-[3px] border border-[#cbd5e1] bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">Detail Item</button>
+                            <div class="flex items-start gap-1.5 ml-1 min-w-0">
+                                <label for="vf-footer-note" class="text-[12px] font-medium text-slate-800 whitespace-nowrap pt-1 shrink-0">Keterangan :</label>
+                                <textarea id="vf-footer-note" rows="2" placeholder="Catatan pesanan" oninput="syncVoucherFooterNote(this.value)" class="vf-ft-textarea w-[250px] xl:w-[300px] max-w-full px-2 py-1 text-[12px] bg-white border border-[#cbd5e1] rounded-[3px] text-slate-800 resize-none"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Sisi Kanan (2 Sub-kolom Berdampingan: Kotak Input Individual) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5 shrink-0 ml-auto">
+                            <!-- Sub-kolom kiri -->
+                            <div class="grid grid-cols-[auto_120px] items-center gap-x-2 gap-y-1.5">
+                                <label for="vf-total-qty" class="text-right text-[12px] text-slate-800 whitespace-nowrap">Sub Total Item :</label>
+                                <input type="text" id="vf-total-qty" readonly value="0" class="vf-ft-num-input">
+                                <label for="vf-terima-qty" class="text-right text-[12px] text-slate-800 whitespace-nowrap">Sub Total Terima :</label>
+                                <input type="text" id="vf-terima-qty" readonly value="0" class="vf-ft-num-input">
+                            </div>
+                            <!-- Sub-kolom kanan -->
+                            <div class="grid grid-cols-[auto_120px] items-center gap-x-2 gap-y-1.5">
+                                <label for="vf-draft-subtotal" class="text-right text-[12px] text-slate-800 whitespace-nowrap">Sub Total :</label>
+                                <input type="text" id="vf-draft-subtotal" readonly value="0" class="vf-ft-num-input">
+                                <label for="vf-grand-total" class="text-right text-[12px] font-bold text-slate-900 whitespace-nowrap">Total Akhir :</label>
+                                <input type="text" id="vf-grand-total" readonly value="0" class="vf-ft-num-input font-bold text-slate-900">
+                            </div>
                         </div>
                     </div>
-                    <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[240px]">
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
-                            <span class="font-normal">: <span id="vf-draft-subtotal" class="font-normal">0</span></span>
+
+                    <!-- Garis Pemisah -->
+                    <div class="border-t border-[#d5e0f0] my-3"></div>
+
+                    <!-- Bagian Bawah Footer (Baris Tombol Aksi) -->
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <!-- Sisi Kiri (Deretan Tombol) -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="submit" id="vf-form-submit-btn" class="vf-ft-action-btn bg-[#11381d] hover:bg-[#0d2b16] text-white border border-[#0c2915] font-semibold shadow-sm transition-colors">
+                                <i class="fas fa-save text-[#facc15]"></i>
+                                <span>Simpan <span class="text-[#86efac] font-normal">[F11]</span></span>
+                            </button>
+                            <button type="button" onclick="openVoucherFormTab(-1)" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                                <i class="fas fa-plus text-[#2563eb]"></i>
+                                <span>Baru [F9]</span>
+                            </button>
+                            <button type="button" onclick="focusVoucherEditMode()" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                                <i class="fas fa-edit text-[#16a34a]"></i>
+                                <span>Edit</span>
+                            </button>
+                            <button type="button" onclick="previewVoucherFromForm()" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                                <i class="fas fa-print text-slate-800"></i>
+                                <span>Preview &amp; Print</span>
+                            </button>
+                            <button type="button" id="vf-form-delete-btn" onclick="deleteCurrentVoucherForm()" class="vf-ft-action-btn bg-white hover:bg-red-50 text-[#dc2626] border border-[#fca5a5] font-medium shadow-sm transition-colors">
+                                <i class="fas fa-trash-alt text-[#dc2626]"></i>
+                                <span>Hapus</span>
+                            </button>
                         </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
-                            <span class="font-normal">: <span id="vf-grand-total" class="font-normal">0</span></span>
-                        </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">DP</span>
-                            <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="vf-pay-amount" value="0" oninput="recalcTxFooterChange('vf')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
-                        </div>
+
+                        <!-- Sisi Kanan (Pojok Paling Kanan) -->
+                        <button type="button" onclick="closeModal('vf-form-modal')" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
+                        </button>
                     </div>
                 </div>
             </form>
@@ -19316,7 +19406,7 @@ END $$;</div>
             let grandTotal = 0;
             if (kind === 'vf') {
                 const totEl = document.getElementById('vf-grand-total');
-                grandTotal = Number(String(totEl?.textContent || '0').replace(/[^0-9-]/g, '')) || 0;
+                grandTotal = Number(String(totEl?.value ?? totEl?.textContent ?? '0').replace(/[^0-9-]/g, '')) || 0;
             } else {
                 const cfg = TX_GRID_CFG[kind];
                 if (cfg) {
@@ -29213,12 +29303,22 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     }
                 });
             }
+            const setNumField = (el, val) => {
+                if (!el) return;
+                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.value = val;
+                else el.textContent = val;
+            };
             const qtyEl = document.getElementById('vf-total-qty');
+            const terimaEl = document.getElementById('vf-terima-qty');
             const subEl = document.getElementById('vf-draft-subtotal');
             const totEl = document.getElementById('vf-grand-total');
-            if (qtyEl) qtyEl.textContent = formatNum(sim.totalQty);
-            if (subEl) subEl.textContent = formatRp(sim.totalInject);
-            if (totEl) totEl.textContent = formatRp(sim.totalInject);
+            const validQty = (sim && Array.isArray(sim.allocated))
+                ? sim.allocated.filter(it => it.zeroIt && it.targetIt).reduce((s, it) => s + (Number(it.qty) || 0), 0)
+                : 0;
+            setNumField(qtyEl, formatNum(sim.totalQty));
+            setNumField(terimaEl, formatNum(validQty));
+            setNumField(subEl, formatRp(sim.totalInject));
+            setNumField(totEl, formatRp(sim.totalInject));
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('vf');
         }
 
@@ -29435,6 +29535,111 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderVoucherDraftTable();
         }
 
+        function syncVoucherFooterNote(val) {
+            const topNote = document.getElementById('vf-note');
+            if (topNote && topNote.value !== val) topNote.value = val;
+        }
+
+        function getSelectedVoucherRowIndex() {
+            if (activeTxSelected && activeTxSelected.kind === 'vf' && activeTxSelected.idx >= 0 && activeTxSelected.idx < vfDraftItems.length) {
+                return activeTxSelected.idx;
+            }
+            const focusedRow = document.activeElement?.closest?.('tr[data-vf-row]');
+            if (focusedRow) {
+                const idx = Number(focusedRow.dataset.vfRow);
+                if (!Number.isNaN(idx) && idx >= 0 && idx < vfDraftItems.length) return idx;
+            }
+            return -1;
+        }
+
+        function removeSelectedVoucherDetail() {
+            const idx = getSelectedVoucherRowIndex();
+            if (idx < 0 || !vfDraftItems[idx]) {
+                showToast('Pilih salah satu baris item pada tabel terlebih dahulu untuk Hapus Detail.', 'info');
+                return;
+            }
+            if (isVoucherDraftRowBlank(vfDraftItems[idx]) && vfDraftItems.length <= 1) {
+                showToast('Baris item masih kosong.', 'info');
+                return;
+            }
+            removeVoucherDraftRow(idx);
+            activeTxSelected = { kind: 'vf', idx: Math.min(idx, Math.max(0, vfDraftItems.length - 1)), col: 'produkJadi' };
+        }
+
+        function openVoucherDetailItemModal() {
+            const modal = document.getElementById('po-detail-item-modal');
+            const body = document.getElementById('po-detail-item-body');
+            if (!modal || !body) return;
+
+            let idx = getSelectedVoucherRowIndex();
+            if (idx < 0) {
+                idx = vfDraftItems.findIndex(r => !isVoucherDraftRowBlank(r));
+            }
+            const row = idx >= 0 ? vfDraftItems[idx] : null;
+            if (!row || isVoucherDraftRowBlank(row)) {
+                showToast('Pilih baris item atau isi Produk Jadi / Bahan Baku terlebih dahulu untuk melihat detail!', 'info');
+                return;
+            }
+            const sim = getVoucherSim();
+            const simRow = sim.allocated[idx] || {};
+            const targetIt = simRow.targetIt || findVoucherItemByInput(row.targetCode || row.targetRaw);
+            const zeroIt = simRow.zeroIt || findVoucherItemByInput(row.zeroCode || row.zeroRaw);
+
+            body.innerHTML = `
+                <div class="bg-[#f8fafc] border border-slate-200 rounded p-2.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wide text-[#18492b]">${esc(targetIt?.code || row.targetCode || '-')}</div>
+                        <div class="text-xs font-bold text-slate-900 mt-0.5">${esc(targetIt?.name || row.targetRaw || '-')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-[#133b22] text-[10px] font-bold">${esc(targetIt?.category || 'Voucher')}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">Bahan Baku (Zero)</div>
+                        <div class="font-semibold text-slate-800">${esc(zeroIt ? `${zeroIt.code} - ${zeroIt.name}` : (row.zeroRaw || '-'))}</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">Stok Zero / Stok Jadi</div>
+                        <div class="font-semibold text-slate-800 font-mono tabular-nums">${formatNum(zeroIt?.stock ?? 0)} / ${formatNum(targetIt?.stock ?? 0)} PCS</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">HPP Zero (FIFO) / Inject</div>
+                        <div class="font-semibold text-slate-800 font-mono tabular-nums">Rp ${formatRp(simRow.zeroUnitCost ?? 0)} / Rp ${formatRp(simRow.effectiveInjectCost ?? 0)}</div>
+                    </div>
+                    <div class="border border-slate-200 rounded p-2">
+                        <div class="text-slate-500">HPP Lama / HPP Baru</div>
+                        <div class="font-semibold text-slate-800 font-mono tabular-nums">Rp ${formatRp(targetIt?.cost ?? 0)} / Rp ${formatRp(simRow.newHpp ?? 0)}</div>
+                    </div>
+                </div>
+                <div class="border-t border-slate-200 pt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+                    <div class="bg-slate-50 rounded p-1.5">
+                        <div class="text-slate-500">Qty Rakit</div>
+                        <div class="font-bold text-slate-900 font-mono tabular-nums">${formatNum(simRow.qty ?? row.qty ?? 0)}</div>
+                    </div>
+                    <div class="bg-slate-50 rounded p-1.5">
+                        <div class="text-slate-500">Subtotal Inject</div>
+                        <div class="font-bold text-[#18492b] font-mono tabular-nums">${formatRp(simRow.injectSub ?? 0)}</div>
+                    </div>
+                    <div class="bg-emerald-50 rounded p-1.5">
+                        <div class="text-slate-500">Subtotal Modal</div>
+                        <div class="font-bold text-[#133b22] font-mono tabular-nums">${formatRp(simRow.subtotalModal ?? 0)}</div>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        function focusVoucherEditMode() {
+            const idx = getSelectedVoucherRowIndex();
+            const targetIdx = idx >= 0 ? idx : 0;
+            const row = vfDraftItems[targetIdx];
+            if (row && !isVoucherDraftRowBlank(row)) {
+                if (!vfFocusGridCell(targetIdx, 'qty')) vfFocusGridCell(targetIdx, 'produkJadi');
+            } else {
+                vfFocusGridCell(0, 'produkJadi');
+            }
+        }
+
         function handleVoucherRowInputKeydown(ev, idx, colName, inputEl) {
             if (!vfGridRefs.length) refreshVoucherGridRefs();
             const maxRow = Math.max(0, vfGridRefs.length - 1);
@@ -29629,11 +29834,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const submitBtn = document.getElementById('vf-form-submit-btn');
             if (submitBtn) {
-                submitBtn.innerHTML = isEdit
-                    ? `<i class="fas fa-save mr-1"></i> Simpan Perubahan (FIFO &amp; Saldo)`
-                    : `<i class="fas fa-cogs mr-1"></i> Proses Perakitan Voucher`;
+                submitBtn.title = isEdit ? 'Simpan Perubahan (FIFO & Saldo) [F11]' : 'Proses Perakitan Voucher [F11]';
             }
-            document.getElementById('vf-form-delete-btn')?.classList.toggle('hidden', !isEdit);
 
             const walletSel = document.getElementById('vf-source-wallet');
             if (walletSel) {
@@ -29651,6 +29853,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (dateEl) dateEl.value = isEdit ? (isoToLocalDate(v.date) || getTodayIsoDate()) : getTodayIsoDate();
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = isEdit ? (v.note || '') : '';
+            const footerNoteEl = document.getElementById('vf-footer-note');
+            if (footerNoteEl) footerNoteEl.value = isEdit ? (v.note || '') : '';
             const payEl = document.getElementById('vf-pay-amount');
             if (payEl) payEl.value = '0';
 
@@ -29696,7 +29900,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function deleteCurrentVoucherForm() {
             const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
-            if (editIdx >= 0) deleteVoucherAssemblyByIndex(editIdx, true);
+            if (editIdx >= 0) {
+                deleteVoucherAssemblyByIndex(editIdx, true);
+            } else {
+                resetVoucherFormForNew();
+                showToast('Draft perakitan baru dibersihkan.', 'info');
+            }
         }
 
         async function processVoucherAssembly() {
@@ -29707,7 +29916,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
-            const note = (document.getElementById('vf-note')?.value || '').trim();
+            const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const sim = previewMultiZeroFifoAllocation(check.rows);
 
             // Akumulasi kebutuhan Qty per kode Bahan Baku Zero & validasi kecukupan stok
@@ -29817,8 +30026,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const titleEl = document.getElementById('vf-form-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Nota Perakitan Voucher (<span class="font-mono">${esc(rktId)}</span>)`;
             const submitBtn = document.getElementById('vf-form-submit-btn');
-            if (submitBtn) submitBtn.innerHTML = `<i class="fas fa-save mr-1"></i> Simpan Perubahan (FIFO &amp; Saldo)`;
-            document.getElementById('vf-form-delete-btn')?.classList.remove('hidden');
+            if (submitBtn) submitBtn.title = 'Simpan Perubahan (FIFO & Saldo) [F11]';
             updateActiveFormTabTitle(`Edit Perakitan: ${rktId}`);
             await saveAppState();
             updateVoucherHeaderInfo();
@@ -29832,14 +30040,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const titleEl = document.getElementById('vf-form-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan Voucher Baru (Inject Voucher Zero)`;
             const submitBtn = document.getElementById('vf-form-submit-btn');
-            if (submitBtn) submitBtn.innerHTML = `<i class="fas fa-cogs mr-1"></i> Proses Perakitan Voucher`;
-            document.getElementById('vf-form-delete-btn')?.classList.add('hidden');
+            if (submitBtn) submitBtn.title = 'Proses Perakitan Voucher [F11]';
             const noteNoEl = document.getElementById('vf-note-no');
             if (noteNoEl) noteNoEl.value = generateRktNoteNo();
             const dateEl = document.getElementById('vf-form-date');
             if (dateEl) dateEl.value = getTodayIsoDate();
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = '';
+            const footerNoteEl = document.getElementById('vf-footer-note');
+            if (footerNoteEl) footerNoteEl.value = '';
             const payEl = document.getElementById('vf-pay-amount');
             if (payEl) payEl.value = '0';
             vfDraftItems = [createEmptyVoucherDraftRow()];
@@ -30095,7 +30304,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const oldNote = normalizeVoucherNote(rawOld);
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
-            const note = (document.getElementById('vf-note')?.value || '').trim();
+            const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
 
             // Validasi kecukupan stok Voucher Jadi agar rollback + penerapan item edit tidak pernah membuat stok minus
             const oldByTarget = {};
@@ -30353,7 +30562,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 date: vfPreviewDateVal ? dateInputToIso(vfPreviewDateVal, rawOld?.date) : (rawOld?.date || new Date().toISOString()),
                 user: rawOld?.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 sourceWallet: document.getElementById('vf-source-wallet')?.value || '',
-                note: (document.getElementById('vf-note')?.value || '').trim(),
+                note: (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim(),
                 totalQty: sim.totalQty,
                 totalInject: sim.totalInject,
                 totalZeroCost: sim.totalZeroCost,
@@ -38421,6 +38630,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal') {
                 if (e.key === 'F9') { e.preventDefault(); openSaleFormModal(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('sale-form-submit-btn')?.click(); return; }
+            }
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'vf-form-modal') {
+                if (e.key === 'F9') { e.preventDefault(); openVoucherFormTab(-1); return; }
+                if (e.key === 'F11') { e.preventDefault(); document.getElementById('vf-form-submit-btn')?.click(); return; }
             }
             if (e.key === 'F2') {
                 e.preventDefault();
