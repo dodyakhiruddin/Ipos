@@ -8966,21 +8966,23 @@ END $$;</div>
                         </div>
                         <div class="ipos-tx-row">
                             <span class="ipos-tx-lbl text-slate-400">Ket.</span>
-                            <span class="text-[10px] text-slate-500">Enter: Zero &rarr; Jadi &rarr; Qty &rarr; Inject</span>
+                            <span class="text-[10px] text-slate-500">Enter: Jadi &rarr; Qty &rarr; Inject &rarr; Diskon</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Tabel Item Polos Tanpa Garis -->
                 <div class="ipos-tx-table-wrap">
-                    <table class="ipos-grid-plain">
+                    <table class="ipos-grid-plain min-w-[880px]">
                         <thead>
                             <tr>
-                                <th class="text-left min-w-[200px]">Bahan Baku (Kode Zero)</th>
-                                <th class="text-left min-w-[210px]">Produk Jadi (Kode Voucher)</th>
-                                <th class="text-right w-20">Qty</th>
-                                <th class="text-right min-w-[170px]">Biaya Inject / PCS</th>
-                                <th class="text-right w-40">Subtotal Inject</th>
+                                <th class="text-left min-w-[210px]">Produk Jadi</th>
+                                <th class="text-left min-w-[200px]">Bahan Baku</th>
+                                <th class="text-right w-16 min-w-[64px]">Qty</th>
+                                <th class="text-right w-32 min-w-[120px]">Biaya Inject / PCS</th>
+                                <th class="text-center w-44 min-w-[172px]">Diskon</th>
+                                <th class="text-right w-32 min-w-[115px]">Subtotal Inject</th>
+                                <th class="text-center w-16 min-w-[64px]">Keterangan</th>
                             </tr>
                         </thead>
                         <tbody id="vf-draft-tbody"></tbody>
@@ -8992,7 +8994,7 @@ END $$;</div>
                     <div class="flex flex-col gap-2">
                         <div class="text-slate-800 font-normal text-xs">Jml Item : <span id="vf-total-qty" class="font-mono font-normal">0</span></div>
                         <div class="flex items-center gap-1.5">
-                            <button type="submit" id="vf-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
+                            <button type="submit" id="vf-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm"><i class="fas fa-cogs mr-1"></i> Proses Perakitan Voucher</button>
                             <button type="button" onclick="previewVoucherFromForm()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
                             <button type="button" onclick="openVoucherFormTab(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
                             <button type="button" onclick="closeModal('vf-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
@@ -28498,7 +28500,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         // 9. PEMBUATAN VOUCHER FISIK (MULTI-TAB, INLINE GRID 4-ARAH, FIFO, EDIT/HAPUS & CETAK) & MUTASI SUMBER DANA
         // =========================================================================
-        const VF_GRID_COLS = ['bahanBaku', 'produkJadi', 'qty', 'biayaInject'];
+        const VF_GRID_COLS = ['produkJadi', 'bahanBaku', 'qty', 'biayaInject', 'discPct', 'discNom'];
         let vfGridRefs = [];
         let vfDraftItems = [];
         let selectedVfIndex = -1;
@@ -28511,6 +28513,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 targetRaw: '',
                 qty: 1,
                 injectCost: 0,
+                discPct: 0,
+                discNom: 0,
+                discMode: 'nom',
                 injectManual: false
             };
         }
@@ -28541,10 +28546,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             tbody.querySelectorAll('tr[data-vf-row]').forEach(tr => {
                 const r = Number(tr.dataset.vfRow);
                 vfGridRefs[r] = {
-                    bahanBaku: tr.querySelector('[data-vf-col="bahanBaku"]') || null,
                     produkJadi: tr.querySelector('[data-vf-col="produkJadi"]') || null,
+                    bahanBaku: tr.querySelector('[data-vf-col="bahanBaku"]') || null,
                     qty: tr.querySelector('[data-vf-col="qty"]') || null,
-                    biayaInject: tr.querySelector('[data-vf-col="biayaInject"]') || null
+                    biayaInject: tr.querySelector('[data-vf-col="biayaInject"]') || null,
+                    discPct: tr.querySelector('[data-vf-col="discPct"]') || null,
+                    discNom: tr.querySelector('[data-vf-col="discNom"]') || null
                 };
             });
         }
@@ -28558,6 +28565,90 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             el.focus();
             setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
             return true;
+        }
+
+        function isVoucherZeroItem(item) {
+            if (!item) return false;
+            return /zero|kosong/i.test(item.category || '')
+                || /zero|kosong/i.test(item.name || '')
+                || /zero/i.test(item.code || '');
+        }
+
+        function extractVoucherProvider(item) {
+            if (!item) return '';
+            const txt = `${item.category || ''} ${item.name || ''} ${item.code || ''}`;
+            if (/telkomsel|tsel|simpati/i.test(txt)) return 'TELKOMSEL';
+            if (/\bby\.?u\b|byu/i.test(txt)) return 'BYU';
+            if (/indosat|isat|\bim3\b|ooredoo|mentari/i.test(txt)) return 'INDOSAT';
+            if (/\bthree\b|\bthee\b|\btri\b|-tri-/i.test(txt)) return 'THREE';
+            if (/smartfren|\bsmart\b/i.test(txt)) return 'SMARTFREN';
+            if (/\baxis\b/i.test(txt)) return 'AXIS';
+            if (/\bxl\b|axiata/i.test(txt)) return 'XL';
+            if (/all\s*op(erator)?|semua\s*op(erator)?|universal|zero[-\s]*all/i.test(txt)) return 'ALL';
+            return '';
+        }
+
+        function findMatchingZeroItemForTarget(targetIt, opts = {}) {
+            if (!targetIt) return null;
+            const items = appState.items || [];
+            const stockOverrides = (opts && opts.stockOverrides) || {};
+            const tCat = typeof normalizeCategoryLabel === 'function'
+                ? normalizeCategoryLabel(targetIt.category).toLowerCase()
+                : String(targetIt.category || '').trim().toLowerCase();
+            const tProv = extractVoucherProvider(targetIt);
+
+            let bestItem = null;
+            let bestScore = 0;
+            let bestStock = -1;
+
+            for (const it of items) {
+                if (!it || it.code === targetIt.code || !isVoucherZeroItem(it)) continue;
+                const availStock = stockOverrides[it.code] !== undefined
+                    ? Number(stockOverrides[it.code]) || 0
+                    : (Number(it.stock) || 0);
+                if (availStock <= 0) continue;
+
+                const zCat = typeof normalizeCategoryLabel === 'function'
+                    ? normalizeCategoryLabel(it.category).toLowerCase()
+                    : String(it.category || '').trim().toLowerCase();
+                const zProv = extractVoucherProvider(it);
+
+                if (tProv && tProv !== 'ALL' && zProv && zProv !== 'ALL' && zProv !== tProv) {
+                    continue;
+                }
+
+                let score = 0;
+                if (tProv && tProv !== 'ALL' && zProv === tProv && tCat && zCat === tCat) {
+                    score = 4;
+                } else if (tProv && tProv !== 'ALL' && zProv === tProv) {
+                    score = 3;
+                } else if (tCat && zCat === tCat && (zProv === 'ALL' || !zProv || !tProv)) {
+                    score = 2;
+                }
+
+                if (score > bestScore || (score > 0 && score === bestScore && availStock > bestStock)) {
+                    bestScore = score;
+                    bestStock = availStock;
+                    bestItem = it;
+                }
+            }
+            return bestItem;
+        }
+
+        function parseVoucherNum(raw) {
+            const cleaned = String(raw ?? '').trim().replace(/\s+/g, '');
+            if (!cleaned) return 0;
+            const normalized = cleaned.includes(',') && cleaned.includes('.')
+                ? cleaned.replace(/\./g, '').replace(',', '.')
+                : cleaned.replace(',', '.');
+            const n = parseFloat(normalized.replace(/[^0-9.-]/g, ''));
+            return Number.isFinite(n) ? n : 0;
+        }
+
+        function formatVoucherPctInput(pct) {
+            const n = Number(pct) || 0;
+            if (n <= 0) return '0';
+            return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
         }
 
         function findVoucherItemByInput(raw) {
@@ -28725,9 +28816,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     injectCost = refInjectCost;
                 }
 
-                const injectSub = Math.round(qty * injectCost);
+                let discPct = Math.max(0, Math.min(100, Number(row.discPct) || 0));
+                let discNom = Math.max(0, Math.round(Number(row.discNom) || 0));
+                if (row.discMode === 'pct') {
+                    discNom = Math.min(injectCost, Math.round(injectCost * discPct / 100));
+                } else {
+                    discNom = Math.min(injectCost, discNom);
+                    discPct = injectCost > 0 ? Number(((discNom / injectCost) * 100).toFixed(2)) : 0;
+                }
+                const effectiveInjectCost = Math.max(0, Math.round(injectCost - discNom));
+
+                const injectSub = Math.round(qty * effectiveInjectCost);
                 const subtotalModal = Math.round(zeroCost + injectSub);
-                const newHpp = Math.round(zeroUnitCost + injectCost);
+                const newHpp = Math.round(zeroUnitCost + effectiveInjectCost);
 
                 const hasValidPair = !!(zeroIt && targetIt);
                 if (hasValidPair || row.zeroCode || row.targetCode) {
@@ -28747,6 +28848,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     targetName: targetIt ? targetIt.name : '',
                     qty,
                     injectCost,
+                    discPct,
+                    discNom,
+                    effectiveInjectCost,
                     refInjectCost,
                     targetMasterHpp,
                     zeroUnitCost,
@@ -28769,36 +28873,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function buildVoucherCmpIndicatorHtml(it) {
-            if (!it || !it.zeroIt || !it.targetIt || it.refInjectCost === null) {
-                return '<span class="text-slate-400">Pilih Bahan Baku &amp; Produk Jadi</span>';
+            if (!it || !it.zeroIt || !it.targetIt || it.targetMasterHpp === null) {
+                return '';
             }
-            const diff = Math.round(it.injectCost - it.refInjectCost);
-            if (diff < 0) {
-                return `<span class="text-emerald-700 font-bold">Lebih murah Rp ${formatRp(Math.abs(diff))}/pcs dari beli jadi</span>`;
+            const newHpp = Math.round(it.newHpp || 0);
+            const oldHpp = Math.round(it.targetMasterHpp || 0);
+            let dotColorClass = 'bg-[#9CA3AF]';
+            if (newHpp > oldHpp) {
+                dotColorClass = 'bg-[#DC2626]';
+            } else if (newHpp < oldHpp) {
+                dotColorClass = 'bg-[#16A34A]';
             }
-            if (diff === 0) {
-                return '<span class="text-slate-500 font-semibold">Sama dengan HPP beli jadi</span>';
-            }
-            return `<span class="text-rose-600 font-bold">Lebih mahal Rp ${formatRp(diff)}/pcs dari beli jadi</span>`;
-        }
-
-        function buildVoucherItemInfoHtml(it, kind, rawTyped) {
-            if (kind === 'zero') {
-                if (it.zeroIt) {
-                    return `<span class="text-cyan-900 font-semibold">${esc(it.zeroIt.name)}</span> &bull; <span class="font-mono text-slate-600">HPP Zero: Rp ${formatRp(it.zeroUnitCost)} (Stok: ${formatNum(it.zeroIt.stock)})</span>`;
-                }
-                if ((rawTyped || '').trim()) {
-                    return `<span class="text-rose-600 font-semibold">Kode "${esc(rawTyped.trim())}" tidak ditemukan</span>`;
-                }
-                return '<span class="text-slate-400">Ketik / pilih kode Bahan Baku Zero</span>';
-            }
-            if (it.targetIt) {
-                return `<span class="text-slate-800 font-semibold">${esc(it.targetIt.name)}</span> &bull; <span class="font-mono text-slate-600">HPP Jadi: Rp ${formatRp(it.targetIt.cost || 0)}</span>`;
-            }
-            if ((rawTyped || '').trim()) {
-                return `<span class="text-rose-600 font-semibold">Kode "${esc(rawTyped.trim())}" tidak ditemukan</span>`;
-            }
-            return '<span class="text-slate-400">Ketik / pilih kode Produk Voucher Jadi</span>';
+            return `<span class="inline-block w-[10px] h-[10px] rounded-full align-middle ${dotColorClass}"></span>`;
         }
 
         function populateVoucherDatalists() {
@@ -28806,8 +28892,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const targetDl = document.getElementById('vf-target-datalist');
             const items = appState.items || [];
             if (zeroDl) {
-                const isZeroItem = i => /zero|kosong/i.test(i.category || '') || /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '');
-                const sortedZeroFirst = [...items.filter(isZeroItem), ...items.filter(i => !isZeroItem(i))];
+                const sortedZeroFirst = [...items.filter(isVoucherZeroItem), ...items.filter(i => !isVoucherZeroItem(i))];
                 zeroDl.innerHTML = sortedZeroFirst.map(i =>
                     `<option value="${esc(i.code)}">${esc(i.code)} - ${esc(i.name)} (Stok: ${formatNum(i.stock)}, HPP: ${formatRp(i.cost)})</option>`
                 ).join('');
@@ -28870,21 +28955,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (tbody && sim && Array.isArray(sim.allocated)) {
                 sim.allocated.forEach((it, idx) => {
                     const row = vfDraftItems[idx] || {};
-                    const zInfo = tbody.querySelector(`[data-vf-zero-info="${idx}"]`);
-                    if (zInfo) zInfo.innerHTML = buildVoucherItemInfoHtml(it, 'zero', row.zeroRaw);
-                    const tInfo = tbody.querySelector(`[data-vf-target-info="${idx}"]`);
-                    if (tInfo) tInfo.innerHTML = buildVoucherItemInfoHtml(it, 'target', row.targetRaw);
                     const cmpEl = tbody.querySelector(`[data-vf-cmp="${idx}"]`);
                     if (cmpEl) cmpEl.innerHTML = buildVoucherCmpIndicatorHtml(it);
                     const subEl = tbody.querySelector(`[data-vf-sub="${idx}"]`);
                     if (subEl) subEl.textContent = formatRp(it.injectSub);
-                    const subModEl = tbody.querySelector(`[data-vf-submodal="${idx}"]`);
-                    if (subModEl) subModEl.textContent = `Modal: Rp ${formatRp(it.subtotalModal)} • HPP: Rp ${formatRp(it.newHpp)}`;
                     if (!row.injectManual && it.refInjectCost !== null) {
                         const injInp = tbody.querySelector(`tr[data-vf-row="${idx}"] [data-vf-col="biayaInject"]`);
                         if (injInp && document.activeElement !== injInp) {
                             injInp.value = String(Math.round(it.injectCost || 0));
                         }
+                    }
+                    const discPctInp = tbody.querySelector(`tr[data-vf-row="${idx}"] [data-vf-col="discPct"]`);
+                    if (discPctInp && document.activeElement !== discPctInp) {
+                        discPctInp.value = formatVoucherPctInput(it.discPct);
+                    }
+                    const discNomInp = tbody.querySelector(`tr[data-vf-row="${idx}"] [data-vf-col="discNom"]`);
+                    if (discNomInp && document.activeElement !== discNomInp) {
+                        discNomInp.value = String(Math.round(it.discNom || 0));
                     }
                 });
             }
@@ -28892,8 +28979,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const subEl = document.getElementById('vf-draft-subtotal');
             const totEl = document.getElementById('vf-grand-total');
             if (qtyEl) qtyEl.textContent = formatNum(sim.totalQty);
-            if (subEl) subEl.textContent = formatRp(sim.grandTotal);
-            if (totEl) totEl.textContent = formatRp(sim.grandTotal);
+            if (subEl) subEl.textContent = formatRp(sim.totalInject);
+            if (totEl) totEl.textContent = formatRp(sim.totalInject);
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('vf');
         }
 
@@ -28915,18 +29002,35 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function attachVoucherRowLiveSearch(tr, idx) {
             if (!tr || typeof attachItemCodeLiveSearch !== 'function') return;
-            const zeroInp = tr.querySelector('[data-vf-col="bahanBaku"]');
             const targetInp = tr.querySelector('[data-vf-col="produkJadi"]');
+            const zeroInp = tr.querySelector('[data-vf-col="bahanBaku"]');
+            if (targetInp) {
+                const applyTarget = (matched) => {
+                    updateVoucherRowCode(idx, 'target', matched.code, true, targetInp, matched);
+                    vfFocusGridCell(idx, 'qty');
+                };
+                attachItemCodeLiveSearch(targetInp, {
+                    getItems: () => {
+                        const items = appState.items || [];
+                        return [...items.filter(i => !isVoucherZeroItem(i)), ...items.filter(isVoucherZeroItem)];
+                    },
+                    priceLabel: 'HPP',
+                    getPrice: (it) => Number(it?.cost) || 0,
+                    onExactEnter: applyTarget,
+                    onSelect: applyTarget,
+                    onClear: () => updateVoucherRowCode(idx, 'target', '', false, targetInp),
+                    onFallbackArrow: (ev) => handleVoucherRowInputKeydown(ev, idx, 'produkJadi', targetInp)
+                });
+            }
             if (zeroInp) {
                 const applyZero = (matched) => {
-                    updateVoucherRowCode(idx, 'zero', matched.code, true, zeroInp);
-                    vfFocusGridCell(idx, 'produkJadi');
+                    updateVoucherRowCode(idx, 'zero', matched.code, true, zeroInp, matched);
+                    vfFocusGridCell(idx, 'qty');
                 };
                 attachItemCodeLiveSearch(zeroInp, {
                     getItems: () => {
                         const items = appState.items || [];
-                        const isZeroItem = i => /zero|kosong/i.test(i.category || '') || /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '');
-                        return [...items.filter(isZeroItem), ...items.filter(i => !isZeroItem(i))];
+                        return [...items.filter(isVoucherZeroItem), ...items.filter(i => !isVoucherZeroItem(i))];
                     },
                     priceLabel: 'HPP',
                     getPrice: (it) => Number(it?.cost) || 0,
@@ -28936,47 +29040,65 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     onFallbackArrow: (ev) => handleVoucherRowInputKeydown(ev, idx, 'bahanBaku', zeroInp)
                 });
             }
-            if (targetInp) {
-                const applyTarget = (matched) => {
-                    updateVoucherRowCode(idx, 'target', matched.code, true, targetInp);
-                    vfFocusGridCell(idx, 'qty');
-                };
-                attachItemCodeLiveSearch(targetInp, {
-                    priceLabel: 'HPP',
-                    getPrice: (it) => Number(it?.cost) || 0,
-                    onExactEnter: applyTarget,
-                    onSelect: applyTarget,
-                    onClear: () => updateVoucherRowCode(idx, 'target', '', false, targetInp),
-                    onFallbackArrow: (ev) => handleVoucherRowInputKeydown(ev, idx, 'produkJadi', targetInp)
-                });
-            }
         }
 
-        function updateVoucherRowCode(idx, kind, rawVal, commitNormalize = false, inputEl = null) {
+        function updateVoucherRowCode(idx, kind, rawVal, commitNormalize = false, inputEl = null, explicitItem = null) {
             const row = vfDraftItems[idx];
             if (!row) return;
-            const matched = findVoucherItemByInput(rawVal);
+            const matched = explicitItem || findVoucherItemByInput(rawVal);
+            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editOpts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
+
             if (kind === 'zero') {
                 const prevCode = row.zeroCode;
-                row.zeroRaw = rawVal;
+                row.zeroRaw = matched && commitNormalize ? matched.name : rawVal;
                 row.zeroCode = matched ? matched.code : '';
                 if (row.zeroCode !== prevCode && row.zeroCode && row.targetCode) {
                     row.injectManual = false;
                 }
                 if (commitNormalize && matched && inputEl) {
-                    inputEl.value = matched.code;
-                    row.zeroRaw = matched.code;
+                    inputEl.value = matched.name;
+                    inputEl.title = matched.name;
+                    row.zeroRaw = matched.name;
+                } else if (inputEl && !matched) {
+                    inputEl.title = rawVal || '';
                 }
             } else {
                 const prevCode = row.targetCode;
-                row.targetRaw = rawVal;
-                row.targetCode = matched ? matched.code : '';
-                if (row.targetCode !== prevCode && row.zeroCode && row.targetCode) {
-                    row.injectManual = false;
-                }
+                const newCode = matched ? matched.code : '';
+                row.targetRaw = matched && commitNormalize ? matched.name : rawVal;
+                row.targetCode = newCode;
+
                 if (commitNormalize && matched && inputEl) {
-                    inputEl.value = matched.code;
-                    row.targetRaw = matched.code;
+                    inputEl.value = matched.name;
+                    inputEl.title = matched.name;
+                    row.targetRaw = matched.name;
+                } else if (inputEl && !matched) {
+                    inputEl.title = rawVal || '';
+                }
+
+                if (matched && (newCode !== prevCode || !row.zeroCode)) {
+                    const autoZero = findMatchingZeroItemForTarget(matched, editOpts);
+                    const zeroInp = vfGridRefs[idx]?.bahanBaku || document.getElementById(`vf-row-${idx}-zero`);
+                    if (autoZero) {
+                        row.zeroCode = autoZero.code;
+                        row.zeroRaw = autoZero.name;
+                        if (zeroInp) {
+                            zeroInp.value = autoZero.name;
+                            zeroInp.title = autoZero.name;
+                        }
+                    } else if (newCode !== prevCode) {
+                        row.zeroCode = '';
+                        row.zeroRaw = '';
+                        if (zeroInp) {
+                            zeroInp.value = '';
+                            zeroInp.title = '';
+                        }
+                    }
+                    row.injectManual = false;
+                } else if (!matched && !String(rawVal || '').trim()) {
+                    row.targetCode = '';
+                    row.targetRaw = '';
                 }
             }
 
@@ -28986,12 +29108,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const simRow = sim.allocated[idx];
             if (simRow && !row.injectManual && simRow.refInjectCost !== null) {
                 row.injectCost = simRow.refInjectCost;
+                if (row.discMode === 'pct' && row.discPct > 0) {
+                    row.discNom = Math.min(row.injectCost, Math.round(row.injectCost * row.discPct / 100));
+                } else if (row.discNom > 0) {
+                    row.discNom = Math.min(row.injectCost, row.discNom);
+                    row.discPct = row.injectCost > 0 ? Number(((row.discNom / row.injectCost) * 100).toFixed(2)) : 0;
+                }
                 const injInp = vfGridRefs[idx]?.biayaInject;
                 if (injInp) {
                     injInp.value = String(Math.round(row.injectCost || 0));
                 }
             }
-            updateVoucherDraftSummaryDom(sim);
+            updateVoucherDraftSummaryDom(getVoucherSim());
         }
 
         function updateVoucherRowNumeric(idx, field, rawVal, commitRender = false, inputEl = null) {
@@ -29011,6 +29139,53 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const parsed = Number(String(rawVal || '').replace(/[^0-9.,-]/g, '').replace(',', '.')) || 0;
                 row.injectCost = Math.max(0, Math.round(parsed));
                 row.injectManual = true;
+                if (row.discMode === 'pct' && row.discPct > 0) {
+                    row.discNom = Math.min(row.injectCost, Math.round(row.injectCost * row.discPct / 100));
+                } else {
+                    row.discNom = Math.min(row.injectCost, Math.max(0, Math.round(row.discNom || 0)));
+                    row.discPct = row.injectCost > 0 ? Number(((row.discNom / row.injectCost) * 100).toFixed(2)) : 0;
+                }
+                if (commitRender && inputEl) {
+                    inputEl.value = String(row.injectCost);
+                }
+            }
+            const sim = getVoucherSim();
+            updateVoucherDraftSummaryDom(sim);
+        }
+
+        function updateVoucherRowDiscount(idx, mode, rawVal, commitRender = false, inputEl = null) {
+            const row = vfDraftItems[idx];
+            if (!row) return;
+            const simPre = getVoucherSim();
+            const simRow = simPre.allocated[idx];
+            const baseInject = Math.max(0, Math.round(simRow ? simRow.injectCost : (Number(row.injectCost) || 0)));
+            row.injectCost = baseInject;
+
+            if (mode === 'pct') {
+                row.discMode = 'pct';
+                let pct = Math.max(0, Math.min(100, parseVoucherNum(rawVal)));
+                row.discPct = pct;
+                row.discNom = Math.min(baseInject, Math.round(baseInject * pct / 100));
+                if (commitRender && inputEl) {
+                    inputEl.value = formatVoucherPctInput(pct);
+                }
+                const nomInp = vfGridRefs[idx]?.discNom || document.getElementById(`vf-row-${idx}-discnom`);
+                if (nomInp && document.activeElement !== nomInp) {
+                    nomInp.value = String(row.discNom);
+                }
+            } else {
+                row.discMode = 'nom';
+                const parsedNom = Math.max(0, Math.round(parseVoucherNum(rawVal)));
+                const nom = Math.min(baseInject, parsedNom);
+                row.discNom = nom;
+                row.discPct = baseInject > 0 ? Number(((nom / baseInject) * 100).toFixed(2)) : 0;
+                if (commitRender && inputEl) {
+                    inputEl.value = String(nom);
+                }
+                const pctInp = vfGridRefs[idx]?.discPct || document.getElementById(`vf-row-${idx}-discpct`);
+                if (pctInp && document.activeElement !== pctInp) {
+                    pctInp.value = formatVoucherPctInput(row.discPct);
+                }
             }
             const sim = getVoucherSim();
             updateVoucherDraftSummaryDom(sim);
@@ -29044,48 +29219,50 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             if (ev.key === 'Enter') {
                 ev.preventDefault();
-                if (colName === 'bahanBaku') {
-                    updateVoucherRowCode(idx, 'zero', inputEl?.value ?? '', true, inputEl);
-                    vfFocusGridCell(idx, 'produkJadi');
-                } else if (colName === 'produkJadi') {
+                if (colName === 'produkJadi') {
                     updateVoucherRowCode(idx, 'target', inputEl?.value ?? '', true, inputEl);
+                    vfFocusGridCell(idx, 'qty');
+                } else if (colName === 'bahanBaku') {
+                    updateVoucherRowCode(idx, 'zero', inputEl?.value ?? '', true, inputEl);
                     vfFocusGridCell(idx, 'qty');
                 } else if (colName === 'qty') {
                     vfFocusGridCell(idx, 'biayaInject');
+                } else if (colName === 'biayaInject') {
+                    vfFocusGridCell(idx, 'discPct');
+                } else if (colName === 'discPct') {
+                    vfFocusGridCell(idx, 'discNom');
                 } else {
                     ensureTrailingBlankVoucherRow();
                     if (vfGridRefs.length < vfDraftItems.length) renderVoucherDraftTable();
-                    vfFocusGridCell(Math.min(idx + 1, vfGridRefs.length - 1), 'bahanBaku');
+                    vfFocusGridCell(Math.min(idx + 1, vfGridRefs.length - 1), 'produkJadi');
                 }
             }
         }
 
         function buildVoucherDraftRowHtml(it, row, idx) {
-            const zeroDisplay = row.zeroRaw !== undefined && row.zeroRaw !== '' ? row.zeroRaw : (it.zeroCode || '');
-            const targetDisplay = row.targetRaw !== undefined && row.targetRaw !== '' ? row.targetRaw : (it.targetCode || '');
+            const targetDisplay = it.targetIt ? it.targetIt.name : (row.targetRaw || '');
+            const zeroDisplay = it.zeroIt ? it.zeroIt.name : (row.zeroRaw || '');
             const isBlank = isVoucherDraftRowBlank(row);
             const isSel = (activeTxSelected.kind === 'vf' && activeTxSelected.idx === idx);
             return `
-                <tr onclick="selectTxRow('vf', ${idx}, this)" data-vf-row="${idx}" data-vf-blank="${isBlank ? '1' : '0'}" class="align-top ${isSel ? 'ipos-grid-row-selected' : ''}">
-                    <td>
-                        <input type="text" autocomplete="off" id="vf-row-${idx}-zero"
-                            data-vf-row="${idx}" data-vf-col="bahanBaku"
-                            value="${esc(zeroDisplay)}" placeholder="Kode / Nama Bahan Baku..."
-                            oninput="updateVoucherRowCode(${idx}, 'zero', this.value, false, this)"
-                            onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
-                            onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
-                            class="w-full font-mono font-bold uppercase">
-                        <div data-vf-zero-info="${idx}" class="text-[10px] leading-tight mt-0.5">${buildVoucherItemInfoHtml(it, 'zero', zeroDisplay)}</div>
-                    </td>
+                <tr onclick="selectTxRow('vf', ${idx}, this)" data-vf-row="${idx}" data-vf-blank="${isBlank ? '1' : '0'}" class="${isSel ? 'ipos-grid-row-selected' : ''}">
                     <td>
                         <input type="text" autocomplete="off" id="vf-row-${idx}-target"
                             data-vf-row="${idx}" data-vf-col="produkJadi"
-                            value="${esc(targetDisplay)}" placeholder="Kode / Nama Produk Jadi..."
+                            value="${esc(targetDisplay)}" title="${esc(targetDisplay)}" placeholder="Kode / Nama Produk Jadi..."
                             oninput="updateVoucherRowCode(${idx}, 'target', this.value, false, this)"
                             onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
                             onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
-                            class="w-full font-mono font-bold uppercase">
-                        <div data-vf-target-info="${idx}" class="text-[10px] leading-tight mt-0.5">${buildVoucherItemInfoHtml(it, 'target', targetDisplay)}</div>
+                            class="w-full font-sans font-medium text-slate-800">
+                    </td>
+                    <td>
+                        <input type="text" autocomplete="off" id="vf-row-${idx}-zero"
+                            data-vf-row="${idx}" data-vf-col="bahanBaku"
+                            value="${esc(zeroDisplay)}" title="${esc(zeroDisplay)}" placeholder="Kode / Nama Bahan Baku..."
+                            oninput="updateVoucherRowCode(${idx}, 'zero', this.value, false, this)"
+                            onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
+                            onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
+                            class="w-full font-sans font-medium text-slate-800">
                     </td>
                     <td class="text-right">
                         <input type="text" inputmode="numeric" id="vf-row-${idx}-qty"
@@ -29094,7 +29271,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowNumeric(${idx}, 'qty', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'qty', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'qty', this)"
-                            class="w-20 text-right font-mono font-bold">
+                            class="w-16 text-right font-mono font-bold">
                     </td>
                     <td class="text-right">
                         <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-inject"
@@ -29103,13 +29280,38 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'biayaInject', this)"
-                            class="w-36 text-right font-mono font-bold">
-                        <div data-vf-cmp="${idx}" class="text-[10px] leading-tight mt-0.5 text-right">${buildVoucherCmpIndicatorHtml(it)}</div>
+                            class="w-28 text-right font-mono font-bold">
                     </td>
-                    <td class="text-right">
-                        <div data-vf-sub="${idx}" class="font-mono font-bold text-amber-800">${formatRp(it.injectSub)}</div>
-                        <div data-vf-submodal="${idx}" class="text-[10px] font-mono text-slate-500 mt-0.5">Modal: Rp ${formatRp(it.subtotalModal)} &bull; HPP: Rp ${formatRp(it.newHpp)}</div>
+                    <td class="whitespace-nowrap">
+                        <div class="flex items-center justify-center gap-1">
+                            <div class="flex items-center border-r border-slate-200 pr-1">
+                                <input type="text" inputmode="decimal" id="vf-row-${idx}-discpct"
+                                    data-vf-row="${idx}" data-vf-col="discPct"
+                                    value="${formatVoucherPctInput(it.discPct)}" placeholder="0"
+                                    onfocus="this.select?.()"
+                                    oninput="updateVoucherRowDiscount(${idx}, 'pct', this.value, false, this)"
+                                    onchange="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
+                                    onblur="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
+                                    onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'discPct', this)"
+                                    class="w-11 text-right font-mono">
+                                <span class="text-[10px] text-slate-500 pl-0.5 select-none">%</span>
+                            </div>
+                            <div class="flex items-center">
+                                <span class="text-[10px] text-slate-500 pr-0.5 select-none">Rp</span>
+                                <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-discnom"
+                                    data-vf-row="${idx}" data-vf-col="discNom"
+                                    value="${Math.round(it.discNom || 0)}" placeholder="0"
+                                    onfocus="this.select?.()"
+                                    oninput="updateVoucherRowDiscount(${idx}, 'nom', this.value, false, this)"
+                                    onchange="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
+                                    onblur="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
+                                    onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'discNom', this)"
+                                    class="w-20 text-right font-mono">
+                            </div>
+                        </div>
                     </td>
+                    <td class="text-right font-mono font-bold text-amber-800 whitespace-nowrap" data-vf-sub="${idx}">${formatRp(it.injectSub)}</td>
+                    <td class="text-center" data-vf-cmp="${idx}">${buildVoucherCmpIndicatorHtml(it)}</td>
                 </tr>
             `;
         }
@@ -29138,17 +29340,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 String(r.zeroCode || r.zeroRaw || '').trim() || String(r.targetCode || r.targetRaw || '').trim()
             );
             if (!nonBlank.length) {
-                return { ok: false, msg: 'Isi minimal 1 baris Bahan Baku dan Produk Jadi terlebih dahulu!' };
+                return { ok: false, msg: 'Isi minimal 1 baris Produk Jadi dan Bahan Baku terlebih dahulu!' };
             }
             for (let i = 0; i < nonBlank.length; i++) {
                 const r = nonBlank[i];
                 const zeroIt = findVoucherItemByInput(r.zeroCode || r.zeroRaw);
                 const targetIt = findVoucherItemByInput(r.targetCode || r.targetRaw);
-                if (!zeroIt) {
-                    return { ok: false, msg: `Baris ${i + 1}: Bahan Baku Voucher Zero belum valid / tidak ditemukan di Master Data.` };
-                }
                 if (!targetIt) {
                     return { ok: false, msg: `Baris ${i + 1}: Produk Voucher Jadi belum valid / tidak ditemukan di Master Data.` };
+                }
+                if (!zeroIt) {
+                    return { ok: false, msg: `Baris ${i + 1}: Bahan Baku Voucher Zero belum valid / tidak ditemukan di Master Data.` };
                 }
                 if (zeroIt.code === targetIt.code) {
                     return { ok: false, msg: `Baris ${i + 1}: Produk Jadi (${targetIt.code}) tidak boleh sama dengan Bahan Baku (${zeroIt.code})!` };
@@ -29215,15 +29417,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (payEl) payEl.value = '0';
 
             if (isEdit) {
-                vfDraftItems = v.items.map(it => ({
-                    zeroCode: it.zeroCode || v.zeroCode || '',
-                    zeroRaw: it.zeroCode || v.zeroCode || '',
-                    targetCode: it.targetCode || '',
-                    targetRaw: it.targetCode || '',
-                    qty: Number(it.qty) || 1,
-                    injectCost: Number(it.injectCost) || 0,
-                    injectManual: true
-                }));
+                vfDraftItems = v.items.map(it => {
+                    const zCode = it.zeroCode || v.zeroCode || '';
+                    const tCode = it.targetCode || '';
+                    const zIt = (appState.items || []).find(i => i.code === zCode);
+                    const tIt = (appState.items || []).find(i => i.code === tCode);
+                    return {
+                        zeroCode: zCode,
+                        zeroRaw: zIt?.name || it.zeroName || zCode,
+                        targetCode: tCode,
+                        targetRaw: tIt?.name || it.targetName || tCode,
+                        qty: Number(it.qty) || 1,
+                        injectCost: Number(it.grossInjectCost ?? it.injectCost) || 0,
+                        discPct: Number(it.discPct) || 0,
+                        discNom: Number(it.discNom) || 0,
+                        discMode: Number(it.discPct) > 0 && !(Number(it.discNom) > 0) ? 'pct' : 'nom',
+                        injectManual: true
+                    };
+                });
                 ensureTrailingBlankVoucherRow();
             } else {
                 vfDraftItems = [createEmptyVoucherDraftRow()];
@@ -29231,7 +29442,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
-            setTimeout(() => vfFocusGridCell(0, 'bahanBaku'), 80);
+            setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
 
         async function submitVoucherForm(ev) {
@@ -29320,7 +29531,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     targetCode: targetIt.code,
                     targetName: targetIt.name,
                     qty: row.qty,
-                    injectCost: row.injectCost,
+                    injectCost: row.effectiveInjectCost,
+                    grossInjectCost: row.injectCost,
+                    discPct: row.discPct,
+                    discNom: row.discNom,
                     refInjectCost: row.refInjectCost,
                     zeroUnitCost: row.zeroUnitCost,
                     zeroCost: row.zeroCost,
@@ -29394,7 +29608,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
             updateActiveFormTabTitle(`Perakitan Voucher Baru #${nextTabSeq('rakit-baru')}`);
-            setTimeout(() => vfFocusGridCell(0, 'bahanBaku'), 80);
+            setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
 
         function normalizeVoucherNote(v) {
@@ -29764,7 +29978,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     targetCode: targetIt.code,
                     targetName: targetIt.name,
                     qty: row.qty,
-                    injectCost: row.injectCost,
+                    injectCost: row.effectiveInjectCost,
+                    grossInjectCost: row.injectCost,
+                    discPct: row.discPct,
+                    discNom: row.discNom,
                     refInjectCost: row.refInjectCost,
                     zeroUnitCost: row.zeroUnitCost,
                     zeroCost: row.zeroCost,
@@ -29910,7 +30127,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     targetName: r.targetName,
                     qty: r.qty,
                     zeroUnitCost: r.zeroUnitCost,
-                    injectCost: r.injectCost,
+                    injectCost: r.effectiveInjectCost,
+                    grossInjectCost: r.injectCost,
+                    discPct: r.discPct,
+                    discNom: r.discNom,
                     newHpp: r.newHpp,
                     subtotalModal: r.subtotalModal
                 }))
