@@ -12231,12 +12231,16 @@ END $$;</div>
             if (!container) return;
             const colors = {
                 success: 'bg-emerald-700 border-emerald-900 text-white',
+                warning: 'bg-amber-600 border-amber-800 text-white',
                 error: 'bg-red-700 border-red-950 text-white',
                 info: 'bg-slate-800 border-slate-950 text-white'
             };
             const el = document.createElement('div');
             el.className = `px-3.5 py-2 rounded shadow-lg border text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all ${colors[type] || colors.info}`;
-            el.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i><span>${esc(msg)}</span>`;
+            const iconCls = type === 'success'
+                ? 'fa-check-circle'
+                : (type === 'warning' ? 'fa-exclamation-triangle' : (type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'));
+            el.innerHTML = `<i class="fas ${iconCls}"></i><span>${esc(msg)}</span>`;
             container.appendChild(el);
             setTimeout(() => el.remove(), 3400);
         }
@@ -28897,70 +28901,152 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function isVoucherZeroItem(item) {
             if (!item) return false;
-            return /zero|kosong/i.test(item.category || '')
-                || /zero|kosong/i.test(item.name || '')
-                || /zero/i.test(item.code || '');
+            const fields = [item.category, item.type, item.jenis, item.name, item.code];
+            return fields.some(f => /zero|kosong|bahan\s*baku/i.test(String(f || '')));
+        }
+
+        function detectVoucherPhysicalType(item) {
+            if (!item) return '';
+            const detectInText = (txt) => {
+                const s = String(txt || '').trim();
+                if (!s) return '';
+                if (/^(?:p\.|p\s+|perdana\b|prd\b|kp(?:\.|\s|-|_|$)|sp(?:\.|\s|-|_|$)|kartu\s*kosong\b)/i.test(s)) {
+                    return 'PERDANA';
+                }
+                if (/^(?:v\.|v\s+|voucher\b|vcr(?:\.|\s|-|_|$))/i.test(s)) {
+                    return 'VOUCHER';
+                }
+                const hasPerdana = /(?:^|[\s(/\-_])p\.(?:\s|[a-z0-9]|$)/i.test(s)
+                    || /(?:^|[\s(/\-_])p(?=\s|$)/i.test(s)
+                    || /\bperdana\b/i.test(s)
+                    || /\bprd\b/i.test(s)
+                    || /(?:^|[\s(/\-_])kp(?:\.|[\s)/\-_]|$)/i.test(s)
+                    || /(?:^|[\s(/\-_])sp(?:\.|[\s)/\-_]|$)/i.test(s)
+                    || /kartu\s*kosong/i.test(s);
+                const hasVoucher = /(?:^|[\s(/\-_])v\.(?:\s|[a-z0-9]|$)/i.test(s)
+                    || /(?:^|[\s(/\-_])v(?=\s|$)/i.test(s)
+                    || /\bvoucher\b/i.test(s)
+                    || /(?:^|[\s(/\-_])vcr(?:\.|[\s)/\-_]|$)/i.test(s);
+                if (hasPerdana && !hasVoucher) return 'PERDANA';
+                if (hasVoucher && !hasPerdana) return 'VOUCHER';
+                return '';
+            };
+            return detectInText(item.name)
+                || detectInText(item.jenis || item.type)
+                || detectInText(item.category)
+                || detectInText(item.code)
+                || '';
         }
 
         function extractVoucherProvider(item) {
             if (!item) return '';
-            const txt = `${item.category || ''} ${item.name || ''} ${item.code || ''}`;
-            if (/telkomsel|tsel|simpati/i.test(txt)) return 'TELKOMSEL';
+            const txt = `${item.category || ''} ${item.type || ''} ${item.jenis || ''} ${item.name || ''} ${item.code || ''}`;
             if (/\bby\.?u\b|byu/i.test(txt)) return 'BYU';
-            if (/indosat|isat|\bim3\b|ooredoo|mentari/i.test(txt)) return 'INDOSAT';
+            if (/telkomsel|tsel|simpati|\bloop\b|kartu\s*as/i.test(txt)) return 'TELKOMSEL';
+            if (/indosat|isat|\bim3\b|ooredoo|mentari|matrix/i.test(txt)) return 'INDOSAT';
             if (/\bthree\b|\bthee\b|\btri\b|-tri-/i.test(txt)) return 'THREE';
-            if (/smartfren|\bsmart\b/i.test(txt)) return 'SMARTFREN';
+            if (/smartfren|\bsmart\b|\bsf\b/i.test(txt)) return 'SMARTFREN';
             if (/\baxis\b/i.test(txt)) return 'AXIS';
-            if (/\bxl\b|axiata/i.test(txt)) return 'XL';
+            if (/\bxl\b|axiata|\bxtra\b/i.test(txt)) return 'XL';
             if (/all\s*op(erator)?|semua\s*op(erator)?|universal|zero[-\s]*all/i.test(txt)) return 'ALL';
             return '';
         }
 
-        function findMatchingZeroItemForTarget(targetIt, opts = {}) {
-            if (!targetIt) return null;
+        function findMatchingZeroResultForTarget(targetIt, opts = {}) {
+            if (!targetIt) {
+                return { item: null, reason: 'no_target', targetPhys: '', targetProv: '', outOfStockItem: null };
+            }
             const items = appState.items || [];
             const stockOverrides = (opts && opts.stockOverrides) || {};
             const tCat = typeof normalizeCategoryLabel === 'function'
                 ? normalizeCategoryLabel(targetIt.category).toLowerCase()
                 : String(targetIt.category || '').trim().toLowerCase();
             const tProv = extractVoucherProvider(targetIt);
+            const tPhys = detectVoucherPhysicalType(targetIt);
 
-            let bestItem = null;
-            let bestScore = 0;
-            let bestStock = -1;
+            let bestSpecific = null;
+            let bestSpecificScore = 0;
+            let bestSpecificStock = -1;
+
+            let bestAll = null;
+            let bestAllScore = 0;
+            let bestAllStock = -1;
+
+            let outOfStockItem = null;
 
             for (const it of items) {
                 if (!it || it.code === targetIt.code || !isVoucherZeroItem(it)) continue;
-                const availStock = stockOverrides[it.code] !== undefined
-                    ? Number(stockOverrides[it.code]) || 0
-                    : (Number(it.stock) || 0);
-                if (availStock <= 0) continue;
+
+                const zPhys = detectVoucherPhysicalType(it);
+                if (tPhys && zPhys !== tPhys) continue;
 
                 const zCat = typeof normalizeCategoryLabel === 'function'
                     ? normalizeCategoryLabel(it.category).toLowerCase()
                     : String(it.category || '').trim().toLowerCase();
                 const zProv = extractVoucherProvider(it);
 
-                if (tProv && tProv !== 'ALL' && zProv && zProv !== 'ALL' && zProv !== tProv) {
+                if (tProv && tProv !== 'ALL') {
+                    if (zProv && zProv !== 'ALL' && zProv !== tProv) continue;
+                    if (!zProv && !(tCat && zCat && zCat === tCat)) continue;
+                } else if (!tProv) {
+                    if (zProv && zProv !== 'ALL') continue;
+                    if (!(tCat && zCat && zCat === tCat) && zProv !== 'ALL') continue;
+                }
+
+                const availStock = stockOverrides[it.code] !== undefined
+                    ? Number(stockOverrides[it.code]) || 0
+                    : (Number(it.stock) || 0);
+
+                const isExactOperatorOrCat = (tProv && tProv !== 'ALL' && zProv === tProv)
+                    || (!tProv && tCat && zCat === tCat && !zProv);
+
+                if (availStock <= 0) {
+                    if (isExactOperatorOrCat && !outOfStockItem) {
+                        outOfStockItem = it;
+                    }
                     continue;
                 }
 
                 let score = 0;
-                if (tProv && tProv !== 'ALL' && zProv === tProv && tCat && zCat === tCat) {
+                if (tProv && tProv !== 'ALL' && zProv === tProv) {
+                    score = (tCat && zCat === tCat) ? 6 : 5;
+                } else if (!tProv && tCat && zCat === tCat && !zProv) {
                     score = 4;
-                } else if (tProv && tProv !== 'ALL' && zProv === tProv) {
+                } else if (zProv === 'ALL') {
+                    score = (tCat && zCat === tCat) ? 3 : 2;
+                } else if (!zProv && tCat && zCat === tCat) {
                     score = 3;
-                } else if (tCat && zCat === tCat && (zProv === 'ALL' || !zProv || !tProv)) {
-                    score = 2;
                 }
 
-                if (score > bestScore || (score > 0 && score === bestScore && availStock > bestStock)) {
-                    bestScore = score;
-                    bestStock = availStock;
-                    bestItem = it;
+                if (score >= 4) {
+                    if (score > bestSpecificScore || (score === bestSpecificScore && availStock > bestSpecificStock)) {
+                        bestSpecificScore = score;
+                        bestSpecificStock = availStock;
+                        bestSpecific = it;
+                    }
+                } else if (score > 0) {
+                    if (score > bestAllScore || (score === bestAllScore && availStock > bestAllStock)) {
+                        bestAllScore = score;
+                        bestAllStock = availStock;
+                        bestAll = it;
+                    }
                 }
             }
-            return bestItem;
+
+            if (bestSpecific) {
+                return { item: bestSpecific, reason: 'ok', targetPhys: tPhys, targetProv: tProv, outOfStockItem: null };
+            }
+            if (outOfStockItem) {
+                return { item: null, reason: 'out_of_stock', targetPhys: tPhys, targetProv: tProv, outOfStockItem };
+            }
+            if (bestAll) {
+                return { item: bestAll, reason: 'ok', targetPhys: tPhys, targetProv: tProv, outOfStockItem: null };
+            }
+            return { item: null, reason: 'not_found', targetPhys: tPhys, targetProv: tProv, outOfStockItem: null };
+        }
+
+        function findMatchingZeroItemForTarget(targetIt, opts = {}) {
+            return findMatchingZeroResultForTarget(targetIt, opts).item;
         }
 
         function parseVoucherNum(raw) {
@@ -28979,10 +29065,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
         }
 
-        function findVoucherItemByInput(raw) {
+        function findVoucherItemByInput(raw, preferredCode = '') {
             const txt = String(raw || '').trim();
             if (!txt) return null;
             const items = appState.items || [];
+            if (preferredCode) {
+                const pref = items.find(i => i.code === preferredCode);
+                if (pref && String(pref.name || '').trim().toLowerCase() === txt.toLowerCase()) {
+                    return pref;
+                }
+            }
             const upper = txt.toUpperCase();
             let hit = items.find(i => String(i.code || '').trim().toUpperCase() === upper);
             if (hit) return hit;
@@ -29368,7 +29460,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 attachItemCodeLiveSearch(zeroInp, {
                     getItems: () => {
                         const items = appState.items || [];
-                        return [...items.filter(isVoucherZeroItem), ...items.filter(i => !isVoucherZeroItem(i))];
+                        const row = vfDraftItems[idx];
+                        const targetIt = row?.targetCode ? items.find(i => i.code === row.targetCode) : null;
+                        const tPhys = targetIt ? detectVoucherPhysicalType(targetIt) : '';
+                        const tProv = targetIt ? extractVoucherProvider(targetIt) : '';
+                        const zeros = items.filter(isVoucherZeroItem);
+                        const others = items.filter(i => !isVoucherZeroItem(i));
+                        if (!tPhys && !tProv) return [...zeros, ...others];
+                        const scoreZero = (it) => {
+                            const zPhys = detectVoucherPhysicalType(it);
+                            const zProv = extractVoucherProvider(it);
+                            let s = 0;
+                            if (tPhys && zPhys === tPhys) s += 4;
+                            else if (tPhys && zPhys && zPhys !== tPhys) s -= 4;
+                            if (tProv && tProv !== 'ALL' && zProv === tProv) s += 2;
+                            else if (zProv === 'ALL') s += 1;
+                            return s;
+                        };
+                        zeros.sort((a, b) => scoreZero(b) - scoreZero(a));
+                        return [...zeros, ...others];
                     },
                     priceLabel: 'HPP',
                     getPrice: (it) => Number(it?.cost) || 0,
@@ -29383,7 +29493,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function updateVoucherRowCode(idx, kind, rawVal, commitNormalize = false, inputEl = null, explicitItem = null) {
             const row = vfDraftItems[idx];
             if (!row) return;
-            const matched = explicitItem || findVoucherItemByInput(rawVal);
+            const preferredCode = kind === 'zero' ? row.zeroCode : row.targetCode;
+            const matched = explicitItem || findVoucherItemByInput(rawVal, preferredCode);
             const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
             const editOpts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
 
@@ -29391,7 +29502,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const prevCode = row.zeroCode;
                 row.zeroRaw = matched && commitNormalize ? matched.name : rawVal;
                 row.zeroCode = matched ? matched.code : '';
-                if (row.zeroCode !== prevCode && row.zeroCode && row.targetCode) {
+                if (row.zeroCode !== prevCode && row.targetCode) {
                     row.injectManual = false;
                 }
                 if (commitNormalize && matched && inputEl) {
@@ -29404,6 +29515,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             } else {
                 const prevCode = row.targetCode;
                 const newCode = matched ? matched.code : '';
+                if (newCode !== prevCode) {
+                    row._warnedZeroForTarget = '';
+                }
                 row.targetRaw = matched && commitNormalize ? matched.name : rawVal;
                 row.targetCode = newCode;
 
@@ -29415,28 +29529,46 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     inputEl.title = rawVal || '';
                 }
 
-                if (matched && (newCode !== prevCode || !row.zeroCode)) {
-                    const autoZero = findMatchingZeroItemForTarget(matched, editOpts);
+                if (matched && (newCode !== prevCode || (!row.zeroCode && (commitNormalize || explicitItem)))) {
+                    const matchRes = findMatchingZeroResultForTarget(matched, editOpts);
+                    const autoZero = matchRes.item;
                     const zeroInp = vfGridRefs[idx]?.bahanBaku || document.getElementById(`vf-row-${idx}-zero`);
                     if (autoZero) {
                         row.zeroCode = autoZero.code;
                         row.zeroRaw = autoZero.name;
+                        row._warnedZeroForTarget = '';
                         if (zeroInp) {
                             zeroInp.value = autoZero.name;
                             zeroInp.title = autoZero.name;
                         }
-                    } else if (newCode !== prevCode) {
-                        row.zeroCode = '';
-                        row.zeroRaw = '';
-                        if (zeroInp) {
-                            zeroInp.value = '';
-                            zeroInp.title = '';
+                    } else {
+                        if (newCode !== prevCode || row.zeroCode) {
+                            row.zeroCode = '';
+                            row.zeroRaw = '';
+                            if (zeroInp) {
+                                zeroInp.value = '';
+                                zeroInp.title = '';
+                            }
+                        }
+                        if ((commitNormalize || explicitItem) && row._warnedZeroForTarget !== newCode) {
+                            row._warnedZeroForTarget = newCode;
+                            const physLabel = matchRes.targetPhys === 'PERDANA'
+                                ? 'Perdana Zero'
+                                : (matchRes.targetPhys === 'VOUCHER' ? 'Voucher Zero' : 'Bahan Baku');
+                            const provLabel = matchRes.targetProv ? ` (${matchRes.targetProv})` : '';
+                            const warnMsg = matchRes.outOfStockItem
+                                ? `Stok Bahan Baku "${matchRes.outOfStockItem.name}" kosong (0 PCS).`
+                                : `Bahan Baku ${physLabel}${provLabel} yang cocok tidak ditemukan atau stok 0.`;
+                            showToast(warnMsg, 'warning');
                         }
                     }
-                    row.injectManual = false;
+                    if (newCode !== prevCode) {
+                        row.injectManual = false;
+                    }
                 } else if (!matched && !String(rawVal || '').trim()) {
                     row.targetCode = '';
                     row.targetRaw = '';
+                    row._warnedZeroForTarget = '';
                 }
             }
 
@@ -29444,8 +29576,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const sim = getVoucherSim();
             const simRow = sim.allocated[idx];
-            if (simRow && !row.injectManual && simRow.refInjectCost !== null) {
-                row.injectCost = simRow.refInjectCost;
+            if (simRow && !row.injectManual) {
+                row.injectCost = simRow.refInjectCost !== null ? simRow.refInjectCost : 0;
                 if (row.discMode === 'pct' && row.discPct > 0) {
                     row.discNom = Math.min(row.injectCost, Math.round(row.injectCost * row.discPct / 100));
                 } else if (row.discNom > 0) {
