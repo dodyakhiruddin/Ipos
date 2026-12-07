@@ -2404,6 +2404,60 @@
         .buy-compact-form .buy-ftr-static button.po-ftr-action-btn { width: 100px; min-width: 100px; height: 30px; min-height: 30px !important; padding: 0 2px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; overflow: hidden; }
         .buy-compact-form .buy-ftr-static .po-fund-btn { width: 20px; height: 20px; min-height: 20px !important; font-size: 9px; }
 
+        /* ===== Pembayaran Piutang & Status Lunas BG/Cek (Font & Ukuran Kolom disamakan dengan Pesanan Pembelian) ===== */
+        #spane-bayar_piutang, #spane-bg_cek,
+        #spane-bayar_piutang input, #spane-bayar_piutang select, #spane-bayar_piutang button, #spane-bayar_piutang table,
+        #spane-bg_cek input, #spane-bg_cek select, #spane-bg_cek button, #spane-bg_cek table {
+            font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+            font-variant-numeric: tabular-nums;
+        }
+        .bp-bayar-wrap { position: relative; display: inline-block; }
+        .bp-bayar-menu {
+            position: absolute;
+            left: 0;
+            bottom: calc(100% + 4px);
+            min-width: 158px;
+            background: #ffffff;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+            padding: 3px;
+            z-index: 60;
+        }
+        .bp-bayar-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 500;
+            color: #1e293b;
+            text-align: left;
+            border-radius: 3px;
+            cursor: pointer;
+            background: transparent;
+            border: 0;
+        }
+        .bp-bayar-menu-item:hover {
+            background: #1d4ed8;
+            color: #ffffff;
+        }
+        .bp-bg-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+        .bp-bg-badge.pending { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .bp-bg-badge.cair { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .bp-bg-badge.tolak { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
         /* ===== Footer Form Perakitan Voucher Baru ===== */
         .vf-footer-panel {
             background: #eef3fb;
@@ -3944,6 +3998,12 @@
                                 <button type="button" onclick="switchSalesSubTab('retur')" id="ssub-retur" class="ipos-tab px-3 py-1 rounded-t font-bold">
                                     <i class="fas fa-undo-alt text-rose-600 mr-1"></i> Retur Penjualan
                                 </button>
+                                <button type="button" onclick="switchSalesSubTab('bayar_piutang')" id="ssub-bayar_piutang" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-hand-holding-usd text-teal-600 mr-1"></i> Daftar Pembayaran
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('bg_cek')" id="ssub-bg_cek" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-money-check-alt text-indigo-600 mr-1"></i> Status Lunas BG/Cek
+                                </button>
                                 <button type="button" onclick="switchSalesSubTab('kasir')" id="ssub-kasir" class="ipos-tab px-3 py-1 rounded-t font-bold ml-1" title="Kasir cepat dengan struk (F2)">
                                     <i class="fas fa-cash-register text-sky-600 mr-1"></i> Kasir Cepat (F2)
                                 </button>
@@ -4182,7 +4242,166 @@
                                 </div>
                             </div>
 
-                            <!-- SUB-PANE 4: KASIR CEPAT (POS + STRUK) -->
+                            <!-- SUB-PANE 4: DAFTAR PEMBAYARAN PIUTANG (TAB 1) -->
+                            <div id="spane-bayar_piutang" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="bp-search-input" oninput="renderReceivablePaymentsTable()" onkeyup="renderReceivablePaymentsTable()" placeholder="Kata Kunci (No Transaksi / Kd / Nama / Ket)..." class="ipos-history-filter-ctrl pl-6 pr-6 w-64">
+                                            <button type="button" onclick="document.getElementById('bp-search-input').value=''; renderReceivablePaymentsTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs" title="Bersihkan">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="bp-date-from" onchange="renderReceivablePaymentsTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]" title="Dari tanggal">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="bp-date-to" onchange="renderReceivablePaymentsTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]" title="Sampai tanggal">
+                                            <button type="button" onclick="resetHistoryFilter('bp', renderReceivablePaymentsTable)" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5" title="Reset ke Bulan Berjalan / Semua Data">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Urut berdasar:</span>
+                                            <select id="bp-sort-select" onchange="renderReceivablePaymentsTable()" class="ipos-history-filter-ctrl font-semibold">
+                                                <option value="newest">Tanggal (Terbaru)</option>
+                                                <option value="oldest">Tanggal (Terlama)</option>
+                                                <option value="doc_asc">No Transaksi (A-Z)</option>
+                                                <option value="doc_desc">No Transaksi (Z-A)</option>
+                                                <option value="name_asc">Nama (A-Z)</option>
+                                                <option value="highest">Total (Tertinggi)</option>
+                                                <option value="lowest">Total (Terendah)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="bp-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table min-w-[1180px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-36 text-left whitespace-nowrap">No Transaksi</th>
+                                                <th class="w-28 text-left whitespace-nowrap">Tanggal</th>
+                                                <th class="w-24 text-center whitespace-nowrap">Cara Bayar</th>
+                                                <th class="w-24 text-left whitespace-nowrap">Kd Pelanggan</th>
+                                                <th class="min-w-[150px] text-left">Nama</th>
+                                                <th class="w-20 text-center whitespace-nowrap">Mata Uang</th>
+                                                <th class="w-32 text-left whitespace-nowrap">Akun Perkiraan</th>
+                                                <th class="min-w-[150px] text-left">Keterangan</th>
+                                                <th class="w-28 text-right whitespace-nowrap">Potongan</th>
+                                                <th class="w-32 text-right whitespace-nowrap">Total</th>
+                                                <th class="w-24 text-left whitespace-nowrap">User Buat</th>
+                                                <th class="w-24 text-left whitespace-nowrap">User Ubah</th>
+                                                <th class="w-20 text-center whitespace-nowrap">Pos</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="bp-list-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="openBpFormTab(-1)" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-plus"></i> Tambah
+                                        </button>
+                                        <button type="button" onclick="editSelectedBp()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-sky-800 shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </button>
+                                        <button type="button" id="bp-delete-btn" onclick="deleteSelectedBp()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
+                                            <i class="fas fa-trash-alt"></i> Hapus
+                                        </button>
+                                        <button type="button" onclick="openBpImportExcelModal()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-emerald-800 shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-file-excel text-emerald-700"></i> Import Excel
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[280px]">
+                                            Baris Terpilih: <b id="selected-bp-label" class="font-mono text-teal-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5" title="Tutup tab ini">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5: STATUS LUNAS BG/CEK (TAB 4) -->
+                            <div id="spane-bg_cek" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="bg-search-input" oninput="renderBgCekTable()" onkeyup="renderBgCekTable()" placeholder="No Transaksi / No BG / Pelanggan..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('bg-search-input').value=''; renderBgCekTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs" title="Bersihkan">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Status:</span>
+                                            <select id="bg-status-filter" onchange="renderBgCekTable()" class="ipos-history-filter-ctrl font-semibold">
+                                                <option value="ALL">Semua Status</option>
+                                                <option value="BELUM_CAIR">Belum Cair / Proses</option>
+                                                <option value="CAIR">Sudah Cair (Lunas)</option>
+                                                <option value="TOLAK">Ditolak / Batal</option>
+                                            </select>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="bg-date-from" onchange="renderBgCekTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]" title="Dari tanggal">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="bg-date-to" onchange="renderBgCekTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]" title="Sampai tanggal">
+                                            <button type="button" onclick="resetHistoryFilter('bg', renderBgCekTable)" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5" title="Reset ke Bulan Berjalan / Semua Data">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="bg-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table min-w-[1040px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-36 text-left whitespace-nowrap">No Transaksi</th>
+                                                <th class="w-28 text-left whitespace-nowrap">Tanggal</th>
+                                                <th class="w-36 text-left whitespace-nowrap">No. BG / Cek</th>
+                                                <th class="w-24 text-left whitespace-nowrap">Kd Pelanggan</th>
+                                                <th class="min-w-[150px] text-left">Nama Pelanggan</th>
+                                                <th class="w-32 text-left whitespace-nowrap">Akun Perkiraan</th>
+                                                <th class="w-32 text-right whitespace-nowrap">Nominal</th>
+                                                <th class="w-28 text-center whitespace-nowrap">Status BG/Cek</th>
+                                                <th class="w-28 text-left whitespace-nowrap">Tgl Cair</th>
+                                                <th class="w-28 text-left whitespace-nowrap">User Proses</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="bg-list-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" id="bg-cair-btn" onclick="openBgClearModal()" class="ipos-btn-success px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
+                                            <i class="fas fa-check-circle"></i> Cairkan / Lunas BG
+                                        </button>
+                                        <button type="button" id="bg-tolak-btn" onclick="rejectSelectedBg()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
+                                            <i class="fas fa-times-circle"></i> Tolak / Batal BG
+                                        </button>
+                                        <button type="button" onclick="openSelectedBgPayment()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-sky-800 shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-edit"></i> Buka Pembayaran
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[280px]">
+                                            Baris Terpilih: <b id="selected-bg-label" class="font-mono text-indigo-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5" title="Tutup tab ini">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 6: KASIR CEPAT (POS + STRUK) -->
                             <div id="spane-kasir" class="hidden p-2 sm:p-3">
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
                         <!-- Left 8 cols: Cart & Header -->
@@ -9276,6 +9495,347 @@ END $$;</div>
         </div>
     </div>
 
+    <!-- ==================== FORM TAB 2 & 3: TAMBAH / EDIT PEMBAYARAN PIUTANG ==================== -->
+    <div id="bp-form-modal" class="hidden">
+        <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-white">
+            <form onsubmit="saveReceivablePaymentRecord(event)" class="po-form-root flex-1 min-h-0 flex flex-col bg-white overflow-hidden" autocomplete="off">
+                <span id="bp-modal-title" class="hidden"></span>
+                <input type="hidden" id="edit-bp-index" value="-1">
+
+                <!-- FORM HEADER ATAS (DISAMAKAN DENGAN PESANAN PEMBELIAN) -->
+                <div class="po-hdr-4col po-hdr-compact shrink-0 bg-[#f8fafc] border-b border-slate-200 px-2.5 py-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-x-3 gap-y-[2px] items-start">
+
+                        <!-- BLOK 1 (Kiri): No Transaksi, Pelanggan, Kode Akun -->
+                        <div class="xl:col-span-4 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-no">No Transaksi :</label>
+                                <input type="text" id="bp-form-no" readonly class="po-hdr-ctrl font-bold bg-white border border-slate-300 rounded text-[#133b22]">
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-customer">Pelanggan :</label>
+                                <div class="flex items-center gap-1 h-[22px] min-w-0">
+                                    <select id="bp-form-customer" onchange="onBpCustomerChanged()" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
+                                    <button type="button" onclick="openTxPartyEdit('customer', 'bp-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Edit / Tambah Pelanggan"><i class="fas fa-pencil-alt text-[10px]"></i></button>
+                                    <button type="button" onclick="openTxPartyPicker('customer', 'bp-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Cari Pelanggan"><i class="fas fa-search text-[11px]"></i></button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-account">Kode Akun :</label>
+                                <select id="bp-form-account" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
+                            </div>
+                        </div>
+
+                        <!-- BLOK 2 (Tengah): Cara Bayar, Tanggal, Nomor Referensi -->
+                        <div class="xl:col-span-3 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-method">Cara Bayar :</label>
+                                <select id="bp-form-method" onchange="onBpMethodChanged()" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800">
+                                    <option value="TUNAI">Tunai</option>
+                                    <option value="TRANSFER">Transfer</option>
+                                    <option value="BG">BG / Cek</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-date">Tanggal :</label>
+                                <input type="date" id="bp-form-date" required class="po-hdr-ctrl bg-white border border-slate-300 rounded text-slate-800">
+                            </div>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="bp-form-ref">No Referensi :</label>
+                                <input type="text" id="bp-form-ref" placeholder="No. Ref / No. BG / Cek..." class="po-hdr-ctrl bg-white border border-slate-300 rounded text-slate-800">
+                            </div>
+                        </div>
+
+                        <!-- BLOK 3 (Info Pelanggan & Status BG) -->
+                        <div class="xl:col-span-3 flex flex-col justify-start gap-[2px] text-[11px] text-slate-700 pt-0.5">
+                            <div class="flex items-center gap-1.5 h-[22px]">
+                                <span class="font-semibold text-slate-600 w-[86px] text-right shrink-0">Kd Pelanggan :</span>
+                                <span id="bp-cust-code-display" class="font-bold text-slate-900 truncate">-</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 h-[22px]">
+                                <span class="font-semibold text-slate-600 w-[86px] text-right shrink-0">Faktur Piutang :</span>
+                                <span id="bp-invoice-count-display" class="font-bold text-[#133b22]">0 faktur belum lunas</span>
+                            </div>
+                            <div id="bp-bg-info-row" class="hidden flex items-center gap-1.5 h-[22px]">
+                                <span class="font-semibold text-slate-600 w-[86px] text-right shrink-0">Status BG/Cek :</span>
+                                <span id="bp-bg-status-badge" class="bp-bg-badge pending">Belum Cair (Pending)</span>
+                            </div>
+                        </div>
+
+                        <!-- BLOK 4 (Pojok Kanan): Jam, User, Dept -->
+                        <div class="xl:col-span-2 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="bp-form-time">Jam :</label>
+                                <input type="text" id="bp-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                            </div>
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="bp-form-user">User :</label>
+                                <input type="text" id="bp-form-user" value="ADMIN" readonly title="User" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
+                            </div>
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700" for="bp-form-dept">Dept :</label>
+                                <input type="text" id="bp-form-dept" value="GROSIRDONET" readonly title="Dept." class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- TABEL DETAIL FAKTUR PENJUALAN / PIUTANG BELUM LUNAS -->
+                <div class="po-grid-scroll w-full bg-white border-b border-slate-300">
+                    <table id="bp-draft-invoices-table" class="po-grid-table po-grid-compact min-w-[780px]">
+                        <colgroup>
+                            <col class="w-[26px]">
+                            <col class="w-[44px]">
+                            <col class="w-[165px]">
+                            <col class="w-[105px]">
+                            <col class="w-[105px]">
+                            <col class="w-[125px]">
+                            <col class="w-[115px]">
+                            <col class="w-[125px]">
+                            <col class="w-[135px]">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="po-gutter"></th>
+                                <th class="text-center">No</th>
+                                <th class="text-left">No Transaksi</th>
+                                <th class="text-center">Tanggal</th>
+                                <th class="text-center">Tanggal JT</th>
+                                <th class="text-right">Sisa</th>
+                                <th class="text-right">Potongan</th>
+                                <th class="text-right">Total</th>
+                                <th class="text-right">Jumlah Bayar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bp-draft-invoices-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- PANEL RINGKASAN BAWAH (FOOTER) -->
+                <div class="po-bottom-fixed po-ftr-compact bg-[#f8fafc] border-t border-slate-300 px-2.5 py-1.5 shrink-0 z-20">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start mb-1.5">
+
+                        <!-- Kiri: Hapus Detail, Dropdown [Bayar], Keterangan -->
+                        <div class="lg:col-span-7 flex flex-col gap-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="removeSelectedBpDetail()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">
+                                    <i class="fas fa-trash-alt mr-1 text-[10px]"></i> Hapus Detail
+                                </button>
+                                <div class="bp-bayar-wrap" id="bp-bayar-dropdown-wrap">
+                                    <button type="button" id="bp-bayar-btn" onclick="toggleBpBayarMenu(event)" class="h-[24px] px-3 text-[11px] font-bold rounded border border-amber-500 bg-[#facc15] hover:bg-[#eab308] text-slate-900 shadow-sm inline-flex items-center gap-1.5 transition-colors">
+                                        <i class="fas fa-coins text-amber-900 text-[10px]"></i>
+                                        <span>Bayar</span>
+                                        <i class="fas fa-caret-down text-[10px]"></i>
+                                    </button>
+                                    <div id="bp-bayar-menu" class="bp-bayar-menu hidden">
+                                        <button type="button" onclick="openBpNominalModal()" class="bp-bayar-menu-item">
+                                            <span>Bayar Nominal</span>
+                                            <span class="text-[10px] opacity-70">Sebagian</span>
+                                        </button>
+                                        <button type="button" onclick="bpPayAll()" class="bp-bayar-menu-item font-semibold">
+                                            <span>Bayar Semua</span>
+                                            <span class="text-[10px] opacity-70">Penuh</span>
+                                        </button>
+                                        <div class="my-0.5 border-t border-slate-200"></div>
+                                        <button type="button" onclick="bpClearPayments()" class="bp-bayar-menu-item text-rose-700">
+                                            <span>Kosongkan</span>
+                                            <span class="text-[10px] opacity-70">0</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-[78px_auto] items-start gap-1.5">
+                                <label for="bp-form-note" class="text-[11px] text-right font-semibold text-slate-700 pt-1 whitespace-nowrap">Keterangan :</label>
+                                <textarea id="bp-form-note" rows="2" placeholder="Catatan pembayaran piutang..." class="po-note-box bg-white border border-slate-300 rounded text-slate-800"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Kanan: Total Potongan, Total Bayar, Checkbox [Lunas] -->
+                        <div class="lg:col-span-5 flex justify-end">
+                            <div class="grid grid-cols-[auto_150px] items-center gap-x-2 gap-y-1">
+                                <label class="po-ft-label" for="bp-draft-total-potongan">Total Potongan :</label>
+                                <input type="text" id="bp-draft-total-potongan" readonly value="0" class="po-ft-box ro w-[150px] bg-[#f1f5f9]">
+                                <label class="po-ft-label font-bold text-slate-900" for="bp-draft-total-bayar">Total Bayar :</label>
+                                <input type="text" id="bp-draft-total-bayar" readonly value="0" class="po-ft-box ro w-[150px] font-bold text-[#133b22] bg-[#ecfdf5] border-emerald-400">
+                                <span></span>
+                                <label class="inline-flex items-center justify-end gap-1.5 cursor-pointer select-none h-[20px]" for="bp-form-lunas">
+                                    <input type="checkbox" id="bp-form-lunas" class="w-3.5 h-3.5 rounded border-slate-400 text-emerald-700 focus:ring-0">
+                                    <span class="text-[11px] font-bold text-slate-800">Lunas</span>
+                                </label>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Toolbar Tombol Bawah (100px x 30px) -->
+                    <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="openBpFormTab(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-plus text-[#18492b]"></i>
+                                <span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span>
+                            </button>
+                            <button type="submit" id="bp-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors">
+                                <i class="fas fa-save text-[#eab308]"></i>
+                                <span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span>
+                            </button>
+                            <button type="button" onclick="focusBpEditMode()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-edit text-[#18492b]"></i>
+                                <span>Edit</span>
+                            </button>
+                            <button type="button" id="bp-form-print-btn" onclick="previewBpFromModal()" disabled class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed">
+                                <i class="fas fa-print text-[#18492b]"></i>
+                                <span>Cetak</span>
+                            </button>
+                            <button type="button" id="bp-form-delete-btn" onclick="deleteCurrentBpFromModal()" disabled class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed">
+                                <i class="fas fa-trash-alt"></i>
+                                <span>Hapus</span>
+                            </button>
+                        </div>
+                        <button type="button" onclick="closeModal('bp-form-modal')" class="po-ftr-action-btn po-tb-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DIALOG: PEMBAYARAN NOMINAL (OPSI B) ==================== -->
+    <div id="bp-nominal-modal" class="fixed inset-0 bg-slate-900/50 z-[95] hidden flex items-center justify-center p-3">
+        <div class="bg-[#f0f4f9] rounded-md w-full max-w-[340px] ipos-win-modal overflow-hidden border border-[#7A9CC2] shadow-2xl" style="font-family: Tahoma, 'Segoe UI', Arial, sans-serif;">
+            <div class="ipos-panel-header px-3 py-2 flex items-center justify-between border-b border-[#A9C2E0]">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center text-[11px]">
+                        <i class="fas fa-coins"></i>
+                    </span>
+                    <span class="text-[12px] font-bold text-[#0F294A]">Pembayaran</span>
+                </div>
+                <button type="button" onclick="closeBpNominalModal()" class="text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded transition text-sm leading-none" title="Tutup">&times;</button>
+            </div>
+            <div class="p-4 bg-white space-y-3 text-[11.5px]">
+                <div class="text-[11px] text-slate-500 flex items-center justify-between border-b border-slate-200 pb-1.5">
+                    <span>Total Sisa Tagihan:</span>
+                    <b id="bp-nominal-max-info" class="font-mono text-slate-800">Rp 0</b>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <label for="bp-nominal-input" class="font-semibold text-slate-800 whitespace-nowrap">Jumlah Bayar:</label>
+                    <input type="text" inputmode="decimal" data-money id="bp-nominal-input" value="0"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();submitBpNominalModal();}else if(event.key==='Escape'){event.preventDefault();closeBpNominalModal();}"
+                        class="w-40 h-7 px-2 text-right font-bold text-[12px] bg-[#1d4ed8] text-white border border-[#1e40af] rounded focus:outline-none focus:ring-2 focus:ring-sky-400">
+                </div>
+                <div class="flex items-center justify-center gap-2 pt-2">
+                    <button type="button" onclick="submitBpNominalModal()" class="ipos-btn-primary px-5 py-1.5 rounded font-bold text-[11px] shadow-sm">
+                        Proses
+                    </button>
+                    <button type="button" onclick="closeBpNominalModal()" class="ipos-btn px-5 py-1.5 rounded font-bold text-[11px] shadow-sm">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL IMPORT EXCEL PEMBAYARAN PIUTANG ==================== -->
+    <div id="bp-import-excel-modal" class="fixed inset-0 bg-slate-900/55 z-[90] hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-3xl overflow-hidden shadow-2xl" style="font-family: Tahoma, 'Segoe UI', Arial, sans-serif;">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-slate-50">
+                <span class="font-bold text-xs sm:text-sm text-slate-800">
+                    <i class="fas fa-file-excel mr-1.5 text-emerald-700"></i> Import Excel Pembayaran Piutang
+                </span>
+                <button type="button" onclick="closeModal('bp-import-excel-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+            </div>
+            <div class="p-4 space-y-3 text-xs bg-white max-h-[78vh] overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded p-2.5">
+                    <div class="text-[11px] text-emerald-950">
+                        Format kolom Excel: <b>Tanggal</b>, <b>Cara Bayar</b> (Tunai/Transfer/BG), <b>Nama Pelanggan</b>, <b>No Faktur</b> (opsional), <b>Akun Perkiraan</b>, <b>Potongan</b>, <b>Jumlah Bayar</b>, <b>No Referensi</b>, <b>Keterangan</b>.
+                    </div>
+                    <button type="button" onclick="downloadBpExcelTemplate()" class="ipos-btn px-3 py-1 rounded font-bold text-emerald-800 shrink-0">
+                        <i class="fas fa-download mr-1"></i> Download Template
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="file" id="bp-excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleBpImportFileSelect(event)" class="text-xs file:mr-2 file:py-1 file:px-3 file:rounded file:border file:border-slate-300 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
+                    <select id="bp-excel-sheet-select" onchange="parseBpImportSheet()" class="hidden h-7 px-2 border border-slate-300 rounded text-xs font-semibold"></select>
+                    <span id="bp-excel-status" class="text-[11px] text-slate-600">Pilih file Excel untuk pratinjau data.</span>
+                </div>
+                <div class="border border-slate-300 rounded overflow-x-auto max-h-60">
+                    <table class="ipos-history-table w-full text-[11px]">
+                        <thead>
+                            <tr>
+                                <th class="w-10 text-center">No</th>
+                                <th class="text-left">Tanggal</th>
+                                <th class="text-left">Cara Bayar</th>
+                                <th class="text-left">Pelanggan</th>
+                                <th class="text-left">No Faktur / Target</th>
+                                <th class="text-left">Akun</th>
+                                <th class="text-right">Potongan</th>
+                                <th class="text-right">Jumlah Bayar</th>
+                                <th class="text-left">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bp-excel-preview-tbody">
+                            <tr><td colspan="9" class="text-center py-5 text-slate-400">Belum ada file Excel dipilih.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 text-xs">
+                <button type="button" id="bp-excel-submit-btn" onclick="runBpExcelImport()" disabled class="ipos-btn-primary px-4 py-1.5 rounded font-bold disabled:opacity-45 disabled:cursor-not-allowed">
+                    <i class="fas fa-upload mr-1"></i> Proses Import
+                </button>
+                <button type="button" onclick="closeModal('bp-import-excel-modal')" class="ipos-btn px-4 py-1.5 rounded font-bold inline-flex items-center gap-1.5">
+                    <i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PENCAIRAN / STATUS LUNAS BG/CEK (TAB 4) ==================== -->
+    <div id="bg-clear-modal" class="fixed inset-0 bg-slate-900/55 z-[95] hidden flex items-center justify-center p-3">
+        <div class="bg-[#f0f4f9] rounded-md w-full max-w-[420px] ipos-win-modal overflow-hidden border border-[#7A9CC2] shadow-2xl" style="font-family: Tahoma, 'Segoe UI', Arial, sans-serif;">
+            <div class="ipos-panel-header px-3 py-2 flex items-center justify-between border-b border-[#A9C2E0]">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center text-[11px]">
+                        <i class="fas fa-money-check-alt"></i>
+                    </span>
+                    <span class="text-[12px] font-bold text-[#0F294A]">Pencairan BG / Cek</span>
+                </div>
+                <button type="button" onclick="closeModal('bg-clear-modal')" class="text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded transition text-sm leading-none">&times;</button>
+            </div>
+            <div class="p-4 bg-white space-y-2.5 text-[11.5px]">
+                <input type="hidden" id="bg-clear-bp-index" value="-1">
+                <div class="bg-slate-50 border border-slate-200 rounded p-2 space-y-1 text-[11px]">
+                    <div class="flex justify-between"><span>No Transaksi:</span><b id="bg-clear-doc-no" class="font-mono">-</b></div>
+                    <div class="flex justify-between"><span>Pelanggan:</span><b id="bg-clear-customer">-</b></div>
+                    <div class="flex justify-between"><span>No. BG / Cek:</span><b id="bg-clear-ref" class="font-mono">-</b></div>
+                    <div class="flex justify-between"><span>Nominal Cair:</span><b id="bg-clear-amount" class="font-mono text-emerald-700">Rp 0</b></div>
+                </div>
+                <div class="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label for="bg-clear-date" class="font-semibold text-slate-700 text-right">Tanggal Cair :</label>
+                    <input type="date" id="bg-clear-date" class="h-7 px-2 border border-slate-300 rounded font-mono text-[11.5px]">
+                </div>
+                <div class="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label for="bg-clear-wallet" class="font-semibold text-slate-700 text-right">Masuk Akun :</label>
+                    <select id="bg-clear-wallet" class="h-7 px-2 border border-slate-300 rounded font-semibold text-[11.5px]"></select>
+                </div>
+                <div class="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label for="bg-clear-note" class="font-semibold text-slate-700 text-right">Catatan Cair :</label>
+                    <input type="text" id="bg-clear-note" placeholder="Keterangan kliring / pencairan..." class="h-7 px-2 border border-slate-300 rounded text-[11.5px]">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                    <button type="button" onclick="confirmBgClear()" class="ipos-btn-success px-4 py-1.5 rounded font-bold text-[11px]">
+                        <i class="fas fa-check-circle mr-1"></i> Proses Cair / Lunas
+                    </button>
+                    <button type="button" onclick="closeModal('bg-clear-modal')" class="ipos-btn px-4 py-1.5 rounded font-bold text-[11px]">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL DETAIL RINCIAN PECAHAN (SETORAN TOKO & KAS LACI) ==================== -->
     <div id="setoran-detail-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded-lg w-full max-w-lg overflow-hidden shadow-2xl">
@@ -11137,6 +11697,7 @@ END $$;</div>
                 purchaseCashbacks: [],
                 salesOrders: [],
                 salesReturns: [],
+                receivablePayments: [],
                 transactions: [
                     {
                         id: 'TRX-20261123-001',
@@ -11182,7 +11743,7 @@ END $$;</div>
         const FORM_TAB_MODAL_IDS = [
             'item-modal', 'supplier-modal', 'customer-modal',
             'po-form-modal', 'purchase-form-modal', 'return-form-modal', 'cashback-form-modal', 'deposit-form-modal',
-            'so-form-modal', 'sale-form-modal', 'sret-form-modal',
+            'so-form-modal', 'sale-form-modal', 'sret-form-modal', 'bp-form-modal',
             'service-intake-modal', 'service-detail-modal', 'service-kwitansi-modal', 'vf-form-modal', 'wallet-modal', 'debt-modal',
             'setting-perusahaan-modal', 'setting-printer-modal', 'setting-user-modal', 'setting-sync-modal', 'setting-backup-modal', 'setting-database-modal'
         ];
@@ -11274,7 +11835,7 @@ END $$;</div>
             } catch (e) {}
         }
 
-        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','transactions','stockLedger','expenses','stockOpnames','saldoAwalItems','bookClosings'];
+        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','saldoAwalItems','bookClosings'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
@@ -11295,7 +11856,7 @@ END $$;</div>
                 const onlyDemoSrv = srv.length === 0 || (srv.length === 1 && srv[0]?.id === 'SRV-20261122-001');
                 const onlyDemoDr = dr.length === 0 || (dr.length === 1 && dr[0]?.id === 'PIU-20261123-001');
                 const onlyDemoSl = sl.length === 0 || (sl.length === 1 && sl[0]?.ref === 'SALDO-AWAL' && sl[0]?.code === 'VCR-TSEL-3' && Number(sl[0]?.inQty) === 45);
-                const otherNonEmpty = ['purchaseRecords','purchaseOrders','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','fundTransfers','expenses','voucherProductions','stockOpnames','saldoAwalItems','bookClosings']
+                const otherNonEmpty = ['purchaseRecords','purchaseOrders','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','fundTransfers','expenses','voucherProductions','stockOpnames','saldoAwalItems','bookClosings']
                     .some(k => Array.isArray(st[k]) && st[k].length > 0);
                 return onlyDemoTx && onlyDemoSrv && onlyDemoDr && onlyDemoSl && !otherNonEmpty
                     && J(st.items) === J(d.items)
@@ -11374,6 +11935,7 @@ END $$;</div>
                 if (!Array.isArray(appState.purchaseCashbacks)) appState.purchaseCashbacks = [];
                 if (!Array.isArray(appState.salesOrders)) appState.salesOrders = [];
                 if (!Array.isArray(appState.salesReturns)) appState.salesReturns = [];
+                if (!Array.isArray(appState.receivablePayments)) appState.receivablePayments = [];
                 if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
                 if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
                 if (!Array.isArray(appState.saldoAwalItems)) appState.saldoAwalItems = [];
@@ -11534,7 +12096,7 @@ END $$;</div>
             ensureAccessControlState(appState);
             appState.settings = appState.settings || {};
             appState.settings.supabaseUrl = keep.url; appState.settings.supabaseKey = keep.key;
-            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings']
+            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings']
                 .forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
             try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal(); } catch (e) {}
@@ -11996,7 +12558,7 @@ END $$;</div>
             };
         }
 
-        const HISTORY_FILTER_PREFIXES = ['po', 'beli', 'retur', 'so', 'jual', 'sret', 'vf'];
+        const HISTORY_FILTER_PREFIXES = ['po', 'beli', 'retur', 'so', 'jual', 'sret', 'vf', 'bp', 'bg'];
         function ensureHistoryFilterDefaults(prefix) {
             const fromEl = document.getElementById(`${prefix}-date-from`);
             const toEl = document.getElementById(`${prefix}-date-to`);
@@ -12139,7 +12701,7 @@ END $$;</div>
             const pools = [
                 appState.transactions, appState.purchaseOrders, appState.purchaseRecords,
                 appState.purchaseReturns, appState.purchaseCashbacks, appState.serviceTickets, appState.debtsReceivables,
-                appState.salesOrders, appState.salesReturns, appState.fundTransfers
+                appState.salesOrders, appState.salesReturns, appState.receivablePayments, appState.fundTransfers
             ];
             pools.forEach(list => {
                 (Array.isArray(list) ? list : []).forEach(r => {
@@ -12290,6 +12852,7 @@ END $$;</div>
                         || modalId === 'so-form-modal'
                         || modalId === 'sale-form-modal'
                         || modalId === 'sret-form-modal'
+                        || modalId === 'bp-form-modal'
                         || modalId === 'vf-form-modal'
                         || modalId === 'service-intake-modal'
                         || modalId === 'service-detail-modal'
@@ -12384,6 +12947,8 @@ END $$;</div>
                 if (typeof saleTransferProof !== 'undefined') tab.draftState.saleTransferProof = saleTransferProof;
             } else if (tab.modalId === 'sret-form-modal' && typeof sretDraftItems !== 'undefined') {
                 tab.draftState.sretDraftItems = sretDraftItems;
+            } else if (tab.modalId === 'bp-form-modal' && typeof saveBpTabDraftState === 'function') {
+                saveBpTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
                 tab.draftState.vfDraftItems = vfDraftItems;
             } else if (tab.modalId === 'service-detail-modal') {
@@ -12482,6 +13047,8 @@ END $$;</div>
             } else if (tab.modalId === 'sret-form-modal' && typeof sretDraftItems !== 'undefined') {
                 sretDraftItems = st.sretDraftItems || [];
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('sret', tab.paneEl);
+            } else if (tab.modalId === 'bp-form-modal' && typeof restoreBpTabDraftState === 'function') {
+                restoreBpTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
                 vfDraftItems = st.vfDraftItems || [];
                 if (typeof refreshVoucherGridRefs === 'function') refreshVoucherGridRefs(tab.paneEl);
@@ -12551,6 +13118,8 @@ END $$;</div>
                     so: { id: 'daftar-so', title: 'Pesanan Penjualan' },
                     jual: { id: 'daftar-penjualan', title: 'Daftar Penjualan' },
                     retur: { id: 'retur-jual', title: 'Retur Jual' },
+                    bayar_piutang: { id: 'daftar-pembayaran-piutang', title: 'Daftar Pembayaran' },
+                    bg_cek: { id: 'status-lunas-bg-cek', title: 'Status Lunas BG/Cek' },
                     kasir: { id: 'kasir-cepat', title: 'Kasir Cepat (F2)' }
                 };
                 const m = map[sub] || map.so;
@@ -12871,6 +13440,8 @@ END $$;</div>
             if (viewId === 'kasir') {
                 const sub = subOpt || activeSubState.kasir || 'so';
                 if (sub === 'kasir') return { any: ['sales.kasir'], label: 'Kasir Cepat' };
+                if (sub === 'bayar_piutang') return { any: ['sales.faktur', 'debt.manage'], label: 'Daftar Pembayaran Piutang' };
+                if (sub === 'bg_cek') return { any: ['sales.faktur', 'debt.manage'], label: 'Status Lunas BG/Cek' };
                 return { any: ['sales.faktur'], label: 'Pesanan & Faktur Penjualan' };
             }
             if (viewId === 'ppob') return { any: ['ppob.transact'], label: 'Transaksi PPOB & BRILink' };
@@ -13938,6 +14509,7 @@ END $$;</div>
             'fa-mobile-alt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>',
             'fa-exchange-alt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 6h18"/><path d="m7 22-4-4 4-4"/><path d="M21 18H3"/></svg>',
             'fa-money-bill-wave': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>',
+            'fa-money-check-alt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 10h6"/><path d="M6 14h4"/><path d="M14 14l2 2 3-4"/></svg>',
             'fa-receipt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>',
             'fa-list-alt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h.01"/><path d="M11 8h6"/><path d="M7 12h.01"/><path d="M11 12h6"/><path d="M7 16h.01"/><path d="M11 16h6"/></svg>',
             'fa-sim-card': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><rect width="8" height="6" x="8" y="12" rx="1"/></svg>',
@@ -14018,6 +14590,8 @@ END $$;</div>
                             g(C.sky, 'fa-clipboard-list', 'Pesanan\nPenjualan', () => switchSalesSubTab('so'), activeSubState.kasir === 'so', null, false, hasPermission('sales.faktur')),
                             g(C.emerald, 'fa-file-invoice-dollar', 'Daftar\nPenjualan', () => switchSalesSubTab('jual'), activeSubState.kasir === 'jual', null, false, hasPermission('sales.faktur')),
                             g(C.rose, 'fa-undo-alt', 'Retur Jual', () => switchSalesSubTab('retur'), activeSubState.kasir === 'retur', null, false, hasPermission('sales.faktur')),
+                            g(C.teal, 'fa-hand-holding-usd', 'Daftar\nPembayaran', () => switchSalesSubTab('bayar_piutang'), activeSubState.kasir === 'bayar_piutang', null, false, hasAnyPermission(['sales.faktur', 'debt.manage'])),
+                            g(C.indigo, 'fa-money-check-alt', 'Status Lunas\nBG/Cek', () => switchSalesSubTab('bg_cek'), activeSubState.kasir === 'bg_cek', null, false, hasAnyPermission(['sales.faktur', 'debt.manage'])),
                             g(C.blue, 'fa-cash-register', 'Kasir Cepat (F2)', () => switchSalesSubTab('kasir'), activeSubState.kasir === 'kasir', null, false, hasPermission('sales.kasir'))
                         ])
                     ]);
@@ -14231,6 +14805,8 @@ END $$;</div>
                         { key: 'so', label: 'Pesanan Penjualan', fn: () => switchTab('kasir', 'so'), allow: hasPermission('sales.faktur') },
                         { key: 'jual', label: 'Daftar Penjualan', fn: () => switchTab('kasir', 'jual'), allow: hasPermission('sales.faktur') },
                         { key: 'retur', label: 'Retur Penjualan', fn: () => switchTab('kasir', 'retur'), allow: hasPermission('sales.faktur') },
+                        { key: 'bayar_piutang', label: 'Daftar Pembayaran', fn: () => switchTab('kasir', 'bayar_piutang'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
+                        { key: 'bg_cek', label: 'Status Lunas BG/Cek', fn: () => switchTab('kasir', 'bg_cek'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
                         { key: 'kasir', label: 'Kasir Cepat (F2)', fn: () => switchTab('kasir', 'kasir'), allow: hasPermission('sales.kasir') }
                     ]);
                 case 'ppob':
@@ -14477,7 +15053,9 @@ END $$;</div>
                     item(C.emerald, 'fa-cash-register', 'Kasir Cepat', () => switchTab('kasir', 'kasir'), hasPermission('sales.kasir')),
                     item(C.indigo, 'fa-file-invoice-dollar', 'Daftar Penjualan', () => switchTab('kasir', 'jual'), hasPermission('sales.faktur')),
                     item(C.blue, 'fa-clipboard-list', 'Pesanan Penjualan', () => switchTab('kasir', 'so'), hasPermission('sales.faktur')),
-                    item(C.rose, 'fa-undo-alt', 'Retur Penjualan', () => switchTab('kasir', 'retur'), hasPermission('sales.faktur'))
+                    item(C.rose, 'fa-undo-alt', 'Retur Penjualan', () => switchTab('kasir', 'retur'), hasPermission('sales.faktur')),
+                    item(C.teal, 'fa-hand-holding-usd', 'Daftar Pembayaran', () => switchTab('kasir', 'bayar_piutang'), hasAnyPermission(['sales.faktur', 'debt.manage'])),
+                    item(C.purple, 'fa-money-check-alt', 'Status Lunas BG/Cek', () => switchTab('kasir', 'bg_cek'), hasAnyPermission(['sales.faktur', 'debt.manage']))
                 ]),
                 sec('PPOB & BRILink', [
                     item(C.amber, 'fa-bolt', 'Transaksi PPOB', () => switchTab('ppob'), hasPermission('ppob.transact'))
@@ -14766,6 +15344,8 @@ END $$;</div>
             renderSoTable();
             renderSalesTable();
             renderSalesReturnsTable();
+            if (typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
+            if (typeof renderBgCekTable === 'function') renderBgCekTable();
             populatePosCustomerDropdown();
             if (typeof populateSetoranCustomerDropdown === 'function') populateSetoranCustomerDropdown();
             renderPpobRecentList();
@@ -22799,6 +23379,7 @@ END $$;</div>
         const DOC_SHARE_TITLES = {
             purchase: { PO: 'SURAT PESANAN PEMBELIAN (PO)', FAKTUR: 'FAKTUR PEMBELIAN', RETUR: 'NOTA RETUR PEMBELIAN' },
             sales: { SO: 'SURAT PESANAN PENJUALAN (SO)', FAKTUR: 'FAKTUR PENJUALAN', RETUR: 'NOTA RETUR PENJUALAN' },
+            receivable_payment: { BAYAR_PIUTANG: 'BUKTI PEMBAYARAN PIUTANG' },
             voucher_assembly: { PERAKITAN: 'NOTA PERAKITAN VOUCHER FISIK' },
             master_items: { DAFTAR_BARANG: 'DAFTAR MASTER DATA BARANG' },
             setoran: { SETORAN_TOKO: 'BUKTI SETORAN TOKO', KAS_LACI: 'BUKTI HITUNG KAS LACI', REKAP_SETORAN: 'REKAP SETORAN TOKO' },
@@ -22923,6 +23504,29 @@ END $$;</div>
                 if (d.note) lines.push(`Keterangan: ${d.note}`);
                 return lines.join('\n');
             }
+            if (doc.kind === 'receivable_payment') {
+                const lines = [
+                    `*${appState.settings.storeName || 'DONET GROSIR'}*`,
+                    `*BUKTI PEMBAYARAN PIUTANG*`,
+                    `No Transaksi: ${d.id || '-'}`,
+                    `Tanggal: ${isoToLocalDate(d.date) || '-'} ${d.time || ''}`.trim(),
+                    `Pelanggan: ${d.customerName || '-'} (${d.customerCode || '-'})`,
+                    `Cara Bayar: ${d.method || 'TUNAI'} - ${d.accountName || d.accountId || '-'}`,
+                    d.refNo ? `No. Referensi: ${d.refNo}` : '',
+                    '--------------------------------'
+                ].filter(Boolean);
+                (d.details || []).forEach((it, i) => {
+                    lines.push(`${i + 1}. ${it.docNo} (Sisa ${formatRp(it.sisaSebelum)})`);
+                    if (Number(it.potongan) > 0) lines.push(`   Potongan: Rp ${formatRp(it.potongan)}`);
+                    lines.push(`   Bayar: Rp ${formatRp(it.jumlahBayar)}`);
+                });
+                lines.push('--------------------------------');
+                if (Number(d.totalDiscount) > 0) lines.push(`Total Potongan: Rp ${formatRp(d.totalDiscount)}`);
+                lines.push(`*Total Bayar: Rp ${formatRp(d.totalPaid || 0)}*`);
+                lines.push(`Status: ${d.isLunas ? 'LUNAS' : 'BELUM LUNAS'}`);
+                if (d.note) lines.push(`Keterangan: ${d.note}`);
+                return lines.join('\n');
+            }
             const isPurchase = doc.kind === 'purchase';
             const priceKey = isPurchase ? 'cost' : 'price';
             const lines = [];
@@ -22971,7 +23575,7 @@ END $$;</div>
         function findDocPartyPhone(doc) {
             const d = doc.data || {};
             const isPurchase = doc.kind === 'purchase';
-            const name = isPurchase ? d.supplier : d.customer;
+            const name = isPurchase ? d.supplier : (doc.kind === 'receivable_payment' ? d.customerName : d.customer);
             const list = (isPurchase ? appState.suppliers : appState.customers) || [];
             const party = list.find(x => x.name === name);
             return party ? normalizeWaNumber(party.phone) : '';
@@ -22985,9 +23589,11 @@ END $$;</div>
                 ? `${d.filterRange || 'Semua Kategori'} (${(d.items || []).length} item)`
                 : doc.kind === 'voucher_assembly'
                     ? `${d.id || '-'} (${d.totalQty || 0} PCS)`
-                    : `${d.docNo || ''} (${(doc.kind === 'purchase' ? d.supplier : d.customer) || '-'})`;
+                    : doc.kind === 'receivable_payment'
+                        ? `${d.id || '-'} (${d.customerName || '-'})`
+                        : `${d.docNo || ''} (${(doc.kind === 'purchase' ? d.supplier : d.customer) || '-'})`;
             document.getElementById('doc-share-summary').textContent = `${getDocShareTitle(doc)} - ${labelDetail}`;
-            document.getElementById('doc-share-phone').value = (doc.kind === 'purchase' || doc.kind === 'sales') ? findDocPartyPhone(doc) : '';
+            document.getElementById('doc-share-phone').value = (doc.kind === 'purchase' || doc.kind === 'sales' || doc.kind === 'receivable_payment') ? findDocPartyPhone(doc) : '';
             document.getElementById('doc-share-text').value = buildDocShareText(doc);
             const nativeBtn = document.getElementById('doc-share-native-btn');
             if (nativeBtn) nativeBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
@@ -24691,9 +25297,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function applySalesSubPane(sub, targetTab = null) {
-            if (!['so', 'jual', 'retur', 'kasir'].includes(sub)) sub = 'so';
+            if (!['so', 'jual', 'retur', 'bayar_piutang', 'bg_cek', 'kasir'].includes(sub)) sub = 'so';
             activeSubState.kasir = sub;
-            ['so', 'jual', 'retur', 'kasir'].forEach(s => {
+            ['so', 'jual', 'retur', 'bayar_piutang', 'bg_cek', 'kasir'].forEach(s => {
                 document.getElementById(`spane-${s}`)?.classList.add('hidden');
                 document.getElementById(`ssub-${s}`)?.classList.remove('active');
             });
@@ -24720,10 +25326,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 renderSoTable();
                 renderSalesTable();
                 renderSalesReturnsTable();
+                if (typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
+                if (typeof renderBgCekTable === 'function') renderBgCekTable();
                 if (sub === 'kasir') {
                     renderPosCart();
                     renderPosQuickGrid();
                 }
+            } else {
+                if (sub === 'bayar_piutang' && typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
+                if (sub === 'bg_cek' && typeof renderBgCekTable === 'function') renderBgCekTable();
             }
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
@@ -24734,7 +25345,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function populateSalesDropdowns() {
             const custHtml = (appState.customers || []).map(c =>
                 `<option value="${esc(c.name)}">${esc(c.name)} [${esc(c.group)}]</option>`).join('');
-            ['so-form-customer', 'sale-form-customer', 'sret-form-customer'].forEach(id => {
+            ['so-form-customer', 'sale-form-customer', 'sret-form-customer', 'bp-form-customer'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
                     const prev = el.value;
@@ -24743,6 +25354,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get(id)?.();
                 }
             });
+            if (typeof populateBpAccountDropdown === 'function') populateBpAccountDropdown('bp-form-account');
             if (typeof updateSoCustomerInfoPanel === 'function') updateSoCustomerInfoPanel();
 
             const itemHtml = appState.items.map(it =>
@@ -27216,6 +27828,1389 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
 
             document.getElementById('doc-preview-modal').classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 6B. DAFTAR PEMBAYARAN PIUTANG & STATUS LUNAS BG/CEK (TAB 1 - TAB 4)
+        // =========================================================================
+        let selectedBpIndex = -1;
+        let selectedBgIndex = -1;
+        let bpDraftInvoices = [];
+        let bpSelectedDetailIdx = -1;
+        let bpActiveEditIdx = -1;
+        let _bpImportWorkbook = null;
+        let _bpImportParsedRows = [];
+
+        function getBpMethodLabel(m) {
+            const up = String(m || 'TUNAI').toUpperCase();
+            if (up === 'TRANSFER') return 'Transfer';
+            if (up === 'BG') return 'BG / Cek';
+            return 'Tunai';
+        }
+
+        function getBpBgStatusBadgeHtml(rec) {
+            if (!rec || String(rec.method || '').toUpperCase() !== 'BG') return '-';
+            const st = String(rec.bgStatus || 'BELUM_CAIR').toUpperCase();
+            if (st === 'CAIR') return '<span class="bp-bg-badge cair">Cair / Lunas</span>';
+            if (st === 'TOLAK') return '<span class="bp-bg-badge tolak">Ditolak / Batal</span>';
+            return '<span class="bp-bg-badge pending">Belum Cair</span>';
+        }
+
+        function findCustomerByNameOrCode(val) {
+            const key = String(val || '').trim().toLowerCase();
+            if (!key) return null;
+            return (appState.customers || []).find(c =>
+                String(c.name || '').trim().toLowerCase() === key ||
+                String(c.code || '').trim().toLowerCase() === key
+            ) || null;
+        }
+
+        function populateBpAccountDropdown(selectId, selectedVal = '') {
+            const sel = document.getElementById(selectId);
+            if (!sel) return;
+            ensureWalletListIntegrity();
+            const prev = selectedVal || sel.value;
+            sel.innerHTML = (appState.walletList || []).map(w =>
+                `<option value="${esc(w.id)}">${esc(w.name)}</option>`
+            ).join('');
+            if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+                sel.value = prev;
+            } else if (sel.options.length > 0) {
+                sel.value = sel.options[0].value;
+            }
+        }
+
+        function syncBpDeleteBtnState() {
+            const btn = document.getElementById('bp-delete-btn');
+            if (!btn) return;
+            const list = appState.receivablePayments || [];
+            btn.disabled = selectedBpIndex < 0 || !list[selectedBpIndex];
+        }
+
+        function renderReceivablePaymentsTable() {
+            const tbody = document.getElementById('bp-list-tbody');
+            if (!tbody) return;
+            ensureHistoryFilterDefaults('bp');
+            const q = (document.getElementById('bp-search-input')?.value || '').trim().toLowerCase();
+            const dateFrom = document.getElementById('bp-date-from')?.value || '';
+            const dateTo = document.getElementById('bp-date-to')?.value || '';
+            const sortMode = document.getElementById('bp-sort-select')?.value || 'newest';
+
+            const mapped = (appState.receivablePayments || []).map((r, idx) => ({ r, realIdx: idx }))
+                .filter(({ r }) => {
+                    if (!r) return false;
+                    if (!inHistoryDateRange(r.date, dateFrom, dateTo)) return false;
+                    if (!q) return true;
+                    const docNos = (r.details || []).map(d => d.docNo).join(' ').toLowerCase();
+                    return String(r.id || '').toLowerCase().includes(q) ||
+                           String(r.customerCode || '').toLowerCase().includes(q) ||
+                           String(r.customerName || '').toLowerCase().includes(q) ||
+                           String(r.accountName || r.accountId || '').toLowerCase().includes(q) ||
+                           String(r.refNo || '').toLowerCase().includes(q) ||
+                           String(r.note || '').toLowerCase().includes(q) ||
+                           docNos.includes(q);
+                });
+
+            mapped.sort((a, b) => {
+                const ra = a.r, rb = b.r;
+                if (sortMode === 'oldest') return getHistoryTimestamp(ra.date) - getHistoryTimestamp(rb.date);
+                if (sortMode === 'doc_asc') return String(ra.id || '').localeCompare(String(rb.id || ''), 'id');
+                if (sortMode === 'doc_desc') return String(rb.id || '').localeCompare(String(ra.id || ''), 'id');
+                if (sortMode === 'name_asc') return String(ra.customerName || '').localeCompare(String(rb.customerName || ''), 'id');
+                if (sortMode === 'highest') return (Number(rb.totalPaid) || 0) - (Number(ra.totalPaid) || 0);
+                if (sortMode === 'lowest') return (Number(ra.totalPaid) || 0) - (Number(rb.totalPaid) || 0);
+                return getHistoryTimestamp(rb.date) - getHistoryTimestamp(ra.date);
+            });
+
+            setHistoryTotalCount('bp', mapped.length);
+
+            if (mapped.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="14" class="text-center py-6 text-slate-400">Tidak ada data Pembayaran Piutang pada periode/filter ini.</td></tr>`;
+                selectedBpIndex = -1;
+                const lbl = document.getElementById('selected-bp-label');
+                if (lbl) lbl.textContent = 'Belum ada yang dipilih';
+                syncBpDeleteBtnState();
+                return;
+            }
+
+            tbody.innerHTML = mapped.map(({ r, realIdx }, rowIdx) => {
+                const isSelected = realIdx === selectedBpIndex;
+                const tglStr = isoToLocalDate(r.date) || String(r.date || '').slice(0, 10) || '-';
+                const methodLbl = getBpMethodLabel(r.method);
+                const bgTag = String(r.method || '').toUpperCase() === 'BG'
+                    ? (r.bgStatus === 'CAIR' ? ' [Cair]' : (r.bgStatus === 'TOLAK' ? ' [Tolak]' : ' [Pending]'))
+                    : '';
+                const accLbl = r.accountName || getWalletNameById(r.accountId) || r.accountId || '-';
+                const ket = String(r.note || '').trim();
+                const userBuat = r.createdBy || '-';
+                const userUbah = r.updatedBy || '-';
+                const posLbl = r.pos || appState.settings?.branchName || 'UTAMA';
+                return `
+                    <tr onclick="selectBpRow(${realIdx})" ondblclick="openBpFormTab(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
+                        <td class="text-center whitespace-nowrap">
+                            <label class="inline-flex items-center justify-center gap-1 cursor-pointer">
+                                <input type="radio" name="bp-row-radio" ${isSelected ? 'checked' : ''} onchange="selectBpRow(${realIdx})">
+                                <span>${rowIdx + 1}</span>
+                            </label>
+                        </td>
+                        <td class="font-mono font-bold text-teal-900 whitespace-nowrap">${esc(r.id)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(tglStr)}</td>
+                        <td class="text-center whitespace-nowrap" title="${esc(methodLbl + bgTag)}">${esc(methodLbl + bgTag)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(r.customerCode || '-')}</td>
+                        <td class="truncate" title="${esc(r.customerName)}">${esc(r.customerName || '-')}</td>
+                        <td class="text-center whitespace-nowrap">${esc(r.currency || 'IDR')}</td>
+                        <td class="truncate" title="${esc(accLbl)}">${esc(accLbl)}</td>
+                        <td class="truncate max-w-[200px]" title="${esc(ket)}">${esc(ket)}</td>
+                        <td class="text-right font-mono whitespace-nowrap text-amber-800">${formatRp(r.totalDiscount || 0)}</td>
+                        <td class="text-right font-mono font-bold text-emerald-900 whitespace-nowrap">${formatRp(r.totalPaid || 0)}</td>
+                        <td class="truncate whitespace-nowrap">${esc(userBuat)}</td>
+                        <td class="truncate whitespace-nowrap">${esc(userUbah)}</td>
+                        <td class="text-center whitespace-nowrap">${esc(posLbl)}</td>
+                    </tr>
+                `;
+            }).join('');
+            syncBpDeleteBtnState();
+        }
+
+        function selectBpRow(idx) {
+            selectedBpIndex = idx;
+            const r = (appState.receivablePayments || [])[idx];
+            const lbl = document.getElementById('selected-bp-label');
+            if (lbl) lbl.textContent = r ? `${r.id} (${r.customerName} - Rp ${formatRp(r.totalPaid)})` : 'Belum ada yang dipilih';
+            renderReceivablePaymentsTable();
+        }
+
+        function saveBpTabDraftState(tab) {
+            if (!tab) return;
+            if (!tab.draftState) tab.draftState = {};
+            const q = (id) => tab.paneEl?.querySelector(`#${id}, [data-orig-id="${id}"]`);
+            tab.draftState.bpDraftInvoices = Array.isArray(bpDraftInvoices) ? bpDraftInvoices.map(x => ({ ...x })) : [];
+            tab.draftState.bpSelectedDetailIdx = bpSelectedDetailIdx;
+            tab.draftState.bpActiveEditIdx = Number(q('edit-bp-index')?.value ?? bpActiveEditIdx);
+            tab.draftState.bpHeader = {
+                no: q('bp-form-no')?.value || '',
+                customer: q('bp-form-customer')?.value || '',
+                account: q('bp-form-account')?.value || '',
+                method: q('bp-form-method')?.value || 'TUNAI',
+                date: q('bp-form-date')?.value || '',
+                ref: q('bp-form-ref')?.value || '',
+                time: q('bp-form-time')?.value || '',
+                user: q('bp-form-user')?.value || '',
+                dept: q('bp-form-dept')?.value || '',
+                note: q('bp-form-note')?.value || '',
+                lunas: Boolean(q('bp-form-lunas')?.checked)
+            };
+        }
+
+        function restoreBpTabDraftState(tab) {
+            if (!tab) return;
+            const st = tab.draftState || {};
+            populateSalesDropdowns();
+            populateBpAccountDropdown('bp-form-account', st.bpHeader?.account);
+            bpDraftInvoices = Array.isArray(st.bpDraftInvoices) ? st.bpDraftInvoices.map(x => ({ ...x })) : [];
+            bpSelectedDetailIdx = st.bpSelectedDetailIdx ?? -1;
+            bpActiveEditIdx = st.bpActiveEditIdx ?? -1;
+
+            const h = st.bpHeader || {};
+            const setVal = (id, v) => {
+                if (v === undefined) return;
+                const el = document.getElementById(id);
+                if (el) el.value = v;
+            };
+            const editEl = document.getElementById('edit-bp-index');
+            if (editEl) editEl.value = String(bpActiveEditIdx);
+            setVal('bp-form-no', h.no);
+            if (h.customer !== undefined) {
+                if (typeof ensureSelectOption === 'function') ensureSelectOption('bp-form-customer', h.customer);
+                setVal('bp-form-customer', h.customer);
+                const cSel = document.getElementById('bp-form-customer');
+                if (cSel) cSel.dataset.loadedCustomer = h.customer;
+                if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('bp-form-customer')?.();
+            }
+            setVal('bp-form-account', h.account);
+            setVal('bp-form-method', h.method);
+            setVal('bp-form-date', h.date);
+            setVal('bp-form-ref', h.ref);
+            setVal('bp-form-time', h.time);
+            setVal('bp-form-user', h.user);
+            setVal('bp-form-dept', h.dept);
+            setVal('bp-form-note', h.note);
+            const lunasEl = document.getElementById('bp-form-lunas');
+            if (lunasEl) lunasEl.checked = Boolean(h.lunas);
+
+            syncBpFormActionButtons();
+            updateBpHeaderMeta();
+            renderBpDraftInvoicesTable();
+        }
+
+        function syncBpFormActionButtons() {
+            const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+            const isEdit = editIdx >= 0 && Boolean((appState.receivablePayments || [])[editIdx]);
+            const printBtn = document.getElementById('bp-form-print-btn');
+            const delBtn = document.getElementById('bp-form-delete-btn');
+            if (printBtn) printBtn.disabled = !isEdit;
+            if (delBtn) delBtn.disabled = !isEdit;
+        }
+
+        function updateBpHeaderMeta() {
+            const custName = (document.getElementById('bp-form-customer')?.value || '').trim();
+            const cust = findCustomerByNameOrCode(custName);
+            const codeEl = document.getElementById('bp-cust-code-display');
+            if (codeEl) codeEl.textContent = cust ? `${cust.code || '-'} — ${cust.name}` : (custName || '-');
+            const invEl = document.getElementById('bp-invoice-count-display');
+            if (invEl) {
+                const count = bpDraftInvoices.length;
+                const totalSisa = bpDraftInvoices.reduce((s, r) => s + (Number(r.sisa) || 0), 0);
+                invEl.textContent = `${count} faktur (Total Sisa: Rp ${formatRp(totalSisa)})`;
+            }
+            const method = document.getElementById('bp-form-method')?.value || 'TUNAI';
+            const bgRow = document.getElementById('bp-bg-info-row');
+            const bgBadge = document.getElementById('bp-bg-status-badge');
+            if (bgRow && bgBadge) {
+                if (method === 'BG') {
+                    bgRow.classList.remove('hidden');
+                    const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+                    const existing = editIdx >= 0 ? (appState.receivablePayments || [])[editIdx] : null;
+                    const st = existing?.method === 'BG' ? (existing.bgStatus || 'BELUM_CAIR') : 'BELUM_CAIR';
+                    bgBadge.className = 'bp-bg-badge ' + (st === 'CAIR' ? 'cair' : (st === 'TOLAK' ? 'tolak' : 'pending'));
+                    bgBadge.textContent = st === 'CAIR'
+                        ? `Sudah Cair (${isoToLocalDate(existing?.bgClearDate) || '-'})`
+                        : (st === 'TOLAK' ? 'Ditolak / Batal' : 'Belum Cair (Pending Kliring)');
+                } else {
+                    bgRow.classList.add('hidden');
+                }
+            }
+        }
+
+        function onBpMethodChanged() {
+            updateBpHeaderMeta();
+        }
+
+        function loadUnpaidInvoicesForCustomer(customerName, editRec = null) {
+            const targetKey = String(customerName || '').trim().toLowerCase();
+            const custObj = findCustomerByNameOrCode(customerName);
+            const custCodeKey = String(custObj?.code || '').trim().toLowerCase();
+            const matchesParty = (party) => {
+                const pk = String(party || '').trim().toLowerCase();
+                if (!pk) return false;
+                return pk === targetKey || (custCodeKey && pk === custCodeKey);
+            };
+
+            const rows = [];
+            const usedDebtIds = new Set();
+
+            // 1. Jika mode Edit, muat terlebih dahulu baris faktur dari transaksi yang tersimpan
+            if (editRec && Array.isArray(editRec.details)) {
+                const wasRejectedBg = String(editRec.method || '').toUpperCase() === 'BG' && String(editRec.bgStatus || '').toUpperCase() === 'TOLAK';
+                editRec.details.forEach(det => {
+                    const d = (appState.debtsReceivables || []).find(x => x.id === det.debtId);
+                    const curSisa = d ? Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0)) : 0;
+                    const prevApplied = wasRejectedBg ? 0 : ((Number(det.jumlahBayar) || 0) + (Number(det.potongan) || 0));
+                    const sisaVal = d ? (curSisa + prevApplied) : (Number(det.sisaSebelum) || prevApplied);
+                    const potVal = Math.min(sisaVal, Math.max(0, Number(det.potongan) || 0));
+                    const payVal = Math.min(Math.max(0, sisaVal - potVal), Math.max(0, Number(det.jumlahBayar) || 0));
+                    rows.push({
+                        debtId: det.debtId || det.docNo,
+                        docNo: det.docNo || det.debtId || '-',
+                        date: det.date || isoToLocalDate(d?.date) || '-',
+                        dueDate: det.dueDate || isoToLocalDate(d?.dueDate) || '-',
+                        sisa: sisaVal,
+                        potongan: potVal,
+                        jumlahBayar: payVal
+                    });
+                    if (det.debtId) usedDebtIds.add(det.debtId);
+                });
+            }
+
+            // 2. Muat semua piutang yang masih belum lunas milik pelanggan tersebut
+            (appState.debtsReceivables || []).forEach(d => {
+                if (!d || d.type !== 'PIUTANG') return;
+                if (usedDebtIds.has(d.id)) return;
+                if (!matchesParty(d.party)) return;
+                const sisa = Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0));
+                if (sisa <= 0 || d.status === 'LUNAS') return;
+                rows.push({
+                    debtId: d.id,
+                    docNo: d.sourceDocNo || d.id,
+                    date: isoToLocalDate(d.date) || String(d.date || '').slice(0, 10) || '-',
+                    dueDate: isoToLocalDate(d.dueDate) || String(d.dueDate || '').slice(0, 10) || '-',
+                    sisa,
+                    potongan: 0,
+                    jumlahBayar: 0
+                });
+            });
+
+            bpDraftInvoices = rows;
+            bpSelectedDetailIdx = rows.length > 0 ? 0 : -1;
+            const cSel = document.getElementById('bp-form-customer');
+            if (cSel) cSel.dataset.loadedCustomer = customerName;
+            updateBpHeaderMeta();
+            renderBpDraftInvoicesTable();
+        }
+
+        function onBpCustomerChanged() {
+            const cSel = document.getElementById('bp-form-customer');
+            if (!cSel) return;
+            const custName = (cSel.value || '').trim();
+            const lunasEl = document.getElementById('bp-form-lunas');
+            if (lunasEl) lunasEl.checked = false;
+            loadUnpaidInvoicesForCustomer(custName, null);
+        }
+
+        function openBpFormTab(idx = -1) {
+            if (!requirePermission('sales.faktur', 'Membuka Pembayaran Piutang')) return;
+            const list = appState.receivablePayments || [];
+            const rec = (idx >= 0 && list[idx]) ? list[idx] : null;
+            const tabMeta = rec
+                ? { id: `edit-bp-${sanitizeTabId(rec.id || idx)}`, title: `Edit Pembayaran Piutang : ${rec.id}`, isEdit: true }
+                : { id: makeUniqueFormTabId('bp-baru'), title: 'Tambah Pembayaran Piutang', isEdit: false };
+            if (!activateOrCreateFormTab('bp-form-modal', tabMeta, 'kasir')) return;
+
+            populateSalesDropdowns();
+            populateBpAccountDropdown('bp-form-account', rec?.accountId);
+
+            bpActiveEditIdx = rec ? idx : -1;
+            const editEl = document.getElementById('edit-bp-index');
+            if (editEl) editEl.value = String(bpActiveEditIdx);
+
+            const userEl = document.getElementById('bp-form-user');
+            const deptEl = document.getElementById('bp-form-dept');
+            if (userEl) userEl.value = String((rec && rec.createdBy) || getActiveUserLabel() || 'ADMIN').toUpperCase();
+            if (deptEl) deptEl.value = String(appState.settings?.branchName || 'GROSIRDONET').toUpperCase();
+
+            if (rec) {
+                document.getElementById('bp-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pembayaran Piutang : ${esc(rec.id)}`;
+                document.getElementById('bp-form-no').value = rec.id;
+                document.getElementById('bp-form-date').value = isoToLocalDate(rec.date) || getTodayIsoDate();
+                document.getElementById('bp-form-time').value = rec.time || formatSaiRealtimeClock(rec.date ? new Date(rec.date) : new Date());
+                document.getElementById('bp-form-method').value = String(rec.method || 'TUNAI').toUpperCase();
+                document.getElementById('bp-form-ref').value = rec.refNo || '';
+                document.getElementById('bp-form-note').value = rec.note || '';
+                if (rec.accountId) document.getElementById('bp-form-account').value = rec.accountId;
+
+                if (typeof ensureSelectOption === 'function') ensureSelectOption('bp-form-customer', rec.customerName);
+                const cSel = document.getElementById('bp-form-customer');
+                if (cSel) {
+                    cSel.value = rec.customerName;
+                    if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('bp-form-customer')?.();
+                }
+                const lunasEl = document.getElementById('bp-form-lunas');
+                if (lunasEl) lunasEl.checked = Boolean(rec.isLunas);
+                loadUnpaidInvoicesForCustomer(rec.customerName, rec);
+            } else {
+                const today = getTodayIsoDate();
+                document.getElementById('bp-modal-title').innerHTML = `<i class="fas fa-hand-holding-usd mr-1.5"></i> Tambah Pembayaran Piutang`;
+                document.getElementById('bp-form-no').value = generateInvoiceId('BP');
+                document.getElementById('bp-form-date').value = today;
+                document.getElementById('bp-form-time').value = formatSaiRealtimeClock();
+                document.getElementById('bp-form-method').value = 'TUNAI';
+                document.getElementById('bp-form-ref').value = '';
+                document.getElementById('bp-form-note').value = '';
+                const lunasEl = document.getElementById('bp-form-lunas');
+                if (lunasEl) lunasEl.checked = false;
+
+                // Pilih pelanggan pertama yang memiliki piutang belum lunas jika ada, atau pelanggan pertama
+                const cSel = document.getElementById('bp-form-customer');
+                if (cSel) {
+                    const unpaidDebt = (appState.debtsReceivables || []).find(d => d && d.type === 'PIUTANG' && (Number(d.totalAmount) - Number(d.paidAmount)) > 0 && d.status !== 'LUNAS');
+                    if (unpaidDebt && unpaidDebt.party) {
+                        if (typeof ensureSelectOption === 'function') ensureSelectOption('bp-form-customer', unpaidDebt.party);
+                        cSel.value = unpaidDebt.party;
+                        if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('bp-form-customer')?.();
+                    }
+                    loadUnpaidInvoicesForCustomer(cSel.value || '', null);
+                }
+            }
+            syncBpFormActionButtons();
+            if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(document.getElementById('bp-draft-invoices-table'));
+        }
+
+        function editSelectedBp() {
+            if (selectedBpIndex < 0 || !(appState.receivablePayments || [])[selectedBpIndex]) {
+                showToast('Pilih salah satu baris Pembayaran Piutang terlebih dahulu!', 'error');
+                return;
+            }
+            openBpFormTab(selectedBpIndex);
+        }
+
+        function focusBpEditMode() {
+            const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+            if (editIdx < 0) {
+                showToast('Mode Tambah baru sedang aktif. Klik baris di Daftar Pembayaran untuk mengedit transaksi tersimpan.', 'info');
+                return;
+            }
+            document.getElementById('bp-form-ref')?.focus();
+            showToast('Silakan ubah rincian pembayaran, lalu tekan [Simpan / F11].', 'info');
+        }
+
+        function selectBpDetailRow(idx, trEl = null) {
+            bpSelectedDetailIdx = idx;
+            const tbody = document.getElementById('bp-draft-invoices-tbody');
+            if (tbody) {
+                tbody.querySelectorAll('tr').forEach((tr, i) => {
+                    const sel = i === idx;
+                    tr.classList.toggle('po-row-selected', sel);
+                    const g = tr.querySelector('td.po-gutter');
+                    if (g) g.textContent = sel ? '▸' : '';
+                });
+            }
+        }
+
+        function renderBpDraftInvoicesTable() {
+            const tbody = document.getElementById('bp-draft-invoices-tbody');
+            if (!tbody) return;
+            if (!bpDraftInvoices.length) {
+                const custName = (document.getElementById('bp-form-customer')?.value || '').trim();
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">Tidak ada faktur piutang yang belum lunas untuk pelanggan <b>${esc(custName || '-')}</b>.</td></tr>`;
+                recalcBpSummary(false);
+                updateBpHeaderMeta();
+                return;
+            }
+
+            tbody.innerHTML = bpDraftInvoices.map((row, idx) => {
+                const isSelected = idx === bpSelectedDetailIdx;
+                const sisa = Math.max(0, Number(row.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(row.potongan) || 0));
+                const net = Math.max(0, sisa - pot);
+                const bayar = Math.min(net, Math.max(0, Number(row.jumlahBayar) || 0));
+                row.potongan = pot;
+                row.jumlahBayar = bayar;
+                return `
+                    <tr onclick="selectBpDetailRow(${idx}, this)" class="${isSelected ? 'po-row-selected' : ''}">
+                        <td class="po-gutter">${isSelected ? '▸' : ''}</td>
+                        <td class="text-center text-slate-600">${idx + 1}</td>
+                        <td class="font-mono font-semibold text-slate-800 whitespace-nowrap">${esc(row.docNo)}</td>
+                        <td class="text-center font-mono whitespace-nowrap">${esc(row.date || '-')}</td>
+                        <td class="text-center font-mono whitespace-nowrap">${esc(row.dueDate || '-')}</td>
+                        <td class="text-right font-mono font-semibold text-slate-800 whitespace-nowrap">${formatRp(sisa)}</td>
+                        <td class="text-right">
+                            <input type="text" id="bp-row-pot-${idx}" inputmode="decimal" data-money value="${pot}"
+                                oninput="onBpRowInput(${idx}, 'potongan', this.value)"
+                                onblur="onBpRowBlur(${idx})"
+                                onfocus="selectBpDetailRow(${idx}); this.select?.()"
+                                class="po-cell-input text-right font-mono text-amber-800">
+                        </td>
+                        <td id="bp-row-total-${idx}" class="text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${formatRp(net)}</td>
+                        <td class="text-right">
+                            <input type="text" id="bp-row-bayar-${idx}" inputmode="decimal" data-money value="${bayar}"
+                                oninput="onBpRowInput(${idx}, 'jumlahBayar', this.value)"
+                                onblur="onBpRowBlur(${idx})"
+                                onfocus="selectBpDetailRow(${idx}); this.select?.()"
+                                class="po-cell-input text-right font-mono font-bold text-[#133b22]">
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(tbody);
+            recalcBpSummary(false);
+            updateBpHeaderMeta();
+        }
+
+        function onBpRowBlur(idx) {
+            const row = bpDraftInvoices[idx];
+            if (!row) return;
+            const sisa = Math.max(0, Number(row.sisa) || 0);
+            row.potongan = Math.min(sisa, Math.max(0, Number(row.potongan) || 0));
+            const net = Math.max(0, sisa - row.potongan);
+            row.jumlahBayar = Math.min(net, Math.max(0, Number(row.jumlahBayar) || 0));
+            const potInp = document.getElementById(`bp-row-pot-${idx}`);
+            const bayarInp = document.getElementById(`bp-row-bayar-${idx}`);
+            const netEl = document.getElementById(`bp-row-total-${idx}`);
+            if (potInp) potInp.value = String(row.potongan);
+            if (bayarInp) bayarInp.value = String(row.jumlahBayar);
+            if (netEl) netEl.textContent = formatRp(net);
+            recalcBpSummary(false);
+        }
+
+        function onBpRowInput(idx, field, rawVal) {
+            const row = bpDraftInvoices[idx];
+            if (!row) return;
+            const num = Math.max(0, Number(String(rawVal || '0').replace(/[^0-9.\-]/g, '')) || 0);
+            const sisa = Math.max(0, Number(row.sisa) || 0);
+            if (field === 'potongan') {
+                row.potongan = Math.min(sisa, num);
+                const maxPay = Math.max(0, sisa - row.potongan);
+                if ((Number(row.jumlahBayar) || 0) > maxPay) {
+                    row.jumlahBayar = maxPay;
+                    const bayarInp = document.getElementById(`bp-row-bayar-${idx}`);
+                    if (bayarInp) bayarInp.value = String(maxPay);
+                }
+            } else {
+                const maxPay = Math.max(0, sisa - (Number(row.potongan) || 0));
+                row.jumlahBayar = Math.min(maxPay, num);
+            }
+            const net = Math.max(0, sisa - (Number(row.potongan) || 0));
+            const netEl = document.getElementById(`bp-row-total-${idx}`);
+            if (netEl) netEl.textContent = formatRp(net);
+            recalcBpSummary(true);
+        }
+
+        function recalcBpSummary(syncLunas = false) {
+            let totalPot = 0;
+            let totalBayar = 0;
+            let totalNet = 0;
+            bpDraftInvoices.forEach(r => {
+                const sisa = Math.max(0, Number(r.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                const net = Math.max(0, sisa - pot);
+                const pay = Math.min(net, Math.max(0, Number(r.jumlahBayar) || 0));
+                totalPot += pot;
+                totalNet += net;
+                totalBayar += pay;
+            });
+            const potEl = document.getElementById('bp-draft-total-potongan');
+            const bayarEl = document.getElementById('bp-draft-total-bayar');
+            if (potEl) potEl.value = formatRp(totalPot);
+            if (bayarEl) bayarEl.value = formatRp(totalBayar);
+            if (syncLunas) {
+                const lunasEl = document.getElementById('bp-form-lunas');
+                if (lunasEl) {
+                    lunasEl.checked = bpDraftInvoices.length > 0 && (totalBayar + totalPot) > 0 && totalBayar >= totalNet;
+                }
+            }
+            return { totalPot, totalBayar, totalNet };
+        }
+
+        function removeSelectedBpDetail() {
+            if (!bpDraftInvoices.length) return;
+            if (bpSelectedDetailIdx < 0 || bpSelectedDetailIdx >= bpDraftInvoices.length) {
+                showToast('Pilih salah satu baris faktur yang ingin dihapus dari daftar pembayaran!', 'warning');
+                return;
+            }
+            bpDraftInvoices.splice(bpSelectedDetailIdx, 1);
+            if (bpSelectedDetailIdx >= bpDraftInvoices.length) bpSelectedDetailIdx = bpDraftInvoices.length - 1;
+            renderBpDraftInvoicesTable();
+        }
+
+        // --- LOGIKA DROPDOWN TOMBOL [Bayar ▾] (3 OPSI) ---
+        function closeBpBayarMenu() {
+            document.getElementById('bp-bayar-menu')?.classList.add('hidden');
+        }
+        function toggleBpBayarMenu(ev) {
+            if (ev) ev.stopPropagation();
+            const menu = document.getElementById('bp-bayar-menu');
+            if (!menu) return;
+            menu.classList.toggle('hidden');
+        }
+        document.addEventListener('click', (ev) => {
+            const wrap = document.getElementById('bp-bayar-dropdown-wrap');
+            if (wrap && !wrap.contains(ev.target)) closeBpBayarMenu();
+        });
+
+        // Opsi A: Bayar Semua (Pembayaran Penuh)
+        function bpPayAll() {
+            closeBpBayarMenu();
+            if (!bpDraftInvoices.length) {
+                showToast('Tidak ada faktur piutang pada tabel detail.', 'warning');
+                return;
+            }
+            bpDraftInvoices.forEach(r => {
+                const sisa = Math.max(0, Number(r.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                r.jumlahBayar = Math.max(0, sisa - pot);
+            });
+            renderBpDraftInvoicesTable();
+            const lunasEl = document.getElementById('bp-form-lunas');
+            if (lunasEl) lunasEl.checked = true;
+        }
+
+        // Opsi B: Bayar Nominal (Pembayaran Sebagian -> Buka Modal Dialog "Pembayaran")
+        function openBpNominalModal() {
+            closeBpBayarMenu();
+            if (!bpDraftInvoices.length) {
+                showToast('Tidak ada faktur piutang pada tabel detail.', 'warning');
+                return;
+            }
+            const totalSisaNet = bpDraftInvoices.reduce((s, r) => {
+                const sisa = Math.max(0, Number(r.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                return s + Math.max(0, sisa - pot);
+            }, 0);
+            const maxInfo = document.getElementById('bp-nominal-max-info');
+            if (maxInfo) maxInfo.textContent = `Rp ${formatRp(totalSisaNet)}`;
+
+            const modal = document.getElementById('bp-nominal-modal');
+            const inp = document.getElementById('bp-nominal-input');
+            if (inp) {
+                enhanceMoneyInput(inp);
+                const curBayar = bpDraftInvoices.reduce((s, r) => s + (Number(r.jumlahBayar) || 0), 0);
+                inp.value = curBayar > 0 ? String(curBayar) : '0';
+            }
+            if (modal) modal.classList.remove('hidden');
+            setTimeout(() => { inp?.focus(); inp?.select?.(); }, 20);
+        }
+
+        function closeBpNominalModal() {
+            document.getElementById('bp-nominal-modal')?.classList.add('hidden');
+        }
+
+        function submitBpNominalModal() {
+            const inp = document.getElementById('bp-nominal-input');
+            const rawNum = Math.max(0, Number(String(inp?.value || '0').replace(/[^0-9.\-]/g, '')) || 0);
+            if (rawNum <= 0) {
+                showToast('Masukkan nominal jumlah bayar lebih dari 0!', 'error');
+                inp?.focus();
+                return;
+            }
+            const totalNet = bpDraftInvoices.reduce((s, r) => {
+                const sisa = Math.max(0, Number(r.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                return s + Math.max(0, sisa - pot);
+            }, 0);
+            let remaining = Math.min(rawNum, totalNet);
+            if (rawNum > totalNet) {
+                showToast(`Nominal melebihi total tagihan, disesuaikan menjadi Rp ${formatRp(totalNet)}.`, 'info');
+            }
+            bpDraftInvoices.forEach(r => {
+                const sisa = Math.max(0, Number(r.sisa) || 0);
+                const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                const net = Math.max(0, sisa - pot);
+                const take = Math.min(net, remaining);
+                r.jumlahBayar = take;
+                remaining = Math.max(0, remaining - take);
+            });
+            closeBpNominalModal();
+            renderBpDraftInvoicesTable();
+            // Sesuai alur Opsi B: nominal sebagian masuk tanpa mencentang Lunas
+            const lunasEl = document.getElementById('bp-form-lunas');
+            if (lunasEl) lunasEl.checked = false;
+        }
+
+        // Opsi C: Kosongkan
+        function bpClearPayments() {
+            closeBpBayarMenu();
+            bpDraftInvoices.forEach(r => { r.jumlahBayar = 0; });
+            renderBpDraftInvoicesTable();
+            const lunasEl = document.getElementById('bp-form-lunas');
+            if (lunasEl) lunasEl.checked = false;
+        }
+
+        // --- APPLY & REVERSE PEMBAYARAN KE PIUTANG & DOMPET ---
+        function reverseBpEffects(oldRec) {
+            if (!oldRec) return;
+            const isBg = String(oldRec.method || '').toUpperCase() === 'BG';
+            const bgStatus = String(oldRec.bgStatus || 'BELUM_CAIR').toUpperCase();
+            if (isBg && bgStatus === 'TOLAK') return; // Sudah dibatalkan sebelumnya
+
+            (oldRec.details || []).forEach(det => {
+                const d = (appState.debtsReceivables || []).find(x => x.id === det.debtId);
+                if (!d) return;
+                if (Array.isArray(d.payments)) {
+                    d.payments = d.payments.filter(p => p.paymentId !== oldRec.id);
+                }
+                const revertAmt = (Number(det.jumlahBayar) || 0) + (Number(det.potongan) || 0);
+                d.paidAmount = Math.max(0, (Number(d.paidAmount) || 0) - revertAmt);
+                d.status = (d.paidAmount >= (Number(d.totalAmount) || 0) && (Number(d.totalAmount) || 0) > 0) ? 'LUNAS' : 'BELUM_LUNAS';
+            });
+
+            const totalPaid = Number(oldRec.totalPaid) || 0;
+            if (totalPaid > 0) {
+                if (!isBg && walletExists(oldRec.accountId)) {
+                    appState.wallets[oldRec.accountId] = (Number(appState.wallets[oldRec.accountId]) || 0) - totalPaid;
+                } else if (isBg && bgStatus === 'CAIR') {
+                    const wid = oldRec.bgClearAccountId || oldRec.accountId;
+                    if (walletExists(wid)) {
+                        appState.wallets[wid] = (Number(appState.wallets[wid]) || 0) - totalPaid;
+                    }
+                }
+            }
+        }
+
+        function applyBpEffects(rec) {
+            if (!rec) return;
+            const isBg = String(rec.method || '').toUpperCase() === 'BG';
+            const bgStatus = String(rec.bgStatus || (isBg ? 'BELUM_CAIR' : 'NONE')).toUpperCase();
+            if (isBg && bgStatus === 'TOLAK') return;
+
+            const payWallet = !isBg
+                ? rec.accountId
+                : (bgStatus === 'CAIR' ? (rec.bgClearAccountId || rec.accountId) : 'BG_PENDING');
+
+            (rec.details || []).forEach(det => {
+                const applied = (Number(det.jumlahBayar) || 0) + (Number(det.potongan) || 0);
+                if (applied <= 0) return;
+                const d = (appState.debtsReceivables || []).find(x => x.id === det.debtId);
+                if (!d) return;
+                if (!Array.isArray(d.payments)) d.payments = [];
+                d.payments.push({
+                    date: (isBg && bgStatus === 'CAIR' && rec.bgClearDate) ? (rec.bgClearDate + 'T12:00:00.000Z') : rec.date,
+                    amount: Number(det.jumlahBayar) || 0,
+                    discount: Number(det.potongan) || 0,
+                    wallet: payWallet,
+                    paymentId: rec.id,
+                    method: rec.method,
+                    note: rec.note || ''
+                });
+                d.paidAmount = Math.min(Number(d.totalAmount) || 0, (Number(d.paidAmount) || 0) + applied);
+                d.status = (d.paidAmount >= (Number(d.totalAmount) || 0) && (Number(d.totalAmount) || 0) > 0) ? 'LUNAS' : 'BELUM_LUNAS';
+            });
+
+            const totalPaid = Number(rec.totalPaid) || 0;
+            if (totalPaid > 0 && payWallet !== 'BG_PENDING' && walletExists(payWallet)) {
+                appState.wallets[payWallet] = (Number(appState.wallets[payWallet]) || 0) + totalPaid;
+            }
+        }
+
+        async function saveReceivablePaymentRecord(e) {
+            if (e) e.preventDefault();
+            if (!requirePermission('sales.faktur', 'Menyimpan Pembayaran Piutang')) return;
+
+            const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+            const list = appState.receivablePayments || [];
+            const oldRec = (editIdx >= 0 && list[editIdx]) ? list[editIdx] : null;
+
+            const custName = (document.getElementById('bp-form-customer')?.value || '').trim();
+            if (!custName) {
+                showToast('Pilih pelanggan terlebih dahulu!', 'error');
+                return;
+            }
+            const accountId = document.getElementById('bp-form-account')?.value || '';
+            if (!accountId || !walletExists(accountId)) {
+                showToast('Pilih Kode Akun (Kas/Bank) yang valid!', 'error');
+                return;
+            }
+            const method = String(document.getElementById('bp-form-method')?.value || 'TUNAI').toUpperCase();
+            const dateStr = document.getElementById('bp-form-date')?.value || getTodayIsoDate();
+            const timeStr = document.getElementById('bp-form-time')?.value || formatSaiRealtimeClock();
+            const refNo = (document.getElementById('bp-form-ref')?.value || '').trim();
+            const note = (document.getElementById('bp-form-note')?.value || '').trim();
+            const isLunasChecked = Boolean(document.getElementById('bp-form-lunas')?.checked);
+
+            const activeDetails = bpDraftInvoices
+                .filter(r => ((Number(r.jumlahBayar) || 0) + (Number(r.potongan) || 0)) > 0)
+                .map(r => {
+                    const sisa = Math.max(0, Number(r.sisa) || 0);
+                    const pot = Math.min(sisa, Math.max(0, Number(r.potongan) || 0));
+                    const net = Math.max(0, sisa - pot);
+                    const bayar = Math.min(net, Math.max(0, Number(r.jumlahBayar) || 0));
+                    return {
+                        debtId: r.debtId,
+                        docNo: r.docNo,
+                        date: r.date,
+                        dueDate: r.dueDate,
+                        sisaSebelum: sisa,
+                        potongan: pot,
+                        totalTagihan: net,
+                        jumlahBayar: bayar
+                    };
+                });
+
+            if (activeDetails.length === 0) {
+                showToast('Isi Jumlah Bayar atau Potongan minimal pada satu faktur sebelum menyimpan!', 'error');
+                return;
+            }
+
+            const totalDiscount = activeDetails.reduce((s, d) => s + d.potongan, 0);
+            const totalPaid = activeDetails.reduce((s, d) => s + d.jumlahBayar, 0);
+            const custObj = findCustomerByNameOrCode(custName);
+            const docNo = (document.getElementById('bp-form-no')?.value || '').trim() || generateInvoiceId('BP');
+            const timeClean = /^\d{2}:\d{2}(:\d{2})?$/.test(timeStr) ? (timeStr.length === 5 ? timeStr + ':00' : timeStr) : '12:00:00';
+            const isoDate = `${dateStr}T${timeClean}`;
+
+            let bgStatus = 'NONE';
+            let bgClearDate = '';
+            let bgClearAccountId = '';
+            let bgClearNote = '';
+            let bgClearUser = '';
+            if (method === 'BG') {
+                if (oldRec && oldRec.method === 'BG') {
+                    bgStatus = oldRec.bgStatus || 'BELUM_CAIR';
+                    bgClearDate = oldRec.bgClearDate || '';
+                    bgClearAccountId = oldRec.bgClearAccountId || '';
+                    bgClearNote = oldRec.bgClearNote || '';
+                    bgClearUser = oldRec.bgClearUser || '';
+                } else {
+                    bgStatus = 'BELUM_CAIR';
+                }
+            }
+
+            const rec = {
+                id: docNo,
+                date: isoDate,
+                time: timeClean,
+                method,
+                customerCode: custObj?.code || oldRec?.customerCode || '-',
+                customerName: custObj?.name || custName,
+                currency: 'IDR',
+                accountId,
+                accountName: getWalletNameById(accountId),
+                refNo: refNo || (method === 'BG' ? docNo : ''),
+                note,
+                totalDiscount,
+                totalPaid,
+                isLunas: isLunasChecked,
+                bgStatus,
+                bgClearDate,
+                bgClearAccountId,
+                bgClearNote,
+                bgClearUser,
+                createdBy: (oldRec && oldRec.createdBy) || getActiveUserLabel(),
+                updatedBy: oldRec ? getActiveUserLabel() : '',
+                pos: (oldRec && oldRec.pos) || appState.settings?.branchName || 'UTAMA',
+                details: activeDetails
+            };
+
+            if (oldRec) {
+                reverseBpEffects(oldRec);
+                appState.receivablePayments[editIdx] = rec;
+                selectedBpIndex = editIdx;
+                bpActiveEditIdx = editIdx;
+            } else {
+                appState.receivablePayments.unshift(rec);
+                selectedBpIndex = 0;
+                bpActiveEditIdx = 0;
+            }
+
+            applyBpEffects(rec);
+
+            const editEl = document.getElementById('edit-bp-index');
+            if (editEl) editEl.value = String(bpActiveEditIdx);
+            const titleEl = document.getElementById('bp-modal-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pembayaran Piutang : ${esc(rec.id)}`;
+            updateActiveFormTabTitle(`Edit Pembayaran Piutang : ${rec.id}`);
+            syncBpFormActionButtons();
+
+            await saveAppState();
+            loadUnpaidInvoicesForCustomer(rec.customerName, rec);
+            const bgMsg = method === 'BG' && bgStatus === 'BELUM_CAIR' ? ' (Menunggu pencairan di tab Status Lunas BG/Cek)' : '';
+            showToast(`Pembayaran Piutang ${rec.id} sebesar Rp ${formatRp(totalPaid)} berhasil disimpan!${bgMsg}`, 'success');
+        }
+
+        async function deleteSelectedBp() {
+            if (!requirePermission('sales.delete', 'Menghapus Pembayaran Piutang')) return;
+            const list = appState.receivablePayments || [];
+            if (selectedBpIndex < 0 || !list[selectedBpIndex]) {
+                showToast('Pilih salah satu baris Pembayaran Piutang yang ingin dihapus!', 'error');
+                return;
+            }
+            const target = list[selectedBpIndex];
+            if (!confirm(`Hapus transaksi pembayaran piutang ${target.id} (${target.customerName} - Rp ${formatRp(target.totalPaid)})?\n\nSisa piutang pelanggan dan saldo akun akan dikembalikan seperti semula.`)) return;
+
+            reverseBpEffects(target);
+            appState.receivablePayments.splice(selectedBpIndex, 1);
+            selectedBpIndex = -1;
+            const lbl = document.getElementById('selected-bp-label');
+            if (lbl) lbl.textContent = 'Belum ada yang dipilih';
+            await saveAppState();
+            showToast(`Pembayaran Piutang ${target.id} dihapus & piutang/saldo dipulihkan!`, 'info');
+        }
+
+        async function deleteCurrentBpFromModal() {
+            if (!requirePermission('sales.delete', 'Menghapus Pembayaran Piutang')) return;
+            const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+            const list = appState.receivablePayments || [];
+            if (editIdx < 0 || !list[editIdx]) return;
+            const target = list[editIdx];
+            if (!confirm(`Hapus transaksi pembayaran piutang ${target.id}?\n\nSisa piutang pelanggan dan saldo akun akan dikembalikan seperti semula.`)) return;
+
+            reverseBpEffects(target);
+            appState.receivablePayments.splice(editIdx, 1);
+            selectedBpIndex = -1;
+            const lbl = document.getElementById('selected-bp-label');
+            if (lbl) lbl.textContent = 'Belum ada yang dipilih';
+            await saveAppState();
+            showToast(`Pembayaran Piutang ${target.id} dihapus!`, 'info');
+            closeModal('bp-form-modal');
+        }
+
+        // --- TAB 3: CETAK BUKTI PEMBAYARAN PIUTANG ---
+        function previewBpFromModal() {
+            const editIdx = Number(document.getElementById('edit-bp-index')?.value ?? -1);
+            const rec = (editIdx >= 0 && (appState.receivablePayments || [])[editIdx]) ? appState.receivablePayments[editIdx] : null;
+            if (!rec) {
+                showToast('Simpan transaksi terlebih dahulu sebelum mencetak!', 'warning');
+                return;
+            }
+            showReceivablePaymentPreview(rec);
+        }
+
+        function showReceivablePaymentPreview(rec) {
+            lastDocPreview = { kind: 'receivable_payment', docType: 'BAYAR_PIUTANG', data: rec };
+            const titleEl = document.getElementById('doc-preview-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-print mr-1.5 text-teal-700"></i> Preview &amp; Cetak Bukti Pembayaran Piutang`;
+            const storeName = (appState.settings?.storeName || 'DONET GROSIR').trim();
+            const storeAddr = (appState.settings?.storeAddress || 'JL. RAYA MUCHTAR SAWANGAN BARU').trim();
+            const storePhone = (appState.settings?.storePhone || '089 666 303 789').trim();
+            const methodText = `${getBpMethodLabel(rec.method)} (${rec.accountName || getWalletNameById(rec.accountId) || '-'})` +
+                (rec.method === 'BG' ? ` - ${rec.bgStatus === 'CAIR' ? 'Cair' : (rec.bgStatus === 'TOLAK' ? 'Ditolak' : 'Belum Cair')}` : '');
+
+            const rowsHtml = (rec.details || []).map((d, i) => `
+                <tr>
+                    <td class="text-center">${i + 1}</td>
+                    <td class="font-mono whitespace-nowrap">${esc(d.docNo || '-')}</td>
+                    <td class="text-center font-mono whitespace-nowrap">${esc(d.date || '-')}</td>
+                    <td class="text-center font-mono whitespace-nowrap">${esc(d.dueDate || '-')}</td>
+                    <td class="text-right font-mono whitespace-nowrap">${formatRp(d.sisaSebelum || 0)}</td>
+                    <td class="text-right font-mono whitespace-nowrap">${formatRp(d.potongan || 0)}</td>
+                    <td class="text-right font-mono font-bold whitespace-nowrap">${formatRp(d.jumlahBayar || 0)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('doc-print-sheet').innerHTML = `
+                <div class="ipos-compact-print">
+                    <div class="ipos-cp-header">
+                        <div class="text-left">
+                            <div class="ipos-cp-title">BUKTI PEMBAYARAN PIUTANG</div>
+                            <div class="ipos-cp-store">${esc(storeName)}</div>
+                            <div>${esc(storeAddr)}</div>
+                            <div>Telp/WA: ${esc(storePhone)}</div>
+                        </div>
+                        <table class="ipos-cp-meta">
+                            <tr><td class="lbl">No Transaksi</td><td class="sep">:</td><td class="font-mono font-bold">${esc(rec.id || '-')}</td></tr>
+                            <tr><td class="lbl">Tanggal</td><td class="sep">:</td><td class="font-mono">${esc((isoToLocalDate(rec.date) || '-') + (rec.time ? ' ' + rec.time : ''))}</td></tr>
+                            <tr><td class="lbl">Pelanggan</td><td class="sep">:</td><td class="font-bold">${esc(rec.customerName || '-')} (${esc(rec.customerCode || '-')})</td></tr>
+                            <tr><td class="lbl">Pembayaran</td><td class="sep">:</td><td class="font-semibold">${esc(methodText)}</td></tr>
+                            ${rec.refNo ? `<tr><td class="lbl">No. Ref / BG</td><td class="sep">:</td><td class="font-mono">${esc(rec.refNo)}</td></tr>` : ''}
+                        </table>
+                    </div>
+
+                    <table class="ipos-cp-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center w-8">No.</th>
+                                <th class="text-left">No. Faktur / Piutang</th>
+                                <th class="text-center w-24">Tgl Faktur</th>
+                                <th class="text-center w-24">Tgl JT</th>
+                                <th class="text-right w-24">Sisa Awal</th>
+                                <th class="text-right w-20">Potongan</th>
+                                <th class="text-right w-28">Jumlah Bayar</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+
+                    <div class="ipos-cp-footer">
+                        <div class="text-left text-[10.5px]">
+                            <div><b>Keterangan:</b> ${rec.note ? esc(rec.note) : '-'}</div>
+                            <div class="mt-1"><b>Status:</b> ${rec.isLunas ? 'LUNAS' : 'PEMBAYARAN SEBAGIAN / ANGSURAN'}</div>
+                            <div class="mt-3 flex gap-10">
+                                <div class="text-center"><div>Kasir / Admin</div><div class="mt-8 border-t border-slate-500 px-3">${esc(rec.createdBy || 'ADMIN')}</div></div>
+                                <div class="text-center"><div>Pelanggan</div><div class="mt-8 border-t border-slate-500 px-3">${esc(rec.customerName || '-')}</div></div>
+                            </div>
+                        </div>
+                        <table class="ipos-cp-summary">
+                            <tr><td>Total Potongan</td><td>:</td><td class="val">${formatRp(rec.totalDiscount || 0)}</td></tr>
+                            <tr class="font-bold"><td>Total Bayar</td><td>:</td><td class="val">${formatRp(rec.totalPaid || 0)}</td></tr>
+                        </table>
+                    </div>
+                </div>
+            `;
+            document.getElementById('doc-preview-modal').classList.remove('hidden');
+        }
+
+        // --- IMPORT EXCEL PEMBAYARAN PIUTANG ---
+        function openBpImportExcelModal() {
+            if (!requirePermission('sales.faktur', 'Import Excel Pembayaran Piutang')) return;
+            _bpImportWorkbook = null;
+            _bpImportParsedRows = [];
+            const inp = document.getElementById('bp-excel-file-input');
+            if (inp) inp.value = '';
+            const sheetSel = document.getElementById('bp-excel-sheet-select');
+            if (sheetSel) { sheetSel.innerHTML = ''; sheetSel.classList.add('hidden'); }
+            const statusEl = document.getElementById('bp-excel-status');
+            if (statusEl) statusEl.textContent = 'Pilih file Excel untuk pratinjau data.';
+            const tbody = document.getElementById('bp-excel-preview-tbody');
+            if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-slate-400">Belum ada file Excel dipilih.</td></tr>';
+            const btn = document.getElementById('bp-excel-submit-btn');
+            if (btn) btn.disabled = true;
+            document.getElementById('bp-import-excel-modal')?.classList.remove('hidden');
+        }
+
+        function downloadBpExcelTemplate() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (XLSX) belum tersedia.', 'error');
+                return;
+            }
+            const firstCust = (appState.customers || [])[1]?.name || (appState.customers || [])[0]?.name || 'Berkah Cell (Reseller)';
+            const firstWallet = (appState.walletList || [])[0]?.name || 'Kas Toko';
+            const unpaid = (appState.debtsReceivables || []).find(d => d && d.type === 'PIUTANG' && (Number(d.totalAmount) - Number(d.paidAmount)) > 0);
+            const wsData = [
+                ['Tanggal', 'Cara Bayar', 'Nama Pelanggan', 'No Faktur', 'Akun Perkiraan', 'Potongan', 'Jumlah Bayar', 'No Referensi', 'Keterangan'],
+                [getTodayIsoDate(), 'Tunai', unpaid?.party || firstCust, unpaid?.id || '', firstWallet, 0, unpaid ? Math.max(0, (Number(unpaid.totalAmount) || 0) - (Number(unpaid.paidAmount) || 0)) : 50000, '', 'Pembayaran piutang']
+            ];
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            XLSX.utils.book_append_sheet(wb, ws, 'PembayaranPiutang');
+            XLSX.writeFile(wb, 'Template_Pembayaran_Piutang.xlsx');
+        }
+
+        function handleBpImportFileSelect(ev) {
+            const file = ev?.target?.files?.[0];
+            if (!file) return;
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (XLSX) belum siap!', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    _bpImportWorkbook = XLSX.read(data, { type: 'array' });
+                    const sheetSel = document.getElementById('bp-excel-sheet-select');
+                    if (sheetSel && _bpImportWorkbook.SheetNames.length > 0) {
+                        sheetSel.innerHTML = _bpImportWorkbook.SheetNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+                        sheetSel.classList.toggle('hidden', _bpImportWorkbook.SheetNames.length <= 1);
+                    }
+                    parseBpImportSheet();
+                } catch (err) {
+                    showToast('Gagal membaca file Excel: ' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseBpImportSheet() {
+            if (!_bpImportWorkbook) return;
+            const sheetSel = document.getElementById('bp-excel-sheet-select');
+            const sheetName = (sheetSel && sheetSel.value) || _bpImportWorkbook.SheetNames[0];
+            const ws = _bpImportWorkbook.Sheets[sheetName];
+            const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+            const getCol = (obj, candidates) => {
+                const keys = Object.keys(obj);
+                for (const c of candidates) {
+                    const found = keys.find(k => k.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === c);
+                    if (found !== undefined) return obj[found];
+                }
+                return '';
+            };
+            const parseNum = (v) => {
+                if (typeof v === 'number') return Math.max(0, v);
+                const s = String(v || '').replace(/[^0-9.\-]/g, '');
+                return Math.max(0, Number(s) || 0);
+            };
+            const parseExcelDate = (v) => {
+                if (typeof v === 'number' && v > 20000) {
+                    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+                    if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+                }
+                const key = getHistoryDateKey(v);
+                return key || getTodayIsoDate();
+            };
+
+            _bpImportParsedRows = rawRows.map((r, idx) => {
+                const tanggal = parseExcelDate(getCol(r, ['tanggal', 'tgl', 'date']));
+                const rawMethod = String(getCol(r, ['carabayar', 'metode', 'method', 'pembayaran']) || 'TUNAI').trim().toUpperCase();
+                const method = rawMethod.includes('BG') || rawMethod.includes('CEK') ? 'BG' : (rawMethod.includes('TRF') || rawMethod.includes('TRANSFER') ? 'TRANSFER' : 'TUNAI');
+                const custRaw = String(getCol(r, ['namapelanggan', 'pelanggan', 'customer', 'kdpelanggan', 'nama']) || '').trim();
+                const custObj = findCustomerByNameOrCode(custRaw);
+                const docNo = String(getCol(r, ['nofaktur', 'notransaksi', 'faktur', 'invoice']) || '').trim();
+                const accRaw = String(getCol(r, ['akunperkiraan', 'kodeakun', 'akun', 'kas', 'bank']) || '').trim();
+                const walletObj = (appState.walletList || []).find(w =>
+                    String(w.id || '').toLowerCase() === accRaw.toLowerCase() ||
+                    String(w.name || '').toLowerCase() === accRaw.toLowerCase()
+                ) || (appState.walletList || [])[0];
+                const potongan = parseNum(getCol(r, ['potongan', 'diskon', 'discount']));
+                const jumlahBayar = parseNum(getCol(r, ['jumlahbayar', 'bayar', 'total', 'nominal']));
+                const refNo = String(getCol(r, ['noreferensi', 'referensi', 'ref', 'nobg']) || '').trim();
+                const note = String(getCol(r, ['keterangan', 'catatan', 'note']) || '').trim();
+
+                let errorMsg = '';
+                if (!custRaw) errorMsg = 'Pelanggan kosong';
+                else if (jumlahBayar <= 0 && potongan <= 0) errorMsg = 'Nominal <= 0';
+                else if (!walletObj) errorMsg = 'Akun tidak ditemukan';
+
+                return {
+                    rowNo: idx + 1,
+                    tanggal,
+                    method,
+                    customerName: custObj?.name || custRaw,
+                    customerCode: custObj?.code || '-',
+                    docNo,
+                    accountId: walletObj?.id || '',
+                    accountName: walletObj?.name || accRaw || '-',
+                    potongan,
+                    jumlahBayar,
+                    refNo,
+                    note,
+                    valid: !errorMsg,
+                    errorMsg
+                };
+            });
+
+            const validCount = _bpImportParsedRows.filter(x => x.valid).length;
+            const statusEl = document.getElementById('bp-excel-status');
+            if (statusEl) statusEl.textContent = `Ditemukan ${_bpImportParsedRows.length} baris (${validCount} valid siap import).`;
+            const tbody = document.getElementById('bp-excel-preview-tbody');
+            if (tbody) {
+                tbody.innerHTML = _bpImportParsedRows.length ? _bpImportParsedRows.map(r => `
+                    <tr class="${r.valid ? '' : 'bg-red-50 text-red-700'}">
+                        <td class="text-center">${r.rowNo}</td>
+                        <td class="font-mono">${esc(r.tanggal)}</td>
+                        <td>${esc(getBpMethodLabel(r.method))}</td>
+                        <td>${esc(r.customerName)}</td>
+                        <td class="font-mono">${esc(r.docNo || '(Auto Faktur)')}</td>
+                        <td>${esc(r.accountName)}</td>
+                        <td class="text-right font-mono">${formatRp(r.potongan)}</td>
+                        <td class="text-right font-mono font-bold">${formatRp(r.jumlahBayar)}</td>
+                        <td>${r.valid ? '<span class="text-emerald-700 font-bold">Siap</span>' : esc(r.errorMsg)}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="9" class="text-center py-4 text-slate-400">Sheet Excel kosong.</td></tr>';
+            }
+            const btn = document.getElementById('bp-excel-submit-btn');
+            if (btn) btn.disabled = validCount === 0;
+        }
+
+        async function runBpExcelImport() {
+            const validRows = _bpImportParsedRows.filter(r => r.valid);
+            if (!validRows.length) return;
+            let imported = 0;
+
+            for (const row of validRows) {
+                const targetKey = row.customerName.trim().toLowerCase();
+                const custCodeKey = row.customerCode.trim().toLowerCase();
+                const unpaidList = (appState.debtsReceivables || []).filter(d => {
+                    if (!d || d.type !== 'PIUTANG') return false;
+                    const sisa = Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0));
+                    if (sisa <= 0 || d.status === 'LUNAS') return false;
+                    if (row.docNo && (String(d.id || '').toLowerCase() === row.docNo.toLowerCase() || String(d.sourceDocNo || '').toLowerCase() === row.docNo.toLowerCase())) {
+                        return true;
+                    }
+                    const pk = String(d.party || '').trim().toLowerCase();
+                    return pk === targetKey || (custCodeKey && custCodeKey !== '-' && pk === custCodeKey);
+                });
+
+                let remPot = row.potongan;
+                let remPay = row.jumlahBayar;
+                const details = [];
+
+                unpaidList.forEach(d => {
+                    if (remPot <= 0 && remPay <= 0) return;
+                    const sisa = Math.max(0, (Number(d.totalAmount) || 0) - (Number(d.paidAmount) || 0));
+                    if (sisa <= 0) return;
+                    const pot = Math.min(sisa, remPot);
+                    const net = Math.max(0, sisa - pot);
+                    const bayar = Math.min(net, remPay);
+                    remPot -= pot;
+                    remPay -= bayar;
+                    if (pot + bayar > 0) {
+                        details.push({
+                            debtId: d.id,
+                            docNo: d.sourceDocNo || d.id,
+                            date: isoToLocalDate(d.date) || '-',
+                            dueDate: isoToLocalDate(d.dueDate) || '-',
+                            sisaSebelum: sisa,
+                            potongan: pot,
+                            totalTagihan: net,
+                            jumlahBayar: bayar
+                        });
+                    }
+                });
+
+                if (!details.length) continue;
+
+                const totalDisc = details.reduce((s, d) => s + d.potongan, 0);
+                const totalPaid = details.reduce((s, d) => s + d.jumlahBayar, 0);
+                const allSettled = details.every(d => (d.jumlahBayar + d.potongan) >= d.sisaSebelum);
+                const docId = generateInvoiceId('BP');
+                const rec = {
+                    id: docId,
+                    date: `${row.tanggal}T12:00:00`,
+                    time: '12:00:00',
+                    method: row.method,
+                    customerCode: row.customerCode,
+                    customerName: row.customerName,
+                    currency: 'IDR',
+                    accountId: row.accountId,
+                    accountName: row.accountName,
+                    refNo: row.refNo || (row.method === 'BG' ? docId : ''),
+                    note: row.note || 'Import Excel',
+                    totalDiscount: totalDisc,
+                    totalPaid,
+                    isLunas: allSettled,
+                    bgStatus: row.method === 'BG' ? 'BELUM_CAIR' : 'NONE',
+                    bgClearDate: '',
+                    bgClearAccountId: '',
+                    bgClearNote: '',
+                    bgClearUser: '',
+                    createdBy: getActiveUserLabel(),
+                    updatedBy: '',
+                    pos: appState.settings?.branchName || 'UTAMA',
+                    details
+                };
+                appState.receivablePayments.unshift(rec);
+                applyBpEffects(rec);
+                imported++;
+            }
+
+            if (imported === 0) {
+                showToast('Tidak ada baris yang cocok dengan piutang pelanggan yang masih aktif/belum lunas.', 'warning');
+                return;
+            }
+            closeModal('bp-import-excel-modal');
+            await saveAppState();
+            showToast(`Berhasil mengimpor ${imported} transaksi pembayaran piutang dari Excel!`, 'success');
+        }
+
+        // --- TAB 4: STATUS LUNAS BG / CEK ---
+        function syncBgActionButtonsState() {
+            const cairBtn = document.getElementById('bg-cair-btn');
+            const tolakBtn = document.getElementById('bg-tolak-btn');
+            const rec = (selectedBgIndex >= 0 && (appState.receivablePayments || [])[selectedBgIndex])
+                ? appState.receivablePayments[selectedBgIndex]
+                : null;
+            const isBg = rec && String(rec.method || '').toUpperCase() === 'BG';
+            const st = isBg ? String(rec.bgStatus || 'BELUM_CAIR').toUpperCase() : '';
+            if (cairBtn) cairBtn.disabled = !isBg || st === 'CAIR';
+            if (tolakBtn) tolakBtn.disabled = !isBg || st === 'TOLAK';
+        }
+
+        function renderBgCekTable() {
+            const tbody = document.getElementById('bg-list-tbody');
+            if (!tbody) return;
+            ensureHistoryFilterDefaults('bg');
+            const q = (document.getElementById('bg-search-input')?.value || '').trim().toLowerCase();
+            const statusFilter = document.getElementById('bg-status-filter')?.value || 'ALL';
+            const dateFrom = document.getElementById('bg-date-from')?.value || '';
+            const dateTo = document.getElementById('bg-date-to')?.value || '';
+
+            const mapped = (appState.receivablePayments || [])
+                .map((r, idx) => ({ r, realIdx: idx }))
+                .filter(({ r }) => {
+                    if (!r || String(r.method || '').toUpperCase() !== 'BG') return false;
+                    const st = String(r.bgStatus || 'BELUM_CAIR').toUpperCase();
+                    if (statusFilter !== 'ALL' && st !== statusFilter) return false;
+                    if (!inHistoryDateRange(r.date, dateFrom, dateTo)) return false;
+                    if (!q) return true;
+                    return String(r.id || '').toLowerCase().includes(q) ||
+                           String(r.refNo || '').toLowerCase().includes(q) ||
+                           String(r.customerCode || '').toLowerCase().includes(q) ||
+                           String(r.customerName || '').toLowerCase().includes(q) ||
+                           String(r.note || '').toLowerCase().includes(q);
+                });
+
+            mapped.sort((a, b) => getHistoryTimestamp(b.r.date) - getHistoryTimestamp(a.r.date));
+            setHistoryTotalCount('bg', mapped.length);
+
+            if (mapped.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="text-center py-6 text-slate-400">Tidak ada transaksi pembayaran Cek / Bilyet Giro (BG) pada filter ini.</td></tr>`;
+                selectedBgIndex = -1;
+                const lbl = document.getElementById('selected-bg-label');
+                if (lbl) lbl.textContent = 'Belum ada yang dipilih';
+                syncBgActionButtonsState();
+                return;
+            }
+
+            tbody.innerHTML = mapped.map(({ r, realIdx }, rowIdx) => {
+                const isSelected = realIdx === selectedBgIndex;
+                const tglStr = isoToLocalDate(r.date) || String(r.date || '').slice(0, 10) || '-';
+                const tglCair = r.bgClearDate ? (isoToLocalDate(r.bgClearDate) || r.bgClearDate) : '-';
+                const accLbl = getWalletNameById(r.bgClearAccountId || r.accountId) || r.accountName || '-';
+                return `
+                    <tr onclick="selectBgRow(${realIdx})" ondblclick="openBpFormTab(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-indigo-100/80 font-semibold' : ''}">
+                        <td class="text-center whitespace-nowrap">
+                            <label class="inline-flex items-center justify-center gap-1 cursor-pointer">
+                                <input type="radio" name="bg-row-radio" ${isSelected ? 'checked' : ''} onchange="selectBgRow(${realIdx})">
+                                <span>${rowIdx + 1}</span>
+                            </label>
+                        </td>
+                        <td class="font-mono font-bold text-indigo-900 whitespace-nowrap">${esc(r.id)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(tglStr)}</td>
+                        <td class="font-mono font-semibold whitespace-nowrap">${esc(r.refNo || r.id)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(r.customerCode || '-')}</td>
+                        <td class="truncate" title="${esc(r.customerName)}">${esc(r.customerName || '-')}</td>
+                        <td class="truncate" title="${esc(accLbl)}">${esc(accLbl)}</td>
+                        <td class="text-right font-mono font-bold text-slate-900 whitespace-nowrap">${formatRp(r.totalPaid || 0)}</td>
+                        <td class="text-center whitespace-nowrap">${getBpBgStatusBadgeHtml(r)}</td>
+                        <td class="font-mono whitespace-nowrap">${esc(tglCair)}</td>
+                        <td class="truncate whitespace-nowrap">${esc(r.bgClearUser || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+            syncBgActionButtonsState();
+        }
+
+        function selectBgRow(idx) {
+            selectedBgIndex = idx;
+            const r = (appState.receivablePayments || [])[idx];
+            const lbl = document.getElementById('selected-bg-label');
+            if (lbl) lbl.textContent = r ? `${r.id} / ${r.refNo || '-'} (${r.customerName})` : 'Belum ada yang dipilih';
+            renderBgCekTable();
+        }
+
+        function openSelectedBgPayment() {
+            if (selectedBgIndex < 0 || !(appState.receivablePayments || [])[selectedBgIndex]) {
+                showToast('Pilih salah satu baris BG / Cek terlebih dahulu!', 'error');
+                return;
+            }
+            openBpFormTab(selectedBgIndex);
+        }
+
+        function openBgClearModal() {
+            if (!requirePermission('debt.manage', 'Mencairkan BG/Cek')) return;
+            const rec = (selectedBgIndex >= 0 && (appState.receivablePayments || [])[selectedBgIndex])
+                ? appState.receivablePayments[selectedBgIndex]
+                : null;
+            if (!rec || String(rec.method || '').toUpperCase() !== 'BG') {
+                showToast('Pilih transaksi BG/Cek yang akan dicairkan!', 'error');
+                return;
+            }
+            if (rec.bgStatus === 'CAIR') {
+                showToast('BG/Cek ini sudah berstatus Cair / Lunas.', 'info');
+                return;
+            }
+            document.getElementById('bg-clear-bp-index').value = String(selectedBgIndex);
+            document.getElementById('bg-clear-doc-no').textContent = rec.id;
+            document.getElementById('bg-clear-customer').textContent = rec.customerName || '-';
+            document.getElementById('bg-clear-ref').textContent = rec.refNo || rec.id;
+            document.getElementById('bg-clear-amount').textContent = `Rp ${formatRp(rec.totalPaid || 0)}`;
+            document.getElementById('bg-clear-date').value = getTodayIsoDate();
+            populateBpAccountDropdown('bg-clear-wallet', rec.accountId);
+            document.getElementById('bg-clear-note').value = rec.bgClearNote || '';
+            document.getElementById('bg-clear-modal')?.classList.remove('hidden');
+        }
+
+        async function confirmBgClear() {
+            const idx = Number(document.getElementById('bg-clear-bp-index')?.value ?? -1);
+            const rec = (idx >= 0 && (appState.receivablePayments || [])[idx]) ? appState.receivablePayments[idx] : null;
+            if (!rec) return;
+            const clearDate = document.getElementById('bg-clear-date')?.value || getTodayIsoDate();
+            const targetWallet = document.getElementById('bg-clear-wallet')?.value || rec.accountId;
+            const clearNote = (document.getElementById('bg-clear-note')?.value || '').trim();
+            if (!targetWallet || !walletExists(targetWallet)) {
+                showToast('Pilih akun Kas/Bank tujuan pencairan yang valid!', 'error');
+                return;
+            }
+
+            // Kembalikan efek sebelumnya bila ada (mis. pending -> hapus BG_PENDING, atau tolak -> re-apply)
+            reverseBpEffects(rec);
+            rec.bgStatus = 'CAIR';
+            rec.bgClearDate = clearDate;
+            rec.bgClearAccountId = targetWallet;
+            rec.bgClearNote = clearNote;
+            rec.bgClearUser = getActiveUserLabel();
+            rec.updatedBy = getActiveUserLabel();
+            rec.accountId = targetWallet;
+            rec.accountName = getWalletNameById(targetWallet);
+            applyBpEffects(rec);
+
+            closeModal('bg-clear-modal');
+            await saveAppState();
+            showToast(`BG/Cek ${rec.refNo || rec.id} cair & masuk ke ${rec.accountName} (Rp ${formatRp(rec.totalPaid)})!`, 'success');
+        }
+
+        async function rejectSelectedBg() {
+            if (!requirePermission('debt.manage', 'Membatalkan / Menolak BG/Cek')) return;
+            const rec = (selectedBgIndex >= 0 && (appState.receivablePayments || [])[selectedBgIndex])
+                ? appState.receivablePayments[selectedBgIndex]
+                : null;
+            if (!rec || String(rec.method || '').toUpperCase() !== 'BG') {
+                showToast('Pilih transaksi BG/Cek yang akan ditolak/dibatalkan!', 'error');
+                return;
+            }
+            if (rec.bgStatus === 'TOLAK') {
+                showToast('BG/Cek ini sudah berstatus Ditolak.', 'info');
+                return;
+            }
+            if (!confirm(`Tolak / batalkan BG/Cek ${rec.refNo || rec.id} (${rec.customerName} - Rp ${formatRp(rec.totalPaid)})?\n\nPiutang pelanggan akan dikembalikan ke status belum lunas.`)) return;
+
+            reverseBpEffects(rec);
+            rec.bgStatus = 'TOLAK';
+            rec.bgClearDate = getTodayIsoDate();
+            rec.bgClearUser = getActiveUserLabel();
+            rec.updatedBy = getActiveUserLabel();
+            await saveAppState();
+            showToast(`BG/Cek ${rec.refNo || rec.id} ditandai Ditolak & piutang dikembalikan.`, 'info');
         }
 
         // =========================================================================
@@ -38511,6 +40506,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!Array.isArray(appState.purchaseCashbacks)) appState.purchaseCashbacks = [];
             if (!Array.isArray(appState.salesOrders)) appState.salesOrders = [];
             if (!Array.isArray(appState.salesReturns)) appState.salesReturns = [];
+            if (!Array.isArray(appState.receivablePayments)) appState.receivablePayments = [];
             if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
             if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
             if (!Array.isArray(appState.saldoAwalItems)) appState.saldoAwalItems = [];
@@ -38585,6 +40581,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.purchaseCashbacks = [];
             appState.salesOrders = [];
             appState.salesReturns = [];
+            appState.receivablePayments = [];
             appState.voucherProductions = [];
             appState.fundTransfers = [];
             appState.serviceTickets = [];
@@ -38650,6 +40647,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             selectedSoIndex = -1;
             selectedSaleIndex = -1;
             selectedSretIndex = -1;
+            selectedBpIndex = -1;
+            selectedBgIndex = -1;
 
             cancelTutupBukuConfirm();
             await saveStateToIndexedDBForDb(activeDatabaseName, appState);
@@ -38693,6 +40692,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             appState.purchaseCashbacks = [];
             appState.salesOrders = [];
             appState.salesReturns = [];
+            appState.receivablePayments = [];
             appState.voucherProductions = [];
             appState.fundTransfers = [];
             appState.serviceTickets = [];
@@ -38743,6 +40743,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             selectedSoIndex = -1;
             selectedSaleIndex = -1;
             selectedSretIndex = -1;
+            selectedBpIndex = -1;
+            selectedBgIndex = -1;
 
             cancelKosongkanTanpaSaldoConfirm();
             await saveStateToIndexedDBForDb(activeDatabaseName, appState);
@@ -39339,6 +41341,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (e.key === 'F9') { e.preventDefault(); openVoucherFormTab(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('vf-form-submit-btn')?.click(); return; }
             }
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'bp-form-modal') {
+                if (e.key === 'F9') { e.preventDefault(); openBpFormTab(-1); return; }
+                if (e.key === 'F11') { e.preventDefault(); document.getElementById('bp-form-submit-btn')?.click(); return; }
+            }
             if (e.key === 'F2') {
                 e.preventDefault();
                 if (!requirePermission('sales.kasir', 'Kasir Cepat (F2)')) return;
@@ -39376,6 +41382,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (saleClk && saleEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
                 saleClk.value = formatSaiRealtimeClock();
             }
+            const bpClk = document.getElementById('bp-form-time');
+            const bpEditIdx = document.getElementById('edit-bp-index')?.value;
+            if (bpClk && bpEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
+                bpClk.value = formatSaiRealtimeClock();
+            }
             const netEl = document.getElementById('footer-internet-status');
             if (netEl) {
                 netEl.innerHTML = navigator.onLine
@@ -39408,7 +41419,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         (function addSubTabIcons() {
             const M = { 'msub-items': 'fa-boxes', 'msub-suppliers': 'fa-truck', 'msub-customers': 'fa-users', 'msub-kartustok': 'fa-clipboard-list',
                 'psub-po': 'fa-clipboard-list', 'psub-pembelian': 'fa-file-invoice', 'psub-retur': 'fa-undo-alt',
-                'ssub-so': 'fa-clipboard-list', 'ssub-jual': 'fa-file-invoice-dollar', 'ssub-retur': 'fa-undo-alt', 'ssub-kasir': 'fa-cash-register',
+                'ssub-so': 'fa-clipboard-list', 'ssub-jual': 'fa-file-invoice-dollar', 'ssub-retur': 'fa-undo-alt', 'ssub-bayar_piutang': 'fa-hand-holding-usd', 'ssub-bg_cek': 'fa-money-check-alt', 'ssub-kasir': 'fa-cash-register',
                 'ppob-tab-pulsa': 'fa-mobile-alt', 'ppob-tab-transfer': 'fa-exchange-alt', 'ppob-tab-tarik': 'fa-money-bill-wave', 'ppob-tab-ewallet': 'fa-bolt',
                 'upsub-piutang': 'fa-hand-holding-usd', 'upsub-utang': 'fa-file-invoice-dollar' };
             Object.entries(M).forEach(([id, ic]) => {
@@ -39456,6 +41467,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             { id: 'so-form-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'sale-form-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'sret-form-customer', placeholder: 'Cari / pilih pelanggan...' },
+            { id: 'bp-form-customer', placeholder: 'Cari / pilih pelanggan...' },
             { id: 'po-form-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'buy-item-supplier', placeholder: 'Cari / pilih supplier...' },
             { id: 'dep-supplier', placeholder: 'Cari / pilih supplier...' },
