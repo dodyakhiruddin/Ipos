@@ -12282,7 +12282,19 @@ END $$;</div>
                 const panel = modalEl?.querySelector('.ipos-panel');
                 if (panel) {
                     FORM_TAB_TEMPLATES[modalId] = panel.outerHTML;
-                    if (modalId.startsWith('setting-') || modalId === 'vf-form-modal' || modalId === 'service-intake-modal' || modalId === 'service-detail-modal' || modalId === 'service-kwitansi-modal') modalEl.innerHTML = '';
+                    if (
+                        modalId.startsWith('setting-')
+                        || modalId === 'po-form-modal'
+                        || modalId === 'purchase-form-modal'
+                        || modalId === 'return-form-modal'
+                        || modalId === 'so-form-modal'
+                        || modalId === 'sale-form-modal'
+                        || modalId === 'sret-form-modal'
+                        || modalId === 'vf-form-modal'
+                        || modalId === 'service-intake-modal'
+                        || modalId === 'service-detail-modal'
+                        || modalId === 'service-kwitansi-modal'
+                    ) modalEl.innerHTML = '';
                 }
             });
         }
@@ -19195,6 +19207,13 @@ END $$;</div>
                     e.preventDefault();
                     const curRow = (typeof poSelectedRowIdx === 'number' && poSelectedRowIdx >= 0) ? poSelectedRowIdx : 0;
                     const curCol = (typeof poSelectedColName === 'string' && typeof PO_EDITABLE_COLS !== 'undefined' && PO_EDITABLE_COLS.includes(poSelectedColName)) ? poSelectedColName : 'kode';
+                    if (e.key === 'ArrowDown' && curRow >= poDraftItems.length) {
+                        const qaKode = getActiveFormEl('po-qa-kode')?.value || poQuickAddDraft?.code || '';
+                        if (String(qaKode).trim() && typeof commitPoQuickAddRow === 'function') {
+                            commitPoQuickAddRow();
+                            return;
+                        }
+                    }
                     const colIdx = typeof PO_EDITABLE_COLS !== 'undefined' ? PO_EDITABLE_COLS.indexOf(curCol) : 0;
                     let nextRow = curRow;
                     let nextCol = curCol;
@@ -19216,6 +19235,13 @@ END $$;</div>
                     e.preventDefault();
                     const curRow = (typeof soSelectedRowIdx === 'number' && soSelectedRowIdx >= 0) ? soSelectedRowIdx : 0;
                     const curCol = (typeof soSelectedColName === 'string' && typeof SO_EDITABLE_COLS !== 'undefined' && SO_EDITABLE_COLS.includes(soSelectedColName)) ? soSelectedColName : 'kode';
+                    if (e.key === 'ArrowDown' && curRow >= soDraftItems.length) {
+                        const qaKode = getActiveFormEl('so-qa-kode')?.value || soQuickAddDraft?.code || '';
+                        if (String(qaKode).trim() && typeof commitSoQuickAddRow === 'function') {
+                            commitSoQuickAddRow();
+                            return;
+                        }
+                    }
                     const colIdx = typeof SO_EDITABLE_COLS !== 'undefined' ? SO_EDITABLE_COLS.indexOf(curCol) : 0;
                     let nextRow = curRow;
                     let nextCol = curCol;
@@ -19233,19 +19259,27 @@ END $$;</div>
                     focusSoGridCell(nextRow, nextCol);
                     return;
                 }
-                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal' && typeof purchaseDraftItems !== 'undefined') {
+                const txModalKindMap = {
+                    'purchase-form-modal': 'buy',
+                    'sale-form-modal': 'sale',
+                    'return-form-modal': 'ret',
+                    'sret-form-modal': 'sret'
+                };
+                const txModalKind = (activeTabObj && activeTabObj.kind === 'form') ? txModalKindMap[activeTabObj.modalId] : null;
+                if (txModalKind && typeof TX_GRID_CFG !== 'undefined' && TX_GRID_CFG[txModalKind]) {
                     e.preventDefault();
-                    const cols = getTxGridCols('buy');
-                    const curRow = (activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
-                    const curCol = (activeTxSelected.kind === 'buy' && cols.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
+                    const cols = getTxGridCols(txModalKind);
+                    const list = TX_GRID_CFG[txModalKind].getList() || [];
+                    const curRow = (activeTxSelected.kind === txModalKind && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
+                    const curCol = (activeTxSelected.kind === txModalKind && cols.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
                     const colIdx = cols.indexOf(curCol);
-                    const maxRow = purchaseDraftItems.length;
+                    const maxRow = list.length;
                     let nextRow = curRow;
                     let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
                     else if (e.key === 'ArrowDown') {
-                        if (curRow === purchaseDraftItems.length - 1 && purchaseDraftItems.length > 0) {
-                            nextRow = purchaseDraftItems.length;
+                        if (curRow === list.length - 1 && list.length > 0) {
+                            nextRow = list.length;
                             nextCol = 'kode';
                         } else {
                             nextRow = Math.min(maxRow, curRow + 1);
@@ -19253,30 +19287,22 @@ END $$;</div>
                     }
                     else if (e.key === 'ArrowRight') nextCol = cols[Math.min(cols.length - 1, colIdx + 1)];
                     else if (e.key === 'ArrowLeft') nextCol = cols[Math.max(0, colIdx - 1)];
-                    txFocusGridCell('buy', nextRow, nextCol);
+                    txFocusGridCell(txModalKind, nextRow, nextCol);
                     return;
                 }
-                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal' && typeof saleDraftItems !== 'undefined') {
+                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'vf-form-modal' && typeof vfFocusGridCell === 'function') {
                     e.preventDefault();
-                    const cols = getTxGridCols('sale');
-                    const curRow = (activeTxSelected.kind === 'sale' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
-                    const curCol = (activeTxSelected.kind === 'sale' && cols.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
-                    const colIdx = cols.indexOf(curCol);
-                    const maxRow = saleDraftItems.length;
+                    const curRow = (activeTxSelected.kind === 'vf' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
+                    const curCol = (activeTxSelected.kind === 'vf' && VF_GRID_COLS.includes(activeTxSelected.col)) ? activeTxSelected.col : 'produkJadi';
+                    const colIdx = VF_GRID_COLS.indexOf(curCol);
+                    const maxRow = Math.max(0, (vfDraftItems?.length || 1) - 1);
                     let nextRow = curRow;
                     let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
-                    else if (e.key === 'ArrowDown') {
-                        if (curRow === saleDraftItems.length - 1 && saleDraftItems.length > 0) {
-                            nextRow = saleDraftItems.length;
-                            nextCol = 'kode';
-                        } else {
-                            nextRow = Math.min(maxRow, curRow + 1);
-                        }
-                    }
-                    else if (e.key === 'ArrowRight') nextCol = cols[Math.min(cols.length - 1, colIdx + 1)];
-                    else if (e.key === 'ArrowLeft') nextCol = cols[Math.max(0, colIdx - 1)];
-                    txFocusGridCell('sale', nextRow, nextCol);
+                    else if (e.key === 'ArrowDown') nextRow = Math.min(maxRow, curRow + 1);
+                    else if (e.key === 'ArrowRight') nextCol = VF_GRID_COLS[Math.min(VF_GRID_COLS.length - 1, colIdx + 1)];
+                    else if (e.key === 'ArrowLeft') nextCol = VF_GRID_COLS[Math.max(0, colIdx - 1)];
+                    vfFocusGridCell(nextRow, nextCol);
                     return;
                 }
             }
@@ -19440,12 +19466,26 @@ END $$;</div>
             return Number(master.cost) || 0;
         }
 
+        function getActiveFormPaneScope() {
+            const activeTabObj = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.paneEl && activeTabObj.paneEl.isConnected) {
+                return activeTabObj.paneEl;
+            }
+            return document.querySelector('#mdi-form-tabs-host > div:not(.hidden)') || null;
+        }
+        function getActiveFormEl(id, scopeRoot = null) {
+            const scope = scopeRoot || getActiveFormPaneScope();
+            if (scope) {
+                const scoped = scope.querySelector(`#${id}, [data-orig-id="${id}"]`);
+                if (scoped) return scoped;
+            }
+            return document.getElementById(id);
+        }
+
         function refreshTxGridRefs(kind, scopeRoot = null) {
             const cfg = TX_GRID_CFG[kind];
             if (!cfg) return;
-            const tbody = scopeRoot
-                ? scopeRoot.querySelector(`#${cfg.tbodyId}, [data-orig-id="${cfg.tbodyId}"]`)
-                : document.getElementById(cfg.tbodyId);
+            const tbody = getActiveFormEl(cfg.tbodyId, scopeRoot);
             txGridRefs[kind] = [];
             if (!tbody) return;
             const cols = getTxGridCols(kind);
@@ -19468,16 +19508,17 @@ END $$;</div>
             }
             const cols = getTxGridCols(kind);
             const targetCol = cols.includes(colName) ? colName : 'kode';
+            const scope = getActiveFormPaneScope();
             let refs = txGridRefs[kind] || [];
             if (!refs.length) {
-                refreshTxGridRefs(kind);
+                refreshTxGridRefs(kind, scope);
                 refs = txGridRefs[kind] || [];
             }
             if (!refs.length) return false;
             const r = Math.max(0, Math.min(rowIdx, refs.length - 1));
             let el = refs[r]?.[targetCol];
-            if (!el || !el.isConnected) {
-                refreshTxGridRefs(kind);
+            if (!el || !el.isConnected || (scope && !scope.contains(el))) {
+                refreshTxGridRefs(kind, scope);
                 refs = txGridRefs[kind] || [];
                 el = refs[r]?.[targetCol];
             }
@@ -19640,7 +19681,7 @@ END $$;</div>
             const cfg = TX_GRID_CFG[kind];
             if (!cfg) return;
             const isIposKind = (kind === 'buy' || kind === 'sale');
-            const tbody = document.getElementById(cfg.tbodyId);
+            const tbody = getActiveFormEl(cfg.tbodyId);
             if (!tbody) return;
             const lockSalesPrice = (kind === 'so' || kind === 'sale' || kind === 'sret') && !hasPermission('sales.edit_price');
             const list = cfg.getList() || [];
@@ -19878,8 +19919,24 @@ END $$;</div>
             ev.preventDefault();
 
             const cols = getTxGridCols(kind);
+            const prevList = TX_GRID_CFG[kind].getList() || [];
+            const prevLen = prevList.length;
+            const wasBlank = rowIdx >= prevLen;
+            if (colName === 'kode' && inputEl && !inputEl.readOnly) {
+                const raw = String(inputEl.value || '').trim().toUpperCase();
+                if (raw && (!prevList[rowIdx] || String(prevList[rowIdx].code || '').trim().toUpperCase() !== raw)) {
+                    const ok = resolveTxGridCode(kind, rowIdx, inputEl, false);
+                    if (!ok && _iposDialogOpen) return true;
+                }
+            }
+
             const list = TX_GRID_CFG[kind].getList() || [];
-            const refs = txGridRefs[kind] || [];
+            const scope = getActiveFormPaneScope();
+            let refs = txGridRefs[kind] || [];
+            if (!refs.length || (refs[0]?.kode && scope && !scope.contains(refs[0].kode))) {
+                refreshTxGridRefs(kind, scope);
+                refs = txGridRefs[kind] || [];
+            }
             const maxRow = Math.max(0, refs.length - 1);
             const colIdx = cols.indexOf(colName);
             let targetRow = rowIdx;
@@ -19888,7 +19945,10 @@ END $$;</div>
             if (ev.key === 'ArrowUp') {
                 targetRow = Math.max(0, rowIdx - 1);
             } else if (ev.key === 'ArrowDown') {
-                if (rowIdx === list.length - 1 && list.length > 0) {
+                if (wasBlank && list.length > prevLen) {
+                    targetRow = Math.min(maxRow, rowIdx + 1);
+                    targetCol = 'kode';
+                } else if (rowIdx === list.length - 1 && list.length > 0) {
                     targetRow = Math.min(maxRow, list.length);
                     targetCol = 'kode';
                 } else {
@@ -19902,13 +19962,6 @@ END $$;</div>
                 targetCol = cols[colIdx + 1];
             }
 
-            if (colName === 'kode' && inputEl && !inputEl.readOnly) {
-                const raw = String(inputEl.value || '').trim().toUpperCase();
-                if (raw && (!list[rowIdx] || String(list[rowIdx].code || '').trim().toUpperCase() !== raw)) {
-                    const ok = resolveTxGridCode(kind, rowIdx, inputEl, false);
-                    if (!ok && _iposDialogOpen) return true;
-                }
-            }
             txFocusGridCell(kind, targetRow, targetCol);
             return true;
         }
@@ -20616,7 +20669,7 @@ END $$;</div>
         function selectPoGridRow(idx) {
             poSelectedRowIdx = idx;
             activeTxSelected = (idx >= 0 && idx < poDraftItems.length) ? { kind: 'po', idx, col: poSelectedColName || 'kode' } : { kind: null, idx: -1, col: 'kode' };
-            const table = document.getElementById('po-draft-items-table');
+            const table = getActiveFormEl('po-draft-items-table');
             if (!table) return;
             table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
                 const rIdx = Number(tr.dataset.poRow);
@@ -20630,7 +20683,7 @@ END $$;</div>
         }
 
         function focusPoGridCell(rowIdx, colName = 'kode') {
-            const table = document.getElementById('po-draft-items-table');
+            const table = getActiveFormEl('po-draft-items-table');
             if (!table) return false;
             const maxIdx = poDraftItems.length;
             const targetRow = Math.max(0, Math.min(rowIdx, maxIdx));
@@ -20660,6 +20713,37 @@ END $$;</div>
                 if (colName === 'kode' && inputEl?._iclsOpen) return;
                 if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
                 ev.preventDefault();
+                if (ev.key === 'ArrowDown' && isQa) {
+                    const qaCode = String(getActiveFormEl('po-qa-kode')?.value || poQuickAddDraft.code || '').trim();
+                    if (qaCode) {
+                        commitPoQuickAddRow();
+                    }
+                    return;
+                }
+                if (!isQa && colName === 'kode' && inputEl && !inputEl.readOnly && poDraftItems[rowIdx]) {
+                    const raw = String(inputEl.value || '').trim().toUpperCase();
+                    if (raw && String(poDraftItems[rowIdx].code || '').trim().toUpperCase() !== raw) {
+                        const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
+                        if (matched) {
+                            const prevQty = Math.max(1, Number(poDraftItems[rowIdx].qty) || 1);
+                            const updated = {
+                                ...poDraftItems[rowIdx],
+                                code: matched.code,
+                                name: matched.name,
+                                jenis: normalizePoItemJenis(matched.category),
+                                unit: String(matched.unit || 'PCS').toUpperCase(),
+                                cost: Math.max(0, Number(matched.cost) || 0),
+                                qty: prevQty,
+                                sisaQty: prevQty
+                            };
+                            updated.subtotal = calcPoLineSubtotal(updated);
+                            poDraftItems[rowIdx] = updated;
+                            renderPoDraftItemsTable();
+                        } else {
+                            inputEl.value = poDraftItems[rowIdx].code || '';
+                        }
+                    }
+                }
                 const colIdx = PO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
                 let nextCol = colName;
@@ -20825,7 +20909,7 @@ END $$;</div>
         }
 
         function commitPoQuickAddRow() {
-            const rawCode = String(document.getElementById('po-qa-kode')?.value || poQuickAddDraft.code || '').trim().toUpperCase();
+            const rawCode = String(getActiveFormEl('po-qa-kode')?.value || poQuickAddDraft.code || '').trim().toUpperCase();
             if (!rawCode) {
                 showToast('Masukkan Kode Item atau cari nama barang pada baris * terlebih dahulu.', 'error');
                 focusPoGridCell(poDraftItems.length, 'kode');
@@ -20865,7 +20949,7 @@ END $$;</div>
 
         function attachPoTableCodeLiveSearch() {
             if (typeof attachItemCodeLiveSearch !== 'function') return;
-            const table = document.getElementById('po-draft-items-table');
+            const table = getActiveFormEl('po-draft-items-table');
             if (!table) return;
             table.querySelectorAll('input[data-po-col="kode"]').forEach(kodeInp => {
                 if (kodeInp.readOnly) return;
@@ -21088,8 +21172,8 @@ END $$;</div>
         }
 
         function renderPoDraftItemsTable() {
-            const tbody = document.getElementById('po-draft-items-tbody');
-            const tfoot = document.getElementById('po-draft-items-tfoot');
+            const tbody = getActiveFormEl('po-draft-items-tbody');
+            const tfoot = getActiveFormEl('po-draft-items-tfoot');
             if (!tbody || !tfoot) return;
 
             const list = Array.isArray(poDraftItems) ? poDraftItems : [];
@@ -24305,7 +24389,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <td class="font-mono font-bold">${esc(c.code)}</td>
                         <td class="font-semibold">${esc(c.name)}</td>
                         <td class="text-center">
-                            <input type="number" min="1" value="${c.qty}" data-pos-qty-code="${esc(c.code)}" onchange="updatePosCartQty(${idx}, this.value)" onfocus="this.select?.()" onkeydown="if(event.key==='Enter'){event.preventDefault();updatePosCartQty(${idx},this.value);const b=document.getElementById('pos-barcode-input');if(b){b.focus();b.select();}}" class="w-14 text-center border border-slate-300 rounded px-1 py-0.5 font-mono font-bold">
+                            <input type="text" inputmode="numeric" value="${c.qty}" data-pos-qty-code="${esc(c.code)}" data-grid-col="qty"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                onchange="updatePosCartQty(${idx}, this.value)"
+                                onfocus="selectTxRow('pos', ${idx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
+                                onkeydown="onPosCartQtyKeydown(event, ${idx}, this)"
+                                class="w-14 text-center border border-slate-300 rounded px-1 py-0.5 font-mono font-bold">
                         </td>
                         <td class="text-center">${esc(c.unit)}</td>
                         <td class="text-right font-mono">${formatRp(unitPrice)}</td>
@@ -24320,6 +24410,41 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (subEl) subEl.textContent = formatRp(grandTotal);
             document.getElementById('pos-grand-total-display').textContent = formatRp(grandTotal);
             calculatePosChange();
+        }
+
+        function onPosCartQtyKeydown(ev, idx, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
+            if (isGridInputDeleteRowTrigger(ev, inputEl)) {
+                ev.preventDefault();
+                removePosCartItem(idx);
+                if (posCart.length > 0) {
+                    const nextIdx = Math.min(idx, posCart.length - 1);
+                    const nextEl = document.querySelector(`#pos-cart-tbody tr[data-pos-row="${nextIdx}"] input[data-pos-qty-code]`);
+                    if (nextEl) { nextEl.focus(); enterGridCellSelectionMode(nextEl); }
+                } else {
+                    document.getElementById('pos-barcode-input')?.focus();
+                }
+                return;
+            }
+            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                const targetIdx = ev.key === 'ArrowUp' ? Math.max(0, idx - 1) : Math.min(Math.max(0, posCart.length - 1), idx + 1);
+                if (posCart[idx] && Number(inputEl.value) !== Number(posCart[idx].qty)) {
+                    updatePosCartQty(idx, inputEl.value);
+                }
+                const targetEl = document.querySelector(`#pos-cart-tbody tr[data-pos-row="${targetIdx}"] input[data-pos-qty-code]`);
+                if (targetEl) {
+                    targetEl.focus();
+                    enterGridCellSelectionMode(targetEl);
+                }
+                return;
+            }
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                updatePosCartQty(idx, inputEl.value);
+                const b = document.getElementById('pos-barcode-input');
+                if (b) { b.focus(); b.select(); }
+            }
         }
 
         function updatePosCartQty(idx, val) {
@@ -24805,7 +24930,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function selectSoGridRow(idx) {
             soSelectedRowIdx = idx;
             activeTxSelected = (idx >= 0 && idx < soDraftItems.length) ? { kind: 'so', idx, col: soSelectedColName || 'kode' } : { kind: null, idx: -1, col: 'kode' };
-            const table = document.getElementById('so-draft-items-table');
+            const table = getActiveFormEl('so-draft-items-table');
             if (!table) return;
             table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
                 const rIdx = Number(tr.dataset.soRow);
@@ -24819,7 +24944,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function focusSoGridCell(rowIdx, colName = 'kode') {
-            const table = document.getElementById('so-draft-items-table');
+            const table = getActiveFormEl('so-draft-items-table');
             if (!table) return false;
             const maxIdx = soDraftItems.length;
             const targetRow = Math.max(0, Math.min(rowIdx, maxIdx));
@@ -24849,6 +24974,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (colName === 'kode' && inputEl?._iclsOpen) return;
                 if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
                 ev.preventDefault();
+                if (ev.key === 'ArrowDown' && isQa) {
+                    const qaCode = String(getActiveFormEl('so-qa-kode')?.value || soQuickAddDraft.code || '').trim();
+                    if (qaCode) {
+                        commitSoQuickAddRow();
+                    }
+                    return;
+                }
+                if (!isQa && colName === 'kode' && inputEl && !inputEl.readOnly && soDraftItems[rowIdx]) {
+                    const raw = String(inputEl.value || '').trim().toUpperCase();
+                    if (raw && String(soDraftItems[rowIdx].code || '').trim().toUpperCase() !== raw) {
+                        const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
+                        if (matched) {
+                            const prevQty = Math.max(1, Number(soDraftItems[rowIdx].qty) || 1);
+                            const custName = getActiveFormEl('so-form-customer')?.value;
+                            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
+                            const updated = {
+                                ...soDraftItems[rowIdx],
+                                code: matched.code,
+                                name: matched.name,
+                                jenis: normalizePoItemJenis(matched.category),
+                                unit: String(matched.unit || 'PCS').toUpperCase(),
+                                price: defPrice,
+                                qty: prevQty,
+                                sisaQty: prevQty
+                            };
+                            updated.subtotal = calcSoLineSubtotal(updated);
+                            soDraftItems[rowIdx] = updated;
+                            renderSoDraftItemsTable();
+                        } else {
+                            inputEl.value = soDraftItems[rowIdx].code || '';
+                        }
+                    }
+                }
                 const colIdx = SO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
                 let nextCol = colName;
@@ -25016,7 +25174,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function commitSoQuickAddRow() {
-            const rawCode = String(document.getElementById('so-qa-kode')?.value || soQuickAddDraft.code || '').trim().toUpperCase();
+            const rawCode = String(getActiveFormEl('so-qa-kode')?.value || soQuickAddDraft.code || '').trim().toUpperCase();
             if (!rawCode) {
                 showToast('Masukkan Kode Item atau cari nama barang pada baris * terlebih dahulu.', 'error');
                 focusSoGridCell(soDraftItems.length, 'kode');
@@ -25028,7 +25186,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 focusSoGridCell(soDraftItems.length, 'kode');
                 return false;
             }
-            const custName = document.getElementById('so-form-customer')?.value;
+            const custName = getActiveFormEl('so-form-customer')?.value;
             const qty = Math.max(1, Number(soQuickAddDraft.qty) || 1);
             const price = Math.max(0, Number(soQuickAddDraft.price) || (matched ? Number(getItemPriceForCustomer(matched, custName)) || 0 : 0));
             const potPct = Math.max(0, Math.min(100, Number(soQuickAddDraft.potPct) || 0));
@@ -25057,7 +25215,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function attachSoTableCodeLiveSearch() {
             if (typeof attachItemCodeLiveSearch !== 'function') return;
-            const table = document.getElementById('so-draft-items-table');
+            const table = getActiveFormEl('so-draft-items-table');
             if (!table) return;
             table.querySelectorAll('input[data-so-col="kode"]').forEach(kodeInp => {
                 if (kodeInp.readOnly) return;
@@ -25272,8 +25430,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function renderSoDraftItemsTable() {
-            const tbody = document.getElementById('so-draft-items-tbody');
-            const tfoot = document.getElementById('so-draft-items-tfoot');
+            const tbody = getActiveFormEl('so-draft-items-tbody');
+            const tfoot = getActiveFormEl('so-draft-items-tfoot');
             if (!tbody || !tfoot) return;
 
             const list = Array.isArray(soDraftItems) ? soDraftItems : [];
@@ -29219,9 +29377,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function refreshVoucherGridRefs(scopeRoot = null) {
-            const tbody = scopeRoot
-                ? scopeRoot.querySelector('#vf-draft-tbody, [data-orig-id="vf-draft-tbody"]')
-                : document.getElementById('vf-draft-tbody');
+            const tbody = getActiveFormEl('vf-draft-tbody', scopeRoot);
             vfGridRefs = [];
             if (!tbody) return;
             tbody.querySelectorAll('tr[data-vf-row]').forEach(tr => {
@@ -29240,7 +29396,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function vfFocusGridCell(rowIdx, colName) {
-            if (!vfGridRefs.length) refreshVoucherGridRefs();
+            const scope = getActiveFormPaneScope();
+            if (!vfGridRefs.length || (vfGridRefs[0]?.produkJadi && scope && !scope.contains(vfGridRefs[0].produkJadi))) {
+                refreshVoucherGridRefs(scope);
+            }
             if (!vfGridRefs.length) return false;
             const r = Math.max(0, Math.min(rowIdx, vfGridRefs.length - 1));
             const targetCol = VF_GRID_COLS.includes(colName) ? colName : 'produkJadi';
@@ -30143,10 +30302,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            if (!vfGridRefs.length) refreshVoucherGridRefs();
-            const maxRow = Math.max(0, vfGridRefs.length - 1);
-            const colIdx = VF_GRID_COLS.indexOf(colName);
-
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
                 if ((colName === 'produkJadi' || colName === 'bahanBaku') && inputEl?._iclsOpen) return;
                 if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
@@ -30154,6 +30309,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (colName === 'bahanBaku' || colName === 'produkJadi') {
                     updateVoucherRowCode(idx, colName === 'bahanBaku' ? 'zero' : 'target', inputEl?.value ?? '', true, inputEl);
                 }
+                if (!vfGridRefs.length) refreshVoucherGridRefs();
+                const maxRow = Math.max(0, vfGridRefs.length - 1);
+                const colIdx = VF_GRID_COLS.indexOf(colName);
                 const lastFilledIdx = vfDraftItems.reduce((acc, r, i) => (!isVoucherDraftRowBlank(r) ? i : acc), -1);
                 let targetRow = idx;
                 let targetCol = colName;
@@ -39844,6 +40002,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 openDropdown();
             });
 
+            inputEl.addEventListener('focus', () => {
+                if (dropdown.classList.contains('hidden')) {
+                    isOpen = false;
+                    inputEl._iclsOpen = false;
+                }
+            });
+
             inputEl.addEventListener('keydown', (ev) => {
                 if (ev.key === 'ArrowDown') {
                     if (isOpen && matches.length) {
@@ -39855,6 +40020,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         dropdown.querySelector('.icls-active')?.scrollIntoView({ block: 'nearest' });
                         return;
                     }
+                    if (isOpen && !matches.length) closeDropdown();
                     if (!isOpen && !ev.defaultPrevented && typeof cfg.onFallbackArrow === 'function') {
                         cfg.onFallbackArrow(ev);
                     }
@@ -39870,12 +40036,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         dropdown.querySelector('.icls-active')?.scrollIntoView({ block: 'nearest' });
                         return;
                     }
+                    if (isOpen && !matches.length) closeDropdown();
                     if (!isOpen && !ev.defaultPrevented && typeof cfg.onFallbackArrow === 'function') {
                         cfg.onFallbackArrow(ev);
                     }
                     return;
                 }
                 if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+                    if (isOpen && (!matches.length || (typeof shouldGridHorizontalNavMove === 'function' && shouldGridHorizontalNavMove(ev, inputEl)))) {
+                        closeDropdown();
+                    }
                     if (!isOpen && !ev.defaultPrevented && typeof cfg.onFallbackArrow === 'function') {
                         cfg.onFallbackArrow(ev);
                     }
