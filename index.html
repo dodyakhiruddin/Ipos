@@ -2264,6 +2264,17 @@
             background: rgba(24, 73, 43, 0.08) !important;
             box-shadow: inset 0 -1.5px 0 #18492b !important;
         }
+        .ipos-grid-cell-nav {
+            outline: none !important;
+            cursor: default;
+        }
+        .ipos-grid-cell-nav:focus,
+        .po-grid-table td.ipos-grid-cell-nav:focus,
+        .po-buy-grid td.ipos-grid-cell-nav:focus,
+        .ipos-grid-plain td.ipos-grid-cell-nav:focus {
+            background: rgba(24, 73, 43, 0.12) !important;
+            box-shadow: inset 0 0 0 1.5px #18492b !important;
+        }
 
         /* ===== PO: penyesuaian tampilan sesuai screenshot ===== */
         .po-grid-table thead th { white-space: normal; line-height: 1.15; vertical-align: middle; font-size: 12px; padding: 8px 8px !important; }
@@ -19174,16 +19185,31 @@ END $$;</div>
         }
 
         document.addEventListener('keydown', (e) => {
+            if (e.defaultPrevented) return;
             const activeEl = document.activeElement;
+            const inGridCell = Boolean(activeEl && activeEl.closest && activeEl.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]'));
             const inInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable);
-            if (!inInput && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            if (!inInput && !inGridCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
                 const activeTabObj = typeof globalTabs !== 'undefined' ? globalTabs.find(t => t.id === activeTabId) : null;
-                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'po-form-modal' && typeof poSelectedRowIdx === 'number' && poSelectedRowIdx >= 0 && typeof focusPoGridCell === 'function') {
+                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'po-form-modal' && typeof focusPoGridCell === 'function') {
                     e.preventDefault();
-                    let nextRow = poSelectedRowIdx;
-                    if (e.key === 'ArrowUp') nextRow = Math.max(0, poSelectedRowIdx - 1);
-                    else if (e.key === 'ArrowDown') nextRow = Math.min(poDraftItems.length, poSelectedRowIdx + 1);
-                    focusPoGridCell(nextRow, 'kode');
+                    const curRow = (typeof poSelectedRowIdx === 'number' && poSelectedRowIdx >= 0) ? poSelectedRowIdx : 0;
+                    const curCol = (typeof poSelectedColName === 'string' && typeof PO_EDITABLE_COLS !== 'undefined' && PO_EDITABLE_COLS.includes(poSelectedColName)) ? poSelectedColName : 'kode';
+                    const colIdx = typeof PO_EDITABLE_COLS !== 'undefined' ? PO_EDITABLE_COLS.indexOf(curCol) : 0;
+                    let nextRow = curRow;
+                    let nextCol = curCol;
+                    if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
+                    else if (e.key === 'ArrowDown') {
+                        if (curRow === poDraftItems.length - 1 && poDraftItems.length > 0) {
+                            nextRow = poDraftItems.length;
+                            nextCol = 'kode';
+                        } else {
+                            nextRow = Math.min(poDraftItems.length, curRow + 1);
+                        }
+                    }
+                    else if (e.key === 'ArrowLeft' && typeof PO_EDITABLE_COLS !== 'undefined') nextCol = PO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
+                    else if (e.key === 'ArrowRight' && typeof PO_EDITABLE_COLS !== 'undefined') nextCol = PO_EDITABLE_COLS[Math.min(PO_EDITABLE_COLS.length - 1, colIdx + 1)];
+                    focusPoGridCell(nextRow, nextCol);
                     return;
                 }
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'so-form-modal' && typeof focusSoGridCell === 'function') {
@@ -19194,7 +19220,14 @@ END $$;</div>
                     let nextRow = curRow;
                     let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
-                    else if (e.key === 'ArrowDown') nextRow = Math.min(soDraftItems.length, curRow + 1);
+                    else if (e.key === 'ArrowDown') {
+                        if (curRow === soDraftItems.length - 1 && soDraftItems.length > 0) {
+                            nextRow = soDraftItems.length;
+                            nextCol = 'kode';
+                        } else {
+                            nextRow = Math.min(soDraftItems.length, curRow + 1);
+                        }
+                    }
                     else if (e.key === 'ArrowLeft' && typeof SO_EDITABLE_COLS !== 'undefined') nextCol = SO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
                     else if (e.key === 'ArrowRight' && typeof SO_EDITABLE_COLS !== 'undefined') nextCol = SO_EDITABLE_COLS[Math.min(SO_EDITABLE_COLS.length - 1, colIdx + 1)];
                     focusSoGridCell(nextRow, nextCol);
@@ -19202,37 +19235,53 @@ END $$;</div>
                 }
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal' && typeof purchaseDraftItems !== 'undefined') {
                     e.preventDefault();
+                    const cols = getTxGridCols('buy');
                     const curRow = (activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
-                    const curCol = (activeTxSelected.kind === 'buy' && TX_GRID_COLS.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
-                    const colIdx = TX_GRID_COLS.indexOf(curCol);
+                    const curCol = (activeTxSelected.kind === 'buy' && cols.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
+                    const colIdx = cols.indexOf(curCol);
                     const maxRow = purchaseDraftItems.length;
                     let nextRow = curRow;
                     let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
-                    else if (e.key === 'ArrowDown') nextRow = Math.min(maxRow, curRow + 1);
-                    else if (e.key === 'ArrowRight') nextCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
-                    else if (e.key === 'ArrowLeft') nextCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
+                    else if (e.key === 'ArrowDown') {
+                        if (curRow === purchaseDraftItems.length - 1 && purchaseDraftItems.length > 0) {
+                            nextRow = purchaseDraftItems.length;
+                            nextCol = 'kode';
+                        } else {
+                            nextRow = Math.min(maxRow, curRow + 1);
+                        }
+                    }
+                    else if (e.key === 'ArrowRight') nextCol = cols[Math.min(cols.length - 1, colIdx + 1)];
+                    else if (e.key === 'ArrowLeft') nextCol = cols[Math.max(0, colIdx - 1)];
                     txFocusGridCell('buy', nextRow, nextCol);
                     return;
                 }
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal' && typeof saleDraftItems !== 'undefined') {
                     e.preventDefault();
+                    const cols = getTxGridCols('sale');
                     const curRow = (activeTxSelected.kind === 'sale' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
-                    const curCol = (activeTxSelected.kind === 'sale' && TX_GRID_COLS.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
-                    const colIdx = TX_GRID_COLS.indexOf(curCol);
+                    const curCol = (activeTxSelected.kind === 'sale' && cols.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
+                    const colIdx = cols.indexOf(curCol);
                     const maxRow = saleDraftItems.length;
                     let nextRow = curRow;
                     let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
-                    else if (e.key === 'ArrowDown') nextRow = Math.min(maxRow, curRow + 1);
-                    else if (e.key === 'ArrowRight') nextCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
-                    else if (e.key === 'ArrowLeft') nextCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
+                    else if (e.key === 'ArrowDown') {
+                        if (curRow === saleDraftItems.length - 1 && saleDraftItems.length > 0) {
+                            nextRow = saleDraftItems.length;
+                            nextCol = 'kode';
+                        } else {
+                            nextRow = Math.min(maxRow, curRow + 1);
+                        }
+                    }
+                    else if (e.key === 'ArrowRight') nextCol = cols[Math.min(cols.length - 1, colIdx + 1)];
+                    else if (e.key === 'ArrowLeft') nextCol = cols[Math.max(0, colIdx - 1)];
                     txFocusGridCell('sale', nextRow, nextCol);
                     return;
                 }
             }
             if (e.key === 'Delete') {
-                if (inInput) return;
+                if (inInput || inGridCell) return;
                 if (activeTxSelected.kind && activeTxSelected.idx >= 0) {
                     e.preventDefault();
                     const k = activeTxSelected.kind;
@@ -19241,23 +19290,39 @@ END $$;</div>
                     if (k === 'pos' && typeof removePosCartItem === 'function') removePosCartItem(idx);
                     else if (k === 'po' && typeof removePoDraftItem === 'function') {
                         removePoDraftItem(idx);
-                        if (typeof focusPoGridCell === 'function') focusPoGridCell(Math.min(idx, poDraftItems.length), 'kode');
+                        const nextRow = poDraftItems.length > 0 ? Math.min(idx, poDraftItems.length - 1) : 0;
+                        if (typeof focusPoGridCell === 'function') focusPoGridCell(nextRow, 'kode');
                     }
                     else if (k === 'buy' && typeof removePurchaseDraftItem === 'function') {
                         removePurchaseDraftItem(idx);
-                        txFocusGridCell('buy', Math.min(idx, purchaseDraftItems.length), 'kode');
+                        const nextRow = purchaseDraftItems.length > 0 ? Math.min(idx, purchaseDraftItems.length - 1) : 0;
+                        txFocusGridCell('buy', nextRow, 'kode');
                     }
-                    else if (k === 'ret' && typeof removeRetDraftItem === 'function') removeRetDraftItem(idx);
+                    else if (k === 'ret' && typeof removeRetDraftItem === 'function') {
+                        removeRetDraftItem(idx);
+                        const nextRow = retDraftItems.length > 0 ? Math.min(idx, retDraftItems.length - 1) : 0;
+                        txFocusGridCell('ret', nextRow, 'kode');
+                    }
                     else if (k === 'so' && typeof removeSoDraftItem === 'function') {
                         removeSoDraftItem(idx);
-                        if (typeof focusSoGridCell === 'function') focusSoGridCell(Math.min(idx, soDraftItems.length), 'kode');
+                        const nextRow = soDraftItems.length > 0 ? Math.min(idx, soDraftItems.length - 1) : 0;
+                        if (typeof focusSoGridCell === 'function') focusSoGridCell(nextRow, 'kode');
                     }
                     else if (k === 'sale' && typeof removeSaleDraftItem === 'function') {
                         removeSaleDraftItem(idx);
-                        txFocusGridCell('sale', Math.min(idx, saleDraftItems.length), 'kode');
+                        const nextRow = saleDraftItems.length > 0 ? Math.min(idx, saleDraftItems.length - 1) : 0;
+                        txFocusGridCell('sale', nextRow, 'kode');
                     }
-                    else if (k === 'sret' && typeof removeSretDraftItem === 'function') removeSretDraftItem(idx);
-                    else if (k === 'vf' && typeof removeVoucherDraftRow === 'function') removeVoucherDraftRow(idx);
+                    else if (k === 'sret' && typeof removeSretDraftItem === 'function') {
+                        removeSretDraftItem(idx);
+                        const nextRow = sretDraftItems.length > 0 ? Math.min(idx, sretDraftItems.length - 1) : 0;
+                        txFocusGridCell('sret', nextRow, 'kode');
+                    }
+                    else if (k === 'vf' && typeof removeVoucherDraftRow === 'function') {
+                        removeVoucherDraftRow(idx);
+                        const nextRow = vfDraftItems.length > 0 ? Math.min(idx, vfDraftItems.length - 1) : 0;
+                        if (typeof vfFocusGridCell === 'function') vfFocusGridCell(nextRow, 'produkJadi');
+                    }
                 }
             }
         });
@@ -19265,7 +19330,97 @@ END $$;</div>
         // =========================================================================
         // INLINE EDITABLE GRID ENGINE (PO, BELI, RETUR, SO, JUAL) + NAVIGASI KEYBOARD
         // =========================================================================
-        const TX_GRID_COLS = ['kode', 'qty', 'harga'];
+        const TX_GRID_COLS_IPOS = ['kode', 'ket', 'jenis', 'pesanan', 'qty', 'satuan', 'harga', 'pot', 'total'];
+        const TX_GRID_COLS_PLAIN = ['kode', 'ket', 'qty', 'harga', 'total'];
+        const TX_GRID_COLS = TX_GRID_COLS_IPOS;
+        function getTxGridCols(kind) {
+            return (kind === 'buy' || kind === 'sale') ? TX_GRID_COLS_IPOS : TX_GRID_COLS_PLAIN;
+        }
+        function getGridInputVisibleValue(el) {
+            try {
+                const rawVal = (typeof _nativeVal !== 'undefined' && _nativeVal && _nativeVal.get) ? _nativeVal.get.call(el) : el?.value;
+                return String(rawVal ?? '');
+            } catch (_) {
+                return String(el?.value ?? '');
+            }
+        }
+        function enterGridCellSelectionMode(el) {
+            if (!el) return;
+            el._gridCellMode = 'select';
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                setTimeout(() => {
+                    if (document.activeElement === el && el._gridCellMode === 'select') {
+                        try { el.select(); } catch (_) {}
+                    }
+                }, 0);
+            }
+        }
+        function onGridInputMouseDown(el) {
+            if (!el) return;
+            if (document.activeElement === el && !el.readOnly && !el.disabled) {
+                el._gridCellMode = 'edit';
+            } else {
+                el._gridCellMode = 'select';
+            }
+        }
+        function onGridInputDblClick(el) {
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !el.readOnly && !el.disabled) {
+                el._gridCellMode = 'edit';
+            }
+        }
+        function onGridInputKeydownModeTrack(ev, el) {
+            if (!ev || !el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return null;
+            if (el.readOnly || el.disabled) {
+                el._gridCellMode = 'select';
+                return null;
+            }
+            if (ev.key === 'F2') {
+                ev.preventDefault();
+                el._gridCellMode = 'edit';
+                const len = getGridInputVisibleValue(el).length;
+                try { el.setSelectionRange(len, len); } catch (_) {}
+                return 'handled';
+            }
+            if (ev.key === 'Backspace' || (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey)) {
+                el._gridCellMode = 'edit';
+            }
+            return null;
+        }
+        function shouldGridHorizontalNavMove(ev, el) {
+            if (!ev || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return false;
+            if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return true;
+            if (el.readOnly || el.disabled) return true;
+            if (el._gridCellMode !== 'edit') return true;
+            try {
+                const vis = getGridInputVisibleValue(el);
+                const s = el.selectionStart;
+                const e = el.selectionEnd;
+                if (s === null || e === null) return true;
+                if (ev.key === 'ArrowLeft') return s === 0 && e === 0;
+                return s === vis.length && e === vis.length;
+            } catch (_) {
+                return true;
+            }
+        }
+        document.addEventListener('input', (ev) => {
+            const el = ev.target;
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]')) {
+                el._gridCellMode = 'edit';
+            }
+        }, true);
+        document.addEventListener('mouseup', (ev) => {
+            const el = ev.target;
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && document.activeElement === el && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]')) {
+                try {
+                    const vis = getGridInputVisibleValue(el);
+                    const s = el.selectionStart;
+                    const e = el.selectionEnd;
+                    if (s !== null && e !== null && e > s && (s > 0 || e < vis.length)) {
+                        el._gridCellMode = 'edit';
+                    }
+                } catch (_) {}
+            }
+        }, true);
         const txGridRefs = { po: [], buy: [], so: [], sale: [], ret: [], sret: [] };
         const TX_GRID_CFG = {
             po:   { tbodyId: 'po-draft-items-tbody',   qtyTotalId: 'po-draft-total-qty',   grandTotalId: 'po-draft-grand-total',   priceField: 'cost',  getList: () => poDraftItems },
@@ -19293,13 +19448,14 @@ END $$;</div>
                 : document.getElementById(cfg.tbodyId);
             txGridRefs[kind] = [];
             if (!tbody) return;
+            const cols = getTxGridCols(kind);
             tbody.querySelectorAll('tr[data-grid-row]').forEach(tr => {
                 const r = Number(tr.dataset.gridRow);
-                txGridRefs[kind][r] = {
-                    kode: tr.querySelector('[data-grid-col="kode"]') || null,
-                    qty: tr.querySelector('[data-grid-col="qty"]') || null,
-                    harga: tr.querySelector('[data-grid-col="harga"]') || null
-                };
+                const map = {};
+                cols.forEach(c => {
+                    map[c] = tr.querySelector(`[data-grid-col="${c}"]`) || null;
+                });
+                txGridRefs[kind][r] = map;
             });
         }
 
@@ -19310,6 +19466,8 @@ END $$;</div>
             if (kind === 'so' && typeof focusSoGridCell === 'function') {
                 return focusSoGridCell(rowIdx, colName || 'kode');
             }
+            const cols = getTxGridCols(kind);
+            const targetCol = cols.includes(colName) ? colName : 'kode';
             let refs = txGridRefs[kind] || [];
             if (!refs.length) {
                 refreshTxGridRefs(kind);
@@ -19317,20 +19475,20 @@ END $$;</div>
             }
             if (!refs.length) return false;
             const r = Math.max(0, Math.min(rowIdx, refs.length - 1));
-            let el = refs[r]?.[colName];
+            let el = refs[r]?.[targetCol];
             if (!el || !el.isConnected) {
                 refreshTxGridRefs(kind);
                 refs = txGridRefs[kind] || [];
-                el = refs[r]?.[colName];
+                el = refs[r]?.[targetCol];
             }
             if (!el) return false;
             const tr = el.closest('tr');
             if (tr) {
-                selectTxRow(kind, r, tr, colName);
+                selectTxRow(kind, r, tr, targetCol);
                 try { tr.scrollIntoView({ block: 'nearest' }); } catch (_) {}
             }
             el.focus();
-            setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+            enterGridCellSelectionMode(el);
             return true;
         }
 
@@ -19554,39 +19712,48 @@ END $$;</div>
                             <input type="text" autocomplete="off" value="${esc(it.code)}" placeholder="Kode / Nama + Enter..." ${codeLocked ? 'readonly' : ''}
                                 title="${codeLocked ? (isOrderLineLocked ? 'Kode item terkunci karena sudah masuk transaksi' : 'Item berasal dari pesanan (kode terkunci)') : ''}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="kode"
-                                onkeydown="if(this.readOnly) onTxGridCodeKeydown(event, '${kind}', ${idx}, this); else if(event.key==='Delete') onTxGridCodeKeydown(event, '${kind}', ${idx}, this);"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                onkeydown="onTxGridCodeKeydown(event, '${kind}', ${idx}, this)"
                                 onblur="onTxGridCodeBlur(event, '${kind}', ${idx}, this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'kode'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
                                 class="w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
-                        <td class="font-semibold text-slate-800">
+                        <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="ket"
+                            onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'ket')"
+                            onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'ket', this)"
+                            class="font-semibold text-slate-800 ipos-grid-cell-nav">
                             <span>${esc(it.name)}</span>
                             ${isInvoiceOrderLocked ? `<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>${rowSavedLocked ? '<i class="fas fa-lock ml-1 text-[9px] text-slate-500" title="Qty & harga terkunci"></i>' : ''}` : ''}
                         </td>
-                        ${isIposKind ? `<td class="text-center text-slate-700">${esc(buyMasterJenis(it.code))}</td>` : ''}
-                        ${isIposKind ? `<td class="text-center font-mono tabular-nums text-[11px] text-slate-600">${txOrderedQty(kind, it)}</td>` : ''}
+                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="jenis" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'jenis')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'jenis', this)" class="text-center text-slate-700 ipos-grid-cell-nav">${esc(buyMasterJenis(it.code))}</td>` : ''}
+                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pesanan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pesanan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pesanan', this)" class="text-center font-mono tabular-nums text-[11px] text-slate-600 ipos-grid-cell-nav">${txOrderedQty(kind, it)}</td>` : ''}
                         <td class="text-center">
                             <input type="text" inputmode="numeric" value="${q}" ${rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian. Tekan Delete / Hapus Detail untuk menolkan."' : ''}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'qty', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'qty', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'qty', this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'qty'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
                                 class="w-full text-center font-mono font-bold ${rowSavedLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${orderProgressCols}
-                        ${isIposKind ? `<td class="text-center text-slate-700 uppercase">${esc(buyMasterUnit(it))}</td>` : ''}
+                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'satuan', this)" class="text-center text-slate-700 uppercase ipos-grid-cell-nav">${esc(buyMasterUnit(it))}</td>` : ''}
                         <td class="text-right">
                             <input type="text" inputmode="decimal" data-money value="${formatNum(p)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : (rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian"' : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="harga"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'harga', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
                                 class="w-full text-right font-mono ${(lockSalesPrice || rowSavedLocked) ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
-                        ${isIposKind ? '<td class="text-right font-mono text-slate-500">0</td>' : ''}
-                        <td class="tx-row-subtotal text-right font-mono font-bold text-blue-900">${formatRp(sub)}</td>
+                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pot" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pot')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pot', this)" class="text-right font-mono text-slate-500 ipos-grid-cell-nav">0</td>` : ''}
+                        <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="total" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'total')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'total', this)" class="tx-row-subtotal text-right font-mono font-bold text-blue-900 ipos-grid-cell-nav">${formatRp(sub)}</td>
                         ${isIposKind ? '' : actionCellHtml}
                     </tr>
                 `;
@@ -19603,29 +19770,35 @@ END $$;</div>
                     <td>
                         <input type="text" autocomplete="off" value="" placeholder="Kode / Nama + Enter..."
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="kode"
-                            onkeydown="if(event.key==='Delete') onTxGridCodeKeydown(event, '${kind}', ${blankIdx}, this);"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
+                            onkeydown="onTxGridCodeKeydown(event, '${kind}', ${blankIdx}, this)"
                             onblur="onTxGridCodeBlur(event, '${kind}', ${blankIdx}, this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'kode'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
                             class="w-full font-mono font-bold uppercase">
                     </td>
-                    <td class="text-slate-400 italic text-[11px]">Ketik/scan kode atau nama barang lalu Enter...</td>${isIposKind ? '<td></td><td></td>' : ''}
+                    <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="ket" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'ket')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'ket', this)" class="text-slate-400 italic text-[11px] ipos-grid-cell-nav">Ketik/scan kode atau nama barang lalu Enter...</td>${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="jenis" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'jenis')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'jenis', this)" class="ipos-grid-cell-nav"></td><td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pesanan" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'pesanan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'pesanan', this)" class="ipos-grid-cell-nav"></td>` : ''}
                     <td class="text-center">
                         <input type="text" inputmode="numeric" value="" placeholder="1"
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="qty"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'qty', this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'qty'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
                             class="w-full text-center font-mono text-slate-500">
                     </td>
-                    ${blankOrderCols}${isIposKind ? '<td></td>' : ''}
+                    ${blankOrderCols}${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'satuan', this)" class="ipos-grid-cell-nav"></td>` : ''}
                     <td class="text-right">
                         <input type="text" inputmode="decimal" data-money value="" placeholder="0" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="harga"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'harga', this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'harga'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
                             class="w-full text-right font-mono text-slate-500 ${lockSalesPrice ? 'bg-slate-100 cursor-not-allowed' : ''}">
                     </td>
-                    ${isIposKind ? '<td class="text-right font-mono text-slate-400">0</td>' : ''}
-                    <td class="tx-row-subtotal text-right font-mono text-slate-400">0</td>
+                    ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pot" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'pot')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'pot', this)" class="text-right font-mono text-slate-400 ipos-grid-cell-nav">0</td>` : ''}
+                    <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="total" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'total')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'total', this)" class="tx-row-subtotal text-right font-mono text-slate-400 ipos-grid-cell-nav">0</td>
                     ${isIposKind ? '' : '<td class="text-center text-slate-300">-</td>'}
                 </tr>
             `;
@@ -19699,21 +19872,37 @@ END $$;</div>
 
         function handleTxGridArrowNav(ev, kind, rowIdx, colName, inputEl) {
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) return false;
+            if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) {
+                return false;
+            }
             ev.preventDefault();
 
+            const cols = getTxGridCols(kind);
+            const list = TX_GRID_CFG[kind].getList() || [];
             const refs = txGridRefs[kind] || [];
             const maxRow = Math.max(0, refs.length - 1);
-            const colIdx = TX_GRID_COLS.indexOf(colName);
+            const colIdx = cols.indexOf(colName);
             let targetRow = rowIdx;
             let targetCol = colName;
 
-            if (ev.key === 'ArrowUp') targetRow = Math.max(0, rowIdx - 1);
-            else if (ev.key === 'ArrowDown') targetRow = Math.min(maxRow, rowIdx + 1);
-            else if (ev.key === 'ArrowLeft') targetCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
-            else if (ev.key === 'ArrowRight') targetCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
+            if (ev.key === 'ArrowUp') {
+                targetRow = Math.max(0, rowIdx - 1);
+            } else if (ev.key === 'ArrowDown') {
+                if (rowIdx === list.length - 1 && list.length > 0) {
+                    targetRow = Math.min(maxRow, list.length);
+                    targetCol = 'kode';
+                } else {
+                    targetRow = Math.min(maxRow, rowIdx + 1);
+                }
+            } else if (ev.key === 'ArrowLeft') {
+                if (colIdx <= 0) return true;
+                targetCol = cols[colIdx - 1];
+            } else if (ev.key === 'ArrowRight') {
+                if (colIdx >= cols.length - 1) return true;
+                targetCol = cols[colIdx + 1];
+            }
 
             if (colName === 'kode' && inputEl && !inputEl.readOnly) {
-                const list = TX_GRID_CFG[kind].getList();
                 const raw = String(inputEl.value || '').trim().toUpperCase();
                 if (raw && (!list[rowIdx] || String(list[rowIdx].code || '').trim().toUpperCase() !== raw)) {
                     const ok = resolveTxGridCode(kind, rowIdx, inputEl, false);
@@ -19726,14 +19915,17 @@ END $$;</div>
 
         function isGridInputDeleteRowTrigger(ev, inputEl) {
             if (!ev || ev.key !== 'Delete' || !inputEl) return false;
-            if (ev.ctrlKey || inputEl.readOnly) return true;
+            if (ev.ctrlKey) return true;
+            if (inputEl.tagName !== 'INPUT' && inputEl.tagName !== 'TEXTAREA') return true;
+            if (inputEl.readOnly || inputEl.disabled) return true;
+            if (inputEl._gridCellMode === 'edit') return false;
+            if (inputEl._gridCellMode === 'select') return true;
             try {
-                const rawVal = (typeof _nativeVal !== 'undefined' && _nativeVal && _nativeVal.get) ? _nativeVal.get.call(inputEl) : inputEl.value;
-                const v = String(rawVal ?? '');
+                const v = getGridInputVisibleValue(inputEl);
                 const s = inputEl.selectionStart;
                 const e = inputEl.selectionEnd;
                 if (s === null || e === null) return true;
-                return (s === 0 && e === v.length) || (s === v.length && e === v.length);
+                return (s === 0 && e === v.length);
             } catch (_) {
                 return true;
             }
@@ -19755,18 +19947,44 @@ END $$;</div>
             if (typeof fn !== 'function') return false;
             fn(rowIdx);
             const nextLen = (cfg?.getList?.() || []).length;
-            txFocusGridCell(kind, Math.min(rowIdx, nextLen), 'kode');
+            const nextRow = nextLen > 0 ? Math.min(rowIdx, nextLen - 1) : 0;
+            txFocusGridCell(kind, nextRow, 'kode');
             return true;
         }
 
-        function onTxGridCodeKeydown(ev, kind, rowIdx, inputEl) {
-            if (isGridInputDeleteRowTrigger(ev, inputEl)) {
+        function onTxGridCellKeydown(ev, kind, rowIdx, colName, cellEl) {
+            if (isGridInputDeleteRowTrigger(ev, cellEl)) {
                 if (triggerTxGridRowDelete(kind, rowIdx)) {
                     ev.preventDefault();
                     return;
                 }
             }
             if (ev.key === 'Enter') {
+                ev.preventDefault();
+                const cols = getTxGridCols(kind);
+                const colIdx = cols.indexOf(colName);
+                if (colIdx >= 0 && colIdx < cols.length - 1) {
+                    txFocusGridCell(kind, rowIdx, cols[colIdx + 1]);
+                } else {
+                    const maxRow = Math.max(0, (txGridRefs[kind]?.length || 1) - 1);
+                    txFocusGridCell(kind, Math.min(rowIdx + 1, maxRow), 'kode');
+                }
+                return;
+            }
+            handleTxGridArrowNav(ev, kind, rowIdx, colName, cellEl);
+        }
+
+        function onTxGridCodeKeydown(ev, kind, rowIdx, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
+            if (isGridInputDeleteRowTrigger(ev, inputEl)) {
+                if (triggerTxGridRowDelete(kind, rowIdx)) {
+                    ev.preventDefault();
+                    if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+                    return;
+                }
+            }
+            if (inputEl?._iclsOpen) return;
+            if (ev.key === 'Enter' && (inputEl?.readOnly || !inputEl?.dataset?.iclsAttached)) {
                 ev.preventDefault();
                 if (inputEl?.readOnly) {
                     txFocusGridCell(kind, rowIdx, 'qty');
@@ -19849,6 +20067,7 @@ END $$;</div>
         }
 
         function onTxGridNumKeydown(ev, kind, rowIdx, colName, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
             if (isGridInputDeleteRowTrigger(ev, inputEl)) {
                 if (triggerTxGridRowDelete(kind, rowIdx)) {
                     ev.preventDefault();
@@ -20319,8 +20538,9 @@ END $$;</div>
         // PO 12-KOLOM: TABEL RINCIAN, INPUT CEPAT (*), NAVIGASI KEYBOARD & SUMMARY
         // =========================================================================
         let poSelectedRowIdx = -1;
+        let poSelectedColName = 'kode';
         let poQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', cost: 0, potPct: 0, taxPct: 0 };
-        const PO_EDITABLE_COLS = ['kode', 'ket', 'qty', 'satuan', 'harga', 'pot'];
+        const PO_EDITABLE_COLS = ['kode', 'ket', 'jenis', 'qty', 'satuan', 'harga', 'pot', 'total'];
         const PO_JENIS_OPTIONS = ['Barang', 'Voucher', 'Aksesoris', 'Sparepart', 'Jasa'];
 
         function getDefaultPoTaxPct() {
@@ -20395,12 +20615,17 @@ END $$;</div>
 
         function selectPoGridRow(idx) {
             poSelectedRowIdx = idx;
-            activeTxSelected = (idx >= 0 && idx < poDraftItems.length) ? { kind: 'po', idx } : { kind: null, idx: -1 };
+            activeTxSelected = (idx >= 0 && idx < poDraftItems.length) ? { kind: 'po', idx, col: poSelectedColName || 'kode' } : { kind: null, idx: -1, col: 'kode' };
             const table = document.getElementById('po-draft-items-table');
             if (!table) return;
             table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
                 const rIdx = Number(tr.dataset.poRow);
                 tr.classList.toggle('po-row-selected', rIdx === idx);
+                const g = tr.querySelector('td.po-gutter');
+                if (g) {
+                    if (rIdx === idx) g.innerHTML = '<i class="fas fa-caret-right"></i>';
+                    else g.innerHTML = tr.dataset.poQa === '1' ? '<i class="fas fa-circle" style="font-size:5px"></i>' : '';
+                }
             });
         }
 
@@ -20412,43 +20637,64 @@ END $$;</div>
             const targetCol = PO_EDITABLE_COLS.includes(colName) ? colName : 'kode';
             const el = table.querySelector(`[data-po-row="${targetRow}"][data-po-col="${targetCol}"]`);
             if (!el) return false;
+            poSelectedColName = targetCol;
             selectPoGridRow(targetRow);
             try { el.closest('tr')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
             el.focus();
-            setTimeout(() => { try { if (el.select) el.select(); } catch (_) {} }, 0);
+            enterGridCellSelectionMode(el);
             return true;
         }
 
         function handlePoGridKeydown(ev, rowIdx, colName, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
             const isQa = rowIdx >= poDraftItems.length;
             if (!isQa && isGridInputDeleteRowTrigger(ev, inputEl)) {
                 ev.preventDefault();
+                if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
                 removePoDraftItem(rowIdx);
-                focusPoGridCell(Math.min(rowIdx, poDraftItems.length), 'kode');
+                const nextRow = poDraftItems.length > 0 ? Math.min(rowIdx, poDraftItems.length - 1) : 0;
+                focusPoGridCell(nextRow, 'kode');
                 return;
             }
             if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
                 if (colName === 'kode' && inputEl?._iclsOpen) return;
+                if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
                 ev.preventDefault();
                 const colIdx = PO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
                 let nextCol = colName;
-                if (ev.key === 'ArrowUp') nextRow = Math.max(0, rowIdx - 1);
-                else if (ev.key === 'ArrowDown') nextRow = Math.min(poDraftItems.length, rowIdx + 1);
-                else if (ev.key === 'ArrowLeft') nextCol = PO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
-                else if (ev.key === 'ArrowRight') nextCol = PO_EDITABLE_COLS[Math.min(PO_EDITABLE_COLS.length - 1, colIdx + 1)];
+                if (ev.key === 'ArrowUp') {
+                    nextRow = Math.max(0, rowIdx - 1);
+                } else if (ev.key === 'ArrowDown') {
+                    if (rowIdx === poDraftItems.length - 1 && poDraftItems.length > 0) {
+                        nextRow = poDraftItems.length;
+                        nextCol = 'kode';
+                    } else {
+                        nextRow = Math.min(poDraftItems.length, rowIdx + 1);
+                    }
+                } else if (ev.key === 'ArrowLeft') {
+                    if (colIdx <= 0) return;
+                    nextCol = PO_EDITABLE_COLS[colIdx - 1];
+                } else if (ev.key === 'ArrowRight') {
+                    if (colIdx >= PO_EDITABLE_COLS.length - 1) return;
+                    nextCol = PO_EDITABLE_COLS[colIdx + 1];
+                }
                 focusPoGridCell(nextRow, nextCol);
                 return;
             }
             if (ev.key === 'Enter') {
                 if (colName === 'kode') return; // Ditangani oleh attachItemCodeLiveSearch
                 ev.preventDefault();
+                if (colName === 'jenis') {
+                    focusPoGridCell(rowIdx, 'qty');
+                    return;
+                }
                 if (isQa) {
                     commitPoQuickAddRow();
                 } else {
                     commitPoRowEdit(rowIdx);
                     const nextRow = Math.min(poDraftItems.length, rowIdx + 1);
-                    focusPoGridCell(nextRow, nextRow >= poDraftItems.length ? 'kode' : colName);
+                    focusPoGridCell(nextRow, (nextRow >= poDraftItems.length || colName === 'total') ? 'kode' : colName);
                 }
             }
         }
@@ -20878,57 +21124,75 @@ END $$;</div>
                             <input type="text" autocomplete="off" value="${esc(it.code || '')}" placeholder="Kode / Nama..." ${locked ? 'readonly' : ''}
                                 title="${locked ? 'Kode terkunci karena sudah ada penerimaan' : ''}"
                                 data-po-row="${idx}" data-po-col="kode"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'kode', this)"
-                                onfocus="selectPoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="poSelectedColName='kode'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input font-mono font-bold uppercase ${locked ? 'text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
                         </td>
                         <td>
                             <input type="text" autocomplete="off" value="${esc(it.name || '')}"
                                 data-po-row="${idx}" data-po-col="ket"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onPoRowFieldInput(${idx}, 'ket', this)"
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'ket', this)"
-                                onfocus="selectPoGridRow(${idx})"
+                                onfocus="poSelectedColName='ket'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input font-medium text-slate-800 truncate">
                         </td>
-                        <td class="text-center text-slate-700">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
+                        <td tabindex="0" data-po-row="${idx}" data-po-col="jenis"
+                            onfocus="poSelectedColName='jenis'; selectPoGridRow(${idx})"
+                            onkeydown="handlePoGridKeydown(event, ${idx}, 'jenis', this)"
+                            class="text-center text-slate-700 ipos-grid-cell-nav">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
                         <td class="text-right">
                             <input type="text" inputmode="numeric" value="${qty}"
                                 data-po-row="${idx}" data-po-col="qty"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onPoRowFieldInput(${idx}, 'qty', this)"
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'qty', this)"
-                                onfocus="selectPoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="poSelectedColName='qty'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono font-bold tabular-nums text-slate-900">
                         </td>
 <td class="text-center">
                             <input type="text" autocomplete="off" value="${esc(unit)}"
                                 data-po-row="${idx}" data-po-col="satuan"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onPoRowFieldInput(${idx}, 'satuan', this)"
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'satuan', this)"
-                                onfocus="selectPoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="poSelectedColName='satuan'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-center font-medium uppercase text-slate-700">
                         </td>
                         <td class="text-right">
                             <input type="text" inputmode="decimal" data-money value="${formatNum(cost)}"
                                 data-po-row="${idx}" data-po-col="harga"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onPoRowFieldInput(${idx}, 'harga', this)"
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'harga', this)"
-                                onfocus="selectPoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="poSelectedColName='harga'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono tabular-nums text-slate-800">
                         </td>
                         <td class="text-right">
                             <input type="text" inputmode="decimal" value="${potPct}"
                                 data-po-row="${idx}" data-po-col="pot"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onPoRowFieldInput(${idx}, 'pot', this)"
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'pot', this)"
-                                onfocus="selectPoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="poSelectedColName='pot'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono tabular-nums text-slate-700">
                         </td>
-                        <td class="po-row-total text-right font-mono font-bold tabular-nums text-[#133b22]">${formatNum(sub)}</td>
+                        <td tabindex="0" data-po-row="${idx}" data-po-col="total"
+                            onfocus="poSelectedColName='total'; selectPoGridRow(${idx})"
+                            onkeydown="handlePoGridKeydown(event, ${idx}, 'total', this)"
+                            class="po-row-total text-right font-mono font-bold tabular-nums text-[#133b22] ipos-grid-cell-nav">${formatNum(sub)}</td>
                     </tr>
                 `;
             }).join('');
@@ -20943,53 +21207,71 @@ END $$;</div>
                     <td>
                         <input type="text" id="po-qa-kode" autocomplete="off" value="${esc(poQuickAddDraft.code || '')}" placeholder="Kode / Nama + Enter..."
                             data-po-row="${qaIdx}" data-po-col="kode"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('kode', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'kode', this)"
-                            onfocus="selectPoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="poSelectedColName='kode'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input font-mono font-bold uppercase text-[#133b22]">
                     </td>
                     <td>
                         <input type="text" id="po-qa-ket" autocomplete="off" value="${esc(poQuickAddDraft.name || '')}" placeholder="Keterangan barang..."
                             data-po-row="${qaIdx}" data-po-col="ket"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('ket', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'ket', this)"
-                            onfocus="selectPoGridRow(${qaIdx})"
+                            onfocus="poSelectedColName='ket'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-slate-700">
                     </td>
-                    <td class="text-center text-slate-500">${esc(poQuickAddDraft.code ? getPoItemJenisLabel(poQuickAddDraft.code, poQuickAddDraft.jenis) : '')}</td>
+                    <td tabindex="0" data-po-row="${qaIdx}" data-po-col="jenis"
+                        onfocus="poSelectedColName='jenis'; selectPoGridRow(${qaIdx})"
+                        onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'jenis', this)"
+                        class="text-center text-slate-500 ipos-grid-cell-nav">${esc(poQuickAddDraft.code ? getPoItemJenisLabel(poQuickAddDraft.code, poQuickAddDraft.jenis) : '')}</td>
                     <td class="text-right">
                         <input type="text" id="po-qa-qty" inputmode="numeric" value="${poQuickAddDraft.qty || 1}"
                             data-po-row="${qaIdx}" data-po-col="qty"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('qty', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'qty', this)"
-                            onfocus="selectPoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="poSelectedColName='qty'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono font-semibold tabular-nums text-slate-800">
                     </td>
 <td class="text-center">
                         <input type="text" id="po-qa-satuan" autocomplete="off" value="${esc(poQuickAddDraft.unit || 'PCS')}"
                             data-po-row="${qaIdx}" data-po-col="satuan"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('satuan', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'satuan', this)"
-                            onfocus="selectPoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="poSelectedColName='satuan'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-center font-medium uppercase text-slate-700">
                     </td>
                     <td class="text-right">
                         <input type="text" id="po-qa-harga" inputmode="decimal" data-money value="${poQuickAddDraft.cost ? formatNum(poQuickAddDraft.cost) : '0'}"
                             data-po-row="${qaIdx}" data-po-col="harga"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('harga', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'harga', this)"
-                            onfocus="selectPoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="poSelectedColName='harga'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono tabular-nums text-slate-800">
                     </td>
                     <td class="text-right">
                         <input type="text" id="po-qa-pot" inputmode="decimal" value="${poQuickAddDraft.potPct || 0}"
                             data-po-row="${qaIdx}" data-po-col="pot"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onPoQuickAddInput('pot', this)"
                             onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'pot', this)"
-                            onfocus="selectPoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="poSelectedColName='pot'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono tabular-nums text-slate-700">
                     </td>
-                    <td id="po-qa-total" class="text-right font-mono font-semibold tabular-nums text-slate-500">${formatNum(qaTot)}</td>
+                    <td id="po-qa-total" tabindex="0" data-po-row="${qaIdx}" data-po-col="total"
+                        onfocus="poSelectedColName='total'; selectPoGridRow(${qaIdx})"
+                        onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'total', this)"
+                        class="text-right font-mono font-semibold tabular-nums text-slate-500 ipos-grid-cell-nav">${formatNum(qaTot)}</td>
                 </tr>
             `;
 
@@ -21102,7 +21384,10 @@ END $$;</div>
                 showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error');
                 return;
             }
-            removePoDraftItem(poSelectedRowIdx);
+            const idx = poSelectedRowIdx;
+            removePoDraftItem(idx);
+            const nextRow = poDraftItems.length > 0 ? Math.min(idx, poDraftItems.length - 1) : 0;
+            focusPoGridCell(nextRow, 'kode');
         }
 
         function openPoDetailItemModal() {
@@ -21307,6 +21592,7 @@ END $$;</div>
 
             resetPoQuickAddDraft();
             poSelectedRowIdx = -1;
+            poSelectedColName = 'kode';
 
             if (p) {
                 const info = computeOrderLinesFulfillment('po', p);
@@ -21748,8 +22034,10 @@ END $$;</div>
                 return;
             }
             const idx = sel.idx;
-            activeTxSelected = { kind: null, idx: -1 };
+            activeTxSelected = { kind: null, idx: -1, col: 'kode' };
             removePurchaseDraftItem(idx);
+            const nextRow = purchaseDraftItems.length > 0 ? Math.min(idx, purchaseDraftItems.length - 1) : 0;
+            txFocusGridCell('buy', nextRow, 'kode');
         }
 
         function txOrderedQty(kind, it) {
@@ -21869,8 +22157,10 @@ END $$;</div>
                 return;
             }
             const idx = sel.idx;
-            activeTxSelected = { kind: null, idx: -1 };
+            activeTxSelected = { kind: null, idx: -1, col: 'kode' };
             removeSaleDraftItem(idx);
+            const nextRow = saleDraftItems.length > 0 ? Math.min(idx, saleDraftItems.length - 1) : 0;
+            txFocusGridCell('sale', nextRow, 'kode');
         }
 
         function removePurchaseDraftItem(idx) {
@@ -24456,7 +24746,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         let soSelectedRowIdx = -1;
         let soSelectedColName = 'kode';
         let soQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', price: 0, potPct: 0, taxPct: 0 };
-        const SO_EDITABLE_COLS = ['kode', 'ket', 'qty', 'satuan', 'harga', 'pot'];
+        const SO_EDITABLE_COLS = ['kode', 'ket', 'jenis', 'qty', 'satuan', 'harga', 'pot', 'total'];
 
         function getDefaultSoTaxPct() {
             const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
@@ -24514,7 +24804,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function selectSoGridRow(idx) {
             soSelectedRowIdx = idx;
-            activeTxSelected = (idx >= 0 && idx < soDraftItems.length) ? { kind: 'so', idx } : { kind: null, idx: -1 };
+            activeTxSelected = (idx >= 0 && idx < soDraftItems.length) ? { kind: 'so', idx, col: soSelectedColName || 'kode' } : { kind: null, idx: -1, col: 'kode' };
             const table = document.getElementById('so-draft-items-table');
             if (!table) return;
             table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
@@ -24540,40 +24830,60 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             selectSoGridRow(targetRow);
             try { el.closest('tr')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
             el.focus();
-            setTimeout(() => { try { if (el.select) el.select(); } catch (_) {} }, 0);
+            enterGridCellSelectionMode(el);
             return true;
         }
 
         function handleSoGridKeydown(ev, rowIdx, colName, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
             const isQa = rowIdx >= soDraftItems.length;
             if (!isQa && isGridInputDeleteRowTrigger(ev, inputEl)) {
                 ev.preventDefault();
+                if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
                 removeSoDraftItem(rowIdx);
-                focusSoGridCell(Math.min(rowIdx, soDraftItems.length), 'kode');
+                const nextRow = soDraftItems.length > 0 ? Math.min(rowIdx, soDraftItems.length - 1) : 0;
+                focusSoGridCell(nextRow, 'kode');
                 return;
             }
             if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
                 if (colName === 'kode' && inputEl?._iclsOpen) return;
+                if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
                 ev.preventDefault();
                 const colIdx = SO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
                 let nextCol = colName;
-                if (ev.key === 'ArrowUp') nextRow = Math.max(0, rowIdx - 1);
-                else if (ev.key === 'ArrowDown') nextRow = Math.min(soDraftItems.length, rowIdx + 1);
-                else if (ev.key === 'ArrowLeft') nextCol = SO_EDITABLE_COLS[Math.max(0, colIdx - 1)];
-                else if (ev.key === 'ArrowRight') nextCol = SO_EDITABLE_COLS[Math.min(SO_EDITABLE_COLS.length - 1, colIdx + 1)];
+                if (ev.key === 'ArrowUp') {
+                    nextRow = Math.max(0, rowIdx - 1);
+                } else if (ev.key === 'ArrowDown') {
+                    if (rowIdx === soDraftItems.length - 1 && soDraftItems.length > 0) {
+                        nextRow = soDraftItems.length;
+                        nextCol = 'kode';
+                    } else {
+                        nextRow = Math.min(soDraftItems.length, rowIdx + 1);
+                    }
+                } else if (ev.key === 'ArrowLeft') {
+                    if (colIdx <= 0) return;
+                    nextCol = SO_EDITABLE_COLS[colIdx - 1];
+                } else if (ev.key === 'ArrowRight') {
+                    if (colIdx >= SO_EDITABLE_COLS.length - 1) return;
+                    nextCol = SO_EDITABLE_COLS[colIdx + 1];
+                }
                 focusSoGridCell(nextRow, nextCol);
                 return;
             }
             if (ev.key === 'Enter') {
                 if (colName === 'kode') return; // Ditangani oleh attachItemCodeLiveSearch
                 ev.preventDefault();
+                if (colName === 'jenis') {
+                    focusSoGridCell(rowIdx, 'qty');
+                    return;
+                }
                 if (isQa) {
                     commitSoQuickAddRow();
                 } else {
                     commitSoRowEdit(rowIdx);
                     const nextRow = Math.min(soDraftItems.length, rowIdx + 1);
-                    focusSoGridCell(nextRow, nextRow >= soDraftItems.length ? 'kode' : colName);
+                    focusSoGridCell(nextRow, (nextRow >= soDraftItems.length || colName === 'total') ? 'kode' : colName);
                 }
             }
         }
@@ -24989,57 +25299,75 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             <input type="text" autocomplete="off" value="${esc(it.code || '')}" placeholder="Kode / Nama..." ${locked ? 'readonly' : ''}
                                 title="${locked ? 'Kode terkunci karena sudah ada pemrosesan penjualan' : ''}"
                                 data-so-row="${idx}" data-so-col="kode"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'kode', this)"
-                                onfocus="soSelectedColName='kode'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="soSelectedColName='kode'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input font-mono font-bold uppercase ${locked ? 'text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
                         </td>
                         <td>
                             <input type="text" autocomplete="off" value="${esc(it.name || '')}"
                                 data-so-row="${idx}" data-so-col="ket"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onSoRowFieldInput(${idx}, 'ket', this)"
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'ket', this)"
-                                onfocus="soSelectedColName='ket'; selectSoGridRow(${idx})"
+                                onfocus="soSelectedColName='ket'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input font-medium text-slate-800 truncate">
                         </td>
-                        <td class="text-center text-slate-700">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
+                        <td tabindex="0" data-so-row="${idx}" data-so-col="jenis"
+                            onfocus="soSelectedColName='jenis'; selectSoGridRow(${idx})"
+                            onkeydown="handleSoGridKeydown(event, ${idx}, 'jenis', this)"
+                            class="text-center text-slate-700 ipos-grid-cell-nav">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
                         <td class="text-right">
                             <input type="text" inputmode="numeric" value="${qty}"
                                 data-so-row="${idx}" data-so-col="qty"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onSoRowFieldInput(${idx}, 'qty', this)"
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'qty', this)"
-                                onfocus="soSelectedColName='qty'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="soSelectedColName='qty'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono font-bold tabular-nums text-slate-900">
                         </td>
                         <td class="text-center">
                             <input type="text" autocomplete="off" value="${esc(unit)}"
                                 data-so-row="${idx}" data-so-col="satuan"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onSoRowFieldInput(${idx}, 'satuan', this)"
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'satuan', this)"
-                                onfocus="soSelectedColName='satuan'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="soSelectedColName='satuan'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-center font-medium uppercase text-slate-700">
                         </td>
                         <td class="text-right">
                             <input type="text" inputmode="decimal" data-money value="${formatNum(price)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
                                 data-so-row="${idx}" data-so-col="harga"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onSoRowFieldInput(${idx}, 'harga', this)"
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'harga', this)"
-                                onfocus="soSelectedColName='harga'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="soSelectedColName='harga'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
                         </td>
                         <td class="text-right">
                             <input type="text" inputmode="decimal" value="${potPct}"
                                 data-so-row="${idx}" data-so-col="pot"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
                                 oninput="onSoRowFieldInput(${idx}, 'pot', this)"
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'pot', this)"
-                                onfocus="soSelectedColName='pot'; selectSoGridRow(${idx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="soSelectedColName='pot'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
                                 class="po-cell-input text-right font-mono tabular-nums text-slate-700">
                         </td>
-                        <td class="po-row-total text-right font-mono font-bold tabular-nums text-[#133b22]">${formatNum(sub)}</td>
+                        <td tabindex="0" data-so-row="${idx}" data-so-col="total"
+                            onfocus="soSelectedColName='total'; selectSoGridRow(${idx})"
+                            onkeydown="handleSoGridKeydown(event, ${idx}, 'total', this)"
+                            class="po-row-total text-right font-mono font-bold tabular-nums text-[#133b22] ipos-grid-cell-nav">${formatNum(sub)}</td>
                     </tr>
                 `;
             }).join('');
@@ -25054,53 +25382,71 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <td>
                         <input type="text" id="so-qa-kode" autocomplete="off" value="${esc(soQuickAddDraft.code || '')}" placeholder="Kode / Nama + Enter..."
                             data-so-row="${qaIdx}" data-so-col="kode"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('kode', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'kode', this)"
-                            onfocus="soSelectedColName='kode'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="soSelectedColName='kode'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input font-mono font-bold uppercase text-[#133b22]">
                     </td>
                     <td>
                         <input type="text" id="so-qa-ket" autocomplete="off" value="${esc(soQuickAddDraft.name || '')}" placeholder="Keterangan barang..."
                             data-so-row="${qaIdx}" data-so-col="ket"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('ket', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'ket', this)"
-                            onfocus="soSelectedColName='ket'; selectSoGridRow(${qaIdx})"
+                            onfocus="soSelectedColName='ket'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-slate-700">
                     </td>
-                    <td class="text-center text-slate-500">${esc(soQuickAddDraft.code ? getPoItemJenisLabel(soQuickAddDraft.code, soQuickAddDraft.jenis) : '')}</td>
+                    <td tabindex="0" data-so-row="${qaIdx}" data-so-col="jenis"
+                        onfocus="soSelectedColName='jenis'; selectSoGridRow(${qaIdx})"
+                        onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'jenis', this)"
+                        class="text-center text-slate-500 ipos-grid-cell-nav">${esc(soQuickAddDraft.code ? getPoItemJenisLabel(soQuickAddDraft.code, soQuickAddDraft.jenis) : '')}</td>
                     <td class="text-right">
                         <input type="text" id="so-qa-qty" inputmode="numeric" value="${soQuickAddDraft.qty || 1}"
                             data-so-row="${qaIdx}" data-so-col="qty"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('qty', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'qty', this)"
-                            onfocus="soSelectedColName='qty'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="soSelectedColName='qty'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono font-semibold tabular-nums text-slate-800">
                     </td>
                     <td class="text-center">
                         <input type="text" id="so-qa-satuan" autocomplete="off" value="${esc(soQuickAddDraft.unit || 'PCS')}"
                             data-so-row="${qaIdx}" data-so-col="satuan"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('satuan', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'satuan', this)"
-                            onfocus="soSelectedColName='satuan'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="soSelectedColName='satuan'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-center font-medium uppercase text-slate-700">
                     </td>
                     <td class="text-right">
                         <input type="text" id="so-qa-harga" inputmode="decimal" data-money value="${soQuickAddDraft.price ? formatNum(soQuickAddDraft.price) : '0'}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
                             data-so-row="${qaIdx}" data-so-col="harga"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('harga', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'harga', this)"
-                            onfocus="soSelectedColName='harga'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="soSelectedColName='harga'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
                     </td>
                     <td class="text-right">
                         <input type="text" id="so-qa-pot" inputmode="decimal" value="${soQuickAddDraft.potPct || 0}"
                             data-so-row="${qaIdx}" data-so-col="pot"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
                             oninput="onSoQuickAddInput('pot', this)"
                             onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'pot', this)"
-                            onfocus="soSelectedColName='pot'; selectSoGridRow(${qaIdx}); const _el=this; setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="soSelectedColName='pot'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
                             class="po-cell-input text-right font-mono tabular-nums text-slate-700">
                     </td>
-                    <td id="so-qa-total" class="text-right font-mono font-semibold tabular-nums text-slate-500">${formatNum(qaTot)}</td>
+                    <td id="so-qa-total" tabindex="0" data-so-row="${qaIdx}" data-so-col="total"
+                        onfocus="soSelectedColName='total'; selectSoGridRow(${qaIdx})"
+                        onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'total', this)"
+                        class="text-right font-mono font-semibold tabular-nums text-slate-500 ipos-grid-cell-nav">${formatNum(qaTot)}</td>
                 </tr>
             `;
 
@@ -25165,7 +25511,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error');
                 return;
             }
-            removeSoDraftItem(soSelectedRowIdx);
+            const idx = soSelectedRowIdx;
+            removeSoDraftItem(idx);
+            const nextRow = soDraftItems.length > 0 ? Math.min(idx, soDraftItems.length - 1) : 0;
+            focusSoGridCell(nextRow, 'kode');
         }
 
         function openSoDetailItemModal() {
@@ -28832,7 +29181,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         // 9. PEMBUATAN VOUCHER FISIK (MULTI-TAB, INLINE GRID 4-ARAH, FIFO, EDIT/HAPUS & CETAK) & MUTASI SUMBER DANA
         // =========================================================================
-        const VF_GRID_COLS = ['produkJadi', 'bahanBaku', 'qty', 'biayaInject', 'discPct', 'discNom'];
+        const VF_GRID_COLS = ['produkJadi', 'bahanBaku', 'qty', 'biayaInject', 'discPct', 'discNom', 'subtotal', 'cmp'];
         let vfGridRefs = [];
         let vfDraftItems = [];
         let selectedVfIndex = -1;
@@ -28883,7 +29232,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     qty: tr.querySelector('[data-vf-col="qty"]') || null,
                     biayaInject: tr.querySelector('[data-vf-col="biayaInject"]') || null,
                     discPct: tr.querySelector('[data-vf-col="discPct"]') || null,
-                    discNom: tr.querySelector('[data-vf-col="discNom"]') || null
+                    discNom: tr.querySelector('[data-vf-col="discNom"]') || null,
+                    subtotal: tr.querySelector('[data-vf-col="subtotal"]') || null,
+                    cmp: tr.querySelector('[data-vf-col="cmp"]') || null
                 };
             });
         }
@@ -28892,10 +29243,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!vfGridRefs.length) refreshVoucherGridRefs();
             if (!vfGridRefs.length) return false;
             const r = Math.max(0, Math.min(rowIdx, vfGridRefs.length - 1));
-            const el = vfGridRefs[r]?.[colName];
+            const targetCol = VF_GRID_COLS.includes(colName) ? colName : 'produkJadi';
+            const el = vfGridRefs[r]?.[targetCol];
             if (!el) return false;
+            const tr = el.closest('tr');
+            if (tr) {
+                selectTxRow('vf', r, tr, targetCol);
+                try { tr.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+            }
             el.focus();
-            setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+            enterGridCellSelectionMode(el);
             return true;
         }
 
@@ -29695,7 +30052,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             removeVoucherDraftRow(idx);
-            activeTxSelected = { kind: 'vf', idx: Math.min(idx, Math.max(0, vfDraftItems.length - 1)), col: 'produkJadi' };
+            const nextRow = vfDraftItems.length > 0 ? Math.min(idx, vfDraftItems.length - 1) : 0;
+            vfFocusGridCell(nextRow, 'produkJadi');
         }
 
         function openVoucherDetailItemModal() {
@@ -29773,26 +30131,54 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function handleVoucherRowInputKeydown(ev, idx, colName, inputEl) {
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
+            const rowObj = vfDraftItems[idx];
+            const isBlank = !rowObj || isVoucherDraftRowBlank(rowObj);
+            if (!isBlank && isGridInputDeleteRowTrigger(ev, inputEl)) {
+                ev.preventDefault();
+                if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+                removeVoucherDraftRow(idx);
+                const nextRow = vfDraftItems.length > 0 ? Math.min(idx, vfDraftItems.length - 1) : 0;
+                vfFocusGridCell(nextRow, 'produkJadi');
+                return;
+            }
+
             if (!vfGridRefs.length) refreshVoucherGridRefs();
             const maxRow = Math.max(0, vfGridRefs.length - 1);
             const colIdx = VF_GRID_COLS.indexOf(colName);
 
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+                if ((colName === 'produkJadi' || colName === 'bahanBaku') && inputEl?._iclsOpen) return;
+                if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
                 ev.preventDefault();
                 if (colName === 'bahanBaku' || colName === 'produkJadi') {
                     updateVoucherRowCode(idx, colName === 'bahanBaku' ? 'zero' : 'target', inputEl?.value ?? '', true, inputEl);
                 }
+                const lastFilledIdx = vfDraftItems.reduce((acc, r, i) => (!isVoucherDraftRowBlank(r) ? i : acc), -1);
                 let targetRow = idx;
                 let targetCol = colName;
-                if (ev.key === 'ArrowUp') targetRow = Math.max(0, idx - 1);
-                else if (ev.key === 'ArrowDown') targetRow = Math.min(maxRow, idx + 1);
-                else if (ev.key === 'ArrowLeft') targetCol = VF_GRID_COLS[Math.max(0, colIdx - 1)];
-                else if (ev.key === 'ArrowRight') targetCol = VF_GRID_COLS[Math.min(VF_GRID_COLS.length - 1, colIdx + 1)];
+                if (ev.key === 'ArrowUp') {
+                    targetRow = Math.max(0, idx - 1);
+                } else if (ev.key === 'ArrowDown') {
+                    if (idx === lastFilledIdx && lastFilledIdx >= 0 && lastFilledIdx < maxRow) {
+                        targetRow = lastFilledIdx + 1;
+                        targetCol = 'produkJadi';
+                    } else {
+                        targetRow = Math.min(maxRow, idx + 1);
+                    }
+                } else if (ev.key === 'ArrowLeft') {
+                    if (colIdx <= 0) return;
+                    targetCol = VF_GRID_COLS[colIdx - 1];
+                } else if (ev.key === 'ArrowRight') {
+                    if (colIdx >= VF_GRID_COLS.length - 1) return;
+                    targetCol = VF_GRID_COLS[colIdx + 1];
+                }
                 vfFocusGridCell(targetRow, targetCol);
                 return;
             }
 
             if (ev.key === 'Enter') {
+                if ((colName === 'produkJadi' || colName === 'bahanBaku') && inputEl?._iclsOpen) return;
                 ev.preventDefault();
                 if (colName === 'produkJadi') {
                     updateVoucherRowCode(idx, 'target', inputEl?.value ?? '', true, inputEl);
@@ -29806,6 +30192,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     vfFocusGridCell(idx, 'discPct');
                 } else if (colName === 'discPct') {
                     vfFocusGridCell(idx, 'discNom');
+                } else if (colName === 'discNom') {
+                    ensureTrailingBlankVoucherRow();
+                    if (vfGridRefs.length < vfDraftItems.length) renderVoucherDraftTable();
+                    vfFocusGridCell(Math.min(idx + 1, vfGridRefs.length - 1), 'produkJadi');
+                } else if (colName === 'subtotal') {
+                    vfFocusGridCell(idx, 'cmp');
                 } else {
                     ensureTrailingBlankVoucherRow();
                     if (vfGridRefs.length < vfDraftItems.length) renderVoucherDraftTable();
@@ -29825,6 +30217,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <input type="text" autocomplete="off" id="vf-row-${idx}-target"
                             data-vf-row="${idx}" data-vf-col="produkJadi"
                             value="${esc(targetDisplay)}" title="${esc(targetDisplay)}" placeholder="Kode / Nama Produk Jadi..."
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
+                            onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'produkJadi'); enterGridCellSelectionMode(this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'produkJadi', this)"
                             oninput="updateVoucherRowCode(${idx}, 'target', this.value, false, this)"
                             onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
                             onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
@@ -29834,6 +30230,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <input type="text" autocomplete="off" id="vf-row-${idx}-zero"
                             data-vf-row="${idx}" data-vf-col="bahanBaku"
                             value="${esc(zeroDisplay)}" title="${esc(zeroDisplay)}" placeholder="Kode / Nama Bahan Baku..."
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
+                            onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'bahanBaku'); enterGridCellSelectionMode(this)"
+                            onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'bahanBaku', this)"
                             oninput="updateVoucherRowCode(${idx}, 'zero', this.value, false, this)"
                             onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
                             onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
@@ -29842,7 +30242,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <td class="text-right">
                         <input type="text" inputmode="numeric" id="vf-row-${idx}-qty"
                             data-vf-row="${idx}" data-vf-col="qty" value="${it.qty}"
-                            onfocus="this.select?.()"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
+                            onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this)"
                             oninput="updateVoucherRowNumeric(${idx}, 'qty', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'qty', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'qty', this)"
@@ -29851,7 +30253,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <td class="text-right">
                         <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-inject"
                             data-vf-row="${idx}" data-vf-col="biayaInject" value="${Math.round(it.injectCost || 0)}"
-                            onfocus="this.select?.()"
+                            onmousedown="onGridInputMouseDown(this)"
+                            ondblclick="onGridInputDblClick(this)"
+                            onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'biayaInject'); enterGridCellSelectionMode(this)"
                             oninput="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'biayaInject', this)"
@@ -29863,7 +30267,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 <input type="text" inputmode="decimal" id="vf-row-${idx}-discpct"
                                     data-vf-row="${idx}" data-vf-col="discPct"
                                     value="${formatVoucherPctInput(it.discPct)}" placeholder="0"
-                                    onfocus="this.select?.()"
+                                    onmousedown="onGridInputMouseDown(this)"
+                                    ondblclick="onGridInputDblClick(this)"
+                                    onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'discPct'); enterGridCellSelectionMode(this)"
                                     oninput="updateVoucherRowDiscount(${idx}, 'pct', this.value, false, this)"
                                     onchange="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
                                     onblur="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
@@ -29876,7 +30282,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 <input type="text" inputmode="decimal" data-money id="vf-row-${idx}-discnom"
                                     data-vf-row="${idx}" data-vf-col="discNom"
                                     value="${Math.round(it.discNom || 0)}" placeholder="0"
-                                    onfocus="this.select?.()"
+                                    onmousedown="onGridInputMouseDown(this)"
+                                    ondblclick="onGridInputDblClick(this)"
+                                    onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'discNom'); enterGridCellSelectionMode(this)"
                                     oninput="updateVoucherRowDiscount(${idx}, 'nom', this.value, false, this)"
                                     onchange="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
                                     onblur="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
@@ -29885,8 +30293,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             </div>
                         </div>
                     </td>
-                    <td class="text-right font-mono font-bold text-amber-800 whitespace-nowrap" data-vf-sub="${idx}">${formatRp(it.injectSub)}</td>
-                    <td class="text-center" data-vf-cmp="${idx}">${buildVoucherCmpIndicatorHtml(it)}</td>
+                    <td tabindex="0" data-vf-row="${idx}" data-vf-col="subtotal"
+                        onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'subtotal')"
+                        onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'subtotal', this)"
+                        class="text-right font-mono font-bold text-amber-800 whitespace-nowrap ipos-grid-cell-nav" data-vf-sub="${idx}">${formatRp(it.injectSub)}</td>
+                    <td tabindex="0" data-vf-row="${idx}" data-vf-col="cmp"
+                        onfocus="selectTxRow('vf', ${idx}, this.closest('tr'), 'cmp')"
+                        onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'cmp', this)"
+                        class="text-center ipos-grid-cell-nav" data-vf-cmp="${idx}">${buildVoucherCmpIndicatorHtml(it)}</td>
                 </tr>
             `;
         }
