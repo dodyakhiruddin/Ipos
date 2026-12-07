@@ -556,6 +556,7 @@
                                         value="${escHtml(state.nominalRaw)}"
                                         oninput="PpobTransferModule.onNominalInput(this, 'mob')"
                                         placeholder="0"
+                                        autocomplete="off"
                                         class="w-full text-xs font-mono font-bold text-slate-900 focus:outline-none">
                                 </div>
                             </div>
@@ -570,6 +571,7 @@
                                         value="${escHtml(state.adminRaw)}"
                                         oninput="PpobTransferModule.onAdminInput(this, 'mob')"
                                         placeholder="0"
+                                        autocomplete="off"
                                         class="w-full text-xs font-mono font-bold ${admin < 0 ? 'text-red-600' : 'text-slate-900'} focus:outline-none">
                                     <button type="button" onclick="PpobTransferModule.flipAdminSign()" class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700 border border-slate-200 shrink-0">+/-</button>
                                 </div>
@@ -682,6 +684,7 @@
                         value="${escHtml(state.searchQuery)}"
                         oninput="PpobTransferModule.onSearchFilter(this.value)"
                         placeholder="Filter no. HP, rekening, ID PLN, atau nama pelanggan..."
+                        autocomplete="off"
                         class="flex-1 bg-white border border-emerald-200 rounded px-2.5 py-1 text-xs focus:outline-none focus:border-[#143a2b]">
                     <button type="button" onclick="if(typeof openOcrScannerModal==='function'){PpobTransferModule.toggleSearch(false);openOcrScannerModal('ppob');}"
                         class="bg-[#13294B] text-white px-2.5 py-1 rounded font-semibold text-[11px] shrink-0">
