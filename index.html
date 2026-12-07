@@ -3925,13 +3925,12 @@
                                         <thead>
                                             <tr>
                                                 <th class="w-14 text-center">No</th>
-                                                <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal &amp; Jam</th>
-                                                <th class="w-36 text-left whitespace-nowrap">No. Faktur</th>
+                                                <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal dan Jam</th>
                                                 <th class="text-left min-w-[150px]">Pelanggan</th>
-                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Item</th>
-                                                <th class="w-32 text-right whitespace-nowrap">Total Nominal</th>
-                                                <th class="w-32 text-center whitespace-nowrap">Status</th>
-                                                <th class="w-32 text-left whitespace-nowrap">User Buat</th>
+                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Pesanan</th>
+                                                <th class="w-24 text-right whitespace-nowrap">Jumlah Terima</th>
+                                                <th class="w-32 text-right whitespace-nowrap">Total</th>
+                                                <th class="w-28 text-left whitespace-nowrap">User</th>
                                             </tr>
                                         </thead>
                                         <tbody id="so-list-tbody"></tbody>
@@ -8728,53 +8727,53 @@ END $$;</div>
     <!-- ==================== FORM TAB: TAMBAH / EDIT PENJUALAN (MULTI-ITEM) ==================== -->
     <div id="sale-form-modal" class="hidden">
         <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-white">
-            <form onsubmit="saveSaleRecord(event)" class="buy-form-root flex-1 min-h-0 flex flex-col bg-white overflow-hidden" autocomplete="off">
+            <form onsubmit="saveSaleRecord(event)" class="buy-form-root buy-compact-form flex-1 min-h-0 flex flex-col bg-white overflow-hidden" autocomplete="off">
                 <span id="sale-modal-title" class="hidden"></span>
                 <input type="hidden" id="edit-sale-index" value="-1">
                 <input type="hidden" id="sale-linked-so-id" value="">
                 <select id="sale-import-so-select" class="hidden"></select>
                 <datalist id="sale-import-so-datalist"></datalist>
 
-                <!-- HEADER (STATIS, TIDAK ikut scroll) -->
-                <div class="po-hdr-4col buy-hdr-static shrink-0 bg-[#f8fafc] border-b border-slate-200 px-3 py-1">
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-x-3 gap-y-0.5 items-start">
+                <!-- HEADER (STATIS, RAPAT, TIDAK ikut scroll) -->
+                <div class="po-hdr-4col buy-hdr-static shrink-0 bg-[#f8fafc] border-b border-slate-200 px-2.5 py-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-x-3 gap-y-[2px] items-start">
 
-                        <!-- Kolom 1: No Transaksi, Tanggal, Supplier -->
-                        <div class="xl:col-span-3 flex flex-col justify-start gap-1">
-                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-form-no">No Transaksi :</label>
-                                <input type="text" id="sale-form-no" readonly class="h-[20px] px-1.5 text-[11px] font-mono font-bold bg-white border border-slate-300 rounded text-[#133b22]">
+                        <!-- Kolom 1: No Transaksi, Tanggal, Pelanggan -->
+                        <div class="lg:col-span-5 xl:col-span-4 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="sale-form-no">No Transaksi :</label>
+                                <input type="text" id="sale-form-no" readonly class="po-hdr-ctrl font-bold bg-white border border-slate-300 rounded text-[#133b22]">
                             </div>
-                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-form-date">Tanggal :</label>
-                                <input type="date" id="sale-form-date" required onchange="updateSaleDueDaysFromDate()" class="h-[20px] px-1.5 text-[11px] font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="sale-form-date">Tanggal :</label>
+                                <input type="date" id="sale-form-date" required onchange="updateSaleDueDaysFromDate()" class="po-hdr-ctrl tabular-nums bg-white border border-slate-300 rounded text-slate-800">
                             </div>
-                            <div class="grid grid-cols-[84px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-form-customer">Pelanggan :</label>
-                                <div class="flex items-center gap-1 h-[20px] min-w-0">
-                                    <select id="sale-form-customer" onchange="syncSaleItemPrice()" class="flex-1 min-w-0 h-[20px] px-1.5 text-[11px] font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
-                                    <button type="button" onclick="openTxPartyEdit('customer', 'sale-form-customer')" class="h-[20px] w-[26px] shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Edit / Tambah Pelanggan"><i class="fas fa-pencil-alt text-[10px]"></i></button>
-                                    <button type="button" onclick="openTxPartyPicker('customer', 'sale-form-customer')" class="h-[20px] w-[26px] shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Cari Pelanggan"><i class="fas fa-search text-[11px]"></i></button>
+                            <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl" for="sale-form-customer">Pelanggan :</label>
+                                <div class="flex items-center gap-1 h-[22px] min-w-0">
+                                    <select id="sale-form-customer" onchange="syncSaleItemPrice()" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800"></select>
+                                    <button type="button" onclick="openTxPartyEdit('customer', 'sale-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Edit / Tambah Pelanggan"><i class="fas fa-pencil-alt text-[10px]"></i></button>
+                                    <button type="button" onclick="openTxPartyPicker('customer', 'sale-form-customer')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Cari Pelanggan"><i class="fas fa-search text-[11px]"></i></button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Kolom 2: Pesanan, Masuk ke, Mode Bayar -->
-                        <div class="xl:col-span-3 flex flex-col justify-start gap-1">
-                            <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-import-so-input">Pesanan :</label>
-                                <div class="flex items-center gap-1 h-[20px] min-w-0">
-                                    <input type="text" id="sale-import-so-input" list="sale-import-so-datalist" autocomplete="off" onkeydown="onTxOrderInputKeydown(event, 'so')" class="flex-1 min-w-0 h-[20px] px-1.5 text-[11px] font-mono uppercase bg-white border border-slate-300 rounded text-slate-800">
-                                    <button type="button" onclick="openTxOrderPicker('so')" class="h-[20px] w-[26px] shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Pilih Pesanan (SO)"><i class="fas fa-search text-[11px]"></i></button>
+                        <!-- Kolom 2: Pesanan, Bukti Trf, Mode Bayar -->
+                        <div class="lg:col-span-4 xl:col-span-4 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[90px_auto] lg:grid-cols-[72px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl lg:!w-[72px]" for="sale-import-so-input">Pesanan :</label>
+                                <div class="flex items-center gap-1 h-[22px] min-w-0">
+                                    <input type="text" id="sale-import-so-input" list="sale-import-so-datalist" autocomplete="off" onkeydown="onTxOrderInputKeydown(event, 'so')" class="po-hdr-ctrl uppercase bg-white border border-slate-300 rounded text-slate-800">
+                                    <button type="button" onclick="openTxOrderPicker('so')" class="po-hdr-iconbtn shrink-0 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]" title="Pilih Pesanan (SO)"><i class="fas fa-search text-[11px]"></i></button>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[20px]">
-                                <span class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">Bukti Trf :</span>
+                            <div class="grid grid-cols-[90px_auto] lg:grid-cols-[72px_auto] items-center gap-1.5 h-[22px]">
+                                <span class="po-hdr-lbl lg:!w-[72px]">Bukti Trf :</span>
                                 <div id="sale-transfer-proof-badge" class="hidden"></div>
                             </div>
-                            <div class="grid grid-cols-[72px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-pay-mode">Mode Bayar :</label>
-                                <select id="sale-pay-mode" onchange="applyPayMode('sale'); syncSaleDueDaysState()" class="h-[20px] px-1.5 text-[11px] font-semibold bg-white border border-slate-300 rounded text-slate-800">
+                            <div class="grid grid-cols-[90px_auto] lg:grid-cols-[72px_auto] items-center gap-1.5 h-[22px]">
+                                <label class="po-hdr-lbl lg:!w-[72px]" for="sale-pay-mode">Mode Bayar :</label>
+                                <select id="sale-pay-mode" onchange="applyPayMode('sale'); syncSaleDueDaysState()" class="po-hdr-ctrl font-semibold bg-white border border-slate-300 rounded text-slate-800">
                                     <option value="TUNAI">Tunai</option>
                                     <option value="TRANSFER">Transfer</option>
                                     <option value="UTANG">Kredit (Tempo)</option>
@@ -8782,21 +8781,21 @@ END $$;</div>
                             </div>
                         </div>
 
-                        <div class="hidden xl:block xl:col-span-4"></div>
+                        <div class="hidden xl:block xl:col-span-2"></div>
 
                         <!-- Kolom 4 (kanan): Jam, User, Dept -->
-                        <div class="xl:col-span-2 flex flex-col justify-start gap-1">
-                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700" for="sale-form-time">Jam :</label>
-                                <input type="text" id="sale-form-time" readonly class="w-full min-w-0 h-[20px] px-1.5 text-[11px] font-mono tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                        <div class="lg:col-span-3 xl:col-span-2 flex flex-col justify-start gap-[2px]">
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-time">Jam :</label>
+                                <input type="text" id="sale-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
                             </div>
-                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700" for="sale-form-user">User :</label>
-                                <input type="text" id="sale-form-user" value="ADMIN" readonly class="w-full min-w-0 h-[20px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-user">User :</label>
+                                <input type="text" id="sale-form-user" value="ADMIN" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700 truncate">
                             </div>
-                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[20px]">
-                                <label class="text-[11px] font-semibold text-slate-700" for="sale-form-dept">Dept. :</label>
-                                <input type="text" id="sale-form-dept" value="GROSIRDONET" readonly class="w-full min-w-0 h-[20px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
+                            <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-dept">Dept. :</label>
+                                <input type="text" id="sale-form-dept" value="GROSIRDONET" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-[#133b22] truncate">
                             </div>
                         </div>
                     </div>
@@ -8810,13 +8809,13 @@ END $$;</div>
                             <col class="w-[40px]">
                             <col class="w-[120px]">
                             <col>
-                            <col class="w-[120px]">
-                            <col class="w-[100px]">
+                            <col class="w-[110px]">
+                            <col class="w-[80px]">
                             <col class="w-[80px]">
                             <col class="w-[70px]">
-                            <col class="w-[110px]">
-                            <col class="w-[70px]">
-                            <col class="w-[120px]">
+                            <col class="w-[105px]">
+                            <col class="w-[65px]">
+                            <col class="w-[115px]">
                         </colgroup>
                         <thead>
                             <tr>
@@ -8825,7 +8824,7 @@ END $$;</div>
                                 <th class="text-left">Kode Item</th>
                                 <th class="text-center">Keterangan</th>
                                 <th class="text-center">Jenis</th>
-                                <th class="text-center">Pesanan</th>
+                                <th class="text-center" title="Jumlah pesanan yang dipesan pada SO">Pesanan</th>
                                 <th class="text-center">Jumlah</th>
                                 <th class="text-center">Satuan</th>
                                 <th class="text-center">Harga</th>
@@ -8837,34 +8836,34 @@ END $$;</div>
                     </table>
                 </div>
 
-                <!-- FOOTER (STATIS, TIDAK ikut scroll) -->
-                <div class="po-bottom-fixed buy-ftr-static bg-[#f8fafc] px-3 pt-0 pb-1.5 shrink-0 z-20">
-                    <div class="flex items-end gap-0 mb-1.5">
+                <!-- FOOTER (STATIS, RAPAT, TIDAK ikut scroll) -->
+                <div class="po-bottom-fixed buy-ftr-static bg-[#f8fafc] px-2.5 pt-0 pb-1.5 shrink-0 z-20">
+                    <div class="flex items-end gap-0 mb-1">
                         <span class="buy-ft-tab active">Rincian</span>
-                        <span class="buy-ft-tab disabled" title="Potongan belum tersedia pada transaksi pembelian">Potongan</span>
+                        <span class="buy-ft-tab disabled" title="Potongan belum tersedia pada transaksi penjualan">Potongan</span>
                     </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start mb-1">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start mb-1">
 
                         <!-- Kiri -->
-                        <div class="lg:col-span-6 flex flex-col gap-1 max-w-[400px]">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="removeSelectedSaleDetail()" class="px-3 py-1 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-red-50 transition-colors">Hapus Detail</button>
-                                <button type="button" onclick="openSalesTransferScan('faktur')" class="px-3 py-1 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Scan Bukti Transfer Pelanggan"><i class="fas fa-camera mr-1"></i>Scan Bukti Trf</button>
+                        <div class="lg:col-span-6 flex flex-col gap-[2px]">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="removeSelectedSaleDetail()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Detail</button>
+                                <button type="button" onclick="openSalesTransferScan('faktur')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Scan Bukti Transfer Pelanggan"><i class="fas fa-camera mr-1"></i>Scan Bukti Trf</button>
                                 <span class="text-[11px] font-semibold text-slate-700 ml-1">Ref SO :</span>
-                                <span id="sale-ref-label" class="text-[10.5px] font-mono text-slate-500 truncate">-</span>
+                                <span id="sale-ref-label" class="text-[11px] text-slate-500 truncate">-</span>
                             </div>
                             <div class="hidden">
                                 <label id="sale-pay-label" for="sale-form-payment">Akun Masuk :</label>
                                 <select id="sale-form-payment" onchange="recalcTxFooterChange('sale')"></select>
                             </div>
-                            <div class="grid grid-cols-[78px_136px_56px] items-center gap-2">
-                                <label class="text-[11px] font-semibold text-slate-700 whitespace-nowrap" for="sale-due-date">Jatuh Tempo :</label>
-                                <input type="date" id="sale-due-date" onchange="updateSaleDueDaysFromDate()" class="h-[20px] px-1.5 text-[11px] font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
-                                <input type="number" id="sale-due-days" min="0" step="1" placeholder="Hari" oninput="onSaleDueDaysInput()" title="Jumlah hari dari tanggal transaksi" class="h-[20px] px-1.5 text-[11px] font-mono tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                            <div class="grid grid-cols-[78px_150px_54px] items-center gap-1.5 h-[22px]">
+                                <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-due-date">Jatuh Tempo :</label>
+                                <input type="date" id="sale-due-date" onchange="updateSaleDueDaysFromDate()" class="h-[22px] w-[150px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                <input type="number" id="sale-due-days" min="0" step="1" placeholder="Hari" oninput="onSaleDueDaysInput()" title="Jumlah hari dari tanggal transaksi" class="h-[22px] w-[54px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800">
                             </div>
-                            <div class="grid grid-cols-[78px_1fr] items-start gap-2">
-                                <label for="sale-form-note" class="text-[11px] font-semibold text-slate-700 pt-1">Keterangan :</label>
-                                <textarea id="sale-form-note" rows="1" placeholder="Catatan penjualan" class="w-full px-1.5 py-0.5 text-[11px] bg-white border border-slate-300 rounded text-slate-800 resize-none"></textarea>
+                            <div class="grid grid-cols-[78px_auto] items-start gap-1.5">
+                                <label for="sale-form-note" class="text-[11px] text-right font-semibold text-slate-700 pt-1 whitespace-nowrap">Keterangan :</label>
+                                <textarea id="sale-form-note" rows="2" placeholder="Catatan penjualan" class="po-note-box bg-white border border-slate-300 rounded text-slate-800"></textarea>
                             </div>
                         </div>
 
@@ -8897,7 +8896,7 @@ END $$;</div>
                                 <div class="po-ft-box ro buy-ft-off">0</div>
                                 <span></span>
                                 <label for="sale-pay-amount" class="po-ft-label">Tunai / DP :</label>
-                                <input type="text" inputmode="decimal" data-money id="sale-pay-amount" value="0" oninput="recalcTxFooterChange('sale')" onfocus="this.select?.()" class="po-ft-box font-mono">
+                                <input type="text" inputmode="decimal" data-money id="sale-pay-amount" value="0" oninput="recalcTxFooterChange('sale')" onfocus="this.select?.()" class="po-ft-box">
                                 <button type="button" onclick="openTxFundModal('sale')" title="Sumber Dana" class="po-fund-btn"><i class="fas fa-pencil-alt"></i></button>
 
                                 <span class="po-ft-label">Biaya Lain :</span>
@@ -8910,13 +8909,14 @@ END $$;</div>
                         </div>
                     </div>
 
-                    <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="openSaleFormModal(-1)" class="px-3 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Tambah</span></button>
-                            <button type="submit" id="sale-form-submit-btn" class="px-3 py-1 text-[11px] font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan</span></button>
-                            <button type="button" onclick="previewSaleFromModal()" class="px-3 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 inline-flex items-center gap-1.5 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
+                    <div class="pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="openSaleFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
+                            <button type="button" onclick="handleSaleModalEditAction()" id="sale-form-edit-btn" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" title="Pilih faktur penjualan untuk diedit atau edit baris item"><i class="fas fa-edit text-[#18492b]"></i><span>Edit</span></button>
+                            <button type="submit" id="sale-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span></button>
+                            <button type="button" onclick="previewSaleFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
                         </div>
-                        <button type="button" onclick="closeModal('sale-form-modal')" class="px-3 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors ml-auto" style="min-width:90px"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                        <button type="button" onclick="closeModal('sale-form-modal')" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
                     </div>
                 </div>
             </form>
@@ -19057,10 +19057,10 @@ END $$;</div>
             renderPoTable();
         }
 
-        let activeTxSelected = { kind: null, idx: -1 };
+        let activeTxSelected = { kind: null, idx: -1, col: 'kode' };
 
-        function selectTxRow(kind, idx, trEl) {
-            activeTxSelected = { kind, idx };
+        function selectTxRow(kind, idx, trEl, colName = '') {
+            activeTxSelected = { kind, idx, col: colName || activeTxSelected.col || 'kode' };
             if (!trEl) return;
             const tbody = trEl.closest('tbody');
             if (tbody) {
@@ -19105,14 +19105,31 @@ END $$;</div>
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal' && typeof purchaseDraftItems !== 'undefined') {
                     e.preventDefault();
                     const curRow = (activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
+                    const curCol = (activeTxSelected.kind === 'buy' && TX_GRID_COLS.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
+                    const colIdx = TX_GRID_COLS.indexOf(curCol);
                     const maxRow = purchaseDraftItems.length;
                     let nextRow = curRow;
-                    let nextCol = 'kode';
+                    let nextCol = curCol;
                     if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
                     else if (e.key === 'ArrowDown') nextRow = Math.min(maxRow, curRow + 1);
-                    else if (e.key === 'ArrowRight') nextCol = 'qty';
-                    else if (e.key === 'ArrowLeft') nextCol = 'kode';
+                    else if (e.key === 'ArrowRight') nextCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
+                    else if (e.key === 'ArrowLeft') nextCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
                     txFocusGridCell('buy', nextRow, nextCol);
+                    return;
+                }
+                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal' && typeof saleDraftItems !== 'undefined') {
+                    e.preventDefault();
+                    const curRow = (activeTxSelected.kind === 'sale' && activeTxSelected.idx >= 0) ? activeTxSelected.idx : 0;
+                    const curCol = (activeTxSelected.kind === 'sale' && TX_GRID_COLS.includes(activeTxSelected.col)) ? activeTxSelected.col : 'kode';
+                    const colIdx = TX_GRID_COLS.indexOf(curCol);
+                    const maxRow = saleDraftItems.length;
+                    let nextRow = curRow;
+                    let nextCol = curCol;
+                    if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
+                    else if (e.key === 'ArrowDown') nextRow = Math.min(maxRow, curRow + 1);
+                    else if (e.key === 'ArrowRight') nextCol = TX_GRID_COLS[Math.min(TX_GRID_COLS.length - 1, colIdx + 1)];
+                    else if (e.key === 'ArrowLeft') nextCol = TX_GRID_COLS[Math.max(0, colIdx - 1)];
+                    txFocusGridCell('sale', nextRow, nextCol);
                     return;
                 }
             }
@@ -19122,7 +19139,7 @@ END $$;</div>
                     e.preventDefault();
                     const k = activeTxSelected.kind;
                     const idx = activeTxSelected.idx;
-                    activeTxSelected = { kind: null, idx: -1 };
+                    activeTxSelected = { kind: null, idx: -1, col: 'kode' };
                     if (k === 'pos' && typeof removePosCartItem === 'function') removePosCartItem(idx);
                     else if (k === 'po' && typeof removePoDraftItem === 'function') {
                         removePoDraftItem(idx);
@@ -19137,7 +19154,10 @@ END $$;</div>
                         removeSoDraftItem(idx);
                         if (typeof focusSoGridCell === 'function') focusSoGridCell(Math.min(idx, soDraftItems.length), 'kode');
                     }
-                    else if (k === 'sale' && typeof removeSaleDraftItem === 'function') removeSaleDraftItem(idx);
+                    else if (k === 'sale' && typeof removeSaleDraftItem === 'function') {
+                        removeSaleDraftItem(idx);
+                        txFocusGridCell('sale', Math.min(idx, saleDraftItems.length), 'kode');
+                    }
                     else if (k === 'sret' && typeof removeSretDraftItem === 'function') removeSretDraftItem(idx);
                     else if (k === 'vf' && typeof removeVoucherDraftRow === 'function') removeVoucherDraftRow(idx);
                 }
@@ -19208,7 +19228,7 @@ END $$;</div>
             if (!el) return false;
             const tr = el.closest('tr');
             if (tr) {
-                selectTxRow(kind, r, tr);
+                selectTxRow(kind, r, tr, colName);
                 try { tr.scrollIntoView({ block: 'nearest' }); } catch (_) {}
             }
             el.focus();
@@ -19438,7 +19458,7 @@ END $$;</div>
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="kode"
                                 onkeydown="if(this.readOnly) onTxGridCodeKeydown(event, '${kind}', ${idx}, this); else if(event.key==='Delete') onTxGridCodeKeydown(event, '${kind}', ${idx}, this);"
                                 onblur="onTxGridCodeBlur(event, '${kind}', ${idx}, this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'kode'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 class="w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         <td class="font-semibold text-slate-800">
@@ -19453,7 +19473,7 @@ END $$;</div>
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'qty', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'qty', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'qty', this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'qty'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 class="w-full text-center font-mono font-bold ${rowSavedLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${orderProgressCols}
@@ -19464,7 +19484,7 @@ END $$;</div>
                                 oninput="onTxGridCellInput('${kind}', ${idx}, 'harga', this)"
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
-                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                                onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 class="w-full text-right font-mono ${(lockSalesPrice || rowSavedLocked) ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${isIposKind ? '<td class="text-right font-mono text-slate-500">0</td>' : ''}
@@ -19487,7 +19507,7 @@ END $$;</div>
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="kode"
                             onkeydown="if(event.key==='Delete') onTxGridCodeKeydown(event, '${kind}', ${blankIdx}, this);"
                             onblur="onTxGridCodeBlur(event, '${kind}', ${blankIdx}, this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'kode'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full font-mono font-bold uppercase">
                     </td>
                     <td class="text-slate-400 italic text-[11px]">Ketik/scan kode atau nama barang lalu Enter...</td>${isIposKind ? '<td></td><td></td>' : ''}
@@ -19495,7 +19515,7 @@ END $$;</div>
                         <input type="text" inputmode="numeric" value="" placeholder="1"
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="qty"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'qty', this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'qty'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full text-center font-mono text-slate-500">
                     </td>
                     ${blankOrderCols}${isIposKind ? '<td></td>' : ''}
@@ -19503,7 +19523,7 @@ END $$;</div>
                         <input type="text" inputmode="decimal" data-money value="" placeholder="0" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="harga"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'harga', this)"
-                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr')); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
+                            onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'harga'); const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                             class="w-full text-right font-mono text-slate-500 ${lockSalesPrice ? 'bg-slate-100 cursor-not-allowed' : ''}">
                     </td>
                     ${isIposKind ? '<td class="text-right font-mono text-slate-400">0</td>' : ''}
@@ -19981,7 +20001,8 @@ END $$;</div>
                 po: '<i class="fas fa-search mr-1 text-sky-700"></i> Pilih Pesanan Pembelian (PO)',
                 sale: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Penjualan',
                 purchase: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Pembelian',
-                purchase_edit: '<i class="fas fa-edit mr-1 text-emerald-700"></i> Pilih Faktur Pembelian untuk Diedit'
+                purchase_edit: '<i class="fas fa-edit mr-1 text-emerald-700"></i> Pilih Faktur Pembelian untuk Diedit',
+                sale_edit: '<i class="fas fa-edit mr-1 text-emerald-700"></i> Pilih Faktur Penjualan untuk Diedit'
             };
             if (titleEl) titleEl.innerHTML = titles[kind] || titles.so;
             if (partyHdr) partyHdr.textContent = (kind === 'po' || kind === 'purchase' || kind === 'purchase_edit') ? 'Supplier' : 'Pelanggan';
@@ -20140,6 +20161,19 @@ END $$;</div>
                     && curEditIdx < 0 && Array.isArray(purchaseDraftItems) && purchaseDraftItems.length === 0
                 );
                 openPurchaseFormModal(recIdx);
+                if (shouldCloseEmptyNewTab && prevTab.id !== activeTabId && typeof closeGlobalTab === 'function') {
+                    closeGlobalTab(prevTab.id);
+                }
+            } else if (kind === 'sale_edit') {
+                const trxIdx = (appState.transactions || []).findIndex(t => t && t.module === 'POS' && t.id === id);
+                if (trxIdx < 0) return;
+                const prevTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                const curEditIdx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+                const shouldCloseEmptyNewTab = Boolean(
+                    prevTab && prevTab.modalId === 'sale-form-modal' && !prevTab.isEdit
+                    && curEditIdx < 0 && Array.isArray(saleDraftItems) && saleDraftItems.length === 0
+                );
+                openSaleFormModal(trxIdx);
                 if (shouldCloseEmptyNewTab && prevTab.id !== activeTabId && typeof closeGlobalTab === 'function') {
                     closeGlobalTab(prevTab.id);
                 }
@@ -21621,7 +21655,7 @@ END $$;</div>
         }
 
         function txOrderedQty(kind, it) {
-            if (!it || !it.fromOrder) return kind === 'buy' ? '0' : '';
+            if (!it || !it.fromOrder) return '0';
             const isSale = kind === 'sale';
             const refId = String(document.getElementById(isSale ? 'sale-linked-so-id' : 'buy-linked-po-id')?.value || '').trim().toUpperCase();
             if (refId) {
@@ -21639,7 +21673,7 @@ END $$;</div>
             if (it.orderedQty !== undefined && it.orderedQty !== null && Number(it.orderedQty) > 0) {
                 return formatNum(Number(it.orderedQty));
             }
-            return kind === 'buy' ? '0' : '';
+            return '0';
         }
         let _txFundKind = 'buy';
         function openTxFundModal(kind) {
@@ -24277,7 +24311,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setHistoryTotalCount('so', list.length);
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
                 selectedSoIndex = -1;
                 document.getElementById('selected-so-label').textContent = 'Belum ada yang dipilih';
                 syncSoDeleteBtnState();
@@ -24286,12 +24320,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             tbody.innerHTML = list.map(({ p, realIdx, info, totalQty, totalEst }, rowIdx) => {
                 const isSelected = realIdx === selectedSoIndex;
-                const stMeta = getOrderStatusMeta(info.status);
-                const progressHint = (info.totalQtyTerproses > 0 && info.totalSisaQty > 0)
-                    ? `<div class="text-[9.5px] font-mono text-amber-700 mt-0.5">${formatNum(info.totalQtyTerproses)}/${formatNum(totalQty)} (sisa ${formatNum(info.totalSisaQty)})</div>`
-                    : '';
+                const recv = info.totalQtyTerproses;
+                const recvCls = recv <= 0 ? 'text-slate-400'
+                    : (info.totalSisaQty > 0 ? 'text-amber-700' : 'text-emerald-700');
+                const recvTitle = recv <= 0 ? 'Belum ada yang diterima (belum dibuat Penjualan)'
+                    : (info.totalSisaQty > 0 ? `Sisa ${formatNum(info.totalSisaQty)} masih bisa ditarik ke Penjualan` : 'Seluruh pesanan sudah diterima');
                 return `
-                    <tr onclick="selectSoRow(${realIdx})" ondblclick="openSoFormModal(${realIdx})" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
+                    <tr onclick="selectSoRow(${realIdx})" ondblclick="openSoFormModal(${realIdx})" title="${esc(p.id)}" class="cursor-pointer ${isSelected ? 'ipos-row-selected !bg-amber-100/90 font-semibold' : ''}">
                         <td class="text-center whitespace-nowrap">
                             <label class="inline-flex items-center justify-center gap-1 cursor-pointer">
                                 <input type="radio" name="so-row-radio" ${isSelected ? 'checked' : ''} onchange="selectSoRow(${realIdx})">
@@ -24299,14 +24334,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             </label>
                         </td>
                         <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(p.date))}</td>
-                        <td class="font-mono font-bold text-amber-900 whitespace-nowrap">${esc(p.id)}</td>
                         <td class="truncate" title="${esc(p.customer)}">${esc(p.customer)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(totalQty)}</td>
+                        <td class="text-right font-mono font-bold whitespace-nowrap ${recvCls}" title="${esc(recvTitle)}">${formatNum(recv)}</td>
                         <td class="text-right font-mono font-bold text-blue-900 whitespace-nowrap">${formatRp(totalEst)}</td>
-                        <td class="text-center whitespace-nowrap">
-                            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${stMeta.badgeClass}">${esc(stMeta.label)}</span>
-                            ${progressHint}
-                        </td>
                         <td class="whitespace-nowrap truncate">${esc(getRecordUserLabel(p))}</td>
                     </tr>
                 `;
@@ -25743,6 +25774,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const ck = normalizeOrderCodeKey(line.code);
                 const existingIdx = saleDraftItems.findIndex(di => normalizeOrderCodeKey(di.code) === ck);
                 const savedQty = savedQtyByCode.get(ck) || 0;
+                const soOrderedTotal = info.lines.reduce((s, l) => normalizeOrderCodeKey(l.code) === ck ? s + Math.max(0, Number(l.qty) || 0) : s, 0);
                 const curQty = existingIdx >= 0 ? Math.max(0, Number(saleDraftItems[existingIdx].qty) || 0) : 0;
                 const unstagedAdd = Math.max(0, curQty - savedQty);
                 const desiredPull = Math.max(0, line.sisaQty - unstagedAdd);
@@ -25760,6 +25792,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const row = saleDraftItems[existingIdx];
                     row.qty = finalQty;
                     row.fromOrder = true;
+                    row.orderedQty = soOrderedTotal;
                     row.subtotal = finalQty * (Number(row.price) || 0);
                     if (finalQty > curQty) updatedCount++;
                 } else {
@@ -25770,6 +25803,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         code: line.code,
                         name: line.name,
                         qty: finalQty,
+                        orderedQty: soOrderedTotal,
                         price,
                         cost: unitCost,
                         subtotal: finalQty * price,
@@ -25811,6 +25845,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             saleTransferProof = (isEdit && t.transferProof) ? Object.assign({}, t.transferProof) : null;
             document.getElementById('sale-linked-so-id').value = '';
             const soInp = document.getElementById('sale-import-so-input');
+            const noteEl = document.getElementById('sale-form-note');
             const payEl = document.getElementById('sale-pay-amount');
             const debt = (isEdit && t.paymentMethod === 'PIUTANG_TEMPO')
                 ? appState.debtsReceivables.find(d => d.id === findLinkedReceivableId(t)) : null;
@@ -25827,19 +25862,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('sale-due-date').value = debt ? (debt.dueDate || '') : '';
                 document.getElementById('sale-linked-so-id').value = t.soRef || '';
                 if (soInp) soInp.value = t.soRef || '';
+                if (noteEl) noteEl.value = t.note || '';
                 setSaleRefChip(t.soRef || '');
                 const linkedSo = t.soRef ? (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(t.soRef || '').toUpperCase()) : null;
                 const soCodeSet = new Set(linkedSo ? normalizeSalesItems(linkedSo).map(i => normalizeOrderCodeKey(i.code)) : []);
-                saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(t))).map(it => ({
-                    ...it,
-                    fromOrder: Boolean(it.fromOrder || (t.soRef && (soCodeSet.size === 0 || soCodeSet.has(normalizeOrderCodeKey(it.code)))))
-                }));
+                const soQtyMap = new Map();
+                if (linkedSo) {
+                    normalizeSalesItems(linkedSo).forEach(i => {
+                        const ck = normalizeOrderCodeKey(i.code);
+                        if (ck) soQtyMap.set(ck, (soQtyMap.get(ck) || 0) + Math.max(0, Number(i.qty) || 0));
+                    });
+                }
+                saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(t))).map(it => {
+                    const ck = normalizeOrderCodeKey(it.code);
+                    const fromOrder = Boolean(it.fromOrder || (t.soRef && (soCodeSet.size === 0 || soCodeSet.has(ck))));
+                    const orderedQty = fromOrder ? (soQtyMap.get(ck) ?? it.orderedQty ?? 0) : 0;
+                    return { ...it, fromOrder, orderedQty };
+                });
             } else {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
                 document.getElementById('sale-form-no').value = generateInvoiceId('JUA');
                 document.getElementById('sale-form-date').value = getTodayIsoDate();
                 document.getElementById('sale-due-date').value = '';
                 if (soInp) soInp.value = '';
+                if (noteEl) noteEl.value = '';
                 setSaleRefChip('');
                 saleDraftItems = [];
             }
@@ -25863,6 +25909,29 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             openSaleFormModal(selectedSaleIndex);
         }
 
+        function handleSaleModalEditAction() {
+            if (!requirePermission('sales.create_edit', 'Mengedit Faktur Penjualan')) return;
+            const editIdx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+            if (editIdx < 0 && (!Array.isArray(saleDraftItems) || saleDraftItems.length === 0)) {
+                const sales = (appState.transactions || []).filter(t => t && t.module === 'POS');
+                if (!sales.length) {
+                    showToast('Belum ada data faktur penjualan untuk diedit.', 'info');
+                    txFocusGridCell('sale', 0, 'kode');
+                    return;
+                }
+                openTxOrderPicker('sale_edit');
+                return;
+            }
+            if (Array.isArray(saleDraftItems) && saleDraftItems.length > 0) {
+                const selIdx = (activeTxSelected && activeTxSelected.kind === 'sale' && activeTxSelected.idx >= 0 && activeTxSelected.idx < saleDraftItems.length)
+                    ? activeTxSelected.idx
+                    : 0;
+                txFocusGridCell('sale', selIdx, 'qty');
+            } else {
+                txFocusGridCell('sale', 0, 'kode');
+            }
+        }
+
         function salePaymentInfo(method, dueDate) {
             return method === 'PIUTANG_TEMPO'
                 ? `PIUTANG / TEMPO (Jatuh Tempo: ${dueDate || '-'})`
@@ -25880,7 +25949,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return { kind: 'sales', docType: 'FAKTUR', data: {
                 docNo: t.id, soRef: t.soRef || '', date: isoToLocalDate(t.date), dateTime: t.date, customer: t.customer,
                 paymentInfo: salePaymentInfo(t.paymentMethod, debt && debt.dueDate),
-                note: t.soRef ? `Ref SO: ${t.soRef}` : '',
+                note: t.note || (t.soRef ? `Ref SO: ${t.soRef}` : ''),
                 dp: debt ? (Number(debt.paidAmount) || 0) : (Math.max(0, Number(t.dp) || 0)),
                 items: normalizeSalesItems(t)
             } };
@@ -25902,6 +25971,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const soRef = document.getElementById('sale-linked-so-id').value;
+            const noteText = (document.getElementById('sale-form-note')?.value || '').trim();
             const saleDp = Math.max(0, Number(document.getElementById('sale-pay-amount')?.value) || 0);
             showSalesDocumentPreview('FAKTUR', {
                 docNo: document.getElementById('sale-form-no').value,
@@ -25909,7 +25979,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 date: document.getElementById('sale-form-date').value,
                 customer: document.getElementById('sale-form-customer').value,
                 paymentInfo: salePaymentInfo(document.getElementById('sale-form-payment').value, document.getElementById('sale-due-date').value),
-                note: soRef ? `Ref SO: ${soRef}` : '',
+                note: noteText || (soRef ? `Ref SO: ${soRef}` : ''),
                 dp: saleDp,
                 items: saleDraftItems
             });
@@ -26083,6 +26153,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
 
                 const dpVal = Math.max(0, Number(document.getElementById('sale-pay-amount')?.value) || 0);
+                const noteText = (document.getElementById('sale-form-note')?.value || '').trim();
                 const rec = {
                     id: docNo,
                     date: dateIso,
@@ -26092,6 +26163,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     modal: totalModal,
                     total,
                     dp: dpVal,
+                    note: noteText,
                     profit: total - totalModal,
                     paymentMethod: payWallet,
                     items: soldItems,
@@ -26158,6 +26230,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             saleTransferProof = null;
             document.getElementById('sale-linked-so-id').value = '';
             const soInp = document.getElementById('sale-import-so-input');
+            const noteEl = document.getElementById('sale-form-note');
             const payEl = document.getElementById('sale-pay-amount');
             if (payEl) payEl.value = '0';
             const titleEl = document.getElementById('sale-modal-title');
@@ -26166,6 +26239,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('sale-form-date').value = getTodayIsoDate();
             document.getElementById('sale-due-date').value = '';
             if (soInp) soInp.value = '';
+            if (noteEl) noteEl.value = '';
             setSaleRefChip('');
             saleDraftItems = [];
             renderSaleDraftItemsTable();
@@ -38340,6 +38414,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (e.key === 'F9') { e.preventDefault(); openPurchaseFormModal(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('buy-form-submit-btn')?.click(); return; }
             }
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal') {
+                if (e.key === 'F9') { e.preventDefault(); openSaleFormModal(-1); return; }
+                if (e.key === 'F11') { e.preventDefault(); document.getElementById('sale-form-submit-btn')?.click(); return; }
+            }
             if (e.key === 'F2') {
                 e.preventDefault();
                 if (!requirePermission('sales.kasir', 'Kasir Cepat (F2)')) return;
@@ -38371,6 +38449,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const soEditIdx = document.getElementById('edit-so-index')?.value;
             if (soClk && soEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
                 soClk.value = formatSaiRealtimeClock();
+            }
+            const saleClk = document.getElementById('sale-form-time');
+            const saleEditIdx = document.getElementById('edit-sale-index')?.value;
+            if (saleClk && saleEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
+                saleClk.value = formatSaiRealtimeClock();
             }
             const netEl = document.getElementById('footer-internet-status');
             if (netEl) {
