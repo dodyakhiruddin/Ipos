@@ -2984,6 +2984,16 @@
             padding-left: 6px !important;
             padding-right: 6px !important;
         }
+        #rpt-setoran-host .setoran-history-table th,
+        #rpt-setoran-host .setoran-history-table td {
+            padding: 4px 6px;
+        }
+        #rpt-setoran-host .setoran-history-table tr[data-setoran-row]:focus,
+        #rpt-setoran-host .setoran-history-table tr[data-setoran-row].ipos-grid-row-selected {
+            background-color: #dbeafe !important;
+            outline: 1.5px solid #1967D2;
+            outline-offset: -1px;
+        }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col text-slate-800 pb-[28px]">
@@ -3415,15 +3425,15 @@
                                     <table class="w-full table-grid border-collapse">
                                         <thead>
                                             <tr>
-                                                <th class="w-28 text-left">Kode</th>
-                                                <th class="text-left">Nama Barang</th>
-                                                <th class="w-32 text-left">Kategori</th>
-                                                <th class="w-16 text-center">Sat</th>
-                                                <th class="w-20 text-right">Stok</th>
-                                                <th class="w-28 text-right">HPP</th>
-                                                <th class="w-28 text-right">Harga Umum</th>
-                                                <th class="w-28 text-right">Harga Grosir</th>
-                                                <th class="w-24 text-center">Aksi</th>
+                                                <th class="w-20 max-w-[92px] text-left">Kode</th>
+                                                <th class="max-w-[200px] text-left">Nama Barang</th>
+                                                <th class="w-24 text-left">Kategori</th>
+                                                <th class="w-12 text-center">Sat</th>
+                                                <th class="w-16 text-right">Stok</th>
+                                                <th class="w-24 text-right">HPP</th>
+                                                <th class="w-24 text-right">Harga Umum</th>
+                                                <th class="w-24 text-right">Harga Grosir</th>
+                                                <th class="w-px text-center whitespace-nowrap px-1.5">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody id="master-items-tbody"></tbody>
@@ -5468,6 +5478,10 @@
                         <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[#0F294A] text-sm"><i class="fas fa-money-bill-wave text-[#1967D2] mr-1.5"></i> Form Setoran Toko</span>
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <span id="str-edit-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold shadow-sm">
+                                    <i class="fas fa-edit"></i>
+                                    <span id="str-edit-badge-text">Mode Edit</span>
+                                </span>
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1967D2] text-white text-[11px] font-bold shadow-sm">
                                     <i class="fas fa-info-circle"></i>
                                     <span>Hanya Pencatatan &ndash; Tidak Mempengaruhi Kas Utama / Saldo</span>
@@ -5525,11 +5539,11 @@
                                         <textarea id="str-catatan" rows="3" placeholder="Catatan setoran shift / brankas..." class="w-full bg-white border border-[#B8CCE4] rounded px-2.5 py-1.5"></textarea>
                                     </div>
                                     <div class="grid grid-cols-2 gap-2">
-                                        <button type="button" onclick="saveSetoranToko()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
-                                            <i class="fas fa-save"></i> Simpan Setoran
+                                        <button type="button" id="str-save-btn" onclick="saveSetoranToko()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-save"></i> <span>Simpan Setoran</span>
                                         </button>
-                                        <button type="button" onclick="resetSetoranTokoForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
-                                            <i class="fas fa-undo"></i> Reset Form
+                                        <button type="button" id="str-reset-btn" onclick="resetSetoranTokoForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-undo"></i> <span>Reset Form</span>
                                         </button>
                                     </div>
                                 </div>
@@ -5561,21 +5575,21 @@
                                     <select id="str-filter-toko" onchange="renderSetoranTokoHistory()" class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal"></select>
                                 </label>
                                 <div class="flex gap-1.5">
-                                    <button type="button" onclick="resetSetoranFilters('toko')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset Filter</button>
-                                    <button type="button" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat Ulang</button>
+                                    <button type="button" id="str-filter-reset-btn" onclick="resetSetoranFilters('toko')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset Filter</button>
+                                    <button type="button" id="str-filter-reload-btn" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat Ulang</button>
                                 </div>
                             </div>
                             <div class="overflow-x-auto border border-[#B8CCE4] rounded max-h-[50vh]">
-                                <table class="w-full table-grid border-collapse">
+                                <table class="w-full table-grid setoran-history-table border-collapse">
                                     <thead>
                                         <tr>
-                                            <th class="text-left">Nomor</th>
-                                            <th class="text-left">Tanggal &amp; Jam Setoran</th>
+                                            <th class="text-left w-24 px-1.5 whitespace-nowrap">Nomor</th>
+                                            <th class="text-left w-24 px-1.5 whitespace-nowrap">Tgl &amp; Jam</th>
                                             <th class="text-left">Pelanggan</th>
                                             <th class="text-left">Kasir</th>
-                                            <th class="text-right">Total Setoran</th>
+                                            <th class="text-right whitespace-nowrap">Total Setoran</th>
                                             <th class="text-left">Catatan</th>
-                                            <th class="text-center w-36">Aksi</th>
+                                            <th class="text-center w-px whitespace-nowrap px-1.5">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="str-history-tbody"></tbody>
@@ -5591,6 +5605,10 @@
                         <div class="ipos-panel-header px-4 py-2 flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[#0F294A] text-sm"><i class="fas fa-cash-register text-[#1967D2] mr-1.5"></i> Form Hitung Kas Laci</span>
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <span id="kcl-edit-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold shadow-sm">
+                                    <i class="fas fa-edit"></i>
+                                    <span id="kcl-edit-badge-text">Mode Edit</span>
+                                </span>
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1967D2] text-white text-[11px] font-bold shadow-sm">
                                     <i class="fas fa-info-circle"></i>
                                     <span>Hanya Pencatatan &ndash; Tidak Mempengaruhi Kas Utama / Saldo</span>
@@ -5648,11 +5666,11 @@
                                         <textarea id="kcl-catatan" rows="3" placeholder="Catatan hitung kas laci..." class="w-full bg-white border border-[#B8CCE4] rounded px-2.5 py-1.5"></textarea>
                                     </div>
                                     <div class="grid grid-cols-2 gap-2">
-                                        <button type="button" onclick="saveKasLaci()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
-                                            <i class="fas fa-save"></i> Simpan Hitung Kas Laci
+                                        <button type="button" id="kcl-save-btn" onclick="saveKasLaci()" class="ipos-btn-primary py-2.5 px-3 rounded font-bold shadow flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-save"></i> <span>Simpan Hitung Kas Laci</span>
                                         </button>
-                                        <button type="button" onclick="resetKasLaciForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
-                                            <i class="fas fa-undo"></i> Reset Form
+                                        <button type="button" id="kcl-reset-btn" onclick="resetKasLaciForm()" class="ipos-btn py-2.5 px-3 rounded font-bold text-slate-700 flex items-center justify-center gap-1.5">
+                                            <i class="fas fa-undo"></i> <span>Reset Form</span>
                                         </button>
                                     </div>
                                 </div>
@@ -5682,22 +5700,22 @@
                                     <input type="text" id="kcl-filter-q" oninput="renderKasLaciHistory()" placeholder="Nama kasir / catatan..." class="bg-white border border-[#B8CCE4] rounded px-2 py-1 font-normal">
                                 </label>
                                 <div class="flex gap-1.5">
-                                    <button type="button" onclick="resetSetoranFilters('laci')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset</button>
-                                    <button type="button" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat</button>
+                                    <button type="button" id="kcl-filter-reset-btn" onclick="resetSetoranFilters('laci')" class="ipos-btn px-2.5 py-1 rounded font-semibold">Reset</button>
+                                    <button type="button" id="kcl-filter-reload-btn" onclick="syncSetoranFromSupabase(true)" class="ipos-btn px-2.5 py-1 rounded font-semibold text-sky-800"><i class="fas fa-sync mr-1"></i> Muat</button>
                                 </div>
                             </div>
                             <div class="overflow-x-auto border border-[#B8CCE4] rounded max-h-[50vh]">
-                                <table class="w-full table-grid border-collapse">
+                                <table class="w-full table-grid setoran-history-table border-collapse">
                                     <thead>
                                         <tr>
-                                            <th class="text-left">Nomor</th>
-                                            <th class="text-left">Tanggal &amp; Jam</th>
+                                            <th class="text-left w-24 px-1.5 whitespace-nowrap">Nomor</th>
+                                            <th class="text-left w-24 px-1.5 whitespace-nowrap">Tgl &amp; Jam</th>
                                             <th class="text-left">Toko</th>
                                             <th class="text-left">Kasir</th>
-                                            <th class="text-right">Total Kas Laci</th>
+                                            <th class="text-right whitespace-nowrap">Total Kas Laci</th>
                                             <th class="text-left">Catatan</th>
-                                            <th class="text-center w-24">Status</th>
-                                            <th class="text-center w-24">Aksi</th>
+                                            <th class="text-center w-20 whitespace-nowrap">Status</th>
+                                            <th class="text-center w-px whitespace-nowrap px-1.5">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="kcl-history-tbody"></tbody>
@@ -10440,6 +10458,24 @@ END $$;</div>
         </div>
     </div>
 
+    <!-- ==================== MODAL KONFIRMASI HAPUS (SETORAN TOKO & KAS LACI) ==================== -->
+    <div id="setoran-delete-modal" class="fixed inset-0 bg-slate-900/55 z-[60] hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded-lg w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between bg-slate-50">
+                <span class="font-bold text-xs sm:text-sm text-rose-800 flex items-center gap-1.5">
+                    <i class="fas fa-exclamation-triangle text-rose-600"></i>
+                    <span id="setoran-delete-title">Konfirmasi Hapus Data</span>
+                </span>
+                <button type="button" onclick="cancelDeleteSetoranModal()" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
+            </div>
+            <div id="setoran-delete-body" class="p-4 text-xs text-slate-700 bg-white space-y-2"></div>
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 text-xs">
+                <button type="button" onclick="cancelDeleteSetoranModal()" class="ipos-btn px-4 py-1.5 rounded font-bold">Batal</button>
+                <button type="button" id="setoran-delete-confirm-btn" onclick="confirmDeleteSetoranModal()" class="ipos-btn-danger px-4 py-1.5 rounded font-bold"><i class="fas fa-trash mr-1"></i> Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
     <!-- FLOATING DROPDOWN SUB-MENU RIBBON -->
     <div id="desktop-ribbon-dropdown" class="hidden z-50"></div>
 
@@ -13465,7 +13501,8 @@ END $$;</div>
             return `${typePrefix}-${ts}`;
         }
         function getActiveGlobalTab() {
-            return globalTabs.find(t => t.id === activeTabId) || globalTabs[0];
+            if (!activeTabId) return null;
+            return globalTabs.find(t => t.id === activeTabId) || null;
         }
         function pushTabHistory(id) {
             tabHistory = tabHistory.filter(x => x !== id);
@@ -13981,6 +14018,7 @@ END $$;</div>
                 }
             }
             activeTabId = target.id;
+            try { window.activeTab = target; } catch (_) {}
             pushTabHistory(target.id);
             openTabs = globalTabs.map(t => t.id);
 
@@ -14242,15 +14280,30 @@ END $$;</div>
 
             if (activeTabId === tabId) {
                 activeTabId = null;
-                const prevId = tabHistory[tabHistory.length - 1];
-                const fallbackId = (prevId && globalTabs.some(t => t.id === prevId))
-                    ? prevId
-                    : (globalTabs[globalTabs.length - 1]?.id || 'dashboard');
-                setActiveGlobalTab(fallbackId);
+                try { window.activeTab = null; } catch (_) {}
+                const viewsShell = document.getElementById('mdi-views-shell');
+                const formsHost = document.getElementById('mdi-form-tabs-host');
+                if (formsHost) formsHost.className = 'hidden';
+                globalTabs.forEach(t => {
+                    if (t.kind === 'form' && t.paneEl) t.paneEl.className = 'hidden';
+                });
+                document.querySelectorAll('main section[id^="view-"]').forEach(sec => {
+                    sec.classList.add('hidden');
+                    sec.classList.remove('w-full');
+                });
+                if (viewsShell) {
+                    viewsShell.className = 'flex flex-col flex-1 h-full min-h-0 overflow-hidden bg-[#0f2e22]';
+                }
+                renderMdiTabs(null);
+                if (typeof syncMobileTopBarState === 'function') syncMobileTopBarState(null);
+                if (typeof syncCloseBar === 'function') syncCloseBar();
             } else {
                 renderMdiTabs(activeTabId);
                 if (typeof syncCloseBar === 'function') syncCloseBar();
             }
+        }
+        function closeTab(tabId) {
+            return closeGlobalTab(tabId);
         }
         function updateActiveFormTabTitle(newTitle) {
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
@@ -15623,7 +15676,7 @@ END $$;</div>
         // ---------- Mobile Home Launcher 3-Kolom & Topbar State ----------
         let _mobileLauncherHandlers = [];
         function syncMobileTopBarState(targetTab) {
-            const tab = targetTab || (typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null) || globalTabs.find(t => t.id === activeTabId) || globalTabs[0];
+            const tab = targetTab || (typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null) || (activeTabId ? globalTabs.find(t => t.id === activeTabId) : null);
             const isDash = !tab || tab.id === 'dashboard';
             const onlyDash = isDash && globalTabs.length <= 1;
             document.body.classList.toggle('mobile-on-dashboard-only', onlyDash);
@@ -15889,7 +15942,7 @@ END $$;</div>
             const actionsEl = document.getElementById('mdi-tab-bar-actions');
             const target = scrollEl || document.getElementById('mdi-tab-bar');
             if (!target) return;
-            const cur = curTabId || activeTabId;
+            const cur = (curTabId !== undefined) ? curTabId : activeTabId;
             target.innerHTML = globalTabs.map((t, idx) => {
                 const isActive = t.id === cur;
                 const overlapCls = idx > 0 ? '-ml-[1px]' : 'ml-0';
@@ -16514,17 +16567,19 @@ END $$;</div>
                 const realIdx = appState.items.indexOf(it);
                 return `
                     <tr>
-                        <td class="font-mono font-bold text-sky-900">${esc(it.code)}</td>
-                        <td class="font-semibold">${esc(it.name)}</td>
-                        <td>${esc(it.category)}</td>
-                        <td class="text-center">${esc(it.unit)}</td>
-                        <td class="text-right font-mono font-bold ${it.stock <= 5 ? 'text-red-600' : 'text-slate-800'}">${it.stock}</td>
-                        <td class="text-right font-mono">${showCost ? formatRp(it.cost) : '•••'}</td>
-                        <td class="text-right font-mono font-bold text-blue-800">${formatRp(it.price)}</td>
-                        <td class="text-right font-mono font-bold text-emerald-700">${formatRp(it.wholesalePrice || it.price)}</td>
-                        <td class="text-center space-x-1">
-                            <button type="button" onclick="openItemModal(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-sky-700"><i class="fas fa-edit"></i></button>
-                            <button type="button" onclick="deleteMasterItem(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600"><i class="fas fa-trash"></i></button>
+                        <td class="font-mono font-bold text-sky-900 text-[11px] max-w-[92px] truncate" title="${esc(it.code)}">${esc(it.code)}</td>
+                        <td class="font-semibold text-[11.5px] max-w-[200px] truncate" title="${esc(it.name)}">${esc(it.name)}</td>
+                        <td class="max-w-[110px] truncate" title="${esc(it.category)}">${esc(it.category)}</td>
+                        <td class="text-center whitespace-nowrap">${esc(it.unit)}</td>
+                        <td class="text-right font-mono font-bold whitespace-nowrap ${it.stock <= 5 ? 'text-red-600' : 'text-slate-800'}">${it.stock}</td>
+                        <td class="text-right font-mono whitespace-nowrap">${showCost ? formatRp(it.cost) : '•••'}</td>
+                        <td class="text-right font-mono font-bold text-blue-800 whitespace-nowrap">${formatRp(it.price)}</td>
+                        <td class="text-right font-mono font-bold text-emerald-700 whitespace-nowrap">${formatRp(it.wholesalePrice || it.price)}</td>
+                        <td class="text-center whitespace-nowrap px-1.5">
+                            <div class="inline-flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
+                                <button type="button" onclick="openItemModal(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-sky-700 shrink-0" title="Edit Barang"><i class="fas fa-edit"></i></button>
+                                <button type="button" onclick="deleteMasterItem(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600 shrink-0" title="Hapus Barang"><i class="fas fa-trash"></i></button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -38576,10 +38631,47 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         let setoranTokoInitDone = false;
         let kasLaciInitDone = false;
         let setoranSupabaseSyncedAt = 0;
+        let editingSetoranTokoNo = null;
+        let editingKasLaciNo = null;
+        let pendingDeleteSetoranContext = null;
 
         function getSetoranStorageKey(kind) {
             const dbKey = typeof activeDatabaseName === 'string' && activeDatabaseName ? activeDatabaseName : 'DONET';
             return kind === 'toko' ? `donet_setoran_toko_${dbKey}` : `donet_kas_laci_${dbKey}`;
+        }
+
+        function getSetoranDeletedStorageKey(kind) {
+            const dbKey = typeof activeDatabaseName === 'string' && activeDatabaseName ? activeDatabaseName : 'DONET';
+            return kind === 'toko' ? `donet_setoran_toko_deleted_${dbKey}` : `donet_kas_laci_deleted_${dbKey}`;
+        }
+
+        function getDeletedSetoranNos(kind) {
+            try {
+                const raw = localStorage.getItem(getSetoranDeletedStorageKey(kind));
+                const arr = raw ? JSON.parse(raw) : [];
+                return new Set(Array.isArray(arr) ? arr : []);
+            } catch (_) {
+                return new Set();
+            }
+        }
+
+        function addDeletedSetoranNo(kind, docNo) {
+            if (!docNo) return;
+            const set = getDeletedSetoranNos(kind);
+            set.add(docNo);
+            try {
+                localStorage.setItem(getSetoranDeletedStorageKey(kind), JSON.stringify([...set].slice(-500)));
+            } catch (_) {}
+        }
+
+        function unmarkDeletedSetoranNo(kind, docNo) {
+            if (!docNo) return;
+            const set = getDeletedSetoranNos(kind);
+            if (set.delete(docNo)) {
+                try {
+                    localStorage.setItem(getSetoranDeletedStorageKey(kind), JSON.stringify([...set]));
+                } catch (_) {}
+            }
         }
 
         function getLocalSetoranRecords(kind) {
@@ -38769,14 +38861,37 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return total;
         }
 
+        function syncSetoranEditModeUI(kind) {
+            const isToko = kind === 'toko';
+            const p = isToko ? 'str' : 'kcl';
+            const editNo = isToko ? editingSetoranTokoNo : editingKasLaciNo;
+            const badge = document.getElementById(`${p}-edit-badge`);
+            const badgeTxt = document.getElementById(`${p}-edit-badge-text`);
+            const saveBtnSpan = document.querySelector(`#${p}-save-btn span`);
+            const resetBtnSpan = document.querySelector(`#${p}-reset-btn span`);
+            if (badge) badge.classList.toggle('hidden', !editNo);
+            if (badgeTxt) badgeTxt.textContent = editNo ? `Mode Edit: ${editNo}` : 'Mode Edit';
+            if (saveBtnSpan) {
+                saveBtnSpan.textContent = editNo
+                    ? (isToko ? 'Simpan Perubahan' : 'Simpan Perubahan')
+                    : (isToko ? 'Simpan Setoran' : 'Simpan Hitung Kas Laci');
+            }
+            if (resetBtnSpan) {
+                resetBtnSpan.textContent = editNo ? 'Batal Edit' : 'Reset Form';
+            }
+        }
+
         function onSetoranDateChanged(kind) {
             const isToko = kind === 'toko';
+            const editNo = isToko ? editingSetoranTokoNo : editingKasLaciNo;
+            if (editNo) return;
             const tgl = document.getElementById(isToko ? 'str-tanggal' : 'kcl-tanggal')?.value || getTodayIsoDate();
             const numEl = document.getElementById(isToko ? 'str-nomor' : 'kcl-nomor');
             if (numEl) numEl.value = generateSetoranDocNo(kind, tgl);
         }
 
         function resetSetoranTokoForm() {
+            editingSetoranTokoNo = null;
             setoranTokoCounts = {};
             const strSel = document.getElementById('str-toko');
             if (strSel) strSel.value = '';
@@ -38794,9 +38909,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (numEl) numEl.value = generateSetoranDocNo('toko', today);
             if (catEl) catEl.value = '';
             renderDenomCalculatorRows('toko');
+            syncSetoranEditModeUI('toko');
         }
 
         function resetKasLaciForm() {
+            editingKasLaciNo = null;
             kasLaciCounts = {};
             const kclSel = document.getElementById('kcl-toko');
             if (kclSel) kclSel.value = '';
@@ -38814,6 +38931,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (numEl) numEl.value = generateSetoranDocNo('laci', today);
             if (catEl) catEl.value = '';
             renderDenomCalculatorRows('laci');
+            syncSetoranEditModeUI('laci');
         }
 
         function buildSetoranBreakdownArray(counts) {
@@ -38831,25 +38949,31 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     supabaseClient.from('kas_laci').select('*').order('tanggal', { ascending: false }).order('jam', { ascending: false }).limit(500)
                 ]);
                 if (!resToko.error && Array.isArray(resToko.data)) {
+                    const deletedToko = getDeletedSetoranNos('toko');
                     const localToko = getLocalSetoranRecords('toko');
                     const localMetaMap = new Map();
                     localToko.forEach(r => { if (r && r.nomor_setoran) localMetaMap.set(r.nomor_setoran, r); });
                     const mapT = new Map();
                     resToko.data.forEach(r => {
+                        if (!r || !r.nomor_setoran || deletedToko.has(r.nomor_setoran)) return;
                         const prevLocal = localMetaMap.get(r.nomor_setoran);
                         const merged = (prevLocal && !r.customer_code && !r.customer_name && (prevLocal.customer_code || prevLocal.customer_name))
                             ? Object.assign({}, r, { customer_code: prevLocal.customer_code || '', customer_name: prevLocal.customer_name || '' })
                             : r;
                         mapT.set(r.nomor_setoran, merged);
                     });
-                    localToko.forEach(r => { if (r && r.nomor_setoran && !mapT.has(r.nomor_setoran)) mapT.set(r.nomor_setoran, r); });
+                    localToko.forEach(r => { if (r && r.nomor_setoran && !deletedToko.has(r.nomor_setoran) && !mapT.has(r.nomor_setoran)) mapT.set(r.nomor_setoran, r); });
                     saveLocalSetoranRecords('toko', [...mapT.values()]);
                 }
                 if (!resLaci.error && Array.isArray(resLaci.data)) {
+                    const deletedLaci = getDeletedSetoranNos('laci');
                     const localLaci = getLocalSetoranRecords('laci');
                     const mapL = new Map();
-                    resLaci.data.forEach(r => mapL.set(r.nomor_hitung, r));
-                    localLaci.forEach(r => { if (r && r.nomor_hitung && !mapL.has(r.nomor_hitung)) mapL.set(r.nomor_hitung, r); });
+                    resLaci.data.forEach(r => {
+                        if (!r || !r.nomor_hitung || deletedLaci.has(r.nomor_hitung)) return;
+                        mapL.set(r.nomor_hitung, r);
+                    });
+                    localLaci.forEach(r => { if (r && r.nomor_hitung && !deletedLaci.has(r.nomor_hitung) && !mapL.has(r.nomor_hitung)) mapL.set(r.nomor_hitung, r); });
                     saveLocalSetoranRecords('laci', [...mapL.values()]);
                 }
                 setoranSupabaseSyncedAt = Date.now();
@@ -38864,6 +38988,168 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        function editSetoranRecord(kind, docNo) {
+            const isToko = kind === 'toko';
+            const idKey = isToko ? 'nomor_setoran' : 'nomor_hitung';
+            const rec = getLocalSetoranRecords(kind).find(r => r && r[idKey] === docNo);
+            if (!rec) {
+                showToast('Data setoran tidak ditemukan.', 'error');
+                return;
+            }
+            populateSetoranStoreDropdowns();
+            if (isToko) {
+                editingSetoranTokoNo = docNo;
+                setoranTokoCounts = {};
+            } else {
+                editingKasLaciNo = docNo;
+                kasLaciCounts = {};
+            }
+
+            const p = isToko ? 'str' : 'kcl';
+            const numEl = document.getElementById(`${p}-nomor`);
+            const selEl = document.getElementById(`${p}-toko`);
+            const tglEl = document.getElementById(`${p}-tanggal`);
+            const jamEl = document.getElementById(`${p}-jam`);
+            const kasirEl = document.getElementById(`${p}-kasir`);
+            const catEl = document.getElementById(`${p}-catatan`);
+
+            if (numEl) numEl.value = docNo;
+            if (tglEl) tglEl.value = String(rec.tanggal || '').slice(0, 10) || getTodayIsoDate();
+            if (jamEl) jamEl.value = String(rec.jam || '').slice(0, 5) || getCurrentTimeHHMM();
+            if (kasirEl) kasirEl.value = rec.kasir || '';
+            if (catEl) catEl.value = rec.catatan || '';
+
+            if (selEl) {
+                if (isToko) {
+                    const disp = getSetoranCustomerDisplay(rec);
+                    const targetToko = String(rec.toko || '').trim();
+                    const custCode = String(rec.customer_code || '').trim();
+                    const custName = String(rec.customer_name || '').trim();
+                    let matchedOpt = Array.from(selEl.options).find(o =>
+                        (targetToko && o.value === targetToko)
+                        || (disp && disp !== '-' && o.value === disp)
+                        || (custCode && o.dataset?.custCode === custCode)
+                        || (custName && o.dataset?.custName === custName)
+                    );
+                    if (!matchedOpt && (targetToko || (disp && disp !== '-'))) {
+                        const opt = document.createElement('option');
+                        opt.value = targetToko || disp;
+                        opt.textContent = disp !== '-' ? disp : targetToko;
+                        if (custCode) opt.dataset.custCode = custCode;
+                        if (custName) opt.dataset.custName = custName;
+                        selEl.appendChild(opt);
+                        matchedOpt = opt;
+                    }
+                    selEl.value = matchedOpt ? matchedOpt.value : '';
+                    if (typeof selEl._acSync === 'function') selEl._acSync();
+                } else {
+                    const tokoVal = String(rec.toko || '').trim();
+                    if (tokoVal && !Array.from(selEl.options).some(o => o.value === tokoVal)) {
+                        const opt = document.createElement('option');
+                        opt.value = tokoVal;
+                        opt.textContent = tokoVal;
+                        selEl.appendChild(opt);
+                    }
+                    selEl.value = tokoVal;
+                }
+            }
+
+            const counts = isToko ? setoranTokoCounts : kasLaciCounts;
+            (Array.isArray(rec.rincian_pecahan) ? rec.rincian_pecahan : []).forEach(b => {
+                const denom = Number(b?.pecahan);
+                const qty = Math.max(0, parseInt(b?.jumlah, 10) || 0);
+                if (denom > 0) counts[denom] = qty;
+            });
+
+            renderDenomCalculatorRows(kind);
+            syncSetoranEditModeUI(kind);
+
+            const pane = document.getElementById(isToko ? 'setoran-toko-pane' : 'kas-laci-pane');
+            pane?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setTimeout(() => {
+                const firstDenom = document.getElementById(`${p}-denom-${SETORAN_DENOMS[0]}`);
+                if (firstDenom) {
+                    firstDenom.focus();
+                    try { firstDenom.select(); } catch (_) {}
+                }
+            }, 60);
+            showToast(`Memuat ${docNo} untuk diedit.`, 'info');
+        }
+
+        function deleteSetoranRecord(kind, docNo) {
+            const isToko = kind === 'toko';
+            const idKey = isToko ? 'nomor_setoran' : 'nomor_hitung';
+            const rec = getLocalSetoranRecords(kind).find(r => r && r[idKey] === docNo);
+            if (!rec) return;
+            pendingDeleteSetoranContext = { kind, docNo };
+            const titleEl = document.getElementById('setoran-delete-title');
+            const bodyEl = document.getElementById('setoran-delete-body');
+            if (titleEl) {
+                titleEl.textContent = isToko ? 'Hapus Data Setoran Toko' : 'Hapus Data Hitung Kas Laci';
+            }
+            const partyLabel = isToko ? getSetoranCustomerDisplay(rec) : (rec.toko || '-');
+            const totalVal = isToko ? rec.total_setoran : rec.total_kas_laci;
+            if (bodyEl) {
+                bodyEl.innerHTML = `
+                    <p>Yakin ingin menghapus pencatatan <b class="font-mono text-rose-700">${esc(docNo)}</b>?</p>
+                    <div class="bg-slate-50 border border-slate-200 rounded p-2.5 space-y-1 text-[11px]">
+                        <div><span class="text-slate-500">${isToko ? 'Pelanggan' : 'Toko'}:</span> <b>${esc(partyLabel)}</b></div>
+                        <div><span class="text-slate-500">Tanggal &amp; Jam:</span> <b class="font-mono">${esc(rptFmtDay(rec.tanggal))} ${esc(String(rec.jam || '').slice(0, 5))}</b></div>
+                        <div><span class="text-slate-500">Total:</span> <b class="font-mono text-emerald-700">Rp ${formatRp(totalVal)}</b></div>
+                    </div>
+                `;
+            }
+            document.getElementById('setoran-delete-modal')?.classList.remove('hidden');
+            setTimeout(() => document.getElementById('setoran-delete-confirm-btn')?.focus(), 20);
+        }
+
+        function cancelDeleteSetoranModal() {
+            pendingDeleteSetoranContext = null;
+            document.getElementById('setoran-delete-modal')?.classList.add('hidden');
+        }
+
+        async function confirmDeleteSetoranModal() {
+            const ctx = pendingDeleteSetoranContext;
+            pendingDeleteSetoranContext = null;
+            document.getElementById('setoran-delete-modal')?.classList.add('hidden');
+            if (!ctx || !ctx.docNo) return;
+
+            const { kind, docNo } = ctx;
+            const isToko = kind === 'toko';
+            const idKey = isToko ? 'nomor_setoran' : 'nomor_hitung';
+            const tableName = isToko ? 'setoran_toko' : 'kas_laci';
+
+            const remaining = getLocalSetoranRecords(kind).filter(r => r && r[idKey] !== docNo);
+            saveLocalSetoranRecords(kind, remaining);
+            addDeletedSetoranNo(kind, docNo);
+
+            if (isToko && editingSetoranTokoNo === docNo) {
+                resetSetoranTokoForm();
+            } else if (!isToko && editingKasLaciNo === docNo) {
+                resetKasLaciForm();
+            }
+
+            let sbErrMsg = '';
+            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                const { error } = await supabaseClient.from(tableName).delete().eq(idKey, docNo);
+                if (error) sbErrMsg = error.message || `Gagal menghapus dari tabel ${tableName}`;
+            }
+
+            if (isToko) {
+                onSetoranDateChanged('toko');
+                renderSetoranTokoHistory();
+            } else {
+                onSetoranDateChanged('laci');
+                renderKasLaciHistory();
+            }
+
+            if (sbErrMsg) {
+                showToast(`${docNo} dihapus lokal, namun Supabase error: ${sbErrMsg}`, 'error');
+            } else {
+                showToast(`${isToko ? 'Setoran Toko' : 'Hitung Kas Laci'} ${docNo} berhasil dihapus.`, 'info');
+            }
+        }
+
         async function saveSetoranToko() {
             const tanggal = document.getElementById('str-tanggal')?.value || getTodayIsoDate();
             const jam = document.getElementById('str-jam')?.value || getCurrentTimeHHMM();
@@ -38874,7 +39160,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const customerName = String(optEl?.dataset?.custName || '').trim();
             const kasir = (document.getElementById('str-kasir')?.value || '').trim() || 'ADMIN';
             const catatan = (document.getElementById('str-catatan')?.value || '').trim();
-            const nomor = generateSetoranDocNo('toko', tanggal);
+            const isEdit = Boolean(editingSetoranTokoNo);
+            const nomor = isEdit ? editingSetoranTokoNo : generateSetoranDocNo('toko', tanggal);
             const breakdown = buildSetoranBreakdownArray(setoranTokoCounts);
             const totalSetoran = breakdown.reduce((s, x) => s + x.subtotal, 0);
 
@@ -38887,6 +39174,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
+            const existing = getLocalSetoranRecords('toko');
+            const prevRec = isEdit ? existing.find(r => r && r.nomor_setoran === nomor) : null;
             const jamSql = jam.length === 5 ? `${jam}:00` : jam;
             const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
             const basePayload = {
@@ -38900,26 +39189,42 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 rincian_pecahan: breakdown,
                 total_setoran: totalSetoran,
                 catatan,
-                created_at: new Date().toISOString()
+                created_at: prevRec?.created_at || new Date().toISOString()
             };
             const rec = Object.assign({}, basePayload, {
-                customer_code: customerCode,
-                customer_name: customerName || toko
+                customer_code: customerCode || prevRec?.customer_code || '',
+                customer_name: customerName || prevRec?.customer_name || toko
             });
 
-            const existing = getLocalSetoranRecords('toko');
-            saveLocalSetoranRecords('toko', [rec, ...existing]);
+            if (isEdit) {
+                const updatedList = existing.some(r => r && r.nomor_setoran === nomor)
+                    ? existing.map(r => (r && r.nomor_setoran === nomor ? rec : r))
+                    : [rec, ...existing];
+                saveLocalSetoranRecords('toko', updatedList);
+            } else {
+                unmarkDeletedSetoranNo('toko', nomor);
+                saveLocalSetoranRecords('toko', [rec, ...existing]);
+            }
 
             let sbErrMsg = '';
             if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-                const { error } = await supabaseClient.from('setoran_toko').insert([basePayload]);
-                if (error) sbErrMsg = error.message || 'Gagal insert ke tabel setoran_toko';
+                if (isEdit) {
+                    const updatePayload = Object.assign({}, basePayload);
+                    delete updatePayload.nomor_setoran;
+                    const { error } = await supabaseClient.from('setoran_toko').update(updatePayload).eq('nomor_setoran', nomor);
+                    if (error) sbErrMsg = error.message || 'Gagal update ke tabel setoran_toko';
+                } else {
+                    const { error } = await supabaseClient.from('setoran_toko').insert([basePayload]);
+                    if (error) sbErrMsg = error.message || 'Gagal insert ke tabel setoran_toko';
+                }
             }
 
             resetSetoranTokoForm();
             renderSetoranTokoHistory();
             if (sbErrMsg) {
                 showToast(`Setoran ${nomor} tersimpan lokal, namun Supabase error: ${sbErrMsg}`, 'error');
+            } else if (isEdit) {
+                showToast(`Setoran Toko ${nomor} (Rp ${formatRp(totalSetoran)}) berhasil diperbarui!`, 'success');
             } else {
                 showToast(`Setoran Toko ${nomor} (Rp ${formatRp(totalSetoran)}) tersimpan tanpa mengubah Kas Utama!`, 'success');
             }
@@ -38931,7 +39236,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const toko = (document.getElementById('kcl-toko')?.value || '').trim();
             const kasir = (document.getElementById('kcl-kasir')?.value || '').trim() || 'ADMIN';
             const catatan = (document.getElementById('kcl-catatan')?.value || '').trim();
-            const nomor = generateSetoranDocNo('laci', tanggal);
+            const isEdit = Boolean(editingKasLaciNo);
+            const nomor = isEdit ? editingKasLaciNo : generateSetoranDocNo('laci', tanggal);
             const breakdown = buildSetoranBreakdownArray(kasLaciCounts);
             const totalKasLaci = breakdown.reduce((s, x) => s + x.subtotal, 0);
 
@@ -38944,6 +39250,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
+            const existing = getLocalSetoranRecords('laci');
+            const prevRec = isEdit ? existing.find(r => r && r.nomor_hitung === nomor) : null;
             const jamSql = jam.length === 5 ? `${jam}:00` : jam;
             const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
             const rec = {
@@ -38957,26 +39265,51 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 rincian_pecahan: breakdown,
                 total_kas_laci: totalKasLaci,
                 catatan,
-                status: 'Tersimpan',
-                created_at: new Date().toISOString()
+                status: prevRec?.status || 'Tersimpan',
+                created_at: prevRec?.created_at || new Date().toISOString()
             };
 
-            const existing = getLocalSetoranRecords('laci');
-            saveLocalSetoranRecords('laci', [rec, ...existing]);
+            if (isEdit) {
+                const updatedList = existing.some(r => r && r.nomor_hitung === nomor)
+                    ? existing.map(r => (r && r.nomor_hitung === nomor ? rec : r))
+                    : [rec, ...existing];
+                saveLocalSetoranRecords('laci', updatedList);
+            } else {
+                unmarkDeletedSetoranNo('laci', nomor);
+                saveLocalSetoranRecords('laci', [rec, ...existing]);
+            }
 
             let sbErrMsg = '';
             if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-                const { error } = await supabaseClient.from('kas_laci').insert([rec]);
-                if (error) sbErrMsg = error.message || 'Gagal insert ke tabel kas_laci';
+                if (isEdit) {
+                    const updatePayload = Object.assign({}, rec);
+                    delete updatePayload.nomor_hitung;
+                    const { error } = await supabaseClient.from('kas_laci').update(updatePayload).eq('nomor_hitung', nomor);
+                    if (error) sbErrMsg = error.message || 'Gagal update ke tabel kas_laci';
+                } else {
+                    const { error } = await supabaseClient.from('kas_laci').insert([rec]);
+                    if (error) sbErrMsg = error.message || 'Gagal insert ke tabel kas_laci';
+                }
             }
 
             resetKasLaciForm();
             renderKasLaciHistory();
             if (sbErrMsg) {
                 showToast(`Hitung Kas Laci ${nomor} tersimpan lokal, namun Supabase error: ${sbErrMsg}`, 'error');
+            } else if (isEdit) {
+                showToast(`Hitung Kas Laci ${nomor} (Rp ${formatRp(totalKasLaci)}) berhasil diperbarui!`, 'success');
             } else {
                 showToast(`Hitung Kas Laci ${nomor} (Rp ${formatRp(totalKasLaci)}) tersimpan tanpa mengubah Kas Utama!`, 'success');
             }
+        }
+
+        function fmtSetoranShortDateTime(tanggal, jam) {
+            const day = rptLocalDay(tanggal);
+            const hhmm = String(jam || '').slice(0, 5);
+            if (!day) return hhmm || '-';
+            const [y, m, d] = day.split('-');
+            const yy = String(y || '').slice(-2);
+            return `${d}/${m}/${yy}${hhmm ? ' ' + hhmm : ''}`;
         }
 
         function getFilteredSetoranRecords(kind) {
@@ -39012,6 +39345,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             ['filter-from', 'filter-to', 'filter-toko', 'filter-q'].forEach(s => {
                 const el = document.getElementById(`${p}-${s}`);
                 if (el) el.value = '';
+                if (el && typeof el._acSync === 'function') el._acSync();
             });
             if (kind === 'toko') renderSetoranTokoHistory();
             else renderKasLaciHistory();
@@ -39025,21 +39359,29 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada pencatatan Setoran Toko pada filter ini.</td></tr>';
                 return;
             }
-            tbody.innerHTML = list.map(r => `
-                <tr>
-                    <td class="font-mono font-bold text-sky-900 whitespace-nowrap">${esc(r.nomor_setoran)}</td>
-                    <td class="font-mono whitespace-nowrap">${esc(rptFmtDay(r.tanggal))} <span class="text-slate-500">${esc(String(r.jam || '').slice(0, 5))}</span></td>
+            tbody.innerHTML = list.map((r, idx) => `
+                <tr data-setoran-kind="toko" data-setoran-row="${idx}" data-doc-no="${esc(r.nomor_setoran)}" tabindex="0" onclick="selectSetoranHistoryRow('toko', ${idx})">
+                    <td class="font-mono font-bold text-sky-900 whitespace-nowrap text-[10.5px] px-1.5 w-24">${esc(r.nomor_setoran)}</td>
+                    <td class="font-mono whitespace-nowrap text-[10.5px] px-1.5 w-24" title="${esc(rptFmtDay(r.tanggal))} ${esc(String(r.jam || '').slice(0, 5))}">${esc(fmtSetoranShortDateTime(r.tanggal, r.jam))}</td>
                     <td class="font-semibold">${esc(getSetoranCustomerDisplay(r))}</td>
                     <td>${esc(r.kasir)}</td>
                     <td class="text-right font-mono font-bold text-emerald-700 whitespace-nowrap">Rp ${formatRp(r.total_setoran)}</td>
                     <td class="text-[11px] text-slate-600">${esc(r.catatan || '-')}</td>
-                    <td class="text-center whitespace-nowrap space-x-1">
-                        <button type="button" onclick="openSetoranDetailModal('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-sky-800">
-                            <i class="fas fa-eye mr-0.5"></i> Detail
-                        </button>
-                        <button type="button" onclick="printSetoranDetail('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-700" title="Cetak Bukti Setoran">
-                            <i class="fas fa-print"></i>
-                        </button>
+                    <td class="text-center whitespace-nowrap px-1.5">
+                        <div class="inline-flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
+                            <button type="button" data-setoran-act="0" onclick="openSetoranDetailModal('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-sky-800 inline-flex items-center gap-0.5 shrink-0" title="Lihat Detail">
+                                <i class="fas fa-eye"></i><span>Detail</span>
+                            </button>
+                            <button type="button" data-setoran-act="1" onclick="printSetoranDetail('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-slate-700 inline-flex items-center shrink-0" title="Cetak Bukti Setoran">
+                                <i class="fas fa-print"></i>
+                            </button>
+                            <button type="button" data-setoran-act="2" onclick="editSetoranRecord('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-amber-700 inline-flex items-center gap-0.5 shrink-0" title="Edit Setoran">
+                                <i class="fas fa-edit"></i><span>Edit</span>
+                            </button>
+                            <button type="button" data-setoran-act="3" onclick="deleteSetoranRecord('toko', '${escJs(r.nomor_setoran)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-red-600 inline-flex items-center gap-0.5 shrink-0" title="Hapus Setoran">
+                                <i class="fas fa-trash"></i><span>Hapus</span>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `).join('');
@@ -39053,23 +39395,351 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tbody.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">Belum ada pencatatan Hitung Kas Laci pada filter ini.</td></tr>';
                 return;
             }
-            tbody.innerHTML = list.map(r => `
-                <tr>
-                    <td class="font-mono font-bold text-indigo-900 whitespace-nowrap">${esc(r.nomor_hitung)}</td>
-                    <td class="font-mono whitespace-nowrap">${esc(rptFmtDay(r.tanggal))} <span class="text-slate-500">${esc(String(r.jam || '').slice(0, 5))}</span></td>
+            tbody.innerHTML = list.map((r, idx) => `
+                <tr data-setoran-kind="laci" data-setoran-row="${idx}" data-doc-no="${esc(r.nomor_hitung)}" tabindex="0" onclick="selectSetoranHistoryRow('laci', ${idx})">
+                    <td class="font-mono font-bold text-indigo-900 whitespace-nowrap text-[10.5px] px-1.5 w-24">${esc(r.nomor_hitung)}</td>
+                    <td class="font-mono whitespace-nowrap text-[10.5px] px-1.5 w-24" title="${esc(rptFmtDay(r.tanggal))} ${esc(String(r.jam || '').slice(0, 5))}">${esc(fmtSetoranShortDateTime(r.tanggal, r.jam))}</td>
                     <td class="font-semibold">${esc(r.toko)}</td>
                     <td>${esc(r.kasir)}</td>
                     <td class="text-right font-mono font-bold text-indigo-700 whitespace-nowrap">Rp ${formatRp(r.total_kas_laci)}</td>
                     <td class="text-[11px] text-slate-600">${esc(r.catatan || '-')}</td>
-                    <td class="text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${esc(r.status || 'Tersimpan')}</span></td>
-                    <td class="text-center">
-                        <button type="button" onclick="openSetoranDetailModal('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-2.5 py-0.5 rounded text-[11px] font-bold text-indigo-800">
-                            <i class="fas fa-eye mr-1"></i> Detail
-                        </button>
+                    <td class="text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${esc(r.status || 'Tersimpan')}</span></td>
+                    <td class="text-center whitespace-nowrap px-1.5">
+                        <div class="inline-flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
+                            <button type="button" data-setoran-act="0" onclick="openSetoranDetailModal('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-indigo-800 inline-flex items-center gap-0.5 shrink-0" title="Lihat Detail">
+                                <i class="fas fa-eye"></i><span>Detail</span>
+                            </button>
+                            <button type="button" data-setoran-act="1" onclick="printSetoranDetail('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-slate-700 inline-flex items-center shrink-0" title="Cetak Bukti Kas Laci">
+                                <i class="fas fa-print"></i>
+                            </button>
+                            <button type="button" data-setoran-act="2" onclick="editSetoranRecord('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-amber-700 inline-flex items-center gap-0.5 shrink-0" title="Edit Hitung Kas Laci">
+                                <i class="fas fa-edit"></i><span>Edit</span>
+                            </button>
+                            <button type="button" data-setoran-act="3" onclick="deleteSetoranRecord('laci', '${escJs(r.nomor_hitung)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[10.5px] font-bold text-red-600 inline-flex items-center gap-0.5 shrink-0" title="Hapus Hitung Kas Laci">
+                                <i class="fas fa-trash"></i><span>Hapus</span>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `).join('');
         }
+
+        function selectSetoranHistoryRow(kind, rowIdx) {
+            const tbody = document.getElementById(kind === 'toko' ? 'str-history-tbody' : 'kcl-history-tbody');
+            if (!tbody) return;
+            tbody.querySelectorAll('tr[data-setoran-row].ipos-grid-row-selected').forEach(tr => tr.classList.remove('ipos-grid-row-selected'));
+            const row = tbody.querySelector(`tr[data-setoran-row="${rowIdx}"]`);
+            if (row) row.classList.add('ipos-grid-row-selected');
+        }
+
+        function focusSetoranEl(el) {
+            if (!el || el.disabled || el.offsetParent === null) return false;
+            el.focus();
+            if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'date' && el.type !== 'time') {
+                setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+            }
+            return true;
+        }
+
+        function getSetoranFieldEl(id) {
+            return document.getElementById(`${id}-ac`) || document.getElementById(id);
+        }
+
+        function isSetoranTextAtEdge(el, dir) {
+            if (!el) return true;
+            if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'TR') return true;
+            if (el.type === 'date' || el.type === 'time') return false;
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                try {
+                    const val = String(el.value || '');
+                    const s = el.selectionStart;
+                    const e = el.selectionEnd;
+                    if (s === null || e === null) return true;
+                    if (s === 0 && e === val.length) return true;
+                    return dir === 'left' ? (s === 0 && e === 0) : (s === val.length && e === val.length);
+                } catch (_) {
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        function getActiveSetoranKindFromView() {
+            const view = document.getElementById('view-laporan');
+            const host = document.getElementById('rpt-setoran-host');
+            if (!view || view.classList.contains('hidden') || !host || host.classList.contains('hidden')) return null;
+            if (!document.getElementById('setoran-toko-pane')?.classList.contains('hidden')) return 'toko';
+            if (!document.getElementById('kas-laci-pane')?.classList.contains('hidden')) return 'laci';
+            return null;
+        }
+
+        function handleSetoranKeyboardNav(ev) {
+            if (!ev || ev.defaultPrevented) return;
+            const key = ev.key;
+            if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(key)) return;
+
+            const delModal = document.getElementById('setoran-delete-modal');
+            if (delModal && !delModal.classList.contains('hidden')) {
+                if (key === 'Escape') { ev.preventDefault(); cancelDeleteSetoranModal(); }
+                return;
+            }
+            const detModal = document.getElementById('setoran-detail-modal');
+            if (detModal && !detModal.classList.contains('hidden')) return;
+
+            const kind = getActiveSetoranKindFromView();
+            if (!kind) return;
+            const isToko = kind === 'toko';
+            const p = isToko ? 'str' : 'kcl';
+            const pane = document.getElementById(isToko ? 'setoran-toko-pane' : 'kas-laci-pane');
+            const target = ev.target;
+
+            // Global fallback if focus is outside pane (e.g. body)
+            if (!pane || !pane.contains(target)) {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) {
+                    const tag = target?.tagName;
+                    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+                    ev.preventDefault();
+                    focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[0]}`));
+                }
+                return;
+            }
+
+            // 1. Top form row
+            const topIds = [`${p}-toko`, `${p}-tanggal`, `${p}-jam`, `${p}-kasir`];
+            const topEls = topIds.map(getSetoranFieldEl).filter(Boolean);
+            const topIdx = topEls.indexOf(target);
+            if (topIdx >= 0) {
+                if (key === 'ArrowDown' || (key === 'Enter' && target.tagName !== 'SELECT')) {
+                    ev.preventDefault();
+                    focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[0]}`));
+                    return;
+                }
+                if (key === 'ArrowLeft' && topIdx > 0 && isSetoranTextAtEdge(target, 'left')) {
+                    ev.preventDefault();
+                    focusSetoranEl(topEls[topIdx - 1]);
+                    return;
+                }
+                if (key === 'ArrowRight' && topIdx < topEls.length - 1 && isSetoranTextAtEdge(target, 'right')) {
+                    ev.preventDefault();
+                    focusSetoranEl(topEls[topIdx + 1]);
+                    return;
+                }
+                return;
+            }
+
+            // 2. Denomination inputs
+            const denomMatch = target?.id && new RegExp(`^${p}-denom-(\\d+)$`).exec(target.id);
+            if (denomMatch) {
+                const denomVal = Number(denomMatch[1]);
+                const dIdx = SETORAN_DENOMS.indexOf(denomVal);
+                if (key === 'ArrowDown' || key === 'Enter') {
+                    ev.preventDefault();
+                    if (dIdx >= 0 && dIdx < SETORAN_DENOMS.length - 1) {
+                        focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[dIdx + 1]}`));
+                    } else {
+                        focusSetoranEl(document.getElementById(`${p}-catatan`));
+                    }
+                    return;
+                }
+                if (key === 'ArrowUp') {
+                    ev.preventDefault();
+                    if (dIdx > 0) {
+                        focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[dIdx - 1]}`));
+                    } else {
+                        focusSetoranEl(getSetoranFieldEl(`${p}-toko`) || topEls[0]);
+                    }
+                    return;
+                }
+                if (key === 'ArrowRight' && isSetoranTextAtEdge(target, 'right')) {
+                    ev.preventDefault();
+                    if (dIdx >= SETORAN_DENOMS.length - 2) {
+                        focusSetoranEl(document.getElementById(`${p}-save-btn`));
+                    } else {
+                        focusSetoranEl(document.getElementById(`${p}-catatan`));
+                    }
+                    return;
+                }
+                if (key === 'ArrowLeft' && isSetoranTextAtEdge(target, 'left')) {
+                    ev.preventDefault();
+                    if (dIdx > 0) {
+                        focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[dIdx - 1]}`));
+                    } else {
+                        focusSetoranEl(topEls[topEls.length - 1]);
+                    }
+                    return;
+                }
+                return;
+            }
+
+            // 3. Right-side form controls (catatan, save, reset)
+            const catEl = document.getElementById(`${p}-catatan`);
+            const saveEl = document.getElementById(`${p}-save-btn`);
+            const resetEl = document.getElementById(`${p}-reset-btn`);
+            const filterIds = isToko
+                ? [`${p}-filter-from`, `${p}-filter-to`, `${p}-filter-toko`, `${p}-filter-reset-btn`, `${p}-filter-reload-btn`]
+                : [`${p}-filter-from`, `${p}-filter-to`, `${p}-filter-toko`, `${p}-filter-q`, `${p}-filter-reset-btn`, `${p}-filter-reload-btn`];
+            const filterEls = filterIds.map(getSetoranFieldEl).filter(Boolean);
+
+            if (target === catEl) {
+                if (key === 'ArrowUp') {
+                    const text = String(catEl.value || '');
+                    const pos = catEl.selectionStart ?? 0;
+                    if (!text.includes('\n') || pos <= text.indexOf('\n')) {
+                        ev.preventDefault();
+                        focusSetoranEl(topEls[topEls.length - 1]);
+                    }
+                    return;
+                }
+                if (key === 'ArrowDown') {
+                    const text = String(catEl.value || '');
+                    const pos = catEl.selectionEnd ?? text.length;
+                    const lastNl = text.lastIndexOf('\n');
+                    if (lastNl < 0 || pos > lastNl) {
+                        ev.preventDefault();
+                        focusSetoranEl(saveEl);
+                    }
+                    return;
+                }
+                if (key === 'ArrowLeft' && isSetoranTextAtEdge(catEl, 'left')) {
+                    ev.preventDefault();
+                    focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[0]}`));
+                    return;
+                }
+                return;
+            }
+            if (target === saveEl || target === resetEl) {
+                if (key === 'ArrowUp') {
+                    ev.preventDefault();
+                    focusSetoranEl(catEl);
+                    return;
+                }
+                if (key === 'ArrowDown') {
+                    ev.preventDefault();
+                    const tbody = document.getElementById(`${p}-history-tbody`);
+                    const firstRow = tbody?.querySelector('tr[data-setoran-row="0"]');
+                    if (firstRow) {
+                        selectSetoranHistoryRow(kind, 0);
+                        firstRow.focus();
+                    } else if (filterEls.length) {
+                        focusSetoranEl(filterEls[0]);
+                    }
+                    return;
+                }
+                if (key === 'ArrowLeft') {
+                    ev.preventDefault();
+                    if (target === resetEl) focusSetoranEl(saveEl);
+                    else focusSetoranEl(document.getElementById(`${p}-denom-${SETORAN_DENOMS[SETORAN_DENOMS.length - 1]}`));
+                    return;
+                }
+                if (key === 'ArrowRight') {
+                    ev.preventDefault();
+                    if (target === saveEl) focusSetoranEl(resetEl);
+                    return;
+                }
+                return;
+            }
+
+            // 4. Filter bar controls
+            const fIdx = filterEls.indexOf(target);
+            if (fIdx >= 0) {
+                if (key === 'ArrowUp') {
+                    ev.preventDefault();
+                    focusSetoranEl(saveEl || document.getElementById(`${p}-denom-${SETORAN_DENOMS[SETORAN_DENOMS.length - 1]}`));
+                    return;
+                }
+                if (key === 'ArrowDown') {
+                    ev.preventDefault();
+                    const tbody = document.getElementById(`${p}-history-tbody`);
+                    const firstRow = tbody?.querySelector('tr[data-setoran-row="0"]');
+                    if (firstRow) {
+                        selectSetoranHistoryRow(kind, 0);
+                        firstRow.focus();
+                    }
+                    return;
+                }
+                if (key === 'ArrowLeft' && fIdx > 0 && isSetoranTextAtEdge(target, 'left')) {
+                    ev.preventDefault();
+                    focusSetoranEl(filterEls[fIdx - 1]);
+                    return;
+                }
+                if (key === 'ArrowRight' && fIdx < filterEls.length - 1 && isSetoranTextAtEdge(target, 'right')) {
+                    ev.preventDefault();
+                    focusSetoranEl(filterEls[fIdx + 1]);
+                    return;
+                }
+                return;
+            }
+
+            // 5. History table rows & action buttons
+            const histRow = target?.closest ? target.closest(`#${p}-history-tbody tr[data-setoran-row]`) : null;
+            if (histRow) {
+                const tbody = document.getElementById(`${p}-history-tbody`);
+                const rows = tbody ? Array.from(tbody.querySelectorAll('tr[data-setoran-row]')) : [];
+                const rIdx = rows.indexOf(histRow);
+                const actBtn = target?.closest ? target.closest('button[data-setoran-act]') : null;
+                const rowBtns = Array.from(histRow.querySelectorAll('button[data-setoran-act]'));
+                const bIdx = actBtn ? rowBtns.indexOf(actBtn) : -1;
+
+                if (key === 'ArrowDown') {
+                    ev.preventDefault();
+                    const nextRow = rows[Math.min(rows.length - 1, rIdx + 1)];
+                    if (nextRow) {
+                        selectSetoranHistoryRow(kind, Number(nextRow.dataset.setoranRow));
+                        if (bIdx >= 0) {
+                            const nextBtns = Array.from(nextRow.querySelectorAll('button[data-setoran-act]'));
+                            (nextBtns[Math.min(bIdx, nextBtns.length - 1)] || nextRow).focus();
+                        } else {
+                            nextRow.focus();
+                        }
+                    }
+                    return;
+                }
+                if (key === 'ArrowUp') {
+                    ev.preventDefault();
+                    if (rIdx > 0) {
+                        const prevRow = rows[rIdx - 1];
+                        selectSetoranHistoryRow(kind, Number(prevRow.dataset.setoranRow));
+                        if (bIdx >= 0) {
+                            const prevBtns = Array.from(prevRow.querySelectorAll('button[data-setoran-act]'));
+                            (prevBtns[Math.min(bIdx, prevBtns.length - 1)] || prevRow).focus();
+                        } else {
+                            prevRow.focus();
+                        }
+                    } else if (filterEls.length) {
+                        focusSetoranEl(filterEls[0]);
+                    }
+                    return;
+                }
+                if (key === 'ArrowRight') {
+                    ev.preventDefault();
+                    if (bIdx < 0 && rowBtns.length) {
+                        rowBtns[0].focus();
+                    } else if (bIdx >= 0 && bIdx < rowBtns.length - 1) {
+                        rowBtns[bIdx + 1].focus();
+                    }
+                    return;
+                }
+                if (key === 'ArrowLeft') {
+                    ev.preventDefault();
+                    if (bIdx > 0) {
+                        rowBtns[bIdx - 1].focus();
+                    } else if (bIdx === 0) {
+                        histRow.focus();
+                    } else if (rowBtns.length) {
+                        rowBtns[rowBtns.length - 1].focus();
+                    }
+                    return;
+                }
+                if (key === 'Enter' && target === histRow) {
+                    ev.preventDefault();
+                    const docNo = histRow.dataset.docNo;
+                    if (docNo) openSetoranDetailModal(kind, docNo);
+                    return;
+                }
+            }
+        }
+
+        document.addEventListener('keydown', handleSetoranKeyboardNav);
 
         function openSetoranDetailModal(kind, docNo) {
             const isToko = kind === 'toko';
