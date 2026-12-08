@@ -22284,7 +22284,6 @@ END $$;</div>
         }
 
         function focusPoEditMode() {
-            unlockTxForm('po-form-modal');
             if (poDraftItems.length > 0) {
                 focusPoGridCell(0, 'qty');
             } else {
@@ -22315,7 +22314,6 @@ END $$;</div>
         }
 
         function openPoFormModal(idx = -1) {
-            if (idx < 0) unlockTxForm('po-form-modal');
             if (!requirePermission('purchase.create_edit', 'Membuat / mengedit Pesanan Pembelian (PO)')) return;
             const p = (idx >= 0 && appState.purchaseOrders[idx]) ? appState.purchaseOrders[idx] : null;
             const tabMeta = p
@@ -22565,7 +22563,7 @@ END $$;</div>
 
             await saveAppState();
             if (typeof closePoFundModal === 'function') closePoFundModal();
-            openPoFormModal(selectedPoIndex); lockTxForm('po-form-modal', true);
+            resetPoFormForNew();
             showToast(`Pesanan Pembelian ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
         }
 
@@ -23403,7 +23401,7 @@ END $$;</div>
 
             await saveAppState();
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
-            openPurchaseFormModal(selectedPurchaseIndex); lockTxForm('purchase-form-modal', true);
+            resetPurchaseFormForNew();
             showToast(`Faktur Pembelian ${docNo} (${savedItems.length} produk) berhasil disimpan!`, 'success');
         }
 
@@ -24537,7 +24535,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('edit-return-index').value = newBatchIds.length === 1 ? String(singleIdx) : '-1';
             selectedReturnIndex = newBatchIds.length === 1 ? singleIdx : 0;
             await saveAppState();
-            openReturnFormModal(selectedReturnIndex); lockTxForm('return-form-modal', true);
+            resetReturnFormForNew();
             showToast(`Retur Pembelian ${docNo} (${newBatchIds.length} item) berhasil disimpan!`, 'success');
         }
 
@@ -24736,7 +24734,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             await saveAppState();
-            openCashbackFormModal(selectedCashbackIndex); lockTxForm('cashback-form-modal', true);
+            resetCashbackFormForNew();
             showToast(`Cashback ${docNo} berhasil disimpan!`, 'success');
         }
 
@@ -26792,7 +26790,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             await saveAppState();
             if (typeof closeSoFundModal === 'function') closeSoFundModal();
-            openSoFormModal(selectedSoIndex); lockTxForm('so-form-modal', true);
+            resetSoFormForNew();
             showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
         }
 
@@ -27608,7 +27606,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
 
                 if (typeof closeTxFundModal === 'function') closeTxFundModal();
-                openSaleFormModal(selectedSaleIndex); lockTxForm('sale-form-modal', true);
+                resetSaleFormForNew();
                 showToast(`Faktur Penjualan ${docNo} (${soldItems.length} produk) berhasil disimpan!`, 'success');
             } finally {
                 _saleSavingInFlight = false;
@@ -27944,7 +27942,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('edit-sret-index').value = newBatchIds.length === 1 ? String(singleIdx) : '-1';
             selectedSretIndex = newBatchIds.length === 1 ? singleIdx : 0;
             await saveAppState();
-            openSretFormModal(selectedSretIndex); lockTxForm('sret-form-modal', true);
+            resetSretFormForNew();
             showToast(`Retur Penjualan ${docNo} (${sretDraftItems.length} item) berhasil disimpan!`, 'success');
         }
 
@@ -28247,14 +28245,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (printBtn) printBtn.disabled = !isEdit;
             if (delBtn) delBtn.disabled = !isEdit;
         }
-        function lockTxForm(rootId, locked) {
-    const root = document.getElementById(rootId);
-    if (!root) return;
-    root.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(el => { el.disabled = locked; });
-    root.querySelectorAll('button[type="submit"]').forEach(b => { b.disabled = locked; });
-    window['locked_' + rootId] = Boolean(locked);
-}
-function unlockTxForm(rootId) { lockTxForm(rootId, false); }
 
         function updateBpHeaderMeta() {
             const custName = (document.getElementById('bp-form-customer')?.value || '').trim();
@@ -28891,7 +28881,7 @@ function unlockTxForm(rootId) { lockTxForm(rootId, false); }
             syncBpFormActionButtons();
 
             await saveAppState();
-            openBpFormTab(bpActiveEditIdx); lockTxForm('bp-form-modal', true);
+            resetBpFormForNew();
             const bgMsg = method === 'BG' && bgStatus === 'BELUM_CAIR' ? ' (Menunggu pencairan di tab Status Lunas BG/Cek)' : '';
             showToast(`Pembayaran Piutang ${rec.id} sebesar Rp ${formatRp(totalPaid)} berhasil disimpan!${bgMsg}`, 'success');
         }
@@ -32987,7 +32977,7 @@ function unlockTxForm(rootId) { lockTxForm(rootId, false); }
             selectedVfIndex = 0;
 
             await saveAppState();
-            openVoucherFormTab(0); lockTxForm('vf-form-modal', true);
+            resetVoucherFormForNew();
             showToast(`Nota ${rktId} selesai! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
         }
 
@@ -33434,7 +33424,7 @@ function unlockTxForm(rootId) { lockTxForm(rootId, false); }
             selectedVfIndex = idx;
 
             await saveAppState();
-            openVoucherFormTab(idx); lockTxForm('vf-form-modal', true);
+            resetVoucherFormForNew();
             showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui)!`, 'success');
         }
 
