@@ -6760,35 +6760,14 @@
                     </div>
                 </section>
 
-                <!-- ==================== MENU 9: AKUTANSI, SALDO DOMPET & RUGI LABA ==================== -->
-                <section id="view-akuntansi" class="hidden p-3 sm:p-4 max-w-6xl mx-auto space-y-3">
-                    <div class="ipos-panel rounded-lg p-3 text-[11px]">
-                        <div class="font-bold text-slate-700 mb-2">Alur Akuntansi Sederhana (semua otomatis dari transaksi)</div>
-                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                            <div class="bg-sky-50 border border-sky-200 rounded p-2"><b>1. Catat Transaksi</b><br>Kasir, PPOB, BRILink, Pembelian, Utang/Piutang, Biaya</div>
-                            <div class="bg-emerald-50 border border-emerald-200 rounded p-2"><b>2. Kas &amp; Dompet</b><br>Saldo dompet naik/turun otomatis (lihat tab Alur Kas)</div>
-                            <div class="bg-amber-50 border border-amber-200 rounded p-2"><b>3. Laba Rugi</b><br>Pendapatan - HPP - Biaya = Laba Bersih</div>
-                            <div class="bg-violet-50 border border-violet-200 rounded p-2"><b>4. Neraca</b><br>Harta - Utang = Modal Bersih</div>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="flex sm:hidden flex-wrap gap-1">
-                            <button onclick="switchAccSubTab('ringkasan')" id="acc-tab-ringkasan" class="ipos-tab active px-3 py-1 rounded-t font-bold">Ringkasan</button>
-                            <button onclick="switchAccSubTab('kas')" id="acc-tab-kas" class="ipos-tab px-3 py-1 rounded-t font-bold">Alur Kas</button>
-                            <button onclick="switchAccSubTab('labarugi')" id="acc-tab-labarugi" class="ipos-tab px-3 py-1 rounded-t font-bold">Laba Rugi</button>
-                            <button onclick="switchAccSubTab('biaya')" id="acc-tab-biaya" class="ipos-tab px-3 py-1 rounded-t font-bold">Biaya Operasional</button>
-                            <button onclick="switchAccSubTab('neraca')" id="acc-tab-neraca" class="ipos-tab px-3 py-1 rounded-t font-bold">Neraca</button>
-                            <button onclick="switchAccSubTab('saldoawal')" id="acc-tab-saldoawal" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal</button>
-                            <button onclick="switchAccSubTab('saldoawal_hp')" id="acc-tab-saldoawal_hp" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal H/P</button>
-                        </div>
-                        <div id="acc-period-label" class="hidden sm:block text-xs font-bold text-slate-700">Periode Laporan Akuntansi:</div>
-                        <select id="acc-period" onchange="renderAccounting()" class="bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
-                            <option value="HARI_INI">Hari Ini</option>
-                            <option value="BULAN_INI" selected>Bulan Ini</option>
-                            <option value="SEMUA">Semua Waktu</option>
-                        </select>
-                    </div>
-                    <div id="acc-body" class="space-y-3 text-xs"></div>
+                <!-- ==================== MENU 9: AKUNTANSI STANDAR TOKO iPOS 5.0 ULTIMATE ==================== -->
+                <section id="view-akuntansi" class="hidden w-full bg-[#f3f4f6] min-h-full space-y-2 pb-4">
+                    <select id="acc-period" onchange="renderAccounting()" class="hidden">
+                        <option value="HARI_INI">Hari Ini</option>
+                        <option value="BULAN_INI" selected>Bulan Ini</option>
+                        <option value="SEMUA">Semua Waktu</option>
+                    </select>
+                    <div id="acc-ipos5-host"></div>
 
                     <!-- SUB-TAB: INPUT SALDO AWAL & NON-DAGANG HUTANG & PIUTANG -->
                     <div id="acc-saldoawal-hp-pane" class="hidden space-y-3 text-xs">
@@ -13500,6 +13479,12 @@ END $$;</div>
                 stockOpnames: [],
                 saldoAwalItems: [],
                 bookClosings: [],
+                accountingCoa: [],
+                accountingJournals: [],
+                customerDeposits: [],
+                supplierDeposits: [],
+                yearClosings: [],
+                accountingSettings: null,
                 purchaseOrders: [],
                 purchaseRecords: [],
                 purchaseReturns: [],
@@ -13582,7 +13567,7 @@ END $$;</div>
             servicehp: 'daftar',
             cetakvoucher: 'daftar',
             sumberdana: 'daftar',
-            akuntansi: 'ringkasan',
+            akuntansi: 'daftar_perkiraan',
             laporan: 'master_items',
             pengaturan: 'general',
             petunjuk: 'panduan'
@@ -13650,7 +13635,7 @@ END $$;</div>
             } catch (e) {}
         }
 
-        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','saldoAwalItems','bookClosings'];
+        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
@@ -13755,6 +13740,11 @@ END $$;</div>
                 if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
                 if (!Array.isArray(appState.saldoAwalItems)) appState.saldoAwalItems = [];
                 if (!Array.isArray(appState.bookClosings)) appState.bookClosings = [];
+                if (!Array.isArray(appState.accountingCoa)) appState.accountingCoa = [];
+                if (!Array.isArray(appState.accountingJournals)) appState.accountingJournals = [];
+                if (!Array.isArray(appState.customerDeposits)) appState.customerDeposits = [];
+                if (!Array.isArray(appState.supplierDeposits)) appState.supplierDeposits = [];
+                if (!Array.isArray(appState.yearClosings)) appState.yearClosings = [];
                 if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal();
             } else {
                 appState = createDefaultState(activeDatabaseName);
@@ -13837,7 +13827,7 @@ END $$;</div>
         const syncTid = () => `tenant_${activeDatabaseName}`;
         const syncClone = o => JSON.parse(JSON.stringify(o));
         const J = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.fromEntries(Object.keys(x).sort().map(q => [q, x[q]])) : x);
-        const SYNC_KEYS = { items: 'code', suppliers: 'code', customers: 'code', users: 'username', walletList: 'id', saldoAwalItems: 'code', bookClosings: 'id' };
+        const SYNC_KEYS = { items: 'code', suppliers: 'code', customers: 'code', users: 'username', walletList: 'id', saldoAwalItems: 'code', bookClosings: 'id', accountingCoa: 'code' };
         function syncRecKey(coll, r) {
             if (!r || typeof r !== 'object') return J(r);
             if (SYNC_KEYS[coll]) return String(r[SYNC_KEYS[coll]]);
@@ -13911,7 +13901,7 @@ END $$;</div>
             ensureAccessControlState(appState);
             appState.settings = appState.settings || {};
             appState.settings.supabaseUrl = keep.url; appState.settings.supabaseKey = keep.key;
-            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings']
+            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings']
                 .forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
             try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal(); } catch (e) {}
@@ -14999,18 +14989,12 @@ END $$;</div>
                 return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob' };
             }
             if (viewId === 'akuntansi') {
-                const sub = subOpt || activeSubState.akuntansi || 'ringkasan';
-                const map = {
-                    ringkasan: { id: 'akuntansi-ringkasan', title: 'Akuntansi: Ringkasan' },
-                    kas: { id: 'akuntansi-kas', title: 'Alur Kas' },
-                    labarugi: { id: 'akuntansi-labarugi', title: 'Laba Rugi' },
-                    biaya: { id: 'akuntansi-biaya', title: 'Biaya Ops' },
-                    neraca: { id: 'akuntansi-neraca', title: 'Neraca' },
-                    saldoawal: { id: 'akuntansi-saldoawal', title: 'Saldo Awal' },
-                    saldoawal_hp: { id: 'akuntansi-saldoawal-hp', title: 'Saldo Awal Hutang & Piutang' }
-                };
-                const m = map[sub] || map.ringkasan;
-                return { id: m.id, viewId: 'akuntansi', subOpt: sub, title: m.title, ribbonTab: 'akuntansi' };
+                const rawSub = subOpt || activeSubState.akuntansi || 'daftar_perkiraan';
+                if (typeof AkuntansiModule !== 'undefined') {
+                    const meta = AkuntansiModule.getSubMeta(rawSub);
+                    return { id: meta.id, viewId: 'akuntansi', subOpt: meta.norm, title: meta.title, ribbonTab: 'akuntansi' };
+                }
+                return { id: `akuntansi-${rawSub}`, viewId: 'akuntansi', subOpt: rawSub, title: 'Akuntansi', ribbonTab: 'akuntansi' };
             }
             if (viewId === 'laporan') {
                 const rawSub = subOpt || activeReportTab || 'master_items';
@@ -15296,7 +15280,7 @@ END $$;</div>
                 if (viewId === 'masterdata' && typeof applyMasterSubPane === 'function') applyMasterSubPane(target.subOpt || activeSubState.masterdata || 'items', target);
                 if (viewId === 'pembelian' && typeof applyPurchaseSubPane === 'function') applyPurchaseSubPane(target.subOpt || activeSubState.pembelian || 'po', target);
                 if (viewId === 'kasir' && typeof applySalesSubPane === 'function') applySalesSubPane(target.subOpt || activeSubState.kasir || 'so', target);
-                if (viewId === 'akuntansi' && typeof applyAccSubPane === 'function') applyAccSubPane(target.subOpt || activeSubState.akuntansi || 'ringkasan', target);
+                if (viewId === 'akuntansi' && typeof applyAccSubPane === 'function') applyAccSubPane(target.subOpt || activeSubState.akuntansi || 'daftar_perkiraan', target);
                 if (viewId === 'laporan' && typeof applyReportSubPane === 'function') applyReportSubPane(target.subOpt || activeReportTab || 'master_items', target);
                 target._renderedOnce = true;
                 target.lastDataVersion = appDataVersion;
@@ -15340,9 +15324,11 @@ END $$;</div>
             if (viewId === 'cetakvoucher') return { any: ['voucher.assemble'], label: 'Perakitan Voucher' };
             if (viewId === 'sumberdana') return { any: ['wallet.view'], label: 'Sumber Dana' };
             if (viewId === 'akuntansi') {
-                const sub = subOpt || activeSubState.akuntansi || 'ringkasan';
-                if (sub === 'biaya') return { any: ['acc.biaya', 'acc.view'], label: 'Biaya Operasional' };
-                if (sub === 'saldoawal' || sub === 'saldoawal_hp') return { any: ['acc.saldo_awal'], label: 'Saldo Awal Akuntansi' };
+                const sub = (typeof AkuntansiModule !== 'undefined' ? AkuntansiModule.normalizeSub(subOpt || activeSubState.akuntansi || 'daftar_perkiraan') : (subOpt || activeSubState.akuntansi || 'daftar_perkiraan'));
+                if (sub === 'kas_keluar' || sub === 'biaya') return { any: ['acc.biaya', 'acc.view'], label: 'Kas Keluar & Biaya Operasional' };
+                if (sub === 'saldo_awal_perkiraan' || sub === 'saldo_awal_hutang' || sub === 'saldo_awal_piutang' || sub === 'saldoawal' || sub === 'saldoawal_hp') {
+                    return { any: ['acc.saldo_awal', 'acc.view'], label: 'Saldo Awal Akuntansi' };
+                }
                 return { any: ['acc.view'], label: 'Menu Akuntansi' };
             }
             if (viewId === 'laporan') {
@@ -15359,8 +15345,8 @@ END $$;</div>
             if (subOpt) return subOpt;
             if (viewId === 'kasir' && !hasPermission('sales.faktur') && hasPermission('sales.kasir')) return 'kasir';
             if (viewId === 'akuntansi' && !hasPermission('acc.view')) {
-                if (hasPermission('acc.biaya')) return 'biaya';
-                if (hasPermission('acc.saldo_awal')) return 'saldoawal';
+                if (hasPermission('acc.biaya')) return 'kas_keluar';
+                if (hasPermission('acc.saldo_awal')) return 'saldo_awal_perkiraan';
             }
             if (viewId === 'laporan' && !hasPermission('report.view') && hasPermission('report.profit')) {
                 return 'lr_rugi_laba';
@@ -16556,17 +16542,33 @@ END $$;</div>
                     ]);
                 case 'akuntansi':
                     return pack([
-                        grp('Akuntansi', [
-                            g(C.purple, 'fa-chart-pie', 'Ringkasan', () => switchAccSubTab('ringkasan'), activeSubState.akuntansi === 'ringkasan', null, false, hasPermission('acc.view')),
-                            g(C.emerald, 'fa-exchange-alt', 'Alur Kas', () => switchAccSubTab('kas'), activeSubState.akuntansi === 'kas', null, false, hasPermission('acc.view')),
-                            g(C.blue, 'fa-balance-scale', 'Laba Rugi', () => switchAccSubTab('labarugi'), activeSubState.akuntansi === 'labarugi', null, false, hasPermission('acc.view')),
-                            g(C.rose, 'fa-receipt', 'Biaya Ops', () => switchAccSubTab('biaya'), activeSubState.akuntansi === 'biaya', null, false, hasAnyPermission(['acc.biaya', 'acc.view'])),
-                            g(C.indigo, 'fa-landmark', 'Neraca', () => switchAccSubTab('neraca'), activeSubState.akuntansi === 'neraca', null, false, hasPermission('acc.view')),
-                            g(C.amber, 'fa-coins', 'Saldo Awal', () => switchAccSubTab('saldoawal'), activeSubState.akuntansi === 'saldoawal', null, false, hasPermission('acc.saldo_awal')),
-                            g(C.orange, 'fa-file-invoice-dollar', 'Saldo Awal H/P', () => switchAccSubTab('saldoawal_hp'), activeSubState.akuntansi === 'saldoawal_hp', null, false, hasPermission('acc.saldo_awal'))
+                        grp('Data Perkiraan', [
+                            g(C.emerald, 'fa-sitemap', 'Daftar\nPerkiraan', () => switchAccSubTab('daftar_perkiraan'), activeSubState.akuntansi === 'daftar_perkiraan', null, false, hasPermission('acc.view'))
                         ]),
-                        grp('Dompet', [
-                            g(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), false, null, false, hasPermission('wallet.view'))
+                        grp('Kas', [
+                            g(C.emerald, 'fa-arrow-circle-down', 'Kas Masuk', () => switchAccSubTab('kas_masuk'), activeSubState.akuntansi === 'kas_masuk', null, false, hasPermission('acc.view')),
+                            g(C.rose, 'fa-arrow-circle-up', 'Kas Keluar', () => switchAccSubTab('kas_keluar'), activeSubState.akuntansi === 'kas_keluar', null, false, hasAnyPermission(['acc.biaya', 'acc.view'])),
+                            g(C.sky, 'fa-exchange-alt', 'Kas Transfer', () => switchAccSubTab('kas_transfer'), activeSubState.akuntansi === 'kas_transfer', null, false, hasPermission('acc.view'))
+                        ]),
+                        grp('Deposit', [
+                            g(C.teal, 'fa-user-tag', 'Deposit\nPelanggan', () => switchAccSubTab('deposit_pelanggan'), activeSubState.akuntansi === 'deposit_pelanggan', null, false, hasPermission('acc.view')),
+                            g(C.amber, 'fa-truck-loading', 'Deposit\nSupplier', () => switchAccSubTab('deposit_supplier'), activeSubState.akuntansi === 'deposit_supplier', null, false, hasPermission('acc.view')),
+                            g(C.emerald, 'fa-wallet', 'Deposit\nSaldo PPOB', () => switchAccSubTab('deposit_saldo'), activeSubState.akuntansi === 'deposit_saldo', null, false, hasPermission('acc.view'))
+                        ]),
+                        grp('Akuntansi', [
+                            g(C.emerald, 'fa-book-open', 'Daftar Jurnal', () => switchAccSubTab('daftar_jurnal'), activeSubState.akuntansi === 'daftar_jurnal', null, false, hasPermission('acc.view')),
+                            g(C.blue, 'fa-file-invoice-dollar', 'Buku Besar', () => switchAccSubTab('buku_besar'), activeSubState.akuntansi === 'buku_besar', null, false, hasPermission('acc.view')),
+                            g(C.teal, 'fa-balance-scale', 'Laba Rugi', () => switchAccSubTab('labarugi'), activeSubState.akuntansi === 'labarugi', null, false, hasPermission('acc.view')),
+                            g(C.indigo, 'fa-landmark', 'Neraca', () => switchAccSubTab('neraca'), activeSubState.akuntansi === 'neraca', null, false, hasPermission('acc.view'))
+                        ]),
+                        grp('Pengaturan', [
+                            g(C.amber, 'fa-coins', 'Saldo Awal\nPerkiraan', () => switchAccSubTab('saldo_awal_perkiraan'), activeSubState.akuntansi === 'saldo_awal_perkiraan', null, false, hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
+                            g(C.rose, 'fa-file-invoice', 'Saldo Awal\nHutang', () => switchAccSubTab('saldo_awal_hutang'), activeSubState.akuntansi === 'saldo_awal_hutang', null, false, hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
+                            g(C.sky, 'fa-hand-holding-usd', 'Saldo Awal\nPiutang', () => switchAccSubTab('saldo_awal_piutang'), activeSubState.akuntansi === 'saldo_awal_piutang', null, false, hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
+                            g(C.purple, 'fa-sliders-h', 'Setting\nPerkiraan', () => switchAccSubTab('setting_perkiraan'), activeSubState.akuntansi === 'setting_perkiraan', null, false, hasPermission('acc.view'))
+                        ]),
+                        grp('Proses Data', [
+                            g(C.emerald, 'fa-calendar-check', 'Proses\nTutup Tahun', () => switchAccSubTab('tutup_tahun'), activeSubState.akuntansi === 'tutup_tahun', null, false, hasPermission('acc.view'))
                         ])
                     ]);
                 case 'laporan': {
@@ -16753,13 +16755,22 @@ END $$;</div>
                     ] : [];
                 case 'akuntansi':
                     return list([
-                        { key: 'ringkasan', label: 'Ringkasan', fn: () => switchTab('akuntansi', 'ringkasan'), allow: hasPermission('acc.view') },
-                        { key: 'kas', label: 'Alur Kas', fn: () => switchTab('akuntansi', 'kas'), allow: hasPermission('acc.view') },
+                        { key: 'daftar_perkiraan', label: 'Daftar Perkiraan', fn: () => switchTab('akuntansi', 'daftar_perkiraan'), allow: hasPermission('acc.view') },
+                        { key: 'kas_masuk', label: 'Kas Masuk', fn: () => switchTab('akuntansi', 'kas_masuk'), allow: hasPermission('acc.view') },
+                        { key: 'kas_keluar', label: 'Kas Keluar', fn: () => switchTab('akuntansi', 'kas_keluar'), allow: hasAnyPermission(['acc.biaya', 'acc.view']) },
+                        { key: 'kas_transfer', label: 'Kas Transfer', fn: () => switchTab('akuntansi', 'kas_transfer'), allow: hasPermission('acc.view') },
+                        { key: 'deposit_pelanggan', label: 'Deposit Pelanggan', fn: () => switchTab('akuntansi', 'deposit_pelanggan'), allow: hasPermission('acc.view') },
+                        { key: 'deposit_supplier', label: 'Deposit Supplier', fn: () => switchTab('akuntansi', 'deposit_supplier'), allow: hasPermission('acc.view') },
+                        { key: 'deposit_saldo', label: 'Deposit Saldo PPOB & BRILink', fn: () => switchTab('akuntansi', 'deposit_saldo'), allow: hasPermission('acc.view') },
+                        { key: 'daftar_jurnal', label: 'Daftar Jurnal', fn: () => switchTab('akuntansi', 'daftar_jurnal'), allow: hasPermission('acc.view') },
+                        { key: 'buku_besar', label: 'Buku Besar', fn: () => switchTab('akuntansi', 'buku_besar'), allow: hasPermission('acc.view') },
                         { key: 'labarugi', label: 'Laba Rugi', fn: () => switchTab('akuntansi', 'labarugi'), allow: hasPermission('acc.view') },
-                        { key: 'biaya', label: 'Biaya Ops', fn: () => switchTab('akuntansi', 'biaya'), allow: hasAnyPermission(['acc.biaya', 'acc.view']) },
                         { key: 'neraca', label: 'Neraca', fn: () => switchTab('akuntansi', 'neraca'), allow: hasPermission('acc.view') },
-                        { key: 'saldoawal', label: 'Saldo Awal', fn: () => switchTab('akuntansi', 'saldoawal'), allow: hasPermission('acc.saldo_awal') },
-                        { key: 'saldoawal_hp', label: 'Saldo Awal Hutang & Piutang', fn: () => switchTab('akuntansi', 'saldoawal_hp'), allow: hasPermission('acc.saldo_awal') }
+                        { key: 'saldo_awal_perkiraan', label: 'Saldo Awal Perkiraan', fn: () => switchTab('akuntansi', 'saldo_awal_perkiraan'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
+                        { key: 'saldo_awal_hutang', label: 'Saldo Awal Hutang', fn: () => switchTab('akuntansi', 'saldo_awal_hutang'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
+                        { key: 'saldo_awal_piutang', label: 'Saldo Awal Piutang', fn: () => switchTab('akuntansi', 'saldo_awal_piutang'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
+                        { key: 'setting_perkiraan', label: 'Setting Perkiraan', fn: () => switchTab('akuntansi', 'setting_perkiraan'), allow: hasPermission('acc.view') },
+                        { key: 'tutup_tahun', label: 'Proses Tutup Tahun', fn: () => switchTab('akuntansi', 'tutup_tahun'), allow: hasPermission('acc.view') }
                     ]);
                 case 'laporan':
                     return list([
@@ -17011,13 +17022,13 @@ END $$;</div>
                 sec('Sumber Dana & Akuntansi', [
                     item(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), hasPermission('wallet.view')),
                     item(C.cobalt, 'fa-plus-circle', 'Tambah Dompet', () => openWalletModal(), hasPermission('wallet.manage')),
-                    item(C.purple, 'fa-chart-pie', 'Ringkasan Akun', () => switchTab('akuntansi', 'ringkasan'), hasPermission('acc.view')),
-                    item(C.emerald, 'fa-exchange-alt', 'Alur Kas', () => switchTab('akuntansi', 'kas'), hasPermission('acc.view')),
-                    item(C.indigo, 'fa-balance-scale', 'Laba Rugi', () => switchTab('akuntansi', 'labarugi'), hasPermission('acc.view')),
-                    item(C.rose, 'fa-receipt', 'Biaya Ops', () => switchTab('akuntansi', 'biaya'), hasAnyPermission(['acc.biaya', 'acc.view'])),
-                    item(C.blue, 'fa-landmark', 'Neraca', () => switchTab('akuntansi', 'neraca'), hasPermission('acc.view')),
-                    item(C.amber, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldoawal'), hasPermission('acc.saldo_awal')),
-                    item(C.orange, 'fa-file-invoice-dollar', 'Saldo Awal H/P', () => switchTab('akuntansi', 'saldoawal_hp'), hasPermission('acc.saldo_awal'))
+                    item(C.emerald, 'fa-sitemap', 'Daftar Perkiraan', () => switchTab('akuntansi', 'daftar_perkiraan'), hasPermission('acc.view')),
+                    item(C.blue, 'fa-exchange-alt', 'Kas Transfer', () => switchTab('akuntansi', 'kas_transfer'), hasPermission('acc.view')),
+                    item(C.teal, 'fa-wallet', 'Deposit PPOB', () => switchTab('akuntansi', 'deposit_saldo'), hasPermission('acc.view')),
+                    item(C.indigo, 'fa-book-open', 'Daftar Jurnal', () => switchTab('akuntansi', 'daftar_jurnal'), hasPermission('acc.view')),
+                    item(C.purple, 'fa-file-invoice-dollar', 'Buku Besar', () => switchTab('akuntansi', 'buku_besar'), hasPermission('acc.view')),
+                    item(C.amber, 'fa-balance-scale', 'Laba Rugi', () => switchTab('akuntansi', 'labarugi'), hasPermission('acc.view')),
+                    item(C.orange, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldo_awal_perkiraan'), hasAnyPermission(['acc.saldo_awal', 'acc.view']))
                 ]),
                 sec('Laporan', [
                     item(C.blue, 'fa-database', 'Lap. Master', () => switchTab('laporan', 'master_items'), hasPermission('report.view')),
@@ -17297,6 +17308,7 @@ END $$;</div>
             populatePosCustomerDropdown();
             if (typeof populateSetoranCustomerDropdown === 'function') populateSetoranCustomerDropdown();
             renderPpobRecentList();
+            if (typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.refresh === 'function') PpobTransferModule.refresh();
             renderServiceHpTable();
             renderSumberDanaHistory();
             populateVoucherDatalists();
@@ -36371,15 +36383,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         // AKUNTANSI SEDERHANA: Ringkasan, Alur Kas, Laba Rugi, Biaya, Neraca
         // =========================================================================
-        let accSub = 'ringkasan';
+        let accSub = 'daftar_perkiraan';
         const ACC_CATS = ['Listrik & Air', 'Sewa Tempat', 'Gaji Karyawan', 'Internet & Pulsa Operasional', 'Transportasi', 'Perlengkapan / ATK', 'Lain-lain'];
         function applyAccSubPane(k, targetTab = null) {
-            accSub = k;
-            activeSubState.akuntansi = k;
+            const norm = typeof AkuntansiModule !== 'undefined' ? AkuntansiModule.normalizeSub(k) : (k || 'daftar_perkiraan');
+            accSub = norm;
+            activeSubState.akuntansi = norm;
             if (targetTab && typeof restoreAkuntansiTabViewState === 'function') restoreAkuntansiTabViewState(targetTab);
             renderAccounting(targetTab);
         }
-        function switchAccSubTab(k) { openGlobalViewTab('akuntansi', k); }
+        function switchAccSubTab(k) { openGlobalViewTab('akuntansi', typeof AkuntansiModule !== 'undefined' ? AkuntansiModule.normalizeSub(k) : k); }
         function accInRange(d) {
             const per = document.getElementById('acc-period')?.value || 'BULAN_INI';
             if (per === 'SEMUA') return true;
@@ -36448,169 +36461,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function renderAccounting(targetTab = null) {
-            const body = document.getElementById('acc-body');
-            const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
-            const perLbl = document.getElementById('acc-period-label');
-            const perSel = document.getElementById('acc-period');
-            if (!body) return;
-            const curTab = targetTab || (typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null);
-            const isTabMatch = curTab && curTab.viewId === 'akuntansi' && (curTab.subOpt || 'ringkasan') === accSub;
-            // Tangkap draft input apabila renderAccounting() dipanggil ulang pada sub-tab yang sama (mis. ganti periode / saveAppState)
-            if (!targetTab && isTabMatch) {
-                if (typeof saveAkuntansiTabViewState === 'function') saveAkuntansiTabViewState(curTab);
+            if (typeof AkuntansiModule !== 'undefined' && document.getElementById('acc-ipos5-host')) {
+                const sub = targetTab?.subOpt || activeSubState.akuntansi || accSub || 'daftar_perkiraan';
+                const norm = AkuntansiModule.normalizeSub(sub);
+                accSub = norm;
+                activeSubState.akuntansi = norm;
+                AkuntansiModule.render(norm);
+                return;
             }
-            ['ringkasan', 'kas', 'labarugi', 'biaya', 'neraca', 'saldoawal', 'saldoawal_hp'].forEach(k => document.getElementById('acc-tab-' + k)?.classList.toggle('active', k === accSub));
-            const isSahp = accSub === 'saldoawal_hp';
-            body.classList.toggle('hidden', isSahp);
+            const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
+            const isSahp = accSub === 'saldoawal_hp' || accSub === 'saldo_awal_hutang' || accSub === 'saldo_awal_piutang';
             if (sahpPane) sahpPane.classList.toggle('hidden', !isSahp);
-            if (perLbl) perLbl.classList.toggle('sm:hidden', isSahp || accSub === 'saldoawal');
-            if (perSel) perSel.classList.toggle('hidden', isSahp || accSub === 'saldoawal');
-
-            const wl = appState.walletList || [];
-            const totalKas = wl.reduce((a, w) => a + (Number(appState.wallets[w.id]) || 0), 0);
-            const stok = Number(getTotalPhysicalStockAssetValue()) || 0;
-            const {
-                piu, utg,
-                piuDagang, piuNonDagang, utgDagang, utgNonDagang,
-                saPiuAwal, saUtgAwal,
-                saPiuDagangSisa, saPiuNonDagangSisa, saUtgDagangSisa, saUtgNonDagangSisa,
-                ekuitasSaldoAwal
-            } = accDebtTotals();
-            const harta = totalKas + stok + piu;
-            const pl = accProfit();
-            const red = v => v < 0 ? 'text-red-700' : 'text-emerald-700';
-
             if (isSahp) {
                 initSahpFormIfNeeded();
                 populateSahpPartyOptions(true);
                 populateSahpNonDagangDatalist();
                 syncSahpModeAndCategoryUi();
                 renderSahpTableAndSummary();
-                return;
-            }
-
-            let h = '';
-            if (accSub === 'ringkasan') {
-                const card = (t, v, c, sub = '') => `<div class="ipos-panel rounded-lg p-3 border-l-4 ${c}"><div class="font-bold text-slate-500 uppercase text-[10px]">${t}</div><div class="text-lg font-extrabold font-mono mt-1">${formatRp(v)}</div>${sub ? `<div class="text-[10px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
-                const hasSaHp = saPiuAwal > 0 || saUtgAwal > 0;
-                const hasNd = piuNonDagang > 0 || utgNonDagang > 0;
-                h = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    ${card('Total Kas & Dompet', totalKas, 'border-l-emerald-500')}
-                    ${card('Nilai Persediaan', stok, 'border-l-amber-500')}
-                    ${card('Piutang Pelanggan', piuDagang, 'border-l-sky-500', hasNd ? `Piutang Lain-Lain: Rp ${formatRp(piuNonDagang)}` : '')}
-                    ${card('Utang Supplier', utgDagang, 'border-l-rose-500', hasNd ? `Hutang Lain-Lain: Rp ${formatRp(utgNonDagang)}` : '')}
-                </div>
-                ${hasNd ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    ${card('Piutang Lain-Lain <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[9px]">Non-Dagang</span>', piuNonDagang, 'border-l-violet-500')}
-                    ${card('Hutang Lain-Lain <span class="px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 text-[9px]">Non-Dagang</span>', utgNonDagang, 'border-l-fuchsia-600')}
-                </div>` : ''}
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    ${accPanel('Saldo per Dompet', wl.map(w => accRow(esc(w.name), formatRp(Number(appState.wallets[w.id]) || 0))).join('') + accRow('TOTAL', formatRp(totalKas), '', true))}
-                    ${accPanel('Hasil Usaha (periode terpilih)', accRow('Pendapatan', formatRp(pl.pendapatan)) + accRow('HPP / Modal', `(${formatRp(pl.cogs)})`, 'text-red-700') + accRow('Biaya Operasional', `(${formatRp(pl.biaya)})`, 'text-red-700') + accRow(pl.bersih >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH', formatRp(pl.bersih), red(pl.bersih), true) + (hasSaHp ? accRow('Modal / Ekuitas Saldo Awal (H/P)', formatRp(ekuitasSaldoAwal), red(ekuitasSaldoAwal)) : '') + accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), '', true))}
-                </div>`;
-            } else if (accSub === 'kas') {
-                const only = (isTabMatch && curTab.viewState?.kasFilter)
-                    ? curTab.viewState.kasFilter
-                    : (document.getElementById('acc-kas-filter')?.value || 'ALL');
-                const { mv } = collectCashMovements();
-                let list = mv.filter(m => accInRange(m.date));
-                if (only === 'DEBT') list = list.filter(m => m.src === 'DEBT');
-                list.sort((a, b) => b.ts - a.ts);
-                const tIn = list.reduce((a, m) => a + m.inn, 0), tOut = list.reduce((a, m) => a + m.out, 0);
-                h = accPanel('Alur Kas Masuk & Keluar', `
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <select id="acc-kas-filter" onchange="renderAccounting()" class="bg-white border border-slate-300 rounded px-2 py-1 font-semibold">
-                            <option value="ALL" ${only === 'ALL' ? 'selected' : ''}>Semua Alur Kas</option>
-                            <option value="DEBT" ${only === 'DEBT' ? 'selected' : ''}>Hanya Utang &amp; Piutang</option>
-                        </select>
-                        <div class="font-bold">Masuk <span class="text-emerald-700 font-mono">${formatRp(tIn)}</span> | Keluar <span class="text-red-700 font-mono">${formatRp(tOut)}</span> | Bersih <span class="font-mono ${red(tIn - tOut)}">${formatRp(tIn - tOut)}</span></div>
-                    </div>
-                    <div class="overflow-auto max-h-[55vh] border border-slate-300 rounded"><table class="w-full table-grid border-collapse"><thead><tr><th class="text-left">Tanggal</th><th class="text-left">Dompet</th><th class="text-left">Ref</th><th class="text-left">Keterangan</th><th class="text-right">Masuk</th><th class="text-right">Keluar</th></tr></thead><tbody>
-                    ${list.slice(0, 300).map(m => `<tr><td class="font-mono">${rptFmtDay(m.date)}</td><td>${esc(getWalletNameById(m.wid))}</td><td class="font-mono">${esc(m.ref)}</td><td>${esc(m.desc)}</td><td class="text-right font-mono text-emerald-700">${m.inn ? formatRp(m.inn) : ''}</td><td class="text-right font-mono text-red-700">${m.out ? formatRp(m.out) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-center text-slate-400 py-3">Belum ada mutasi kas pada periode ini.</td></tr>'}
-                    </tbody></table></div>
-                    <div class="text-[11px] text-slate-500 mt-2">Penjualan/pembelian tempo baru masuk kas saat dibayar (cicilan). Catatan utang/piutang manual atau Non-Dagang mode Transaksi Baru masuk kas saat dicatat sesuai dompet yang dipilih; Saldo Awal H/P tidak memengaruhi kas.</div>`);
-            } else if (accSub === 'labarugi') {
-                h = accPanel('Laporan Laba Rugi', accRow('Penjualan Kasir (POS, bersih retur)', formatRp(pl.pos)) + accRow('Pulsa, Kuota & PPOB', formatRp(pl.ppob)) + accRow('Jasa & Admin BRILink', formatRp(pl.bri)) + accRow('Service', formatRp(pl.svc)) +
-                    accRow('Total Pendapatan', formatRp(pl.pendapatan), '', true) + accRow('HPP & Modal Deposit', `(${formatRp(pl.cogs)})`, 'text-red-700') + accRow('LABA KOTOR', formatRp(pl.kotor), red(pl.kotor), true) +
-                    (Object.entries(pl.byCat).map(([c, v]) => accRow('Biaya ' + esc(c), `(${formatRp(v)})`, 'text-red-700')).join('') || accRow('Biaya Operasional', '(0)', 'text-red-700')) +
-                    accRow('Selisih Stok Opname (+untung / -rugi)', formatRp(pl.opn), red(pl.opn)) +
-                    accRow(pl.bersih >= 0 ? 'LABA BERSIH USAHA' : 'RUGI BERSIH USAHA', formatRp(pl.bersih), red(pl.bersih) + ' bg-slate-50', true));
-            } else if (accSub === 'biaya') {
-                const today = getTodayIsoDate(), canBiaya = hasPermission('acc.biaya');
-                h = accPanel('Catat Biaya Operasional (otomatis mengurangi saldo dompet)', `
-                    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
-                        <div><label class="block font-bold mb-1">Tanggal</label><input type="date" id="ex-date" value="${today}" class="w-full border border-slate-300 rounded px-2 py-1.5"></div>
-                        <div><label class="block font-bold mb-1">Jenis Biaya</label><select id="ex-cat" class="w-full border border-slate-300 rounded px-2 py-1.5">${ACC_CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
-                        <div><label class="block font-bold mb-1">Keterangan</label><input type="text" id="ex-desc" placeholder="mis. Token listrik" class="w-full border border-slate-300 rounded px-2 py-1.5"></div>
-                        <div><label class="block font-bold mb-1">Jumlah (Rp)</label><input type="text" inputmode="numeric" data-money id="ex-amount" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"></div>
-                        <div><label class="block font-bold mb-1">Dibayar dari</label><select id="ex-wallet" class="w-full border border-slate-300 rounded px-2 py-1.5">${wl.map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
-                    </div>
-                    ${canBiaya ? `<button onclick="saveExpense()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold mt-2"><i class="fas fa-plus mr-1"></i> Simpan Biaya</button>` : `<div class="text-[11px] text-amber-700 font-semibold mt-2"><i class="fas fa-lock mr-1"></i> Mode lihat saja (izin Catat &amp; Hapus Biaya Operasional dibatasi).</div>`}
-                    <div class="overflow-auto max-h-[45vh] border border-slate-300 rounded mt-3"><table class="w-full table-grid border-collapse"><thead><tr><th class="text-left">Tanggal</th><th class="text-left">Jenis</th><th class="text-left">Keterangan</th><th class="text-left">Dompet</th><th class="text-right">Jumlah</th><th class="w-12">Aksi</th></tr></thead><tbody>
-                    ${pl.exps.sort((a, b) => rptTs(b.date) - rptTs(a.date)).map(x => `<tr><td class="font-mono">${rptFmtDay(x.date)}</td><td>${esc(x.category)}</td><td>${esc(x.desc)}</td><td>${esc(getWalletNameById(x.wallet))}</td><td class="text-right font-mono text-red-700">${formatRp(x.amount)}</td><td class="text-center">${canBiaya ? `<button onclick="deleteExpense('${escJs(x.id)}')" class="ipos-btn px-1.5 py-0.5 rounded text-red-600" title="Hapus Biaya"><i class="fas fa-trash"></i></button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-center text-slate-400 py-3">Belum ada biaya pada periode ini.</td></tr>'}
-                    <tr class="font-extrabold"><td colspan="4" class="text-right">TOTAL BIAYA</td><td class="text-right font-mono">${formatRp(pl.biaya)}</td><td></td></tr></tbody></table></div>`);
-            } else if (accSub === 'neraca') {
-                const hasSaHp = saPiuAwal > 0 || saUtgAwal > 0;
-                const modalLain = (harta - utg) - ekuitasSaldoAwal;
-                const piuDagangLabel = saPiuDagangSisa > 0 ? `Piutang Pelanggan <span class="text-[10.5px] font-normal text-slate-500">(termasuk Saldo Awal: Rp ${formatRp(saPiuDagangSisa)})</span>` : 'Piutang Pelanggan';
-                const piuLainLabel = `Piutang Lain-Lain <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[9.5px] font-bold">Non-Dagang</span>` + (saPiuNonDagangSisa > 0 ? ` <span class="text-[10.5px] font-normal text-slate-500">(Saldo Awal: Rp ${formatRp(saPiuNonDagangSisa)})</span>` : '');
-                const utgDagangLabel = saUtgDagangSisa > 0 ? `Utang Supplier <span class="text-[10.5px] font-normal text-slate-500">(termasuk Saldo Awal: Rp ${formatRp(saUtgDagangSisa)})</span>` : 'Utang Supplier';
-                const utgLainLabel = `Hutang Lain-Lain <span class="px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 text-[9.5px] font-bold">Non-Dagang</span>` + (saUtgNonDagangSisa > 0 ? ` <span class="text-[10.5px] font-normal text-slate-500">(Saldo Awal: Rp ${formatRp(saUtgNonDagangSisa)})</span>` : '');
-                const modalRows = hasSaHp
-                    ? accRow(`Modal / Ekuitas Saldo Awal (H/P) <span class="text-[10.5px] font-normal text-slate-500">(Piutang Awal Rp ${formatRp(saPiuAwal)} &minus; Hutang Awal Rp ${formatRp(saUtgAwal)})</span>`, formatRp(ekuitasSaldoAwal), red(ekuitasSaldoAwal)) +
-                      accRow('Modal Usaha &amp; Akumulasi Laba Lainnya', formatRp(modalLain), red(modalLain)) +
-                      accRow('Total Modal Bersih (Harta - Utang)', formatRp(harta - utg), red(harta - utg), true)
-                    : accRow('Modal Bersih (Harta - Utang)', formatRp(harta - utg), red(harta - utg));
-                h = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    ${accPanel('HARTA (Aset)', wl.map(w => accRow('Kas/Dompet: ' + esc(w.name), formatRp(Number(appState.wallets[w.id]) || 0))).join('') + accRow('Persediaan Barang', formatRp(stok)) + accRow(piuDagangLabel, formatRp(piuDagang)) + accRow(piuLainLabel, formatRp(piuNonDagang)) + accRow('TOTAL HARTA', formatRp(harta), '', true))}
-                    ${accPanel('KEWAJIBAN & MODAL', accRow(utgDagangLabel, formatRp(utgDagang)) + accRow(utgLainLabel, formatRp(utgNonDagang)) + modalRows + accRow('TOTAL KEWAJIBAN + MODAL', formatRp(harta), '', true))}
-                </div><div class="text-[11px] text-slate-500">Neraca sederhana: Harta = Utang + Modal. Saldo Hutang &amp; Piutang Non-Dagang dipisahkan ke akun <b>Piutang Lain-Lain</b> dan <b>Hutang Lain-Lain</b>. Entri mode <b>Saldo Awal</b> berlawanan akun <b>Modal / Ekuitas Saldo Awal</b>, sedangkan mode <b>Transaksi Baru</b> berlawanan akun <b>Kas/Dompet</b> tanpa memengaruhi Laba/Rugi.</div>`;
-            }
-            if (accSub === 'saldoawal') {
-                const ob = appState.openingBalances || { date: '', wallets: {} };
-                const { mv } = collectCashMovements();
-                let tEst = 0, tOpen = 0;
-                const rows = wl.map(w => {
-                    const mm = mv.filter(m => m.wid === w.id && m.src !== 'OPEN');
-                    const i = mm.reduce((a, m) => a + m.inn, 0), o = mm.reduce((a, m) => a + m.out, 0);
-                    const cur = Number(appState.wallets[w.id]) || 0, est = cur - i + o, open = Number(ob.wallets && ob.wallets[w.id]) || 0;
-                    tEst += est; tOpen += open;
-                    return `<tr><td>${esc(w.name)}</td><td class="text-right font-mono">${formatRp(cur)}</td><td class="text-right font-mono text-emerald-700">${formatRp(i)}</td><td class="text-right font-mono text-red-700">${formatRp(o)}</td><td class="text-right font-mono font-bold text-sky-800" data-est="${est}">${formatRp(est)}</td><td class="text-right"><input type="text" inputmode="decimal" data-money data-ob="${esc(w.id)}" value="${formatNum(open)}" class="w-32 text-right border border-slate-300 rounded px-1.5 py-0.5 font-mono"></td></tr>`;
-                }).join('');
-                h = accPanel('Perkiraan & Pencatatan Saldo Awal Dompet', `
-                    <div class="text-[11px] text-slate-600 mb-2">Perkiraan saldo awal = saldo sekarang - kas masuk + kas keluar (semua mutasi tercatat sejak aplikasi dipakai). Klik <b>Isi dengan Perkiraan</b>, koreksi bila perlu, lalu simpan. Menyimpan saldo awal <b>tidak mengubah</b> saldo dompet sekarang.</div>
-                    <div class="flex flex-wrap items-center gap-2 mb-2"><label class="font-bold">Tanggal saldo awal</label><input type="date" id="ob-date" value="${esc((ob.date || getTodayIsoDate()).slice(0, 10))}" class="border border-slate-300 rounded px-2 py-1"></div>
-                    <div class="overflow-auto border border-slate-300 rounded"><table class="w-full table-grid border-collapse"><thead><tr><th class="text-left">Dompet</th><th class="text-right">Saldo Sekarang</th><th class="text-right">Total Masuk</th><th class="text-right">Total Keluar</th><th class="text-right">Perkiraan Saldo Awal</th><th class="text-right">Saldo Awal Tercatat</th></tr></thead><tbody>${rows}
-                    <tr class="font-extrabold"><td colspan="4" class="text-right">TOTAL</td><td class="text-right font-mono">${formatRp(tEst)}</td><td class="text-right font-mono">${formatRp(tOpen)}</td></tr></tbody></table></div>
-                    <div class="flex flex-wrap justify-end gap-2 mt-2"><button onclick="fillOpeningEstimate()" class="ipos-btn px-3 py-1.5 rounded font-bold"><i class="fas fa-magic mr-1"></i> Isi dengan Perkiraan</button><button onclick="saveOpeningBalances()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold"><i class="fas fa-save mr-1"></i> Simpan Saldo Awal</button></div>
-                    <div class="text-[11px] text-slate-600 mt-2 flex flex-wrap items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded p-2"><span>Untuk mencatat <b>Saldo Awal Hutang Suplayer &amp; Piutang Pelanggan</b> tanpa merusak Penjualan, Pembelian, Stok, atau Laba/Rugi, gunakan tab <b>Saldo Awal H/P</b>.</span><button type="button" onclick="switchAccSubTab('saldoawal_hp')" class="ipos-btn px-2.5 py-1 rounded font-bold text-sky-900 shrink-0"><i class="fas fa-file-invoice-dollar mr-1"></i> Input Saldo Awal H/P</button></div>`);
-            }
-            body.innerHTML = h;
-            if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(body);
-
-            // Pulihkan draft input yang belum disimpan agar tab Biaya Ops / Saldo Awal tetap utuh saat berpindah tab
-            if (isTabMatch && curTab.viewState) {
-                if (accSub === 'biaya' && curTab.viewState.exDraft) {
-                    const d = curTab.viewState.exDraft;
-                    const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== '') el.value = v; };
-                    setV('ex-date', d.date);
-                    setV('ex-cat', d.cat);
-                    setV('ex-desc', d.desc);
-                    const amtEl = document.getElementById('ex-amount');
-                    if (amtEl && d.amount !== undefined) amtEl.value = d.amount;
-                    setV('ex-wallet', d.wallet);
-                } else if (accSub === 'saldoawal' && curTab.viewState.obDraft) {
-                    const d = curTab.viewState.obDraft;
-                    const obDateEl = document.getElementById('ob-date');
-                    if (obDateEl && d.date) obDateEl.value = d.date;
-                    if (d.values) {
-                        document.querySelectorAll('#acc-body [data-ob]').forEach(inp => {
-                            if (Object.prototype.hasOwnProperty.call(d.values, inp.dataset.ob)) {
-                                inp.value = d.values[inp.dataset.ob];
-                            }
-                        });
-                    }
-                }
             }
         }
 
@@ -47644,5 +47511,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         document.addEventListener('DOMContentLoaded', initMobileEmptyGridObservers);
     </script>
     <script src="src/components/PpobTransferModule.js"></script>
+    <script src="src/components/akuntansi/AccountingStore.js"></script>
+    <script src="src/components/akuntansi/AccountingRibbon.js"></script>
+    <script src="src/components/akuntansi/DaftarPerkiraan.js"></script>
+    <script src="src/components/akuntansi/KasTransaksi.js"></script>
+    <script src="src/components/akuntansi/DepositSaldo.js"></script>
+    <script src="src/components/akuntansi/DaftarJurnal.js"></script>
+    <script src="src/components/akuntansi/BukuBesar.js"></script>
+    <script src="src/components/akuntansi/SaldoAwalDanSetting.js"></script>
+    <script src="src/components/akuntansi/AkuntansiModule.js"></script>
 </body>
 </html>
