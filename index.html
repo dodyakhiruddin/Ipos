@@ -3857,6 +3857,7 @@
                         <i class="fas fa-sim-card w-4 text-center text-cyan-300"></i>
                         <span>Perakitan</span>
                     </button>
+                    <div id="mobile-sub-cetakvoucher" class="mobile-sub-list hidden"></div>
 
                     <button onclick="handleSidebarNavClick('ppob')" id="nav-ppob" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Transaksi PPOB & BRILink">
                         <i class="fas fa-bolt w-4 text-center text-sky-300"></i>
@@ -5584,6 +5585,14 @@
                                         <button type="button" onclick="resetHistoryFilter('vf', renderVoucherAssemblyHistory)" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5" title="Reset ke Bulan Berjalan / Semua Data">&times;</button>
                                     </div>
                                     <div class="flex items-center gap-1">
+                                        <span class="text-slate-600 font-semibold">Jenis:</span>
+                                        <select id="vf-type-filter" onchange="renderVoucherAssemblyHistory()" class="ipos-history-filter-ctrl font-semibold">
+                                            <option value="ALL">Semua Jenis</option>
+                                            <option value="VOUCHER">Perakitan Voucher</option>
+                                            <option value="PERDANA">Perakitan Perdana</option>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center gap-1">
                                         <span class="text-slate-600 font-semibold">Urutkan:</span>
                                         <select id="vf-sort-select" onchange="renderVoucherAssemblyHistory()" class="ipos-history-filter-ctrl font-semibold">
                                             <option value="newest">Terbaru</option>
@@ -5606,6 +5615,7 @@
                                             <th class="w-14 text-center">No</th>
                                             <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal &amp; Jam</th>
                                             <th class="w-36 text-left whitespace-nowrap">No. Faktur</th>
+                                            <th class="w-24 text-center whitespace-nowrap">Jenis</th>
                                             <th class="text-left min-w-[150px]">Pelanggan / Sumber</th>
                                             <th class="w-24 text-right whitespace-nowrap">Jumlah Item</th>
                                             <th class="w-32 text-right whitespace-nowrap">Total Nominal</th>
@@ -5618,8 +5628,11 @@
 
                             <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" onclick="startNewVoucherAssembly()" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
-                                        <i class="fas fa-plus"></i> Tambah
+                                    <button type="button" onclick="startNewVoucherAssembly('VOUCHER')" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                        <i class="fas fa-plus"></i> Perakitan Voucher Baru
+                                    </button>
+                                    <button type="button" onclick="startNewVoucherAssembly('PERDANA')" class="ipos-btn px-3 py-1.5 rounded font-bold text-teal-800 border-teal-300 shadow-sm flex items-center gap-1.5">
+                                        <i class="fas fa-plus-circle"></i> Perakitan Perdana Baru
                                     </button>
                                     <button type="button" onclick="openSelectedVoucherEdit()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-sky-800 shadow-sm flex items-center gap-1.5">
                                         <i class="fas fa-edit"></i> Edit
@@ -6081,15 +6094,15 @@
                             <select id="rkt-wallet" onchange="onRktFilterChanged()" class="rmi-ctrl rkt-slot-wide"></select>
                         </div>
 
-                        <!-- Baris 4: Voucher Zero -->
+                        <!-- Baris 4: Voucher/Perdana Zero -->
                         <div class="rmi-row">
-                            <label for="rkt-zero" class="rmi-lbl">Voucher Zero :</label>
+                            <label id="rkt-zero-lbl" for="rkt-zero" class="rmi-lbl">Voucher Zero :</label>
                             <select id="rkt-zero" onchange="onRktFilterChanged()" class="rmi-ctrl rkt-slot-wide"></select>
                         </div>
 
-                        <!-- Baris 5: Voucher Jadi -->
+                        <!-- Baris 5: Voucher/Perdana Jadi -->
                         <div class="rmi-row">
-                            <label for="rkt-target" class="rmi-lbl">Voucher Jadi :</label>
+                            <label id="rkt-target-lbl" for="rkt-target" class="rmi-lbl">Voucher Jadi :</label>
                             <select id="rkt-target" onchange="onRktFilterChanged()" class="rmi-ctrl rkt-slot-wide"></select>
                         </div>
 
@@ -8810,9 +8823,9 @@ END $$;</div>
                     <table class="w-full table-grid border-collapse text-xs">
                         <thead class="sticky top-0 z-10">
                             <tr>
-                                <th class="w-36 text-left">No. Nota (RKT)</th>
+                                <th id="rkt-picker-th-no" class="w-36 text-left">No. Nota (RKT)</th>
                                 <th class="w-24 text-left">Tanggal</th>
-                                <th class="text-left">Bahan Baku Zero</th>
+                                <th id="rkt-picker-th-zero" class="text-left">Bahan Baku Zero</th>
                                 <th class="w-20 text-right">Qty Zero</th>
                                 <th class="w-28 text-right">Total Modal</th>
                                 <th class="w-16 text-center">Pilih</th>
@@ -8833,7 +8846,7 @@ END $$;</div>
     <div id="rkt-design-modal" onclick="if(event.target===this) closeRktDesignModal()" class="fixed inset-0 bg-slate-900/50 z-[70] hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded w-full max-w-lg overflow-hidden shadow-2xl border border-slate-400">
             <div class="ipos-panel-header px-3 py-2 flex items-center justify-between">
-                <span class="font-bold text-xs"><i class="fas fa-edit mr-1.5"></i> Disain Tata Letak Laporan Perakitan Voucher</span>
+                <span id="rkt-design-title" class="font-bold text-xs"><i class="fas fa-edit mr-1.5"></i> Disain Tata Letak Laporan Perakitan Voucher</span>
                 <button type="button" onclick="closeRktDesignModal()" class="font-bold px-2">&times;</button>
             </div>
             <form onsubmit="saveRktDesign(event)" class="p-3.5 space-y-3 bg-white text-xs">
@@ -8901,7 +8914,7 @@ END $$;</div>
     <div id="rkt-new-report-modal" onclick="if(event.target===this) closeRktNewReportModal()" class="fixed inset-0 bg-slate-900/50 z-[70] hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded w-full max-w-md overflow-hidden shadow-2xl border border-slate-400">
             <div class="ipos-panel-header px-3 py-2 flex items-center justify-between">
-                <span class="font-bold text-xs"><i class="fas fa-plus-circle mr-1.5"></i> Buat Format Laporan Perakitan Baru</span>
+                <span id="rkt-new-report-title" class="font-bold text-xs"><i class="fas fa-plus-circle mr-1.5"></i> Buat Format Laporan Perakitan Baru</span>
                 <button type="button" onclick="closeRktNewReportModal()" class="font-bold px-2">&times;</button>
             </div>
             <form onsubmit="saveRktNewReport(event)" class="p-3.5 space-y-3 bg-white text-xs">
@@ -8912,9 +8925,9 @@ END $$;</div>
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Dasar Template Laporan</label>
                     <select id="rkt-new-base" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs">
-                        <option value="rekap">Laporan Perakitan Voucher Rekap</option>
-                        <option value="detail">Laporan Perakitan Voucher Detail</option>
-                        <option value="per_produk">Laporan Perakitan Per Produk Voucher</option>
+                        <option id="rkt-new-base-rekap" value="rekap">Laporan Perakitan Voucher Rekap</option>
+                        <option id="rkt-new-base-detail" value="detail">Laporan Perakitan Voucher Detail</option>
+                        <option id="rkt-new-base-per_produk" value="per_produk">Laporan Perakitan Per Produk Voucher</option>
                     </select>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -11131,7 +11144,7 @@ END $$;</div>
     <div id="vf-detail-modal" class="fixed inset-0 bg-slate-900/55 z-50 hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded-lg w-full max-w-2xl overflow-hidden shadow-2xl">
             <div class="ipos-panel-header px-4 py-2.5 flex items-center justify-between">
-                <span class="font-bold text-xs sm:text-sm"><i class="fas fa-sim-card mr-1.5 text-cyan-600"></i> Detail Nota Perakitan Voucher Fisik</span>
+                <span id="vf-detail-title" class="font-bold text-xs sm:text-sm"><i class="fas fa-sim-card mr-1.5 text-cyan-600"></i> Detail Nota Perakitan Voucher Fisik</span>
                 <button type="button" onclick="closeModal('vf-detail-modal')" class="text-slate-500 hover:text-red-600 font-bold px-2">&times;</button>
             </div>
             <div id="vf-detail-body" class="p-4 text-xs space-y-3 max-h-[75vh] overflow-y-auto"></div>
@@ -11144,12 +11157,13 @@ END $$;</div>
         </div>
     </div>
 
-    <!-- ==================== FORM TAB: TAMBAH / EDIT PERAKITAN VOUCHER FISIK (INLINE GRID) ==================== -->
+    <!-- ==================== FORM TAB: TAMBAH / EDIT PERAKITAN VOUCHER / PERDANA (INLINE GRID) ==================== -->
     <div id="vf-form-modal" class="hidden">
         <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col overflow-hidden bg-white">
             <form onsubmit="submitVoucherForm(event)" autocomplete="off" class="ipos-tx-form">
                 <span id="vf-form-title" class="hidden"></span>
                 <input type="hidden" id="vf-edit-index" value="-1">
+                <input type="hidden" id="vf-assembly-type" value="VOUCHER">
 
                 <div class="ipos-tx-hdr">
                     <!-- Kolom Kiri -->
@@ -11164,7 +11178,7 @@ END $$;</div>
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl">Bagian / Unit</label>
-                            <input type="text" readonly disabled value="PERAKITAN VOUCHER" class="ipos-tx-ctrl font-semibold">
+                            <input type="text" id="vf-unit-label" readonly disabled value="PERAKITAN VOUCHER" class="ipos-tx-ctrl font-semibold">
                         </div>
                     </div>
 
@@ -11269,7 +11283,7 @@ END $$;</div>
                                 <i class="fas fa-save text-[#facc15]"></i>
                                 <span>Simpan <span class="text-[#86efac] font-normal">[F11]</span></span>
                             </button>
-                            <button type="button" onclick="openVoucherFormTab(-1)" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                            <button type="button" onclick="openVoucherFormTab(-1, getActiveVoucherAssemblyType())" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
                                 <i class="fas fa-plus text-[#2563eb]"></i>
                                 <span>Baru [F9]</span>
                             </button>
@@ -13551,7 +13565,7 @@ END $$;</div>
             kasir: 'Penjualan',
             ppob: 'Transaksi PPOB',
             servicehp: 'Daftar Service',
-            cetakvoucher: 'Daftar Perakitan Voucher',
+            cetakvoucher: 'Daftar Perakitan',
             sumberdana: 'Sumber Dana',
             akuntansi: 'Akuntansi',
             laporan: 'Laporan',
@@ -14794,6 +14808,7 @@ END $$;</div>
                 saveBpTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
                 tab.draftState.vfDraftItems = vfDraftItems;
+                tab.draftState.vfAssemblyType = typeof getActiveVoucherAssemblyType === 'function' ? getActiveVoucherAssemblyType() : (tab.assemblyType || 'VOUCHER');
             } else if (tab.modalId === 'service-detail-modal') {
                 if (typeof serviceDetailDraftState !== 'undefined') {
                     tab.draftState.serviceDetailDraftState = {
@@ -14894,6 +14909,8 @@ END $$;</div>
                 restoreBpTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
                 vfDraftItems = st.vfDraftItems || [];
+                const typeEl = document.getElementById('vf-assembly-type');
+                if (typeEl) typeEl.value = st.vfAssemblyType || tab.assemblyType || 'VOUCHER';
                 if (typeof refreshVoucherGridRefs === 'function') refreshVoucherGridRefs(tab.paneEl);
             } else if (tab.modalId === 'service-intake-modal') {
                 if (typeof refreshServiceHpIntakeHeader === 'function') refreshServiceHpIntakeHeader();
@@ -15150,10 +15167,10 @@ END $$;</div>
             if (rptSub === 'jual_so' && typeof getRsoStateSnapshot === 'function') {
                 st.rsoState = getRsoStateSnapshot();
             }
-            if (rptSub === 'rakit_voucher' && typeof getRktStateSnapshot === 'function') {
+            if ((rptSub === 'rakit_voucher' || rptSub === 'rakit_perdana') && typeof getRktStateSnapshot === 'function') {
                 st.rktState = getRktStateSnapshot();
             }
-            const isCustom = ['master_items', 'jual_so', 'rakit_voucher', 'hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(rptSub);
+            const isCustom = ['master_items', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(rptSub);
             if (!isCustom) {
                 const sumEl = document.getElementById('rpt-summary');
                 const bodyEl = document.getElementById('rpt-body');
@@ -15221,7 +15238,7 @@ END $$;</div>
                 if (target.modalId === 'service-intake-modal') activeSubState.servicehp = 'input';
                 else if (target.modalId === 'service-detail-modal') activeSubState.servicehp = 'detail';
                 else if (target.modalId === 'service-kwitansi-modal') activeSubState.servicehp = 'kwitansi';
-                else if (target.modalId === 'vf-form-modal') activeSubState.cetakvoucher = 'baru';
+                else if (target.modalId === 'vf-form-modal') activeSubState.cetakvoucher = target.assemblyType === 'PERDANA' ? 'baru_perdana' : 'baru_voucher';
                 else if (target.modalId === 'wallet-modal') activeSubState.sumberdana = 'tambah';
                 else if (target.modalId === 'setting-perusahaan-modal') activeSubState.pengaturan = 'general';
                 else if (target.modalId === 'setting-printer-modal') activeSubState.pengaturan = 'printer';
@@ -15395,6 +15412,7 @@ END $$;</div>
             }
             if (existing) {
                 if (tabMeta.title) existing.title = tabMeta.title;
+                if (tabMeta.assemblyType) existing.assemblyType = tabMeta.assemblyType;
                 setActiveGlobalTab(existing.id);
                 if (tabMeta.resetOnExisting) return true;
                 return false;
@@ -15425,6 +15443,7 @@ END $$;</div>
                 modalId,
                 title: tabMeta.title,
                 isEdit: Boolean(tabMeta.isEdit),
+                assemblyType: tabMeta.assemblyType || null,
                 ribbonTab,
                 paneEl,
                 draftState: {},
@@ -16264,7 +16283,7 @@ END $$;</div>
                 if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
                 if (cur.viewId === 'masterdata' && ['saldoawalitem', 'kartustok'].includes(cur.subOpt || activeSubState.masterdata)) return true;
-                if (cur.viewId === 'laporan' && ['master_items', 'jual_so', 'rakit_voucher'].includes(cur.subOpt || activeReportTab)) return true;
+                if (cur.viewId === 'laporan' && ['master_items', 'jual_so', 'rakit_voucher', 'rakit_perdana'].includes(cur.subOpt || activeReportTab)) return true;
                 return false;
             }
             const ws = document.querySelector('main .ipos-workspace');
@@ -16273,7 +16292,7 @@ END $$;</div>
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher' || sec.id === 'view-servicehp') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
             if (sec.id === 'view-masterdata' && ['saldoawalitem', 'kartustok'].includes(activeSubState.masterdata)) return true;
-            if (sec.id === 'view-laporan' && ['master_items', 'jual_so', 'rakit_voucher'].includes(activeReportTab)) return true;
+            if (sec.id === 'view-laporan' && ['master_items', 'jual_so', 'rakit_voucher', 'rakit_perdana'].includes(activeReportTab)) return true;
             return false;
         }
         function syncCloseBar() {
@@ -16516,9 +16535,10 @@ END $$;</div>
                     ]);
                 case 'cetakvoucher':
                     return pack([
-                        grp('Perakitan Voucher', [
+                        grp('Perakitan', [
                             g(C.cyan, 'fa-list-alt', 'Daftar\nPerakitan', () => switchTab('cetakvoucher'), activeSubState.cetakvoucher === 'daftar', null, false, hasPermission('voucher.assemble')),
-                            g(C.blue, 'fa-sim-card', 'Perakitan\nBaru', () => startNewVoucherAssembly(), activeSubState.cetakvoucher === 'baru', null, false, hasPermission('voucher.assemble'))
+                            g(C.blue, 'fa-sim-card', 'Perakitan\nVoucher Baru', () => startNewVoucherAssembly('VOUCHER'), activeSubState.cetakvoucher === 'baru_voucher', null, false, hasPermission('voucher.assemble')),
+                            g(C.teal, 'fa-sim-card', 'Perakitan\nPerdana Baru', () => startNewVoucherAssembly('PERDANA'), activeSubState.cetakvoucher === 'baru_perdana', null, false, hasPermission('voucher.assemble'))
                         ])
                     ]);
                 case 'sumberdana':
@@ -16725,6 +16745,12 @@ END $$;</div>
                         { key: 'detail', label: 'Detail Pekerjaan', fn: () => openServiceDetailTab() },
                         { key: 'kwitansi', label: 'Kwitansi', fn: () => openServiceKwitansiTab() }
                     ] : [];
+                case 'cetakvoucher':
+                    return hasPermission('voucher.assemble') ? [
+                        { key: 'daftar', label: 'Daftar Perakitan', fn: () => switchTab('cetakvoucher') },
+                        { key: 'baru_voucher', label: 'Perakitan Voucher Baru', fn: () => startNewVoucherAssembly('VOUCHER') },
+                        { key: 'baru_perdana', label: 'Perakitan Perdana Baru', fn: () => startNewVoucherAssembly('PERDANA') }
+                    ] : [];
                 case 'akuntansi':
                     return list([
                         { key: 'ringkasan', label: 'Ringkasan', fn: () => switchTab('akuntansi', 'ringkasan'), allow: hasPermission('acc.view') },
@@ -16745,6 +16771,7 @@ END $$;</div>
                         { key: 'beli_faktur', label: 'Lap. Pembelian', fn: () => switchTab('laporan', 'beli_faktur'), allow: hasPermission('report.view') },
                         { key: 'jual_faktur', label: 'Lap. Penjualan', fn: () => switchTab('laporan', 'jual_faktur'), allow: hasPermission('report.view') },
                         { key: 'rakit_voucher', label: 'Lap. Perakitan Voucher', fn: () => switchTab('laporan', 'rakit_voucher'), allow: hasPermission('report.view') },
+                        { key: 'rakit_perdana', label: 'Lap. Perakitan Perdana', fn: () => switchTab('laporan', 'rakit_perdana'), allow: hasPermission('report.view') },
                         { key: 'hutang_beredar', label: 'Lap. Hutang Beredar', fn: () => switchTab('laporan', 'hutang_beredar'), allow: hasPermission('report.view') },
                         { key: 'hutang_ledger', label: 'Buku Besar Hutang', fn: () => switchTab('laporan', 'hutang_ledger'), allow: hasPermission('report.view') },
                         { key: 'piutang_beredar', label: 'Lap. Piutang Beredar', fn: () => switchTab('laporan', 'piutang_beredar'), allow: hasPermission('report.view') },
@@ -16977,8 +17004,9 @@ END $$;</div>
                     item(C.emerald, 'fa-file-invoice-dollar', 'Kwitansi', () => openServiceKwitansiTab(), hasPermission('service.manage'))
                 ]),
                 sec('Perakitan', [
-                    item(C.cyan, 'fa-sim-card', 'Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
-                    item(C.teal, 'fa-plus-circle', 'Perakitan Baru', () => startNewVoucherAssembly(), hasPermission('voucher.assemble'))
+                    item(C.cyan, 'fa-list-alt', 'Daftar Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
+                    item(C.blue, 'fa-sim-card', 'Perakitan Voucher Baru', () => startNewVoucherAssembly('VOUCHER'), hasPermission('voucher.assemble')),
+                    item(C.teal, 'fa-plus-circle', 'Perakitan Perdana Baru', () => startNewVoucherAssembly('PERDANA'), hasPermission('voucher.assemble'))
                 ]),
                 sec('Sumber Dana & Akuntansi', [
                     item(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), hasPermission('wallet.view')),
@@ -16995,7 +17023,8 @@ END $$;</div>
                     item(C.blue, 'fa-database', 'Lap. Master', () => switchTab('laporan', 'master_items'), hasPermission('report.view')),
                     item(C.cobalt, 'fa-file-invoice', 'Lap. Pembelian', () => switchTab('laporan', 'beli_faktur'), hasPermission('report.view')),
                     item(C.emerald, 'fa-cash-register', 'Lap. Penjualan', () => switchTab('laporan', 'jual_faktur'), hasPermission('report.view')),
-                    item(C.cyan, 'fa-sim-card', 'Lap. Perakitan', () => switchTab('laporan', 'rakit_voucher'), hasPermission('report.view')),
+                    item(C.cyan, 'fa-sim-card', 'Lap. Perakitan Voucher', () => switchTab('laporan', 'rakit_voucher'), hasPermission('report.view')),
+                    item(C.teal, 'fa-sim-card', 'Lap. Perakitan Perdana', () => switchTab('laporan', 'rakit_perdana'), hasPermission('report.view')),
                     item(C.amber, 'fa-file-invoice-dollar', 'Lap. Hutang', () => switchTab('laporan', 'hutang_beredar'), hasPermission('report.view')),
                     item(C.orange, 'fa-book', 'Buku Besar Hutang', () => switchTab('laporan', 'hutang_ledger'), hasPermission('report.view')),
                     item(C.purple, 'fa-hand-holding-usd', 'Lap. Piutang', () => switchTab('laporan', 'piutang_beredar'), hasPermission('report.view')),
@@ -20873,9 +20902,12 @@ END $$;</div>
                 });
             });
 
-            // 6. Perakitan Voucher (RK)
+            // 6. Perakitan Voucher & Perdana (RK)
             (appState.voucherProductions || []).forEach(v => {
                 if (!v) return;
+                const isPerdana = typeof getVoucherAssemblyType === 'function' ? getVoucherAssemblyType(v) === 'PERDANA' : false;
+                const rkType = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
+                const rkLabel = isPerdana ? 'Perakitan Perdana' : 'Perakitan Voucher';
                 const office = normOffice(v.location || v.warehouse);
                 const subItems = Array.isArray(v.items) && v.items.length
                     ? v.items
@@ -20901,11 +20933,11 @@ END $$;</div>
                                 code: entry.code,
                                 name: entry.name,
                                 typeCode: 'RK',
-                                type: 'PERAKITAN VOUCHER',
-                                keterangan: 'Perakitan Voucher',
+                                type: rkType,
+                                keterangan: rkLabel,
                                 baris: lineIdx + 1,
                                 bucket: 'pembelian',
-                                party: v.note || 'Perakitan Voucher',
+                                party: v.note || rkLabel,
                                 inQty: qty,
                                 outQty: 0
                             });
@@ -20924,8 +20956,8 @@ END $$;</div>
                             code: entry.code,
                             name: entry.name,
                             typeCode: 'RK',
-                            type: 'PERAKITAN VOUCHER',
-                            keterangan: 'Perakitan Voucher',
+                            type: rkType,
+                            keterangan: rkLabel,
                             baris: 1,
                             bucket: 'penjualan',
                             party: `Bahan baku -> ${targetLabels.join(', ') || '-'}`,
@@ -21354,7 +21386,7 @@ END $$;</div>
                 return;
             }
 
-            if (mutType === 'RK' || mutType === 'PERAKITAN VOUCHER' || refId.startsWith('RKT-') || refId === 'PERAKITAN-VCR') {
+            if (mutType === 'RK' || mutType === 'PERAKITAN VOUCHER' || mutType === 'PERAKITAN PERDANA' || refId.startsWith('RKT-') || refId.startsWith('RKP-') || refId === 'PERAKITAN-VCR') {
                 switchTab('cetakvoucher');
                 return;
             }
@@ -25352,7 +25384,7 @@ END $$;</div>
             purchase: { PO: 'SURAT PESANAN PEMBELIAN (PO)', FAKTUR: 'FAKTUR PEMBELIAN', RETUR: 'NOTA RETUR PEMBELIAN' },
             sales: { SO: 'SURAT PESANAN PENJUALAN (SO)', FAKTUR: 'FAKTUR PENJUALAN', RETUR: 'NOTA RETUR PENJUALAN' },
             receivable_payment: { BAYAR_PIUTANG: 'BUKTI PEMBAYARAN PIUTANG' },
-            voucher_assembly: { PERAKITAN: 'NOTA PERAKITAN VOUCHER FISIK' },
+            voucher_assembly: { PERAKITAN: 'NOTA PERAKITAN VOUCHER FISIK', PERAKITAN_PERDANA: 'NOTA PERAKITAN PERDANA FISIK' },
             master_items: { DAFTAR_BARANG: 'DAFTAR MASTER DATA BARANG' },
             setoran: { SETORAN_TOKO: 'BUKTI SETORAN TOKO', KAS_LACI: 'BUKTI HITUNG KAS LACI', REKAP_SETORAN: 'REKAP SETORAN TOKO' },
             service_detail: { DETAIL: 'DETAIL PEKERJAAN SERVICE' },
@@ -33711,16 +33743,60 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return items.find(i => String(i.name || '').trim().toLowerCase() === lower) || null;
         }
 
-        function generateRktNoteNo() {
+        function getVoucherAssemblyType(v) {
+            if (!v) return 'VOUCHER';
+            const explicit = String(v.assemblyType || v.kind || '').trim().toUpperCase();
+            if (explicit === 'PERDANA') return 'PERDANA';
+            if (explicit === 'VOUCHER') return 'VOUCHER';
+            const idStr = String(v.id || '').trim().toUpperCase();
+            if (idStr.startsWith('RKP-')) return 'PERDANA';
+            const items = appState.items || [];
+            const checkItemPhys = (code, name) => {
+                const it = (code ? items.find(i => i.code === code) : null)
+                    || (name ? items.find(i => String(i.name || '').trim().toLowerCase() === String(name).trim().toLowerCase()) : null)
+                    || { code: code || '', name: name || '' };
+                return typeof detectVoucherPhysicalType === 'function' ? detectVoucherPhysicalType(it) : '';
+            };
+            let hasPerdana = false;
+            let hasVoucher = false;
+            if (Array.isArray(v.items) && v.items.length) {
+                v.items.forEach(it => {
+                    const tp = checkItemPhys(it?.targetCode, it?.targetName);
+                    const zp = checkItemPhys(it?.zeroCode || v.zeroCode, it?.zeroName || v.zeroName);
+                    if (tp === 'PERDANA' || zp === 'PERDANA') hasPerdana = true;
+                    if (tp === 'VOUCHER' || zp === 'VOUCHER') hasVoucher = true;
+                });
+            } else {
+                const tp = checkItemPhys(v.targetCode, v.targetName);
+                const zp = checkItemPhys(v.zeroCode, v.zeroName);
+                if (tp === 'PERDANA' || zp === 'PERDANA') hasPerdana = true;
+                if (tp === 'VOUCHER' || zp === 'VOUCHER') hasVoucher = true;
+            }
+            if (hasPerdana && !hasVoucher) return 'PERDANA';
+            return 'VOUCHER';
+        }
+
+        function getActiveVoucherAssemblyType() {
+            const val = String(document.getElementById('vf-assembly-type')?.value || '').trim().toUpperCase();
+            if (val === 'PERDANA') return 'PERDANA';
+            if (val === 'VOUCHER') return 'VOUCHER';
+            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (tab && tab.assemblyType === 'PERDANA') return 'PERDANA';
+            return 'VOUCHER';
+        }
+
+        function generateRktNoteNo(assemblyType = 'VOUCHER') {
+            const isPerdana = String(assemblyType || '').trim().toUpperCase() === 'PERDANA';
+            const prefix = isPerdana ? 'RKP' : 'RKT';
             const d = new Date();
             const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-            const re = new RegExp(`^RKT-${ymd}-(\\d+)`);
+            const re = new RegExp(`^${prefix}-${ymd}-(\\d+)`);
             let maxSeq = 0;
             (appState.voucherProductions || []).forEach(v => {
                 const m = re.exec(String((v && v.id) || '').trim().toUpperCase());
                 if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
             });
-            return `RKT-${ymd}-${String(maxSeq + 1).padStart(3, '0')}`;
+            return `${prefix}-${ymd}-${String(maxSeq + 1).padStart(3, '0')}`;
         }
 
         function buildZeroFifoLayers(zeroCode, opts = {}) {
@@ -34066,7 +34142,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 attachItemCodeLiveSearch(targetInp, {
                     getItems: () => {
                         const items = appState.items || [];
-                        return [...items.filter(i => !isVoucherZeroItem(i)), ...items.filter(isVoucherZeroItem)];
+                        const activeType = getActiveVoucherAssemblyType();
+                        const nonZero = items.filter(i => !isVoucherZeroItem(i));
+                        const zeros = items.filter(isVoucherZeroItem);
+                        nonZero.sort((a, b) => {
+                            const pa = detectVoucherPhysicalType(a) === activeType ? 0 : 1;
+                            const pb = detectVoucherPhysicalType(b) === activeType ? 0 : 1;
+                            return pa - pb;
+                        });
+                        return [...nonZero, ...zeros];
                     },
                     priceLabel: 'HPP',
                     getPrice: (it) => Number(it?.cost) || 0,
@@ -34084,13 +34168,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 attachItemCodeLiveSearch(zeroInp, {
                     getItems: () => {
                         const items = appState.items || [];
+                        const activeType = getActiveVoucherAssemblyType();
                         const row = vfDraftItems[idx];
                         const targetIt = row?.targetCode ? items.find(i => i.code === row.targetCode) : null;
-                        const tPhys = targetIt ? detectVoucherPhysicalType(targetIt) : '';
+                        const tPhys = (targetIt ? detectVoucherPhysicalType(targetIt) : '') || activeType;
                         const tProv = targetIt ? extractVoucherProvider(targetIt) : '';
                         const zeros = items.filter(isVoucherZeroItem);
                         const others = items.filter(i => !isVoucherZeroItem(i));
-                        if (!tPhys && !tProv) return [...zeros, ...others];
                         const scoreZero = (it) => {
                             const zPhys = detectVoucherPhysicalType(it);
                             const zProv = extractVoucherProvider(it);
@@ -34619,8 +34703,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return { ok: true, rows: nonBlank };
         }
 
-        function openVoucherFormTab(idx = -1) {
-            if (!requirePermission('voucher.assemble', 'Merakit / mengedit nota Perakitan Voucher')) return;
+        function openVoucherFormTab(idx = -1, assemblyType = null) {
+            if (!requirePermission('voucher.assemble', 'Merakit / mengedit nota Perakitan')) return;
             const isEdit = idx >= 0;
             let v = null;
             if (isEdit) {
@@ -34629,26 +34713,39 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (!v) return;
                 selectedVfIndex = idx;
             }
+            const resolvedType = isEdit
+                ? getVoucherAssemblyType(v)
+                : (String(assemblyType || '').trim().toUpperCase() === 'PERDANA' ? 'PERDANA' : 'VOUCHER');
+            const isPerdana = resolvedType === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+
             const tabMeta = isEdit
-                ? { id: `edit-rakit-${sanitizeTabId(v.id || idx)}`, title: `Edit Perakitan: ${v.id}`, isEdit: true }
-                : { id: 'rakit-baru', title: 'Perakitan Voucher Baru', isEdit: false, dedupeByModal: true, resetOnExisting: true };
+                ? { id: `edit-rakit-${sanitizeTabId(v.id || idx)}`, title: `Edit Perakitan ${typeTitle}: ${v.id}`, isEdit: true, assemblyType: resolvedType }
+                : { id: isPerdana ? 'rakit-perdana-baru' : 'rakit-voucher-baru', title: `Perakitan ${typeTitle} Baru`, isEdit: false, dedupeByModal: false, resetOnExisting: true, assemblyType: resolvedType };
             if (!activateOrCreateFormTab('vf-form-modal', tabMeta, 'cetakvoucher')) return;
             const activeTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (activeTab && activeTab.kind === 'form') activeTab.isEdit = isEdit;
+            if (activeTab && activeTab.kind === 'form') {
+                activeTab.isEdit = isEdit;
+                activeTab.assemblyType = resolvedType;
+            }
 
             populateVoucherDatalists();
             const idxInput = document.getElementById('vf-edit-index');
             if (idxInput) idxInput.value = isEdit ? idx : -1;
+            const typeInput = document.getElementById('vf-assembly-type');
+            if (typeInput) typeInput.value = resolvedType;
+            const unitEl = document.getElementById('vf-unit-label');
+            if (unitEl) unitEl.value = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
 
             const titleEl = document.getElementById('vf-form-title');
             if (titleEl) {
                 titleEl.innerHTML = isEdit
-                    ? `<i class="fas fa-edit mr-1.5"></i> Edit Nota Perakitan Voucher (<span class="font-mono">${esc(v.id)}</span>)`
-                    : `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan Voucher Baru (Inject Voucher Zero)`;
+                    ? `<i class="fas fa-edit mr-1.5"></i> Edit Nota Perakitan ${typeTitle} (<span class="font-mono">${esc(v.id)}</span>)`
+                    : `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan ${typeTitle} Baru (Inject ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'})`;
             }
             const submitBtn = document.getElementById('vf-form-submit-btn');
             if (submitBtn) {
-                submitBtn.title = isEdit ? 'Simpan Perubahan (FIFO & Saldo) [F11]' : 'Proses Perakitan Voucher [F11]';
+                submitBtn.title = isEdit ? 'Simpan Perubahan (FIFO & Saldo) [F11]' : `Proses Perakitan ${typeTitle} [F11]`;
             }
 
             const walletSel = document.getElementById('vf-source-wallet');
@@ -34664,7 +34761,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const noteNoEl = document.getElementById('vf-note-no');
-            if (noteNoEl) noteNoEl.value = isEdit ? v.id : generateRktNoteNo();
+            if (noteNoEl) noteNoEl.value = isEdit ? v.id : generateRktNoteNo(resolvedType);
             const dateEl = document.getElementById('vf-form-date');
             if (dateEl) dateEl.value = isEdit ? (isoToLocalDate(v.date) || getTodayIsoDate()) : getTodayIsoDate();
             const noteEl = document.getElementById('vf-note');
@@ -34752,11 +34849,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (sim.totalInject > 0 && !confirmIfInsufficient(srcWallet, sim.totalInject)) return;
 
             // Potong stok setiap Bahan Baku Zero & perbarui HPP FIFO-nya
+            const assemblyType = getActiveVoucherAssemblyType();
+            const isPerdana = assemblyType === 'PERDANA';
+            const ledgerType = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
             const formDateVal = document.getElementById('vf-form-date')?.value;
             const nowIso = formDateVal ? dateInputToIso(formDateVal) : new Date().toISOString();
             let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
             if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
-                rktId = generateRktNoteNo();
+                rktId = generateRktNoteNo(assemblyType);
             }
             if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
 
@@ -34775,7 +34875,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: rktId,
                     code: zeroIt.code,
                     name: zeroIt.name,
-                    type: 'PERAKITAN VOUCHER',
+                    type: ledgerType,
                     inQty: 0,
                     outQty: usedQty,
                     balance: zeroIt.stock
@@ -34816,7 +34916,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: rktId,
                     code: targetIt.code,
                     name: targetIt.name,
-                    type: 'PERAKITAN VOUCHER',
+                    type: ledgerType,
                     inQty: row.qty,
                     outQty: 0,
                     balance: targetIt.stock
@@ -34826,6 +34926,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
             appState.voucherProductions.unshift({
                 id: rktId,
+                assemblyType,
                 date: nowIso,
                 user: (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 zeroCode: zeroMetaList.map(z => z.code).join(', '),
@@ -34841,21 +34942,32 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             selectedVfIndex = 0;
 
             await saveAppState();
-            resetVoucherFormForNew();
+            resetVoucherFormForNew(assemblyType);
             showToast(`Nota ${rktId} selesai! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
         }
 
-        function resetVoucherFormForNew() {
+        function resetVoucherFormForNew(assemblyType = null) {
+            const resolvedType = assemblyType
+                ? (String(assemblyType).trim().toUpperCase() === 'PERDANA' ? 'PERDANA' : 'VOUCHER')
+                : getActiveVoucherAssemblyType();
+            const isPerdana = resolvedType === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+
             const idxInput = document.getElementById('vf-edit-index');
             if (idxInput) idxInput.value = '-1';
+            const typeInput = document.getElementById('vf-assembly-type');
+            if (typeInput) typeInput.value = resolvedType;
+            const unitEl = document.getElementById('vf-unit-label');
+            if (unitEl) unitEl.value = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
+
             const titleEl = document.getElementById('vf-form-title');
-            if (titleEl) titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan Voucher Baru (Inject Voucher Zero)`;
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan ${typeTitle} Baru (Inject ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'})`;
             const submitBtn = document.getElementById('vf-form-submit-btn');
-            if (submitBtn) submitBtn.title = 'Proses Perakitan Voucher [F11]';
+            if (submitBtn) submitBtn.title = `Proses Perakitan ${typeTitle} [F11]`;
             const walletSel = document.getElementById('vf-source-wallet');
             if (walletSel) walletSel.value = '';
             const noteNoEl = document.getElementById('vf-note-no');
-            if (noteNoEl) noteNoEl.value = generateRktNoteNo();
+            if (noteNoEl) noteNoEl.value = generateRktNoteNo(resolvedType);
             const dateEl = document.getElementById('vf-form-date');
             if (dateEl) dateEl.value = getTodayIsoDate();
             const noteEl = document.getElementById('vf-note');
@@ -34867,14 +34979,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             vfDraftItems = [createEmptyVoucherDraftRow()];
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
-            updateActiveFormTabTitle('Perakitan Voucher Baru');
+            updateActiveFormTabTitle(`Perakitan ${typeTitle} Baru`);
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') tab.isEdit = false;
+            if (tab && tab.kind === 'form') {
+                tab.isEdit = false;
+                tab.assemblyType = resolvedType;
+            }
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
 
         function normalizeVoucherNote(v) {
             if (!v) return null;
+            const assemblyType = getVoucherAssemblyType(v);
             if (Array.isArray(v.items) && v.items.length) {
                 const normItems = v.items.map(it => ({
                     ...it,
@@ -34888,6 +35004,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const uniqZeroNames = [...new Set(normItems.map(x => x.zeroName || x.zeroCode).filter(Boolean))];
                 return {
                     id: v.id || '-',
+                    assemblyType,
                     date: v.date || '',
                     user: v.user || 'ADMIN',
                     zeroCode: v.zeroCode || uniqZeroCodes.join(', '),
@@ -34905,6 +35022,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const totalModal = Number(v.totalModal) || 0;
             return {
                 id: v.id || 'RKT-LAMA',
+                assemblyType,
                 date: v.date || '',
                 user: v.user || 'ADMIN',
                 zeroCode: v.zeroCode || '',
@@ -34931,8 +35049,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             };
         }
 
-        function startNewVoucherAssembly() {
-            openVoucherFormTab(-1);
+        function startNewVoucherAssembly(assemblyType = 'VOUCHER') {
+            openVoucherFormTab(-1, assemblyType);
         }
 
         function selectVoucherHistoryRow(idx) {
@@ -34989,6 +35107,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!tbody) return;
             ensureHistoryFilterDefaults('vf');
             const q = (document.getElementById('vf-search-input')?.value || '').trim().toLowerCase();
+            const typeFilter = document.getElementById('vf-type-filter')?.value || 'ALL';
             const dateFrom = document.getElementById('vf-date-from')?.value || '';
             const dateTo = document.getElementById('vf-date-to')?.value || '';
             const sortMode = document.getElementById('vf-sort-select')?.value || 'newest';
@@ -35001,6 +35120,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 v: normalizeVoucherNote(raw),
                 realIdx: idx
             })).filter(({ v }) => {
+                if (typeFilter !== 'ALL' && getVoucherAssemblyType(v) !== typeFilter) return false;
                 if (!inHistoryDateRange(v.date, dateFrom, dateTo)) return false;
                 if (!q) return true;
                 const walletName = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '';
@@ -35023,12 +35143,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setHistoryTotalCount('vf', rows.length);
 
             if (!rows.length) {
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400">Tidak ada riwayat perakitan voucher fisik pada periode/filter ini.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada riwayat perakitan pada periode/filter ini.</td></tr>';
                 updateSelectedVoucherLabel();
                 return;
             }
             tbody.innerHTML = rows.map(({ raw, v, realIdx }, rowIdx) => {
                 const isSelected = realIdx === selectedVfIndex;
+                const isPerdana = getVoucherAssemblyType(v) === 'PERDANA';
                 const walletName = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
                 const zeroTitle = v.zeroName || v.zeroCode || '-';
                 const partyLabel = `${zeroTitle} • ${walletName}`;
@@ -35043,6 +35164,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         </td>
                         <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(v.date))}</td>
                         <td class="font-mono font-bold text-cyan-900 whitespace-nowrap">${esc(v.id)}</td>
+                        <td class="text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${isPerdana ? 'bg-teal-100 text-teal-800 border border-teal-200' : 'bg-cyan-100 text-cyan-800 border border-cyan-200'}">${isPerdana ? 'Perdana' : 'Voucher'}</span></td>
                         <td class="truncate" title="${esc(partyLabel)}">${esc(partyLabel)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(v.totalQty)}</td>
                         <td class="text-right font-mono font-bold text-blue-900 whitespace-nowrap">${formatRp(v.totalModal)}</td>
@@ -35059,6 +35181,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const body = document.getElementById('vf-detail-body');
             if (!v || !body) return;
             selectedVfIndex = idx;
+            const isPerdana = getVoucherAssemblyType(v) === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            const titleEl = document.getElementById('vf-detail-title');
+            if (titleEl) {
+                titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5 text-cyan-600"></i> Detail Nota Perakitan ${typeTitle} Fisik`;
+            }
             const walletLabel = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
 
             body.innerHTML = `
@@ -35072,8 +35200,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <table class="w-full table-grid border-collapse">
                         <thead>
                             <tr>
-                                <th class="text-left">Bahan Baku Zero</th>
-                                <th class="text-left">Produk Voucher Jadi</th>
+                                <th class="text-left">Bahan Baku ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'}</th>
+                                <th class="text-left">Produk ${typeTitle} Jadi</th>
                                 <th class="text-right">Qty</th>
                                 <th class="text-right">HPP Zero</th>
                                 <th class="text-right">Biaya Inject</th>
@@ -35193,7 +35321,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
             appState.voucherProductions.splice(idx, 1);
-            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && r.type === 'PERAKITAN VOUCHER'));
+            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && (r.type === 'PERAKITAN VOUCHER' || r.type === 'PERAKITAN PERDANA')));
 
             Object.keys(oldByZero).forEach(zc => {
                 const zIt = (appState.items || []).find(i => i.code === zc);
@@ -35204,6 +35332,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
 
             // 2. Terapkan hasil edit FIFO & saldo baru di atas state pasca-rollback
+            const editAssemblyType = getVoucherAssemblyType(oldNote);
+            const editLedgerType = editAssemblyType === 'PERDANA' ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
             const finalSim = previewMultiZeroFifoAllocation(check.rows);
             const vfDateVal = document.getElementById('vf-form-date')?.value;
             const ledgerDate = vfDateVal ? dateInputToIso(vfDateVal, oldNote.date) : (oldNote.date || new Date().toISOString());
@@ -35220,7 +35350,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: oldNote.id,
                     code: zIt.code,
                     name: zIt.name,
-                    type: 'PERAKITAN VOUCHER',
+                    type: editLedgerType,
                     inQty: 0,
                     outQty: usedQty,
                     balance: zIt.stock
@@ -35262,7 +35392,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: oldNote.id,
                     code: targetIt.code,
                     name: targetIt.name,
-                    type: 'PERAKITAN VOUCHER',
+                    type: editLedgerType,
                     inQty: row.qty,
                     outQty: 0,
                     balance: targetIt.stock
@@ -35272,6 +35402,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             // Timpa data nota pada indeks yang sama tanpa membuat No. Nota baru
             appState.voucherProductions.splice(idx, 0, {
                 id: oldNote.id,
+                assemblyType: editAssemblyType,
                 date: ledgerDate,
                 updatedAt: new Date().toISOString(),
                 user: oldNote.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
@@ -35288,15 +35419,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             selectedVfIndex = idx;
 
             await saveAppState();
-            resetVoucherFormForNew();
+            resetVoucherFormForNew(editAssemblyType);
             showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui)!`, 'success');
         }
 
         async function deleteVoucherAssemblyByIndex(idx, fromFormTab = false) {
-            if (!requirePermission('voucher.assemble', 'Menghapus nota Perakitan Voucher')) return;
+            if (!requirePermission('voucher.assemble', 'Menghapus nota Perakitan')) return;
             const raw = (appState.voucherProductions || [])[idx];
             if (!raw) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
             const oldNote = normalizeVoucherNote(raw);
+            const delTypeTitle = getVoucherAssemblyType(oldNote) === 'PERDANA' ? 'Perdana' : 'Voucher';
 
             const rollbackByTarget = {};
             const rollbackByZero = {};
@@ -35310,7 +35442,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (zc) rollbackByZero[zc] = (rollbackByZero[zc] || 0) + (Number(it.qty) || 0);
             });
 
-            // Validasi ketat agar stok Voucher Jadi & FIFO tidak minus saat ditarik kembali
+            // Validasi ketat agar stok Produk Jadi & FIFO tidak minus saat ditarik kembali
             for (const req of Object.values(rollbackByTarget)) {
                 const tIt = req.code
                     ? (appState.items || []).find(i => i.code === req.code)
@@ -35322,15 +35454,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            if (!confirm(`Hapus Nota Perakitan ${oldNote.id}?\n\n• Mengembalikan ${formatNum(oldNote.totalQty)} PCS Bahan Baku Voucher Zero (${oldNote.zeroName || oldNote.zeroCode})\n• Mengembalikan saldo inject Rp ${formatRp(oldNote.totalInject)}\n• Menarik kembali stok Voucher Jadi hasil nota ini.`)) {
+            if (!confirm(`Hapus Nota Perakitan ${delTypeTitle} ${oldNote.id}?\n\n• Mengembalikan ${formatNum(oldNote.totalQty)} PCS Bahan Baku ${delTypeTitle} Zero (${oldNote.zeroName || oldNote.zeroCode})\n• Mengembalikan saldo inject Rp ${formatRp(oldNote.totalInject)}\n• Menarik kembali stok ${delTypeTitle} Jadi hasil nota ini.`)) {
                 return;
             }
 
             // 1. Hapus nota & catatan kartu stoknya terlebih dahulu agar perhitungan layer FIFO bersih
             appState.voucherProductions.splice(idx, 1);
-            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && r.type === 'PERAKITAN VOUCHER'));
+            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && (r.type === 'PERAKITAN VOUCHER' || r.type === 'PERAKITAN PERDANA')));
 
-            // 2. Kembalikan stok semua Bahan Baku Voucher Zero & pulihkan HPP FIFO-nya
+            // 2. Kembalikan stok semua Bahan Baku Zero & pulihkan HPP FIFO-nya
             Object.entries(rollbackByZero).forEach(([zc, q]) => {
                 const zeroIt = (appState.items || []).find(i => i.code === zc);
                 if (zeroIt) {
@@ -35345,7 +35477,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
             }
 
-            // 4. Tarik kembali stok Voucher Jadi & pulihkan HPP sebelumnya bila tersedia
+            // 4. Tarik kembali stok Produk Jadi & pulihkan HPP sebelumnya bila tersedia
             for (const req of Object.values(rollbackByTarget)) {
                 const tIt = req.code
                     ? (appState.items || []).find(i => i.code === req.code)
@@ -35362,7 +35494,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (fromFormTab) closeModal('vf-form-modal');
             closeModal('vf-detail-modal');
             await saveAppState();
-            showToast(`Nota ${oldNote.id} dihapus. Stok Voucher Zero, Voucher Jadi, dan saldo inject telah dikembalikan!`, 'info');
+            showToast(`Nota ${oldNote.id} dihapus. Stok ${delTypeTitle} Zero, ${delTypeTitle} Jadi, dan saldo inject telah dikembalikan!`, 'info');
         }
 
         function previewVoucherFromForm() {
@@ -35376,8 +35508,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const opts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
             const sim = previewMultiZeroFifoAllocation(check.rows, opts);
             const vfPreviewDateVal = document.getElementById('vf-form-date')?.value;
+            const assemblyType = rawOld ? getVoucherAssemblyType(rawOld) : getActiveVoucherAssemblyType();
             const draftNote = {
-                id: (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase() || generateRktNoteNo(),
+                id: (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase() || generateRktNoteNo(assemblyType),
+                assemblyType,
                 date: vfPreviewDateVal ? dateInputToIso(vfPreviewDateVal, rawOld?.date) : (rawOld?.date || new Date().toISOString()),
                 user: rawOld?.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 sourceWallet: document.getElementById('vf-source-wallet')?.value || '',
@@ -35413,11 +35547,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function printVoucherAssemblyDoc(v) {
             if (!v) return;
             const walletLabel = v.sourceWallet ? getWalletNameById(v.sourceWallet) : '-';
+            const isPerdana = getVoucherAssemblyType(v) === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
 
-            lastDocPreview = { kind: 'voucher_assembly', docType: 'PERAKITAN', data: v };
+            lastDocPreview = { kind: 'voucher_assembly', docType: isPerdana ? 'PERAKITAN_PERDANA' : 'PERAKITAN', data: v };
             const titleEl = document.getElementById('doc-preview-title');
             if (titleEl) {
-                titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5 text-cyan-700"></i> Preview & Cetak Nota Perakitan Voucher (${esc(v.id)})`;
+                titleEl.innerHTML = `<i class="fas fa-sim-card mr-1.5 text-cyan-700"></i> Preview & Cetak Nota Perakitan ${typeTitle} (${esc(v.id)})`;
             }
 
             const rowsHtml = v.items.map((it, i) => `
@@ -35444,7 +35580,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         </div>
                         <div class="text-right">
                             <div class="text-sm font-extrabold uppercase px-2.5 py-1 rounded bg-cyan-100 text-cyan-900 border border-cyan-400">
-                                NOTA PERAKITAN VOUCHER
+                                NOTA PERAKITAN ${isPerdana ? 'PERDANA' : 'VOUCHER'}
                             </div>
                             <div class="font-mono font-bold text-xs mt-1">No: ${esc(v.id)}</div>
                         </div>
@@ -35465,8 +35601,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <thead>
                             <tr class="bg-slate-200 border-b border-slate-400 font-bold">
                                 <th class="py-1 px-2 text-center border-r border-slate-400 w-8">No</th>
-                                <th class="py-1 px-2 text-left border-r border-slate-400">Bahan Baku Zero</th>
-                                <th class="py-1 px-2 text-left border-r border-slate-400">Produk Voucher Jadi</th>
+                                <th class="py-1 px-2 text-left border-r border-slate-400">Bahan Baku ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'}</th>
+                                <th class="py-1 px-2 text-left border-r border-slate-400">Produk ${typeTitle} Jadi</th>
                                 <th class="py-1 px-2 text-center border-r border-slate-400 w-12">Qty</th>
                                 <th class="py-1 px-2 text-right border-r border-slate-400">HPP Zero</th>
                                 <th class="py-1 px-2 text-right border-r border-slate-400">Inject</th>
@@ -37333,9 +37469,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const norm = typeof normalizeVoucherNote === 'function' ? normalizeVoucherNote(v) : v;
                 const inj = Number(norm?.totalInject ?? v.totalInject) || 0;
                 if (inj > 0) {
+                    const isPerdana = typeof getVoucherAssemblyType === 'function' ? getVoucherAssemblyType(v) === 'PERDANA' : false;
                     const zName = norm?.zeroName || v.zeroName || '';
                     const extra = v.note ? ` - ${v.note}` : '';
-                    add(v.date, v.sourceWallet, v.id || 'RKT', `Perakitan Voucher ${zName}${extra}`.trim(), 0, inj, 'RAKIT', 'RAKIT VOUCHER');
+                    add(v.date, v.sourceWallet, v.id || (isPerdana ? 'RKP' : 'RKT'), `${isPerdana ? 'Perakitan Perdana' : 'Perakitan Voucher'} ${zName}${extra}`.trim(), 0, inj, 'RAKIT', isPerdana ? 'RAKIT PERDANA' : 'RAKIT VOUCHER');
                 }
             });
             const ob0 = appState.openingBalances;
@@ -37389,7 +37526,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 label: 'Laporan Perakitan',
                 icon: 'fa-sim-card',
                 subs: [
-                    { id: 'rakit_voucher', label: 'Laporan Perakitan Voucher' }
+                    { id: 'rakit_voucher', label: 'Laporan Perakitan Voucher' },
+                    { id: 'rakit_perdana', label: 'Laporan Perakitan Perdana' }
                 ]
             },
             {
@@ -37514,6 +37652,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 { id: 'rekap', label: 'Rekap' },
                 { id: 'detail', label: 'Detail' },
                 { id: 'per_produk', label: 'Per Produk Voucher' }
+            ],
+            rakit_perdana: [
+                { id: 'rekap', label: 'Rekap' },
+                { id: 'detail', label: 'Detail' },
+                { id: 'per_produk', label: 'Per Produk Perdana' }
             ],
             hutang_beredar: [
                 { id: 'detail', label: 'Daftar Hutang Beredar' },
@@ -37691,7 +37834,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function populateRakitFilterOptions() {
-            const notes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(Boolean);
+            const kind = typeof getActiveRakitKind === 'function' ? getActiveRakitKind() : 'VOUCHER';
+            const isPerdana = kind === 'PERDANA';
+            const notes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(v => v && (typeof getVoucherAssemblyType !== 'function' || getVoucherAssemblyType(v) === kind));
             const wSel = document.getElementById('rpt-rkt-wallet');
             const zSel = document.getElementById('rpt-rkt-zero');
             const tSel = document.getElementById('rpt-rkt-target');
@@ -37710,25 +37855,33 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (zSel) {
                 const prev = zSel.value || '';
                 const zeroMap = new Map();
-                (appState.items || []).filter(i => /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '')).forEach(i => zeroMap.set(i.code, i.name));
+                (appState.items || []).filter(i => {
+                    if (!(/zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || ''))) return false;
+                    const pType = typeof detectVoucherPhysicalType === 'function' ? detectVoucherPhysicalType(i) : '';
+                    return isPerdana ? (!pType || pType === 'PERDANA') : pType !== 'PERDANA';
+                }).forEach(i => zeroMap.set(i.code, i.name));
                 notes.forEach(v => {
                     (v.items || []).forEach(it => {
                         const zc = it.zeroCode || v.zeroCode;
                         if (zc && !String(zc).includes(',')) zeroMap.set(zc, it.zeroName || zeroMap.get(zc) || zc);
                     });
                 });
-                zSel.innerHTML = `<option value="">Semua Voucher Zero</option>` +
+                zSel.innerHTML = `<option value="">Semua ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'}</option>` +
                     [...zeroMap.entries()].map(([c, n]) => `<option value="${esc(c)}">${esc(c)} - ${esc(n)}</option>`).join('');
                 zSel.value = zeroMap.has(prev) ? prev : '';
             }
             if (tSel) {
                 const prev = tSel.value || '';
                 const tMap = new Map();
-                (appState.items || []).filter(i => /voucher/i.test(i.category || '') && !/zero|kosong/i.test(i.name || '')).forEach(i => tMap.set(i.code, i.name));
+                (appState.items || []).filter(i => {
+                    if (/zero|kosong/i.test(i.name || '')) return false;
+                    const pType = typeof detectVoucherPhysicalType === 'function' ? detectVoucherPhysicalType(i) : '';
+                    return isPerdana ? (pType === 'PERDANA') : (/voucher/i.test(i.category || '') && pType !== 'PERDANA');
+                }).forEach(i => tMap.set(i.code, i.name));
                 notes.forEach(v => (v.items || []).forEach(it => {
                     if (it.targetCode) tMap.set(it.targetCode, it.targetName || tMap.get(it.targetCode) || it.targetCode);
                 }));
-                tSel.innerHTML = `<option value="">Semua Voucher Jadi</option>` +
+                tSel.innerHTML = `<option value="">Semua ${isPerdana ? 'Perdana Jadi' : 'Voucher Jadi'}</option>` +
                     [...tMap.entries()].map(([c, n]) => `<option value="${esc(c)}">${esc(c)} - ${esc(n)}</option>`).join('');
                 tSel.value = tMap.has(prev) ? prev : '';
             }
@@ -37746,7 +37899,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function configureReportFilterPanel() {
             const sub = activeReportTab;
-            const isRakit = sub === 'rakit_voucher';
+            const isRakit = sub === 'rakit_voucher' || sub === 'rakit_perdana';
             const isMaster = sub.startsWith('master_');
 
             document.getElementById('rpt-f-period-wrap')?.classList.toggle('hidden', isMaster);
@@ -37855,7 +38008,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const fmts = REPORT_FORMATS_BY_SUB[activeReportTab] || [];
             const isMasterItemsClassic = activeReportTab === 'master_items';
             const isJualSoClassic = activeReportTab === 'jual_so';
-            const isRakitClassic = activeReportTab === 'rakit_voucher';
+            const isRakitClassic = activeReportTab === 'rakit_voucher' || activeReportTab === 'rakit_perdana';
             const isCustom = isMasterItemsClassic || isJualSoClassic || isRakitClassic || ['hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(activeReportTab);
 
             if (targetTab && targetTab.viewState && targetTab.viewState.initialized) {
@@ -40058,78 +40211,127 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             };
         }
 
-        // ---------- 4. LAPORAN PERAKITAN (VOUCHER FISIK - DESAIN DESKTOP KLASIK 3 KOLOM & PORTRAIT) ----------
-        const RKT_BUILTIN_REPORTS = [
-            { id: 'rekap', label: 'Laporan Perakitan Voucher Rekap', base: 'rekap', builtin: true },
-            { id: 'detail', label: 'Laporan Perakitan Voucher Detail', base: 'detail', builtin: true },
-            { id: 'per_produk', label: 'Laporan Perakitan Per Produk Voucher', base: 'per_produk', builtin: true }
-        ];
-        const RKT_COLUMNS_BY_BASE = {
-            rekap: [
-                { id: 'date', label: 'Tanggal' },
-                { id: 'id', label: 'No. Nota (RKT)' },
-                { id: 'user', label: 'User' },
-                { id: 'zeroName', label: 'Bahan Baku Zero' },
-                { id: 'sourceWallet', label: 'Sumber Saldo Inject' },
-                { id: 'prodSummary', label: 'Produk Voucher Jadi' },
-                { id: 'totalQty', label: 'Qty Zero' },
-                { id: 'totalZeroCost', label: 'Modal Zero' },
-                { id: 'totalInject', label: 'Biaya Inject' },
-                { id: 'totalModal', label: 'Total Modal' },
-                { id: 'note', label: 'Keterangan' }
-            ],
-            detail: [
-                { id: 'date', label: 'Tanggal' },
-                { id: 'id', label: 'No. Nota (RKT)' },
-                { id: 'user', label: 'User' },
-                { id: 'zeroName', label: 'Bahan Zero' },
-                { id: 'sourceWallet', label: 'Sumber Saldo' },
-                { id: 'targetCode', label: 'Kode Jadi' },
-                { id: 'targetName', label: 'Produk Voucher Jadi' },
-                { id: 'qty', label: 'Qty' },
-                { id: 'zeroUnitCost', label: 'HPP Zero' },
-                { id: 'injectCost', label: 'Inject/PCS' },
-                { id: 'newHpp', label: 'HPP Baru' },
-                { id: 'subtotalModal', label: 'Subtotal Modal' }
-            ],
-            per_produk: [
-                { id: 'targetCode', label: 'Kode Voucher' },
-                { id: 'targetName', label: 'Nama Voucher Jadi' },
-                { id: 'noteCount', label: 'Jml Baris Nota' },
-                { id: 'qty', label: 'Total Qty' },
-                { id: 'totalZero', label: 'Total Modal Zero' },
-                { id: 'totalInject', label: 'Total Biaya Inject' },
-                { id: 'totalModal', label: 'Total Modal' },
-                { id: 'avgHpp', label: 'Rata2 HPP Baru' }
-            ]
-        };
+        // ---------- 4. LAPORAN PERAKITAN (VOUCHER & PERDANA FISIK - DESAIN DESKTOP KLASIK 3 KOLOM & PORTRAIT) ----------
+        function getActiveRakitKind() {
+            return activeReportTab === 'rakit_perdana' ? 'PERDANA' : 'VOUCHER';
+        }
+        function getRktBuiltinReportsByKind(kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            return [
+                { id: 'rekap', label: `Laporan Perakitan ${typeTitle} Rekap`, base: 'rekap', builtin: true },
+                { id: 'detail', label: `Laporan Perakitan ${typeTitle} Detail`, base: 'detail', builtin: true },
+                { id: 'per_produk', label: `Laporan Perakitan Per Produk ${typeTitle}`, base: 'per_produk', builtin: true }
+            ];
+        }
+        function getRktColumnsByBase(kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            const notaCode = isPerdana ? 'RKP' : 'RKT';
+            return {
+                rekap: [
+                    { id: 'date', label: 'Tanggal' },
+                    { id: 'id', label: `No. Nota (${notaCode})` },
+                    { id: 'user', label: 'User' },
+                    { id: 'zeroName', label: isPerdana ? 'Bahan Baku Perdana Zero' : 'Bahan Baku Zero' },
+                    { id: 'sourceWallet', label: 'Sumber Saldo Inject' },
+                    { id: 'prodSummary', label: `Produk ${typeTitle} Jadi` },
+                    { id: 'totalQty', label: isPerdana ? 'Qty Perdana Zero' : 'Qty Zero' },
+                    { id: 'totalZeroCost', label: 'Modal Zero' },
+                    { id: 'totalInject', label: 'Biaya Inject' },
+                    { id: 'totalModal', label: 'Total Modal' },
+                    { id: 'note', label: 'Keterangan' }
+                ],
+                detail: [
+                    { id: 'date', label: 'Tanggal' },
+                    { id: 'id', label: `No. Nota (${notaCode})` },
+                    { id: 'user', label: 'User' },
+                    { id: 'zeroName', label: isPerdana ? 'Bahan Perdana Zero' : 'Bahan Zero' },
+                    { id: 'sourceWallet', label: 'Sumber Saldo' },
+                    { id: 'targetCode', label: 'Kode Jadi' },
+                    { id: 'targetName', label: `Produk ${typeTitle} Jadi` },
+                    { id: 'qty', label: 'Qty' },
+                    { id: 'zeroUnitCost', label: 'HPP Zero' },
+                    { id: 'injectCost', label: 'Inject/PCS' },
+                    { id: 'newHpp', label: 'HPP Baru' },
+                    { id: 'subtotalModal', label: 'Subtotal Modal' }
+                ],
+                per_produk: [
+                    { id: 'targetCode', label: `Kode ${typeTitle}` },
+                    { id: 'targetName', label: `Nama ${typeTitle} Jadi` },
+                    { id: 'noteCount', label: 'Jml Baris Nota' },
+                    { id: 'qty', label: 'Total Qty' },
+                    { id: 'totalZero', label: 'Total Modal Zero' },
+                    { id: 'totalInject', label: 'Total Biaya Inject' },
+                    { id: 'totalModal', label: 'Total Modal' },
+                    { id: 'avgHpp', label: 'Rata2 HPP Baru' }
+                ]
+            };
+        }
+        const RKT_BUILTIN_REPORTS = getRktBuiltinReportsByKind('VOUCHER');
+        const RKT_COLUMNS_BY_BASE = getRktColumnsByBase('VOUCHER');
         let rktSelectedReportId = 'rekap';
         let rktPickerMode = 'no-from';
         let rktPickerRows = [];
         let rktPickerActiveIdx = 0;
 
-        function getRktCustomReports() {
-            const saved = appState?.settings?.customRakitReports;
+        function syncRktHostLabels(kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            const zeroLbl = document.getElementById('rkt-zero-lbl');
+            if (zeroLbl) zeroLbl.textContent = `${typeTitle} Zero :`;
+            const targetLbl = document.getElementById('rkt-target-lbl');
+            if (targetLbl) targetLbl.textContent = `${typeTitle} Jadi :`;
+            const listBox = document.getElementById('rkt-report-list');
+            if (listBox) listBox.setAttribute('aria-label', `Pilihan Laporan Perakitan ${typeTitle}`);
+            const dsTitle = document.getElementById('rkt-design-title');
+            if (dsTitle) dsTitle.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Disain Tata Letak Laporan Perakitan ${typeTitle}`;
+            const newTitle = document.getElementById('rkt-new-report-title');
+            if (newTitle) newTitle.innerHTML = `<i class="fas fa-plus-circle mr-1.5"></i> Buat Format Laporan Perakitan ${typeTitle} Baru`;
+            const bRekap = document.getElementById('rkt-new-base-rekap');
+            if (bRekap) bRekap.textContent = `Laporan Perakitan ${typeTitle} Rekap`;
+            const bDetail = document.getElementById('rkt-new-base-detail');
+            if (bDetail) bDetail.textContent = `Laporan Perakitan ${typeTitle} Detail`;
+            const bPer = document.getElementById('rkt-new-base-per_produk');
+            if (bPer) bPer.textContent = `Laporan Perakitan Per Produk ${typeTitle}`;
+            const newName = document.getElementById('rkt-new-name');
+            if (newName) newName.placeholder = `Contoh: Perakitan ${typeTitle} Rekap + Sumber Saldo`;
+            const pkSearch = document.getElementById('rkt-picker-search');
+            if (pkSearch) pkSearch.placeholder = `Ketik no. nota (${isPerdana ? 'RKP' : 'RKT'}), bahan baku ${typeTitle.toLowerCase()} zero, atau produk jadi...`;
+            const pkNo = document.getElementById('rkt-picker-th-no');
+            if (pkNo) pkNo.textContent = `No. Nota (${isPerdana ? 'RKP' : 'RKT'})`;
+            const pkZero = document.getElementById('rkt-picker-th-zero');
+            if (pkZero) pkZero.textContent = isPerdana ? 'Bahan Baku Perdana Zero' : 'Bahan Baku Zero';
+        }
+        function getRktCustomReports(kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const settingsKey = isPerdana ? 'customRakitPerdanaReports' : 'customRakitReports';
+            const storageKey = isPerdana ? 'donet_rkp_custom_reports' : 'donet_rkt_custom_reports';
+            const saved = appState?.settings?.[settingsKey];
             if (Array.isArray(saved)) return saved;
             try {
-                const raw = localStorage.getItem('donet_rkt_custom_reports');
+                const raw = localStorage.getItem(storageKey);
                 const parsed = raw ? JSON.parse(raw) : [];
                 return Array.isArray(parsed) ? parsed : [];
             } catch (_) {
                 return [];
             }
         }
-        function saveRktCustomReports(list) {
+        function saveRktCustomReports(list, kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const settingsKey = isPerdana ? 'customRakitPerdanaReports' : 'customRakitReports';
+            const storageKey = isPerdana ? 'donet_rkp_custom_reports' : 'donet_rkt_custom_reports';
             const clean = Array.isArray(list) ? list : [];
-            if (appState?.settings) appState.settings.customRakitReports = clean;
-            try { localStorage.setItem('donet_rkt_custom_reports', JSON.stringify(clean)); } catch (_) {}
+            if (appState?.settings) appState.settings[settingsKey] = clean;
+            try { localStorage.setItem(storageKey, JSON.stringify(clean)); } catch (_) {}
             if (typeof saveAppState === 'function') saveAppState();
         }
-        function getAllRktReports() {
-            return [...RKT_BUILTIN_REPORTS, ...getRktCustomReports()];
+        function getAllRktReports(kind = getActiveRakitKind()) {
+            return [...getRktBuiltinReportsByKind(kind), ...getRktCustomReports(kind)];
         }
-        function getRktDefaultDesign(reportId) {
-            const rpt = getAllRktReports().find(r => r.id === reportId) || RKT_BUILTIN_REPORTS[0];
+        function getRktDefaultDesign(reportId, kind = getActiveRakitKind()) {
+            const builtins = getRktBuiltinReportsByKind(kind);
+            const rpt = getAllRktReports(kind).find(r => r.id === reportId) || builtins[0];
             const base = rpt.base || rpt.id;
             const colsByBase = {
                 rekap: ['date', 'id', 'zeroName', 'prodSummary', 'totalQty', 'totalInject', 'totalModal'],
@@ -40137,7 +40339,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 per_produk: ['targetCode', 'targetName', 'qty', 'totalZero', 'totalInject', 'totalModal']
             };
             return {
-                title: rpt.label || 'Laporan Perakitan Voucher',
+                title: rpt.label || (kind === 'PERDANA' ? 'Laporan Perakitan Perdana' : 'Laporan Perakitan Voucher'),
                 paper: 'A4',
                 orientation: 'portrait',
                 fontSize: 10,
@@ -40147,12 +40349,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 columns: colsByBase[base] || colsByBase.rekap
             };
         }
-        function getRktDesign(reportId) {
-            const def = getRktDefaultDesign(reportId);
-            let stored = appState?.settings?.rakitReportDesigns?.[reportId];
+        function getRktDesign(reportId, kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const settingsKey = isPerdana ? 'rakitPerdanaReportDesigns' : 'rakitReportDesigns';
+            const storageKey = isPerdana ? 'donet_rkp_designs' : 'donet_rkt_designs';
+            const def = getRktDefaultDesign(reportId, kind);
+            let stored = appState?.settings?.[settingsKey]?.[reportId];
             if (!stored) {
                 try {
-                    const raw = localStorage.getItem('donet_rkt_designs');
+                    const raw = localStorage.getItem(storageKey);
                     const map = raw ? JSON.parse(raw) : {};
                     stored = map?.[reportId] || null;
                 } catch (_) {}
@@ -40164,20 +40369,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 columns: Array.isArray(stored.columns) && stored.columns.length ? stored.columns : def.columns
             };
         }
-        function saveRktDesignMap(reportId, designObj) {
+        function saveRktDesignMap(reportId, designObj, kind = getActiveRakitKind()) {
+            const isPerdana = kind === 'PERDANA';
+            const settingsKey = isPerdana ? 'rakitPerdanaReportDesigns' : 'rakitReportDesigns';
+            const storageKey = isPerdana ? 'donet_rkp_designs' : 'donet_rkt_designs';
             if (appState?.settings) {
-                if (!appState.settings.rakitReportDesigns || typeof appState.settings.rakitReportDesigns !== 'object') {
-                    appState.settings.rakitReportDesigns = {};
+                if (!appState.settings[settingsKey] || typeof appState.settings[settingsKey] !== 'object') {
+                    appState.settings[settingsKey] = {};
                 }
-                if (designObj) appState.settings.rakitReportDesigns[reportId] = designObj;
-                else delete appState.settings.rakitReportDesigns[reportId];
+                if (designObj) appState.settings[settingsKey][reportId] = designObj;
+                else delete appState.settings[settingsKey][reportId];
             }
             try {
-                const raw = localStorage.getItem('donet_rkt_designs');
+                const raw = localStorage.getItem(storageKey);
                 const map = raw ? JSON.parse(raw) : {};
                 if (designObj) map[reportId] = designObj;
                 else delete map[reportId];
-                localStorage.setItem('donet_rkt_designs', JSON.stringify(map));
+                localStorage.setItem(storageKey, JSON.stringify(map));
             } catch (_) {}
             if (typeof saveAppState === 'function') saveAppState();
         }
@@ -40226,7 +40434,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderRktReportList();
         }
         function populateRktDropdowns() {
-            const notes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(Boolean);
+            const kind = getActiveRakitKind();
+            const isPerdana = kind === 'PERDANA';
+            syncRktHostLabels(kind);
+            const notes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(v => v && getVoucherAssemblyType(v) === kind);
             const wSel = document.getElementById('rkt-wallet');
             const zSel = document.getElementById('rkt-zero');
             const tSel = document.getElementById('rkt-target');
@@ -40245,25 +40456,33 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (zSel) {
                 const prev = zSel.value || '';
                 const zeroMap = new Map();
-                (appState.items || []).filter(i => /zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || '')).forEach(i => zeroMap.set(i.code, i.name));
+                (appState.items || []).filter(i => {
+                    if (!(/zero|kosong/i.test(i.name || '') || /zero/i.test(i.code || ''))) return false;
+                    const pType = typeof detectVoucherPhysicalType === 'function' ? detectVoucherPhysicalType(i) : '';
+                    return isPerdana ? (!pType || pType === 'PERDANA') : pType !== 'PERDANA';
+                }).forEach(i => zeroMap.set(i.code, i.name));
                 notes.forEach(v => {
                     (v.items || []).forEach(it => {
                         const zc = it.zeroCode || v.zeroCode;
                         if (zc && !String(zc).includes(',')) zeroMap.set(zc, it.zeroName || zeroMap.get(zc) || zc);
                     });
                 });
-                zSel.innerHTML = `<option value="">Semua Voucher Zero</option>` +
+                zSel.innerHTML = `<option value="">Semua ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'}</option>` +
                     [...zeroMap.entries()].map(([c, n]) => `<option value="${esc(c)}">${esc(c)} - ${esc(n)}</option>`).join('');
                 zSel.value = zeroMap.has(prev) ? prev : '';
             }
             if (tSel) {
                 const prev = tSel.value || '';
                 const tMap = new Map();
-                (appState.items || []).filter(i => /voucher/i.test(i.category || '') && !/zero|kosong/i.test(i.name || '')).forEach(i => tMap.set(i.code, i.name));
+                (appState.items || []).filter(i => {
+                    if (/zero|kosong/i.test(i.name || '')) return false;
+                    const pType = typeof detectVoucherPhysicalType === 'function' ? detectVoucherPhysicalType(i) : '';
+                    return isPerdana ? (pType === 'PERDANA') : (/voucher/i.test(i.category || '') && pType !== 'PERDANA');
+                }).forEach(i => tMap.set(i.code, i.name));
                 notes.forEach(v => (v.items || []).forEach(it => {
                     if (it.targetCode) tMap.set(it.targetCode, it.targetName || tMap.get(it.targetCode) || it.targetCode);
                 }));
-                tSel.innerHTML = `<option value="">Semua Voucher Jadi</option>` +
+                tSel.innerHTML = `<option value="">Semua ${isPerdana ? 'Perdana Jadi' : 'Voucher Jadi'}</option>` +
                     [...tMap.entries()].map(([c, n]) => `<option value="${esc(c)}">${esc(c)} - ${esc(n)}</option>`).join('');
                 tSel.value = tMap.has(prev) ? prev : '';
             }
@@ -40281,7 +40500,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function renderRktReportList() {
             const box = document.getElementById('rkt-report-list');
             if (!box) return;
-            const list = getAllRktReports();
+            const kind = getActiveRakitKind();
+            syncRktHostLabels(kind);
+            const list = getAllRktReports(kind);
             if (!list.some(r => r.id === rktSelectedReportId)) {
                 rktSelectedReportId = list[0]?.id || 'rekap';
             }
@@ -40301,12 +40522,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
         function openRktPicker(mode) {
             rktPickerMode = mode === 'no-to' ? 'no-to' : 'no-from';
+            const kind = getActiveRakitKind();
+            syncRktHostLabels(kind);
+            const typeTitle = kind === 'PERDANA' ? 'Perdana' : 'Voucher';
             const modal = document.getElementById('rkt-picker-modal');
             const title = document.getElementById('rkt-picker-title');
             const search = document.getElementById('rkt-picker-search');
             if (!modal) return;
             if (title) {
-                title.innerHTML = `<i class="fas fa-search mr-1.5"></i> ${rktPickerMode === 'no-to' ? 'Pilih Sampai No Nota (s/d)' : 'Pilih Dari No Nota Perakitan'}`;
+                title.innerHTML = `<i class="fas fa-search mr-1.5"></i> ${rktPickerMode === 'no-to' ? `Pilih Sampai No Nota Perakitan ${typeTitle} (s/d)` : `Pilih Dari No Nota Perakitan ${typeTitle}`}`;
             }
             if (search) search.value = '';
             rktPickerActiveIdx = 0;
@@ -40321,8 +40545,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const tbody = document.getElementById('rkt-picker-tbody');
             const countEl = document.getElementById('rkt-picker-count');
             if (!tbody) return;
+            const kind = getActiveRakitKind();
+            const isPerdana = kind === 'PERDANA';
             const q = (document.getElementById('rkt-picker-search')?.value || '').trim().toLowerCase();
-            const allNotes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(Boolean).sort((a, b) => rptTs(b.date) - rptTs(a.date));
+            const allNotes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(v => v && getVoucherAssemblyType(v) === kind).sort((a, b) => rptTs(b.date) - rptTs(a.date));
             const list = allNotes.filter(v => {
                 if (!q) return true;
                 const prodTxt = (v.items || []).map(it => `${it.targetCode || ''} ${it.targetName || ''}`).join(' ');
@@ -40332,7 +40558,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (rktPickerActiveIdx >= list.length) rktPickerActiveIdx = Math.max(0, list.length - 1);
             if (countEl) countEl.textContent = `${formatNum(list.length)} nota`;
             if (!list.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400">Nota perakitan tidak ditemukan.</td></tr>';
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">Nota perakitan ${isPerdana ? 'perdana' : 'voucher'} tidak ditemukan.</td></tr>`;
                 return;
             }
             tbody.innerHTML = list.map((v, idx) => {
@@ -40374,10 +40600,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function openRktDesignModal() {
             const modal = document.getElementById('rkt-design-modal');
             if (!modal) return;
-            const rpt = getAllRktReports().find(r => r.id === rktSelectedReportId) || RKT_BUILTIN_REPORTS[0];
+            const kind = getActiveRakitKind();
+            syncRktHostLabels(kind);
+            const builtins = getRktBuiltinReportsByKind(kind);
+            const rpt = getAllRktReports(kind).find(r => r.id === rktSelectedReportId) || builtins[0];
             const base = rpt.base || rpt.id;
-            const availCols = RKT_COLUMNS_BY_BASE[base] || RKT_COLUMNS_BY_BASE.rekap;
-            const d = getRktDesign(rktSelectedReportId);
+            const colsMap = getRktColumnsByBase(kind);
+            const availCols = colsMap[base] || colsMap.rekap;
+            const d = getRktDesign(rktSelectedReportId, kind);
             const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
             const setC = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
             setV('rkt-ds-title', d.title || '');
@@ -40404,13 +40634,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
         function saveRktDesign(e) {
             if (e) e.preventDefault();
+            const kind = getActiveRakitKind();
             const cols = [...document.querySelectorAll('.rkt-ds-col-chk:checked')].map(c => c.value);
             if (!cols.length) {
                 showToast('Pilih minimal 1 kolom untuk ditampilkan.', 'error');
                 return;
             }
             const designObj = {
-                title: (document.getElementById('rkt-ds-title')?.value || '').trim() || 'Laporan Perakitan Voucher',
+                title: (document.getElementById('rkt-ds-title')?.value || '').trim() || (kind === 'PERDANA' ? 'Laporan Perakitan Perdana' : 'Laporan Perakitan Voucher'),
                 paper: document.getElementById('rkt-ds-paper')?.value || 'A4',
                 orientation: document.getElementById('rkt-ds-orient')?.value || 'portrait',
                 fontSize: Number(document.getElementById('rkt-ds-fontsize')?.value) || 10,
@@ -40419,13 +40650,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showTotal: document.getElementById('rkt-ds-show-total')?.checked !== false,
                 columns: cols
             };
-            saveRktDesignMap(rktSelectedReportId, designObj);
+            saveRktDesignMap(rktSelectedReportId, designObj, kind);
             closeRktDesignModal();
             currentReportData = buildPerakitanReport();
             showToast('Disain laporan disimpan!', 'success');
         }
         function resetRktDesignToDefault() {
-            saveRktDesignMap(rktSelectedReportId, null);
+            saveRktDesignMap(rktSelectedReportId, null, getActiveRakitKind());
             closeRktDesignModal();
             openRktDesignModal();
             showToast('Disain dikembalikan ke pengaturan default.', 'info');
@@ -40433,10 +40664,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function openRktNewReportModal() {
             const modal = document.getElementById('rkt-new-report-modal');
             if (!modal) return;
+            const kind = getActiveRakitKind();
+            syncRktHostLabels(kind);
+            const builtins = getRktBuiltinReportsByKind(kind);
             const nameEl = document.getElementById('rkt-new-name');
             const baseEl = document.getElementById('rkt-new-base');
             if (nameEl) nameEl.value = '';
-            if (baseEl) baseEl.value = RKT_BUILTIN_REPORTS.some(b => b.id === rktSelectedReportId) ? rktSelectedReportId : 'rekap';
+            if (baseEl) baseEl.value = builtins.some(b => b.id === rktSelectedReportId) ? rktSelectedReportId : 'rekap';
             modal.classList.remove('hidden');
             setTimeout(() => nameEl?.focus(), 30);
         }
@@ -40445,13 +40679,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
         function saveRktNewReport(e) {
             if (e) e.preventDefault();
+            const kind = getActiveRakitKind();
             const name = (document.getElementById('rkt-new-name')?.value || '').trim();
             const base = document.getElementById('rkt-new-base')?.value || 'rekap';
             if (!name) return;
-            const list = getRktCustomReports();
-            const newId = 'custom_rkt_' + Date.now().toString(36);
+            const list = getRktCustomReports(kind);
+            const newId = (kind === 'PERDANA' ? 'custom_rkp_' : 'custom_rkt_') + Date.now().toString(36);
             list.push({ id: newId, label: name, base, builtin: false });
-            saveRktCustomReports(list);
+            saveRktCustomReports(list, kind);
             rktSelectedReportId = newId;
             renderRktReportList();
             closeRktNewReportModal();
@@ -40459,16 +40694,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             showToast(`Format laporan "${name}" ditambahkan.`, 'success');
         }
         function deleteActiveRktReport() {
-            const all = getAllRktReports();
+            const kind = getActiveRakitKind();
+            const all = getAllRktReports(kind);
             const active = all.find(r => r.id === rktSelectedReportId);
             if (!active) return;
             if (active.builtin) {
                 showToast('Format laporan bawaan tidak dapat dihapus. Gunakan "Buat Baru" untuk menambah format kustom.', 'info');
                 return;
             }
-            const nextList = getRktCustomReports().filter(r => r.id !== active.id);
-            saveRktCustomReports(nextList);
-            saveRktDesignMap(active.id, null);
+            const nextList = getRktCustomReports(kind).filter(r => r.id !== active.id);
+            saveRktCustomReports(nextList, kind);
+            saveRktDesignMap(active.id, null, kind);
             rktSelectedReportId = 'rekap';
             renderRktReportList();
             currentReportData = buildPerakitanReport();
@@ -40484,7 +40720,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function buildPerakitanReport() {
-            const isClassic = activeReportTab === 'rakit_voucher';
+            const kind = getActiveRakitKind();
+            const isPerdana = kind === 'PERDANA';
+            const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            const notaCode = isPerdana ? 'RKP' : 'RKT';
+            const isClassic = activeReportTab === 'rakit_voucher' || activeReportTab === 'rakit_perdana';
             const dateFrom = isClassic ? (document.getElementById('rkt-date-from')?.value || '') : (document.getElementById('rpt-from')?.value || '');
             const dateTo = isClassic ? (document.getElementById('rkt-date-to')?.value || '') : (document.getElementById('rpt-to')?.value || '');
             const noFrom = isClassic ? (document.getElementById('rkt-no-from')?.value || '').trim().toUpperCase() : (document.getElementById('rpt-rkt-no')?.value || '').trim().toUpperCase();
@@ -40496,7 +40736,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const noteQ = isClassic ? (document.getElementById('rkt-note')?.value || '').trim().toLowerCase() : '';
 
             const notes = (appState.voucherProductions || []).map(normalizeVoucherNote).filter(v => {
-                if (!v) return false;
+                if (!v || getVoucherAssemblyType(v) !== kind) return false;
                 const day = rptLocalDay(v.date);
                 if (dateFrom && (!day || day < dateFrom)) return false;
                 if (dateTo && (!day || day > dateTo)) return false;
@@ -40520,9 +40760,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return true;
             }).sort((a, b) => rptTs(b.date) - rptTs(a.date));
 
-            const rpt = getAllRktReports().find(r => r.id === rktSelectedReportId) || RKT_BUILTIN_REPORTS[0];
+            const builtins = getRktBuiltinReportsByKind(kind);
+            const rpt = getAllRktReports(kind).find(r => r.id === rktSelectedReportId) || builtins[0];
             const base = isClassic ? (rpt.base || rpt.id) : activeReportFormat;
-            const design = getRktDesign(isClassic ? rktSelectedReportId : (base || 'rekap'));
+            const design = getRktDesign(isClassic ? rktSelectedReportId : (base || 'rekap'), kind);
             const periodStr = (dateFrom || dateTo)
                 ? `Periode: ${dateFrom ? rptFmtDay(dateFrom) : 'awal'} s/d ${dateTo ? rptFmtDay(dateTo) : 'sekarang'}`
                 : 'Periode: Semua tanggal';
@@ -40530,12 +40771,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (base === 'detail') {
                 const colMeta = {
                     date: { h: 'Tanggal' },
-                    id: { h: 'No. Nota (RKT)' },
+                    id: { h: `No. Nota (${notaCode})` },
                     user: { h: 'User' },
-                    zeroName: { h: 'Bahan Zero' },
+                    zeroName: { h: isPerdana ? 'Bahan Perdana Zero' : 'Bahan Zero' },
                     sourceWallet: { h: 'Sumber Saldo' },
                     targetCode: { h: 'Kode Jadi' },
-                    targetName: { h: 'Produk Voucher Jadi' },
+                    targetName: { h: `Produk ${typeTitle} Jadi` },
                     qty: { h: 'Qty', a: 'right' },
                     zeroUnitCost: { h: 'HPP Zero', a: 'right' },
                     injectCost: { h: 'Inject/PCS', a: 'right' },
@@ -40582,12 +40823,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     });
                 }
                 return {
-                    title: design.title || 'Laporan Perakitan Voucher (Detail)',
+                    title: design.title || `Laporan Perakitan ${typeTitle} (Detail)`,
                     periodText: periodStr,
                     rmiDesign: design,
-                    summary: [{ l: 'Jumlah Nota', v: notes.length }, { l: 'Total Qty Voucher', v: formatNum(sQty) }, { l: 'Total Modal Zero', v: sZero, money: true }, { l: 'Total Biaya Inject', v: sInj, money: true }, { l: 'Grand Total Modal', v: sMod, money: true, c: 'text-cyan-900' }],
+                    summary: [{ l: 'Jumlah Nota', v: notes.length }, { l: `Total Qty ${typeTitle}`, v: formatNum(sQty) }, { l: 'Total Modal Zero', v: sZero, money: true }, { l: 'Total Biaya Inject', v: sInj, money: true }, { l: 'Grand Total Modal', v: sMod, money: true, c: 'text-cyan-900' }],
                     sections: [{
-                        title: design.title || 'Detail Item Perakitan Voucher Fisik',
+                        title: design.title || `Detail Item Perakitan ${typeTitle} Fisik`,
                         cols,
                         rows,
                         foot
@@ -40597,8 +40838,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             if (base === 'per_produk') {
                 const colMeta = {
-                    targetCode: { h: 'Kode Voucher' },
-                    targetName: { h: 'Nama Voucher Jadi' },
+                    targetCode: { h: `Kode ${typeTitle}` },
+                    targetName: { h: `Nama ${typeTitle} Jadi` },
                     noteCount: { h: 'Jml Baris', a: 'right' },
                     qty: { h: 'Total Qty', a: 'right' },
                     totalZero: { h: 'Modal Zero', a: 'right' },
@@ -40647,12 +40888,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     });
                 }
                 return {
-                    title: design.title || 'Laporan Perakitan Voucher (Per Produk Voucher)',
+                    title: design.title || `Laporan Perakitan ${typeTitle} (Per Produk ${typeTitle})`,
                     periodText: periodStr,
                     rmiDesign: design,
                     summary: [{ l: 'Jumlah Produk', v: vals.length }, { l: 'Total Qty Dirakit', v: formatNum(sQty) }, { l: 'Total Inject', v: sInj, money: true }, { l: 'Total Modal', v: sMod, money: true, c: 'text-cyan-900' }],
                     sections: [{
-                        title: design.title || 'Rekap Perakitan Per Produk Voucher Jadi',
+                        title: design.title || `Rekap Perakitan Per Produk ${typeTitle} Jadi`,
                         cols,
                         rows,
                         foot
@@ -40663,12 +40904,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             // rekap
             const colMeta = {
                 date: { h: 'Tanggal' },
-                id: { h: 'No. Nota (RKT)' },
+                id: { h: `No. Nota (${notaCode})` },
                 user: { h: 'User' },
-                zeroName: { h: 'Bahan Baku Zero' },
+                zeroName: { h: isPerdana ? 'Bahan Baku Perdana Zero' : 'Bahan Baku Zero' },
                 sourceWallet: { h: 'Sumber Saldo Inject' },
-                prodSummary: { h: 'Produk Voucher Jadi' },
-                totalQty: { h: 'Qty Zero', a: 'right' },
+                prodSummary: { h: `Produk ${typeTitle} Jadi` },
+                totalQty: { h: isPerdana ? 'Qty Perdana Zero' : 'Qty Zero', a: 'right' },
                 totalZeroCost: { h: 'Modal Zero', a: 'right' },
                 totalInject: { h: 'Biaya Inject', a: 'right' },
                 totalModal: { h: 'Total Modal', a: 'right' },
@@ -40709,18 +40950,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 });
             }
             return {
-                title: design.title || 'Laporan Perakitan Voucher (Rekap)',
+                title: design.title || `Laporan Perakitan ${typeTitle} (Rekap)`,
                 periodText: periodStr,
                 rmiDesign: design,
                 summary: [
-                    { l: 'Jumlah Nota (RKT)', v: notes.length },
-                    { l: 'Total Qty Zero Terpakai', v: formatNum(sQty) },
+                    { l: `Jumlah Nota (${notaCode})`, v: notes.length },
+                    { l: `Total Qty ${isPerdana ? 'Perdana ' : ''}Zero Terpakai`, v: formatNum(sQty) },
                     { l: 'Total Modal Zero', v: sZero, money: true },
                     { l: 'Total Biaya Inject', v: sInj, money: true, c: 'text-amber-700' },
                     { l: 'Grand Total Modal', v: sMod, money: true, c: 'text-cyan-900' }
                 ],
                 sections: [{
-                    title: design.title || 'Rekap Nota Perakitan Voucher Fisik',
+                    title: design.title || `Rekap Nota Perakitan ${typeTitle} Fisik`,
                     cols,
                     rows,
                     foot
@@ -42581,7 +42822,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const isMasterItemsClassic = activeReportTab === 'master_items';
             const isJualSoClassic = activeReportTab === 'jual_so';
-            const isRakitClassic = activeReportTab === 'rakit_voucher';
+            const isRakitClassic = activeReportTab === 'rakit_voucher' || activeReportTab === 'rakit_perdana';
             const isClassicHost = isMasterItemsClassic || isJualSoClassic || isRakitClassic;
             const isLedger = activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger';
             const isSetoran = activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci';
@@ -42658,7 +42899,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 case 'jual_retur':
                 case 'jual_per_item':
                 case 'jual_retur_item': data = buildSalesSubReport(); break;
-                case 'rakit_voucher': data = buildPerakitanReport(); break;
+                case 'rakit_voucher':
+                case 'rakit_perdana': data = buildPerakitanReport(); break;
                 case 'hutang_beredar':
                 case 'hutang_total': data = buildDebtSubReport('UTANG'); break;
                 case 'piutang_beredar':
