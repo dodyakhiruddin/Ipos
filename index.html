@@ -11739,7 +11739,7 @@ END $$;</div>
         let _lastFullUiVersion = 0;
         function bumpAppDataVersion() { appDataVersion++; }
         let globalTabs = [
-            { id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: 'masterdata', closable: false, lastDataVersion: 0 }
+            { id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 }
         ];
         let activeTabId = 'dashboard';
         let tabHistory = ['dashboard'];
@@ -11769,13 +11769,19 @@ END $$;</div>
         };
         let activeRibbonTab = 'masterdata';
         let activeRibbonMenu = 'masterdata';
+        let masterdataRibbonSub = 'dashboard';
         const activeSubState = {
             masterdata: 'items',
             pembelian: 'po',
             kasir: 'so',
             ppob: 'pulsa',
+            servicehp: 'daftar',
+            cetakvoucher: 'daftar',
+            sumberdana: 'daftar',
             akuntansi: 'ringkasan',
-            laporan: 'master_items'
+            laporan: 'master_items',
+            pengaturan: 'general',
+            petunjuk: 'panduan'
         };
         try {
             Object.defineProperty(window, 'appState', { get: () => appState, set: (v) => { appState = v; }, configurable: true });
@@ -13217,7 +13223,7 @@ END $$;</div>
                 viewId,
                 subOpt: subOpt || null,
                 title: TAB_LABELS[viewId] || viewId,
-                ribbonTab: viewId === 'dashboard' ? 'masterdata' : viewId
+                ribbonTab: viewId === 'dashboard' ? null : viewId
             };
         }
         function captureTabScrollState(tab) {
@@ -13407,6 +13413,17 @@ END $$;</div>
                 restoreTabIds(target.paneEl);
                 restoreFormTabDraftState(target);
                 activeRibbonTab = target.ribbonTab || activeRibbonTab;
+                if (target.modalId === 'service-intake-modal') activeSubState.servicehp = 'input';
+                else if (target.modalId === 'service-detail-modal') activeSubState.servicehp = 'detail';
+                else if (target.modalId === 'service-kwitansi-modal') activeSubState.servicehp = 'kwitansi';
+                else if (target.modalId === 'vf-form-modal') activeSubState.cetakvoucher = 'baru';
+                else if (target.modalId === 'wallet-modal') activeSubState.sumberdana = 'tambah';
+                else if (target.modalId === 'setting-perusahaan-modal') activeSubState.pengaturan = 'general';
+                else if (target.modalId === 'setting-printer-modal') activeSubState.pengaturan = 'printer';
+                else if (target.modalId === 'setting-user-modal') activeSubState.pengaturan = (typeof activeUserSettingsTab !== 'undefined' && activeUserSettingsTab === 'access') ? 'access' : 'users';
+                else if (target.modalId === 'setting-sync-modal') activeSubState.pengaturan = 'supabase';
+                else if (target.modalId === 'setting-backup-modal') activeSubState.pengaturan = 'backup';
+                else if (target.modalId === 'setting-database-modal') activeSubState.pengaturan = 'database';
             } else {
                 if (formsHost) formsHost.className = 'hidden';
                 globalTabs.forEach(t => {
@@ -13433,7 +13450,13 @@ END $$;</div>
                 }
 
                 const viewId = target.viewId;
-                activeRibbonTab = target.ribbonTab || viewId;
+                if (viewId !== 'dashboard') {
+                    activeRibbonTab = target.ribbonTab || viewId;
+                }
+                if (viewId === 'servicehp') activeSubState.servicehp = 'daftar';
+                else if (viewId === 'cetakvoucher') activeSubState.cetakvoucher = 'daftar';
+                else if (viewId === 'sumberdana') activeSubState.sumberdana = 'daftar';
+                else if (viewId === 'petunjuk') activeSubState.petunjuk = 'panduan';
                 document.querySelectorAll('main section[id^="view-"]').forEach(sec => {
                     const show = sec.id === `view-${viewId}`;
                     sec.classList.toggle('hidden', !show);
@@ -13677,7 +13700,7 @@ END $$;</div>
             closables.forEach(cleanupFormTabPane);
             globalTabs = globalTabs.filter(t => t.closable === false);
             if (!globalTabs.length) {
-                globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: 'masterdata', closable: false, lastDataVersion: 0 }];
+                globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 }];
             }
             tabHistory = [globalTabs[0].id];
             openTabs = globalTabs.map(t => t.id);
@@ -14605,22 +14628,22 @@ END $$;</div>
             };
             switch (tabId) {
                 case 'masterdata': {
-                    const isMasterActive = typeof getActiveGlobalTab === 'function' ? (getActiveGlobalTab()?.viewId === 'masterdata') : (activeTabId !== 'dashboard');
+                    const subKey = masterdataRibbonSub;
                     return pack([
                         grp('Menu Utama', [
-                            g(C.orange, 'fa-home', 'Menu Utama', () => switchTab('dashboard'), activeTabId === 'dashboard')
+                            g(C.orange, 'fa-home', 'Menu Utama', () => { masterdataRibbonSub = 'dashboard'; switchTab('dashboard'); }, subKey === 'dashboard')
                         ]),
                         grp('Master Data', [
-                            g(C.orange, 'fa-boxes', 'Daftar Item', () => switchMasterSubTab('items'), isMasterActive && activeSubState.masterdata === 'items', null, false, hasPermission('master.view')),
-                            g(C.sky, 'fa-truck', 'Daftar Supplier', () => switchMasterSubTab('suppliers'), isMasterActive && activeSubState.masterdata === 'suppliers', null, false, hasPermission('master.view')),
-                            g(C.indigo, 'fa-users', 'Daftar Pelanggan', () => switchMasterSubTab('customers'), isMasterActive && activeSubState.masterdata === 'customers', null, false, hasPermission('master.view'))
+                            g(C.orange, 'fa-boxes', 'Daftar Item', () => switchMasterSubTab('items'), subKey === 'items', null, false, hasPermission('master.view')),
+                            g(C.sky, 'fa-truck', 'Daftar Supplier', () => switchMasterSubTab('suppliers'), subKey === 'suppliers', null, false, hasPermission('master.view')),
+                            g(C.indigo, 'fa-users', 'Daftar Pelanggan', () => switchMasterSubTab('customers'), subKey === 'customers', null, false, hasPermission('master.view'))
                         ]),
                         grp('Stok & Harga', [
-                            g(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchMasterSubTab('saldoawalitem'), isMasterActive && activeSubState.masterdata === 'saldoawalitem', null, false, hasPermission('master.saldo_awal')),
-                            g(C.sky, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), isMasterActive && activeSubState.masterdata === 'kartustok', null, false, hasPermission('master.view')),
-                            g(C.indigo, 'fa-tasks', 'Stok Opname', () => switchMasterSubTab('opname'), isMasterActive && activeSubState.masterdata === 'opname', null, false, hasPermission('master.opname')),
-                            g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), isMasterActive && activeSubState.masterdata === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
-                            g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), isMasterActive && activeSubState.masterdata === 'daftarharga', null, false, hasPermission('master.view'))
+                            g(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchMasterSubTab('saldoawalitem'), subKey === 'saldoawalitem', null, false, hasPermission('master.saldo_awal')),
+                            g(C.sky, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), subKey === 'kartustok', null, false, hasPermission('master.view')),
+                            g(C.indigo, 'fa-tasks', 'Stok Opname', () => switchMasterSubTab('opname'), subKey === 'opname', null, false, hasPermission('master.opname')),
+                            g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), subKey === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
+                            g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), subKey === 'daftarharga', null, false, hasPermission('master.view'))
                         ])
                     ]);
                 }
@@ -14653,24 +14676,24 @@ END $$;</div>
                 case 'servicehp':
                     return pack([
                         grp('Service', [
-                            g(C.rose, 'fa-list-alt', 'Daftar\nService', () => switchTab('servicehp'), activeTabId === 'servicehp', null, false, hasPermission('service.manage')),
-                            g(C.blue, 'fa-receipt', 'Input\nService Baru', () => openServiceIntakeFormTab(), activeTabId === 'service-intake-form', null, false, hasPermission('service.manage')),
-                            g(C.amber, 'fa-tools', 'Detail\nPekerjaan', () => openServiceDetailTab(), activeTabId === 'service-detail-form', null, false, hasPermission('service.manage')),
-                            g(C.emerald, 'fa-file-invoice-dollar', 'Kwitansi', () => openServiceKwitansiTab(), activeTabId === 'service-kwitansi-form', null, false, hasPermission('service.manage'))
+                            g(C.rose, 'fa-list-alt', 'Daftar\nService', () => switchTab('servicehp'), activeSubState.servicehp === 'daftar', null, false, hasPermission('service.manage')),
+                            g(C.blue, 'fa-receipt', 'Input\nService Baru', () => openServiceIntakeFormTab(), activeSubState.servicehp === 'input', null, false, hasPermission('service.manage')),
+                            g(C.amber, 'fa-tools', 'Detail\nPekerjaan', () => openServiceDetailTab(), activeSubState.servicehp === 'detail', null, false, hasPermission('service.manage')),
+                            g(C.emerald, 'fa-file-invoice-dollar', 'Kwitansi', () => openServiceKwitansiTab(), activeSubState.servicehp === 'kwitansi', null, false, hasPermission('service.manage'))
                         ])
                     ]);
                 case 'cetakvoucher':
                     return pack([
                         grp('Perakitan Voucher', [
-                            g(C.cyan, 'fa-list-alt', 'Daftar\nPerakitan', () => switchTab('cetakvoucher'), activeTabId === 'cetakvoucher', null, false, hasPermission('voucher.assemble')),
-                            g(C.blue, 'fa-sim-card', 'Perakitan\nBaru', () => startNewVoucherAssembly(), activeTabId === 'rakit-baru' || activeTabId.startsWith('rakit-baru-'), null, false, hasPermission('voucher.assemble'))
+                            g(C.cyan, 'fa-list-alt', 'Daftar\nPerakitan', () => switchTab('cetakvoucher'), activeSubState.cetakvoucher === 'daftar', null, false, hasPermission('voucher.assemble')),
+                            g(C.blue, 'fa-sim-card', 'Perakitan\nBaru', () => startNewVoucherAssembly(), activeSubState.cetakvoucher === 'baru', null, false, hasPermission('voucher.assemble'))
                         ])
                     ]);
                 case 'sumberdana':
                     return pack([
                         grp('Dompet & Saldo', [
-                            g(C.teal, 'fa-wallet', 'Daftar Dompet', () => { switchTab('sumberdana'); renderDynamicWalletsUI(); }, activeTabId === 'sumberdana', null, false, hasPermission('wallet.view')),
-                            g(C.blue, 'fa-plus-circle', 'Tambah Dompet', () => openWalletModal(), false, null, false, hasPermission('wallet.manage')),
+                            g(C.teal, 'fa-wallet', 'Daftar Dompet', () => { switchTab('sumberdana'); renderDynamicWalletsUI(); }, activeSubState.sumberdana === 'daftar', null, false, hasPermission('wallet.view')),
+                            g(C.blue, 'fa-plus-circle', 'Tambah Dompet', () => openWalletModal(), activeSubState.sumberdana === 'tambah', null, false, hasPermission('wallet.manage')),
                             g(C.sky, 'fa-exchange-alt', 'Mutasi Saldo', () => { switchTab('sumberdana'); setTimeout(() => document.getElementById('sd-amount')?.focus(), 30); }, false, null, false, hasPermission('wallet.manage'))
                         ]),
                         grp('Akuntansi', [
@@ -14729,23 +14752,22 @@ END $$;</div>
                 case 'pengaturan': {
                     const row = [];
                     if (hasPermission('settings.general')) {
-                        row.push(g(C.blue, 'fa-store', 'Profil Toko', () => openSettingsModal('general'), activeTabId === 'setting-perusahaan'));
-                        row.push(g(C.sky, 'fa-print', 'Printer &\nStruk', () => openSettingsModal('printer'), activeTabId === 'setting-printer'));
+                        row.push(g(C.blue, 'fa-store', 'Profil Toko', () => openSettingsModal('general'), activeSubState.pengaturan === 'general'));
+                        row.push(g(C.sky, 'fa-print', 'Printer &\nStruk', () => openSettingsModal('printer'), activeSubState.pengaturan === 'printer'));
                     }
                     if (hasPermission('settings.users')) {
-                        const isUserTab = activeTabId === 'setting-user';
-                        row.push(g(C.indigo, 'fa-users-cog', 'Kelola User', () => openSettingsModal('users'), isUserTab && activeUserSettingsTab !== 'access'));
-                        row.push(g(C.purple, 'fa-shield-alt', 'Hak Akses', () => openSettingsModal('access'), isUserTab && activeUserSettingsTab === 'access'));
+                        row.push(g(C.indigo, 'fa-users-cog', 'Kelola User', () => openSettingsModal('users'), activeSubState.pengaturan === 'users'));
+                        row.push(g(C.purple, 'fa-shield-alt', 'Hak Akses', () => openSettingsModal('access'), activeSubState.pengaturan === 'access'));
                     }
                     if (hasPermission('settings.sync')) {
-                        row.push(g(C.emerald, 'fa-cloud', 'Cloud & Sync', () => openSettingsModal('supabase'), activeTabId === 'setting-sync'));
+                        row.push(g(C.emerald, 'fa-cloud', 'Cloud & Sync', () => openSettingsModal('supabase'), activeSubState.pengaturan === 'supabase'));
                     }
                     if (hasPermission('settings.backup')) {
-                        row.push(g(C.teal, 'fa-hdd', 'Backup &\nRestore', () => openSettingsModal('backup'), activeTabId === 'setting-backup'));
+                        row.push(g(C.teal, 'fa-hdd', 'Backup &\nRestore', () => openSettingsModal('backup'), activeSubState.pengaturan === 'backup'));
                     }
                     const sessionItems = [];
                     if (hasPermission('settings.database')) {
-                        sessionItems.push(g(C.cyan, 'fa-database', 'Ganti\nDatabase', () => openDbModal(), activeTabId === 'setting-database'));
+                        sessionItems.push(g(C.cyan, 'fa-database', 'Ganti\nDatabase', () => openDbModal(), activeSubState.pengaturan === 'database'));
                     }
                     sessionItems.push(g(C.amber, 'fa-user-shield', 'Ganti User', () => openLoginModal()));
                     return pack([
@@ -14756,7 +14778,7 @@ END $$;</div>
                 case 'petunjuk':
                     return pack([
                         grp('Panduan', [
-                            g(C.teal, 'fa-book-open', 'Panduan\nSistem', () => switchTab('petunjuk'), activeTabId === 'petunjuk')
+                            g(C.teal, 'fa-book-open', 'Panduan\nSistem', () => switchTab('petunjuk'), activeSubState.petunjuk === 'panduan')
                         ]),
                         grp('Pintasan', [
                             g(C.emerald, 'fa-cash-register', 'Kasir Cepat (F2)', () => switchTab('kasir', 'kasir'), false, null, false, hasPermission('sales.kasir')),
@@ -15765,6 +15787,7 @@ END $$;</div>
         // =========================================================================
         function applyMasterSubPane(sub, targetTab = null) {
             activeSubState.masterdata = sub;
+            masterdataRibbonSub = sub;
             ['items', 'suppliers', 'customers', 'saldoawalitem', 'kartustok', 'opname', 'opnamecetak', 'daftarharga'].forEach(s => {
                 document.getElementById(`mpane-${s}`)?.classList.add('hidden');
                 document.getElementById(`msub-${s}`)?.classList.remove('active');
@@ -39770,6 +39793,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function switchUserSettingsSubTab(sub = 'users') {
             activeUserSettingsTab = (sub === 'access') ? 'access' : 'users';
+            activeSubState.pengaturan = activeUserSettingsTab;
             const btnUsers = document.getElementById('usr-tab-btn-users');
             const btnAccess = document.getElementById('usr-tab-btn-access');
             const paneUsers = document.getElementById('usr-pane-users');
