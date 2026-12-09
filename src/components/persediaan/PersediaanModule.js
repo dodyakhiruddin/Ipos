@@ -8,19 +8,14 @@
     'use strict';
 
     const SUB_META = {
-        item_masuk: { id: 'persediaan-item-masuk', title: 'Item Masuk' },
-        item_keluar: { id: 'persediaan-item-keluar', title: 'Item Keluar' },
-        item_transfer: { id: 'persediaan-item-transfer', title: 'Item Transfer' },
-        stok_minimum: { id: 'persediaan-stok-minimum', title: 'Stok Minimum' },
-        daftar_gudang: { id: 'persediaan-daftar-gudang', title: 'Daftar Gudang' }
+        item_masuk: { id: 'persediaan-item-masuk', title: 'Daftar Item Masuk' },
+        item_keluar: { id: 'persediaan-item-keluar', title: 'Daftar Item Keluar' },
+        perbaikan_saldo: { id: 'persediaan-perbaikan-saldo', title: 'Proses Perbaikan Saldo' }
     };
 
     const LEGACY_MAP = {
         masuk: 'item_masuk',
-        keluar: 'item_keluar',
-        transfer: 'item_transfer',
-        minimum: 'stok_minimum',
-        gudang: 'daftar_gudang'
+        keluar: 'item_keluar'
     };
 
     let activeTab = 'item_masuk';
@@ -247,6 +242,95 @@
                 border-radius: 2px;
                 padding: 10px;
             }
+            .ipos5-psaldo-backdrop {
+                position: fixed;
+                inset: 0;
+                z-index: 70;
+                background: rgba(15, 23, 42, 0.42);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 14px;
+            }
+            .ipos5-psaldo-win {
+                width: 100%;
+                max-width: 500px;
+                background: #ffffff;
+                border: 1px solid #9ca3af;
+                border-radius: 3px;
+                box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                overflow: hidden;
+            }
+            .ipos5-psaldo-win-hdr {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 7px 12px;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            .ipos5-psaldo-win-title {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                font-size: 13.5px;
+                font-weight: 600;
+                color: #1e73be;
+            }
+            .ipos5-psaldo-close-x {
+                width: 24px;
+                height: 24px;
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-size: 18px;
+                line-height: 1;
+                cursor: pointer;
+                border-radius: 2px;
+            }
+            .ipos5-psaldo-close-x:hover {
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+            .ipos5-psaldo-classic-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                height: 32px;
+                padding: 0 18px;
+                font-size: 12.5px;
+                font-weight: 700;
+                color: #1e293b;
+                background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%);
+                border: 1px solid #b8bec7;
+                border-radius: 3px;
+                cursor: pointer;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+            }
+            .ipos5-psaldo-classic-btn:hover:not(:disabled) {
+                background: linear-gradient(180deg, #f8fafc 0%, #dbe2ea 100%);
+                border-color: #64748b;
+            }
+            .ipos5-psaldo-classic-btn:disabled {
+                opacity: 0.6;
+                cursor: wait;
+            }
+            .ipos5-psaldo-progress-track {
+                width: 100%;
+                height: 16px;
+                background: #f8fafc;
+                border: 1px solid #cbd5e1;
+                border-radius: 1px;
+                overflow: hidden;
+            }
+            .ipos5-psaldo-progress-fill {
+                height: 100%;
+                width: 0%;
+                background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+                transition: width 0.16s ease;
+            }
         `;
         const el = document.createElement('style');
         el.id = 'ipos5-persediaan-styles';
@@ -257,24 +341,22 @@
 
     function openSubTab(subKey) {
         const s = String(subKey || '').trim();
-        if (s === 'daftar_item' && typeof global.switchMasterSubTab === 'function') {
-            global.switchMasterSubTab('items');
-            return;
-        }
-        if (s === 'saldo_awal_item' && typeof global.switchMasterSubTab === 'function') {
-            global.switchMasterSubTab('saldoawalitem');
-            return;
-        }
-        if (s === 'kartu_stok' && typeof global.switchMasterSubTab === 'function') {
-            global.switchMasterSubTab('kartustok');
-            return;
+        if (s === 'saldo_awal_item') {
+            if (typeof global.openSaldoAwalFromPersediaan === 'function') {
+                global.openSaldoAwalFromPersediaan();
+                return;
+            }
+            if (typeof global.switchMasterSubTab === 'function') {
+                global.switchMasterSubTab('saldoawalitem');
+                return;
+            }
         }
         if (s === 'stok_opname' && typeof global.switchMasterSubTab === 'function') {
             global.switchMasterSubTab('opname');
             return;
         }
-        if (s === 'cetak_opname' && typeof global.switchMasterSubTab === 'function') {
-            global.switchMasterSubTab('opnamecetak');
+        if (s === 'perbaikan_saldo') {
+            openPerbaikanSaldoModal();
             return;
         }
         if (typeof global.switchPersediaanSubTab === 'function') {
@@ -299,11 +381,10 @@
     }
 
     function getDocTitle(sub) {
-        if (sub === 'item_masuk') return 'Item Masuk';
-        if (sub === 'item_keluar') return 'Item Keluar';
-        if (sub === 'item_transfer') return 'Transfer Item Antar Gudang';
-        if (sub === 'stok_minimum') return 'Daftar Stok Minimum & Kritis';
-        return 'Daftar Gudang / Lokasi Stok';
+        if (sub === 'item_masuk') return 'Daftar Item Masuk';
+        if (sub === 'item_keluar') return 'Daftar Item Keluar';
+        if (sub === 'perbaikan_saldo') return 'Proses Perbaikan Saldo';
+        return 'Daftar Item Masuk';
     }
 
     function getDocPrefix(sub) {
@@ -1186,12 +1267,158 @@
         }
     }
 
+    let perbaikanSaldoRunning = false;
+
+    function closePerbaikanSaldoModal() {
+        if (perbaikanSaldoRunning) return;
+        const modal = document.getElementById('prs-perbaikan-saldo-modal');
+        if (modal) modal.remove();
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
+    function openPerbaikanSaldoModal() {
+        injectStyles();
+        global.PersediaanStore?.ensurePersediaanState();
+        const existing = document.getElementById('prs-perbaikan-saldo-modal');
+        if (existing) existing.remove();
+
+        const warehouses = global.PersediaanStore ? global.PersediaanStore.getWarehouses() : [{ code: 'UTM', name: 'Gudang Utama' }];
+        const whOpts = warehouses.map(w =>
+            `<option value="${esc(w.code)}" ${w.code === 'UTM' ? 'selected' : ''}>${esc(w.code)}</option>`
+        ).join('') + (warehouses.length > 1 ? '<option value="ALL">Semua Gudang</option>' : '');
+
+        const backdrop = document.createElement('div');
+        backdrop.id = 'prs-perbaikan-saldo-modal';
+        backdrop.className = 'ipos5-psaldo-backdrop';
+        backdrop.innerHTML = `
+            <div class="ipos5-psaldo-win" role="dialog" aria-modal="true" aria-labelledby="prs-psaldo-title">
+                <div class="ipos5-psaldo-win-hdr">
+                    <div id="prs-psaldo-title" class="ipos5-psaldo-win-title">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748b" stroke-width="1.6" aria-hidden="true">
+                            <circle cx="9.5" cy="14" r="2.7"/>
+                            <path d="M9.5 8.5v1.6M9.5 17.9v1.6M4 14h1.6M13.4 14H15M5.6 10.1l1.1 1.1M12.3 16.8l1.1 1.1M13.4 10.1l-1.1 1.1M6.7 16.8l-1.1 1.1" stroke-linecap="round"/>
+                            <circle cx="17.2" cy="7.5" r="2.1"/>
+                            <path d="M17.2 3.8v1.1M17.2 10.1v1.1M13.5 7.5h1.1M19.8 7.5h1.1" stroke-linecap="round"/>
+                        </svg>
+                        <span>Proses Perbaikan Saldo</span>
+                    </div>
+                    <button type="button" id="prs-psaldo-close-x" class="ipos5-psaldo-close-x" title="Tutup">&times;</button>
+                </div>
+
+                <div class="px-6 py-5 text-[12.5px] text-slate-800 space-y-4">
+                    <h2 class="text-center text-[20px] font-normal tracking-wide text-slate-900">PROSES SALDO</h2>
+
+                    <div class="space-y-3 text-[12px] leading-[1.48] text-slate-800 max-w-[430px] mx-auto">
+                        <p>Proses Perbaikan Saldo adalah proses perhitungan Data Persediaan.</p>
+                        <p>Proses ini dapat dilakukan setiap saat jika anda membutuhkan informasi Persediaan, Laporan yang berkaitan dengan Stok.</p>
+                        <p>Apabila terdapat perbedaan data Stok maka anda diwajibkan untuk melakukan proses ini agar nilai-nilainya dapat berpindah ke Saldo Stok sebenarnya.<br>Proses ini sebaiknya dilakukan pada saat tidak ada aktivitas/tutup toko.</p>
+                    </div>
+
+                    <div class="flex items-center justify-center gap-2 pt-2">
+                        <label for="prs-psaldo-wh" class="text-[12px] text-slate-800 whitespace-nowrap">Dept. / Gudang :</label>
+                        <select id="prs-psaldo-wh" class="h-[24px] min-w-[118px] px-2 text-[12px] bg-white border border-slate-400 rounded-[2px] text-slate-900 focus:outline-none focus:border-sky-600">
+                            ${whOpts}
+                        </select>
+                    </div>
+
+                    <div class="flex justify-center pt-1">
+                        <button type="button" id="prs-psaldo-run-btn" class="ipos5-psaldo-classic-btn">
+                            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                                <circle cx="10" cy="10" r="9" fill="#dc2626"/>
+                                <polygon points="8,6 15,10 8,14" fill="#ffffff"/>
+                            </svg>
+                            <span>Proses</span>
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5 pt-1 max-w-[400px] mx-auto">
+                        <div id="prs-psaldo-status" class="text-center text-[12px] text-slate-800 min-h-[18px]"></div>
+                        <div class="ipos5-psaldo-progress-track">
+                            <div id="prs-psaldo-bar" class="ipos5-psaldo-progress-fill"></div>
+                        </div>
+                        <div id="prs-psaldo-summary" class="text-center text-[11px] text-emerald-800 font-medium min-h-[16px]"></div>
+                    </div>
+
+                    <div class="flex justify-end pt-2">
+                        <button type="button" id="prs-psaldo-close-btn" class="ipos5-psaldo-classic-btn">
+                            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                                <path d="M8 5 3 9.5 8 14v-3h4.5a3.5 3.5 0 0 1 0 7H10" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>Tutup</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(backdrop);
+
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) closePerbaikanSaldoModal();
+        });
+        document.getElementById('prs-psaldo-close-x')?.addEventListener('click', closePerbaikanSaldoModal);
+        document.getElementById('prs-psaldo-close-btn')?.addEventListener('click', closePerbaikanSaldoModal);
+        document.getElementById('prs-psaldo-run-btn')?.addEventListener('click', runPerbaikanSaldo);
+
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
+    async function runPerbaikanSaldo() {
+        if (perbaikanSaldoRunning) return;
+        if (!canManage()) {
+            toast('Akses ditolak: Anda tidak memiliki izin menjalankan Proses Perbaikan Saldo.', 'error');
+            return;
+        }
+        const wh = document.getElementById('prs-psaldo-wh')?.value || 'UTM';
+        const runBtn = document.getElementById('prs-psaldo-run-btn');
+        const closeBtn = document.getElementById('prs-psaldo-close-btn');
+        const statusEl = document.getElementById('prs-psaldo-status');
+        const barEl = document.getElementById('prs-psaldo-bar');
+        const sumEl = document.getElementById('prs-psaldo-summary');
+
+        perbaikanSaldoRunning = true;
+        if (runBtn) runBtn.disabled = true;
+        if (closeBtn) closeBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Menghitung & menyinkronkan data persediaan...';
+        if (sumEl) sumEl.textContent = '';
+        if (barEl) barEl.style.width = '18%';
+
+        await new Promise(r => setTimeout(r, 120));
+        if (barEl) barEl.style.width = '55%';
+        await new Promise(r => setTimeout(r, 140));
+
+        let res = { ok: false, error: 'Modul PersediaanStore tidak tersedia.' };
+        if (global.PersediaanStore && typeof global.PersediaanStore.recalculateInventoryBalances === 'function') {
+            res = await global.PersediaanStore.recalculateInventoryBalances(wh);
+        }
+
+        if (barEl) barEl.style.width = '100%';
+        await new Promise(r => setTimeout(r, 160));
+
+        perbaikanSaldoRunning = false;
+        if (runBtn) runBtn.disabled = false;
+        if (closeBtn) closeBtn.disabled = false;
+
+        if (!res.ok) {
+            if (statusEl) statusEl.textContent = res.error || 'Proses gagal.';
+            toast(res.error || 'Gagal memproses perbaikan saldo.', 'error');
+            return;
+        }
+
+        if (statusEl) statusEl.textContent = 'Proses Selesai';
+        if (sumEl) {
+            sumEl.textContent = `${fmtNum(res.totalItems)} item diperiksa • ${fmtNum(res.adjustedCount)} penyesuaian saldo • Nilai Stok: Rp ${fmtRp(res.totalAssetValue)}`;
+        }
+        toast(`Proses Perbaikan Saldo (${res.warehouse}) selesai: ${res.totalItems} item diperiksa, ${res.adjustedCount} disesuaikan.`, 'success');
+    }
+
     function render(subOpt, resetMode = false) {
         injectStyles();
         global.PersediaanStore?.ensurePersediaanState();
         const host = document.getElementById('persediaan-ipos5-host');
         if (!host) return;
-        const sub = normalizeSub(subOpt || activeTab);
+        const requested = normalizeSub(subOpt || activeTab);
+        const sub = requested === 'perbaikan_saldo' ? 'item_masuk' : requested;
         if (sub !== activeTab || resetMode) {
             uiState.mode = 'list';
             uiState.editIdx = -1;
@@ -1199,14 +1426,14 @@
         }
         activeTab = sub;
 
-        const ribbonHtml = global.PersediaanRibbon ? global.PersediaanRibbon.render(sub) : '';
-        let bodyHtml = '';
-        if (sub === 'stok_minimum') bodyHtml = renderStokMinimumScreen();
-        else if (sub === 'daftar_gudang') bodyHtml = renderGudangScreen();
-        else bodyHtml = uiState.mode === 'form' ? renderFormScreen(sub) : renderListScreen(sub);
+        const ribbonHtml = global.PersediaanRibbon ? global.PersediaanRibbon.render(requested) : '';
+        const bodyHtml = uiState.mode === 'form' ? renderFormScreen(sub) : renderListScreen(sub);
 
         host.innerHTML = `<div class="ipos5-prs-root p-2 sm:p-3 space-y-2">${ribbonHtml}${bodyHtml}</div>`;
         bindEvents(host, sub);
+        if (requested === 'perbaikan_saldo') {
+            openPerbaikanSaldoModal();
+        }
     }
 
     global.PersediaanModule = {
@@ -1215,6 +1442,9 @@
         openSubTab,
         render,
         applyPickedItemCode,
-        openDocumentByRef
+        openDocumentByRef,
+        openPerbaikanSaldoModal,
+        closePerbaikanSaldoModal,
+        runPerbaikanSaldo
     };
 })(window);

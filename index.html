@@ -4676,12 +4676,6 @@
                     </button>
                     <div id="mobile-sub-kasir" class="mobile-sub-list hidden"></div>
 
-                    <button onclick="handleSidebarNavClick('persediaan')" id="nav-persediaan" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left">
-                        <i class="fas fa-boxes w-4 text-center text-amber-300"></i>
-                        <span>Persediaan</span>
-                    </button>
-                    <div id="mobile-sub-persediaan" class="mobile-sub-list hidden"></div>
-
                     <button onclick="handleSidebarNavClick('cetakvoucher')" id="nav-cetakvoucher" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Perakitan">
                         <i class="fas fa-sim-card w-4 text-center text-cyan-300"></i>
                         <span>Perakitan</span>
@@ -4699,6 +4693,12 @@
                         <span>Service</span>
                     </button>
                     <div id="mobile-sub-servicehp" class="mobile-sub-list hidden"></div>
+
+                    <button onclick="handleSidebarNavClick('persediaan')" id="nav-persediaan" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left">
+                        <i class="fas fa-boxes w-4 text-center text-amber-300"></i>
+                        <span>Persediaan</span>
+                    </button>
+                    <div id="mobile-sub-persediaan" class="mobile-sub-list hidden"></div>
 
                     <button onclick="handleSidebarNavClick('sumberdana')" id="nav-sumberdana" class="ipos-sidebar-item ribbon-hidden-item w-full flex items-center gap-3 px-3.5 py-2 text-left">
                         <i class="fas fa-wallet w-4 text-center text-teal-300"></i>
@@ -4855,7 +4855,6 @@
                                 <button type="button" onclick="switchMasterSubTab('customers')" id="msub-customers" class="ipos-tab px-3 py-1 rounded-t font-bold">Pelanggan</button>
                                 <button type="button" onclick="switchMasterSubTab('saldoawalitem')" id="msub-saldoawalitem" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal Item</button>
                                 <button type="button" onclick="switchMasterSubTab('kartustok')" id="msub-kartustok" class="ipos-tab px-3 py-1 rounded-t font-bold">Kartu Stok</button>
-                                <button type="button" onclick="switchMasterSubTab('opname')" id="msub-opname" class="ipos-tab px-3 py-1 rounded-t font-bold">Stok Opname</button>
                                 <button type="button" onclick="switchMasterSubTab('opnamecetak')" id="msub-opnamecetak" class="ipos-tab px-3 py-1 rounded-t font-bold">Cetak Opname Voucher</button>
                                 <button type="button" onclick="switchMasterSubTab('daftarharga')" id="msub-daftarharga" class="ipos-tab px-3 py-1 rounded-t font-bold">Daftar Harga</button>
                             </div>
@@ -15606,7 +15605,6 @@ END $$;</div>
             setVis('msub-customers', hasPermission('master.view'));
             setVis('msub-saldoawalitem', hasPermission('master.saldo_awal'));
             setVis('msub-kartustok', hasPermission('master.view'));
-            setVis('msub-opname', hasPermission('master.opname'));
             setVis('msub-opnamecetak', hasAnyPermission(['master.view', 'master.opname']));
             setVis('msub-daftarharga', hasPermission('master.view'));
             setVis('ssub-so', hasPermission('sales.faktur'));
@@ -17337,7 +17335,7 @@ END $$;</div>
                     daftarharga: { id: 'daftar-harga', title: 'Daftar Harga' }
                 };
                 const m = map[sub] || map.items;
-                return { id: m.id, viewId: 'masterdata', subOpt: sub, title: m.title, ribbonTab: 'masterdata' };
+                return { id: m.id, viewId: 'masterdata', subOpt: sub, title: m.title, ribbonTab: sub === 'opname' ? 'persediaan' : 'masterdata' };
             }
             if (viewId === 'pembelian') {
                 const sub = subOpt || activeSubState.pembelian || 'po';
@@ -19185,7 +19183,6 @@ END $$;</div>
                         grp('Stok & Harga', [
                             g(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchMasterSubTab('saldoawalitem'), subKey === 'saldoawalitem', null, false, hasPermission('master.saldo_awal')),
                             g(C.sky, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), subKey === 'kartustok', null, false, hasPermission('master.view')),
-                            g(C.indigo, 'fa-tasks', 'Stok Opname', () => switchMasterSubTab('opname'), subKey === 'opname', null, false, hasPermission('master.opname')),
                             g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), subKey === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
                             g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), subKey === 'daftarharga', null, false, hasPermission('master.view'))
                         ])
@@ -19218,25 +19215,21 @@ END $$;</div>
                 case 'persediaan': {
                     const isPrsActive = (k) => {
                         const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                        if (k === 'perbaikan_saldo') return Boolean(document.getElementById('prs-perbaikan-saldo-modal'));
+                        if (k === 'saldo_awal_item') return Boolean(cur && cur.id === 'saldo-awal-item');
+                        if (k === 'stok_opname') return Boolean(cur && cur.id === 'stok-opname');
                         return Boolean(cur && cur.viewId === 'persediaan' && activeSubState.persediaan === k);
                     };
                     const canPrs = hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']);
                     return pack([
-                        grp('Transaksi', [
-                            g(C.amber, 'prs:item_masuk', 'Item Masuk', () => switchPersediaanSubTab('item_masuk'), isPrsActive('item_masuk'), null, false, canPrs),
-                            g(C.orange, 'prs:item_keluar', 'Item Keluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs),
-                            g(C.sky, 'prs:item_transfer', 'Item\nTransfer', () => switchPersediaanSubTab('item_transfer'), isPrsActive('item_transfer'), null, false, canPrs),
-                            g(C.indigo, 'prs:stok_opname', 'Stok\nOpname', () => switchMasterSubTab('opname'), false, null, false, hasPermission('master.opname'))
+                        grp('Transaksi Persediaan', [
+                            g(C.amber, 'prs:item_masuk', 'Daftar Item\nMasuk', () => switchPersediaanSubTab('item_masuk'), isPrsActive('item_masuk'), null, false, canPrs),
+                            g(C.orange, 'prs:item_keluar', 'Daftar Item\nKeluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs)
                         ]),
-                        grp('Saldo & Stok', [
-                            g(C.emerald, 'prs:saldo_awal_item', 'Saldo Awal\nItem', () => switchMasterSubTab('saldoawalitem'), false, null, false, hasPermission('master.saldo_awal')),
-                            g(C.teal, 'prs:kartu_stok', 'Kartu Stok', () => switchMasterSubTab('kartustok'), false, null, false, hasPermission('master.view'))
-                        ]),
-                        grp('Master & Kontrol', [
-                            g(C.amber, 'prs:daftar_item', 'Daftar Item', () => switchMasterSubTab('items'), false, null, false, hasPermission('master.view')),
-                            g(C.rose, 'prs:stok_minimum', 'Stok Minimum', () => switchPersediaanSubTab('stok_minimum'), isPrsActive('stok_minimum'), null, true, canPrs),
-                            g(C.cyan, 'prs:daftar_gudang', 'Daftar Gudang', () => switchPersediaanSubTab('daftar_gudang'), isPrsActive('daftar_gudang'), null, true, canPrs),
-                            g(C.slate, 'prs:cetak_opname', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), false, null, true, hasAnyPermission(['master.view', 'master.opname']))
+                        grp('Saldo & Opname', [
+                            g(C.emerald, 'prs:saldo_awal_item', 'Saldo Awal\nItem', () => openSaldoAwalFromPersediaan(), isPrsActive('saldo_awal_item'), null, false, hasPermission('master.saldo_awal')),
+                            g(C.indigo, 'prs:stok_opname', 'Stock\nOpname', () => switchMasterSubTab('opname'), isPrsActive('stok_opname'), null, false, hasPermission('master.opname')),
+                            g(C.sky, 'prs:perbaikan_saldo', 'Proses Perbaikan\nSaldo', () => switchPersediaanSubTab('perbaikan_saldo'), isPrsActive('perbaikan_saldo'), null, false, canPrs)
                         ])
                     ]);
                 }
@@ -19466,7 +19459,6 @@ END $$;</div>
                         { key: 'customers', label: 'Pelanggan', fn: () => switchTab('masterdata', 'customers'), allow: hasPermission('master.view') },
                         { key: 'saldoawalitem', label: 'Saldo Awal Item', fn: () => switchTab('masterdata', 'saldoawalitem'), allow: hasPermission('master.saldo_awal') },
                         { key: 'kartustok', label: 'Kartu Stok', fn: () => switchTab('masterdata', 'kartustok'), allow: hasPermission('master.view') },
-                        { key: 'opname', label: 'Stok Opname', fn: () => switchTab('masterdata', 'opname'), allow: hasPermission('master.opname') },
                         { key: 'opnamecetak', label: 'Cetak Opname Voucher', fn: () => switchTab('masterdata', 'opnamecetak'), allow: hasAnyPermission(['master.view', 'master.opname']) },
                         { key: 'daftarharga', label: 'Daftar Harga', fn: () => switchTab('masterdata', 'daftarharga'), allow: hasPermission('master.view') }
                     ]);
@@ -19489,15 +19481,11 @@ END $$;</div>
                 case 'persediaan': {
                     const canPrs = hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']);
                     return list([
-                        { key: 'item_masuk', label: 'Item Masuk', fn: () => switchPersediaanSubTab('item_masuk'), allow: canPrs },
-                        { key: 'item_keluar', label: 'Item Keluar', fn: () => switchPersediaanSubTab('item_keluar'), allow: canPrs },
-                        { key: 'item_transfer', label: 'Item Transfer', fn: () => switchPersediaanSubTab('item_transfer'), allow: canPrs },
-                        { key: 'stok_opname', label: 'Stok Opname', fn: () => switchMasterSubTab('opname'), allow: hasPermission('master.opname') },
-                        { key: 'saldo_awal_item', label: 'Saldo Awal Item', fn: () => switchMasterSubTab('saldoawalitem'), allow: hasPermission('master.saldo_awal') },
-                        { key: 'kartu_stok', label: 'Kartu Stok', fn: () => switchMasterSubTab('kartustok'), allow: hasPermission('master.view') },
-                        { key: 'stok_minimum', label: 'Stok Minimum', fn: () => switchPersediaanSubTab('stok_minimum'), allow: canPrs },
-                        { key: 'daftar_gudang', label: 'Daftar Gudang', fn: () => switchPersediaanSubTab('daftar_gudang'), allow: canPrs },
-                        { key: 'cetak_opname', label: 'Cetak Opname', fn: () => switchMasterSubTab('opnamecetak'), allow: hasAnyPermission(['master.view', 'master.opname']) }
+                        { key: 'item_masuk', label: 'Daftar Item Masuk', fn: () => switchPersediaanSubTab('item_masuk'), allow: canPrs },
+                        { key: 'item_keluar', label: 'Daftar Item Keluar', fn: () => switchPersediaanSubTab('item_keluar'), allow: canPrs },
+                        { key: 'saldo_awal_item', label: 'Saldo Awal Item', fn: () => openSaldoAwalFromPersediaan(), allow: hasPermission('master.saldo_awal') },
+                        { key: 'stok_opname', label: 'Stock Opname', fn: () => switchMasterSubTab('opname'), allow: hasPermission('master.opname') },
+                        { key: 'perbaikan_saldo', label: 'Proses Perbaikan Saldo', fn: () => switchPersediaanSubTab('perbaikan_saldo'), allow: canPrs }
                     ]);
                 }
                 case 'ppob':
@@ -19746,7 +19734,6 @@ END $$;</div>
                     item(C.indigo, 'fa-users', 'Pelanggan & Grup', () => switchTab('masterdata', 'customers'), hasPermission('master.view')),
                     item(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchTab('masterdata', 'saldoawalitem'), hasPermission('master.saldo_awal')),
                     item(C.cobalt, 'fa-clipboard-list', 'Kartu Stok', () => switchTab('masterdata', 'kartustok'), hasPermission('master.view')),
-                    item(C.purple, 'fa-tasks', 'Stok Opname', () => switchTab('masterdata', 'opname'), hasPermission('master.opname')),
                     item(C.slate, 'fa-barcode', 'Cetak Opname', () => switchTab('masterdata', 'opnamecetak'), hasAnyPermission(['master.view', 'master.opname'])),
                     item(C.teal, 'fa-tags', 'Daftar Harga', () => switchTab('masterdata', 'daftarharga'), hasPermission('master.view'))
                 ]),
@@ -19767,15 +19754,10 @@ END $$;</div>
                     item(C.teal, 'fa-hand-holding-usd', 'Daftar Pembayaran', () => switchTab('kasir', 'bayar_piutang'), hasAnyPermission(['sales.faktur', 'debt.manage'])),
                     item(C.purple, 'fa-money-check-alt', 'Status Lunas BG/Cek', () => switchTab('kasir', 'bg_cek'), hasAnyPermission(['sales.faktur', 'debt.manage']))
                 ]),
-                sec('Persediaan', [
-                    item(C.amber, 'fa-boxes', 'Item Masuk', () => switchPersediaanSubTab('item_masuk'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view'])),
-                    item(C.orange, 'fa-boxes', 'Item Keluar', () => switchPersediaanSubTab('item_keluar'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view'])),
-                    item(C.sky, 'fa-exchange-alt', 'Item Transfer', () => switchPersediaanSubTab('item_transfer'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view'])),
-                    item(C.indigo, 'fa-tasks', 'Stok Opname', () => switchMasterSubTab('opname'), hasPermission('master.opname')),
-                    item(C.emerald, 'fa-layer-group', 'Saldo Awal Item', () => switchMasterSubTab('saldoawalitem'), hasPermission('master.saldo_awal')),
-                    item(C.teal, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), hasPermission('master.view')),
-                    item(C.rose, 'fa-list-alt', 'Stok Minimum', () => switchPersediaanSubTab('stok_minimum'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view'])),
-                    item(C.cyan, 'fa-store', 'Daftar Gudang', () => switchPersediaanSubTab('daftar_gudang'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view']))
+                sec('Perakitan', [
+                    item(C.cyan, 'fa-list-alt', 'Daftar Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
+                    item(C.blue, 'fa-sim-card', 'Perakitan Voucher Baru', () => startNewVoucherAssembly('VOUCHER'), hasPermission('voucher.assemble')),
+                    item(C.teal, 'fa-plus-circle', 'Perakitan Perdana Baru', () => startNewVoucherAssembly('PERDANA'), hasPermission('voucher.assemble'))
                 ]),
                 sec('PPOB & BRILink', [
                     item(C.amber, 'fa-bolt', 'Transaksi PPOB', () => switchTab('ppob'), hasPermission('ppob.transact'))
@@ -19786,10 +19768,12 @@ END $$;</div>
                     item(C.amber, 'fa-tools', 'Detail Pekerjaan', () => openServiceDetailTab(), hasPermission('service.manage')),
                     item(C.emerald, 'fa-file-invoice-dollar', 'Kwitansi', () => openServiceKwitansiTab(), hasPermission('service.manage'))
                 ]),
-                sec('Perakitan', [
-                    item(C.cyan, 'fa-list-alt', 'Daftar Perakitan', () => switchTab('cetakvoucher'), hasPermission('voucher.assemble')),
-                    item(C.blue, 'fa-sim-card', 'Perakitan Voucher Baru', () => startNewVoucherAssembly('VOUCHER'), hasPermission('voucher.assemble')),
-                    item(C.teal, 'fa-plus-circle', 'Perakitan Perdana Baru', () => startNewVoucherAssembly('PERDANA'), hasPermission('voucher.assemble'))
+                sec('Persediaan', [
+                    item(C.amber, 'fa-boxes', 'Daftar Item Masuk', () => switchPersediaanSubTab('item_masuk'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'])),
+                    item(C.orange, 'fa-boxes', 'Daftar Item Keluar', () => switchPersediaanSubTab('item_keluar'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'])),
+                    item(C.emerald, 'fa-layer-group', 'Saldo Awal Item', () => openSaldoAwalFromPersediaan(), hasPermission('master.saldo_awal')),
+                    item(C.indigo, 'fa-tasks', 'Stock Opname', () => switchMasterSubTab('opname'), hasPermission('master.opname')),
+                    item(C.sky, 'fa-sync-alt', 'Proses Perbaikan Saldo', () => switchPersediaanSubTab('perbaikan_saldo'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']))
                 ]),
                 sec('Sumber Dana & Akuntansi', [
                     item(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), hasPermission('wallet.view')),
@@ -20564,7 +20548,20 @@ END $$;</div>
             if (typeof scheduleMobileEmptyGridSync === 'function') scheduleMobileEmptyGridSync();
         }
         function switchMasterSubTab(sub) {
+            const existing = (typeof globalTabs !== 'undefined' && Array.isArray(globalTabs))
+                ? globalTabs.find(t => t.id === (sub === 'saldoawalitem' ? 'saldo-awal-item' : (sub === 'opname' ? 'stok-opname' : '')))
+                : null;
+            if (existing) existing.ribbonTab = sub === 'opname' ? 'persediaan' : 'masterdata';
             openGlobalViewTab('masterdata', sub);
+        }
+        function openSaldoAwalFromPersediaan() {
+            openGlobalViewTab('masterdata', 'saldoawalitem');
+            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (tab && tab.id === 'saldo-awal-item') {
+                tab.ribbonTab = 'persediaan';
+                activeRibbonTab = 'persediaan';
+                if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
+            }
         }
 
         function getMasterUniqueCategories() {
@@ -40076,8 +40073,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
         function switchPersediaanSubTab(k) {
             const raw = String(k || '').trim();
-            if (['daftar_item', 'saldo_awal_item', 'kartu_stok', 'stok_opname', 'cetak_opname'].includes(raw) && typeof PersediaanModule !== 'undefined') {
-                PersediaanModule.openSubTab(raw);
+            if (raw === 'saldo_awal_item') {
+                openSaldoAwalFromPersediaan();
+                return;
+            }
+            if (raw === 'stok_opname') {
+                switchMasterSubTab('opname');
+                return;
+            }
+            if (raw === 'perbaikan_saldo') {
+                if (typeof PersediaanModule !== 'undefined' && typeof PersediaanModule.openPerbaikanSaldoModal === 'function') {
+                    PersediaanModule.openPerbaikanSaldoModal();
+                }
                 return;
             }
             openGlobalViewTab('persediaan', typeof PersediaanModule !== 'undefined' ? PersediaanModule.normalizeSub(raw) : raw);

@@ -314,6 +314,292 @@
         return { ok: true };
     }
 
+    function parseDateMs(raw) {
+        if (typeof global.parseKartuStokDateMs === 'function') return global.parseKartuStokDateMs(raw);
+        if (!raw) return 0;
+        const ms = Date.parse(raw);
+        return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function normWh(v) {
+        const def = (typeof global.getActiveLocationCode === 'function' ? global.getActiveLocationCode() : 'UTM') || 'UTM';
+        return String(v || def || 'UTM').trim().toUpperCase() || 'UTM';
+    }
+
+    async function recalculateInventoryBalances(warehouseFilter = 'UTM') {
+        const app = ensurePersediaanState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+
+        const targetWh = String(warehouseFilter || 'UTM').trim().toUpperCase() || 'UTM';
+        const isAllWh = targetWh === 'ALL' || targetWh === 'SEMUA';
+        const items = Array.isArray(app.items) ? app.items : [];
+
+        // Map kode item -> metadata + array event mutasi
+        const byCode = new Map();
+        items.forEach(it => {
+            if (!it || !it.code) return;
+            const ck = String(it.code).trim().toUpperCase();
+            byCode.set(ck, {
+                item: it,
+                code: it.code,
+                codeUp: ck,
+                hasExplicitOpening: false,
+                openingQty: 0,
+                events: []
+            });
+        });
+
+        const getBucket = (code, fallbackName) => {
+            const ck = String(code || '').trim().toUpperCase();
+            if (ck && byCode.has(ck)) return byCode.get(ck);
+            if (fallbackName) {
+                const fn = String(fallbackName).trim().toLowerCase();
+                for (const b of byCode.values()) {
+                    if (String(b.item?.name || '').trim().toLowerCase() === fn) return b;
+                }
+            }
+            return null;
+        };
+
+        const matchesWh = (wh) => isAllWh || normWh(wh) === targetWh;
+
+        // 0a. Saldo Awal Item eksplisit (dari menu Saldo Awal Item / Tutup Buku)
+        const saiMap = new Map();
+        (app.saldoAwalItems || []).forEach(r => {
+            if (!r || !r.code) return;
+            const ck = String(r.code).trim().toUpperCase();
+            const wh = normWh(r.warehouse);
+            if (!isAllWh && wh !== targetWh) return;
+            saiMap.set(ck, (saiMap.get(ck) || 0) + (Number(r.qty) || 0));
+        });
+        saiMap.forEach((qty, ck) => {
+            const b = byCode.get(ck);
+            if (b) {
+                b.hasExplicitOpening = true;
+                b.openingQty = qty;
+            }
+        });
+
+        // 0b. Fallback STOK AWAL di stockLedger bila tidak tercatat di saldoAwalItems
+        (app.stockLedger || []).forEach(l => {
+            if (!l || l.type !== 'STOK AWAL') return;
+            const ck = String(l.code || '').trim().toUpperCase();
+            const b = byCode.get(ck);
+            if (!b || saiMap.has(ck)) return;
+            if (!matchesWh(l.location || l.warehouse)) return;
+            b.hasExplicitOpening = true;
+            b.openingQty += (Number(l.inQty) || 0) - (Number(l.outQty) || 0);
+        });
+
+        const normOrd = (p) => typeof global.normalizeOrderItems === 'function'
+            ? global.normalizeOrderItems(p)
+            : (Array.isArray(p?.items) ? p.items : []);
+        const normSales = (t) => typeof global.normalizeSalesItems === 'function'
+            ? global.normalizeSalesItems(t)
+            : (Array.isArray(t?.items) ? t.items : []);
+
+        // 1. Pembelian (+qty)
+        (app.purchaseRecords || []).forEach(p => {
+            if (!p || !matchesWh(p.location || p.warehouse)) return;
+            normOrd(p).forEach(oi => {
+                const qty = Number(oi.qty) || 0;
+                if (!qty) return;
+                const b = getBucket(oi.code, oi.name);
+                if (b) b.events.push({ ts: parseDateMs(p.date), delta: qty });
+            });
+        });
+
+        // 2. Retur Pembelian (-qty)
+        (app.purchaseReturns || []).forEach(r => {
+            if (!r || !matchesWh(r.location || r.warehouse)) return;
+            const qty = Number(r.qty) || 0;
+            if (!qty) return;
+            const b = getBucket(r.itemCode, r.itemName);
+            if (b) b.events.push({ ts: parseDateMs(r.date), delta: -qty });
+        });
+
+        // 3. Penjualan POS & Service HP (-qty)
+        const seenServiceIds = new Set();
+        (app.transactions || []).forEach(t => {
+            if (!t || !matchesWh(t.location || t.warehouse)) return;
+            if (t.module === 'POS') {
+                normSales(t).forEach(si => {
+                    const qty = Number(si.qty) || 0;
+                    if (!qty) return;
+                    const b = getBucket(si.code, si.name);
+                    if (b) b.events.push({ ts: parseDateMs(t.date), delta: -qty });
+                });
+            } else if (t.module === 'SERVICE') {
+                seenServiceIds.add(t.id);
+                (t.stockOut || []).forEach(so => {
+                    const qty = Number(so.qty) || 0;
+                    if (!qty) return;
+                    const b = getBucket(so.code, so.name || so.code);
+                    if (b) b.events.push({ ts: parseDateMs(t.date), delta: -qty });
+                });
+            }
+        });
+        (app.serviceTickets || []).forEach(st => {
+            if (!st || st.status !== 'SELESAI' || seenServiceIds.has(st.id)) return;
+            if (!matchesWh(st.location || st.warehouse)) return;
+            const qty = Number(st.sparepartQty) || 0;
+            if (!st.sparepartCode || qty <= 0) return;
+            const b = getBucket(st.sparepartCode, st.sparepartCode);
+            if (b) b.events.push({ ts: parseDateMs(st.date), delta: -qty });
+        });
+
+        // 4. Retur Penjualan (+qty)
+        (app.salesReturns || []).forEach(r => {
+            if (!r || !matchesWh(r.location || r.warehouse)) return;
+            const qty = Number(r.qty) || 0;
+            if (!qty) return;
+            const b = getBucket(r.itemCode, r.itemName);
+            if (b) b.events.push({ ts: parseDateMs(r.date), delta: qty });
+        });
+
+        // 5. Stock Opname (+/- diff)
+        (app.stockOpnames || []).forEach(o => {
+            if (!o || !matchesWh(o.location || o.warehouse)) return;
+            (o.items || []).forEach(oi => {
+                const diff = Number(oi.diff) || ((Number(oi.physical) || 0) - (Number(oi.system) || 0));
+                if (!diff) return;
+                const b = getBucket(oi.code, oi.name);
+                if (b) b.events.push({ ts: parseDateMs(o.date), delta: diff });
+            });
+        });
+
+        // 6. Perakitan Voucher & Perdana
+        (app.voucherProductions || []).forEach(v => {
+            if (!v || !matchesWh(v.location || v.warehouse)) return;
+            const subItems = Array.isArray(v.items) && v.items.length
+                ? v.items
+                : [{ targetCode: v.targetCode, targetName: v.targetName, qty: v.qty }];
+            let totalZeroOut = 0;
+            subItems.forEach(sub => {
+                const qty = Number(sub.qty) || 0;
+                if (!qty) return;
+                totalZeroOut += qty;
+                const b = getBucket(sub.targetCode, sub.targetName);
+                if (b) b.events.push({ ts: parseDateMs(v.date), delta: qty });
+            });
+            if (v.zeroCode && totalZeroOut > 0) {
+                const bz = getBucket(v.zeroCode, '');
+                if (bz) bz.events.push({ ts: parseDateMs(v.date), delta: -totalZeroOut });
+            }
+        });
+
+        // 7. Koreksi Stok manual dari stockLedger
+        (app.stockLedger || []).forEach(r => {
+            if (!r || r.type !== 'KOREKSI STOK') return;
+            if (!matchesWh(r.location || r.warehouse)) return;
+            const delta = (Number(r.inQty) || 0) - (Number(r.outQty) || 0);
+            if (!delta) return;
+            const b = getBucket(r.code, r.name);
+            if (b) b.events.push({ ts: parseDateMs(r.date), delta });
+        });
+
+        // 8. Item Masuk (+qty), Item Keluar (-qty), Item Transfer (-/+qty)
+        (app.stockIns || []).forEach(s => {
+            if (!s || !matchesWh(s.warehouse)) return;
+            (s.items || []).forEach(it => {
+                const qty = Number(it.qty) || 0;
+                if (!qty) return;
+                const b = getBucket(it.code, it.name);
+                if (b) b.events.push({ ts: parseDateMs(s.date), delta: qty });
+            });
+        });
+        (app.stockOuts || []).forEach(s => {
+            if (!s || !matchesWh(s.warehouse)) return;
+            (s.items || []).forEach(it => {
+                const qty = Number(it.qty) || 0;
+                if (!qty) return;
+                const b = getBucket(it.code, it.name);
+                if (b) b.events.push({ ts: parseDateMs(s.date), delta: -qty });
+            });
+        });
+        (app.stockTransfers || []).forEach(tr => {
+            if (!tr) return;
+            const fromW = normWh(tr.fromWarehouse);
+            const toW = normWh(tr.toWarehouse);
+            (tr.items || []).forEach(it => {
+                const qty = Number(it.qty) || 0;
+                if (!qty) return;
+                const b = getBucket(it.code, it.name);
+                if (!b) return;
+                if (isAllWh || fromW === targetWh) b.events.push({ ts: parseDateMs(tr.date), delta: -qty });
+                if (isAllWh || toW === targetWh) b.events.push({ ts: parseDateMs(tr.date), delta: qty });
+            });
+        });
+
+        // Hitung & perbaiki saldo stok pada master item serta sinkronkan saldo akhir
+        const adjustments = [];
+        let totalQty = 0;
+        let totalAssetValue = 0;
+
+        byCode.forEach(b => {
+            const prevStock = Number(b.item.stock) || 0;
+            const netEvents = b.events.reduce((s, ev) => s + (Number(ev.delta) || 0), 0);
+            let nextStock = prevStock;
+
+            if (b.hasExplicitOpening) {
+                nextStock = b.openingQty + netEvents;
+            } else {
+                // Untuk item tanpa entri Saldo Awal eksplisit (mis. seed awal), pertahankan stok jika belum ter-adjust,
+                // namun pastikan saldo akhir tidak menjadi NaN/desimal rusak.
+                nextStock = Math.round(prevStock * 1000) / 1000;
+            }
+
+            if ((isAllWh || targetWh === 'UTM') && nextStock !== prevStock) {
+                b.item.stock = nextStock;
+                adjustments.push({
+                    code: b.item.code,
+                    name: b.item.name,
+                    before: prevStock,
+                    after: nextStock,
+                    diff: nextStock - prevStock
+                });
+            }
+
+            const finalQty = Number(b.item.stock) || 0;
+            totalQty += finalQty;
+            totalAssetValue += finalQty * (Number(b.item.cost) || 0);
+        });
+
+        // Sinkronkan nilai balance berjalan pada appState.stockLedger secara kronologis
+        if (Array.isArray(app.stockLedger) && app.stockLedger.length > 0) {
+            const ledgerByCode = new Map();
+            app.stockLedger.forEach((row, idx) => {
+                if (!row || !row.code) return;
+                const ck = String(row.code).trim().toUpperCase();
+                if (!ledgerByCode.has(ck)) ledgerByCode.set(ck, []);
+                ledgerByCode.get(ck).push({ row, idx, ts: parseDateMs(row.date) });
+            });
+            ledgerByCode.forEach((entries, ck) => {
+                entries.sort((a, b) => (a.ts - b.ts) || (b.idx - a.idx));
+                let run = 0;
+                entries.forEach(({ row }) => {
+                    run += (Number(row.inQty) || 0) - (Number(row.outQty) || 0);
+                    row.balance = run;
+                });
+            });
+        }
+
+        if (!app.settings || typeof app.settings !== 'object') app.settings = {};
+        app.settings.lastBalanceRepairAt = new Date().toISOString();
+        app.settings.lastBalanceRepairWarehouse = targetWh;
+
+        await commitPersistence();
+        return {
+            ok: true,
+            warehouse: targetWh,
+            totalItems: items.length,
+            adjustedCount: adjustments.length,
+            totalQty,
+            totalAssetValue,
+            adjustments
+        };
+    }
+
     global.PersediaanStore = {
         ensurePersediaanState,
         getWarehouses,
@@ -326,6 +612,7 @@
         saveStockTransfer,
         deleteStockTransfer,
         saveWarehouse,
-        deleteWarehouse
+        deleteWarehouse,
+        recalculateInventoryBalances
     };
 })(window);
