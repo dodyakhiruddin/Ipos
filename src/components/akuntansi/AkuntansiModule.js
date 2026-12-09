@@ -63,9 +63,9 @@
                 font-family: 'JetBrains Mono', Consolas, monospace;
             }
             .ipos5-ribbon-bar {
-                background: #ffffff;
-                border: 1px solid #d1d5db;
-                border-bottom: 1px solid #cbd5e1;
+                background: #18492b;
+                border: 1px solid #133b22;
+                border-bottom: 1px solid #133b22;
                 border-radius: 2px;
                 margin-bottom: 8px;
                 overflow: hidden;
@@ -79,8 +79,10 @@
                 display: flex;
                 align-items: stretch;
                 overflow-x: auto;
-                padding: 4px 6px 2px 6px;
+                height: 105px;
+                padding: 4px 6px 3px 6px;
                 gap: 0;
+                box-sizing: border-box;
             }
             .ipos5-ribbon-group {
                 display: flex;
@@ -91,7 +93,7 @@
             }
             .ipos5-ribbon-sep {
                 width: 0;
-                border-left: 1px solid #d4d4d8;
+                border-left: 1px solid rgba(255, 255, 255, 0.16);
                 margin: 3px 2px;
                 align-self: stretch;
                 flex-shrink: 0;
@@ -109,32 +111,36 @@
                 justify-content: flex-start;
                 min-width: 62px;
                 padding: 3px 6px;
-                height: 64px;
+                height: 72px;
+                min-height: 72px;
                 border: 1px solid transparent;
                 border-radius: 2px;
                 background: transparent;
-                color: #1f2937;
+                color: #f8fafc;
                 cursor: pointer;
                 transition: background-color 0.12s ease, border-color 0.12s ease;
                 text-align: center;
                 box-sizing: border-box;
+                overflow: visible;
             }
             .ipos5-rib-btn:hover,
             .ipos5-rib-btn-sm:hover {
-                background: #eaf4ff;
-                border-color: #99c8f8;
-                color: #0f172a;
+                background: rgba(255, 255, 255, 0.10);
+                border-color: rgba(255, 255, 255, 0.18);
+                color: #ffffff;
             }
             .ipos5-rib-btn.active,
             .ipos5-rib-btn-sm.active {
-                background: #d8ecff;
-                border-color: #3b93e0;
-                color: #005ea8;
+                background: rgba(15, 46, 34, 0.72);
+                border-color: rgba(251, 191, 36, 0.5);
+                box-shadow: inset 0 -2px 0 #fbbf24;
+                color: #ffffff;
                 font-weight: 600;
             }
             .ipos5-rib-ico {
                 width: 32px;
                 height: 32px;
+                color: #fbbf24;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -142,9 +148,12 @@
                 flex-shrink: 0;
             }
             .ipos5-rib-lbl {
+                display: block;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
+                color: #f8fafc;
+                overflow: visible;
             }
             .ipos5-rib-stack {
                 display: flex;
@@ -165,7 +174,7 @@
                 border: 1px solid transparent;
                 border-radius: 2px;
                 background: transparent;
-                color: #1f2937;
+                color: #f8fafc;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
@@ -176,6 +185,7 @@
             .ipos5-rib-ico-sm {
                 width: 16px;
                 height: 16px;
+                color: #fbbf24;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -184,7 +194,7 @@
             .ipos5-ribbon-grp-label {
                 text-align: center;
                 font-size: 10.5px;
-                color: #71717a;
+                color: rgba(248, 250, 252, 0.78);
                 margin-top: 2px;
                 padding-top: 2px;
                 letter-spacing: 0.01em;
