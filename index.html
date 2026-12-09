@@ -411,6 +411,9 @@
             width: auto;
             shape-rendering: crispEdges;
         }
+        .tj-sheet.tj-no-price .tj-barcode-svg {
+            height: 9.2mm;
+        }
         .tj-label-code {
             width: 100%;
             font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -8954,27 +8957,35 @@ END $$;</div>
                                 </button>
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center bg-[#f4f9f6] border border-[#cde0d4] rounded px-2.5 py-1.5 text-[11px]">
-                            <label class="flex items-center justify-between gap-1.5">
-                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Atas (mm)</span>
-                                <input type="number" step="0.5" min="-15" max="100" id="tj-cal-mt" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
-                            </label>
-                            <label class="flex items-center justify-between gap-1.5">
-                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Kiri (mm)</span>
-                                <input type="number" step="0.5" min="-15" max="100" id="tj-cal-ml" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
-                            </label>
-                            <label class="flex items-center justify-between gap-1.5">
-                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Kolom (mm)</span>
-                                <input type="number" step="0.5" min="0" max="40" id="tj-cal-colgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
-                            </label>
-                            <label class="flex items-center justify-between gap-1.5">
-                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Baris (mm)</span>
-                                <input type="number" step="0.5" min="0" max="40" id="tj-cal-rowgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
-                            </label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[#133b22] font-semibold">
-                                <input type="checkbox" id="tj-show-guides" checked onchange="renderBarcodePrintSheets()" class="rounded border-slate-300">
-                                <span>Garis Preview</span>
-                            </label>
+                        <div class="bg-[#f4f9f6] border border-[#cde0d4] rounded px-2.5 py-1.5 text-[11px] space-y-1.5">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-center">
+                                <label class="flex items-center justify-between gap-1.5">
+                                    <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Atas (mm)</span>
+                                    <input type="number" step="0.5" min="-15" max="100" id="tj-cal-mt" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                                </label>
+                                <label class="flex items-center justify-between gap-1.5">
+                                    <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Kiri (mm)</span>
+                                    <input type="number" step="0.5" min="-15" max="100" id="tj-cal-ml" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                                </label>
+                                <label class="flex items-center justify-between gap-1.5">
+                                    <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Kolom (mm)</span>
+                                    <input type="number" step="0.5" min="0" max="40" id="tj-cal-colgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                                </label>
+                                <label class="flex items-center justify-between gap-1.5">
+                                    <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Baris (mm)</span>
+                                    <input type="number" step="0.5" min="0" max="40" id="tj-cal-rowgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                                </label>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-[#cde0d4]/80">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[#133b22] font-semibold">
+                                    <input type="checkbox" id="tj-show-price" checked onchange="onBarcodeShowPriceChange()" class="rounded border-slate-300">
+                                    <span>Cantumkan Harga</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[#133b22] font-semibold">
+                                    <input type="checkbox" id="tj-show-guides" checked onchange="renderBarcodePrintSheets()" class="rounded border-slate-300">
+                                    <span>Garis Preview</span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 
@@ -18873,7 +18884,8 @@ END $$;</div>
         const barcodePrintState = {
             preset: '108',
             copiesByCode: new Map(), // code -> copies (>= 1)
-            calibration: { ...TJ_BARCODE_PRESETS['108'].defaults }
+            calibration: { ...TJ_BARCODE_PRESETS['108'].defaults },
+            showPrice: true
         };
 
         function loadBarcodeCalibrationForPreset(presetKey) {
@@ -18903,6 +18915,7 @@ END $$;</div>
                 const parsed = raw ? JSON.parse(raw) : {};
                 parsed[barcodePrintState.preset] = { ...barcodePrintState.calibration };
                 parsed._lastPreset = barcodePrintState.preset;
+                parsed._showPrice = barcodePrintState.showPrice;
                 localStorage.setItem(TJ_CAL_STORAGE_KEY, JSON.stringify(parsed));
             } catch (_) {}
         }
@@ -18955,6 +18968,13 @@ END $$;</div>
             showToast('Kalibrasi posisi kertas dikembalikan ke standar.', 'info');
         }
 
+        function onBarcodeShowPriceChange() {
+            const cb = document.getElementById('tj-show-price');
+            barcodePrintState.showPrice = cb ? cb.checked : true;
+            saveBarcodeCalibrationForPreset();
+            renderBarcodePrintSheets();
+        }
+
         function openBarcodePrintModal(initialCodes = []) {
             const modal = document.getElementById('barcode-print-modal');
             if (!modal) return;
@@ -18978,9 +18998,13 @@ END $$;</div>
                 } else {
                     barcodePrintState.preset = '108';
                 }
+                barcodePrintState.showPrice = typeof parsed?._showPrice === 'boolean' ? parsed._showPrice : true;
             } catch (_) {
                 barcodePrintState.preset = '108';
+                barcodePrintState.showPrice = true;
             }
+            const showPriceEl = document.getElementById('tj-show-price');
+            if (showPriceEl) showPriceEl.checked = barcodePrintState.showPrice;
             loadBarcodeCalibrationForPreset(barcodePrintState.preset);
             const searchEl = document.getElementById('tj-item-search');
             if (searchEl) searchEl.value = '';
@@ -19166,6 +19190,8 @@ END $$;</div>
             const preset = TJ_BARCODE_PRESETS[barcodePrintState.preset] || TJ_BARCODE_PRESETS['108'];
             const cal = barcodePrintState.calibration;
             const showGuides = document.getElementById('tj-show-guides')?.checked !== false;
+            const showPrice = document.getElementById('tj-show-price')?.checked !== false;
+            barcodePrintState.showPrice = showPrice;
             const queue = buildBarcodePrintLabelQueue();
 
             if (!queue.length) {
@@ -19189,6 +19215,7 @@ END $$;</div>
             area.innerHTML = sheets.map((sheetLabels) => {
                 const cells = sheetLabels.map((lbl) => {
                     const svgId = `tj-bc-svg-${globalIdx++}`;
+                    const priceHtml = showPrice ? `<div class="tj-label-price">Rp ${formatRp(lbl.price)}</div>` : '';
                     return `
                         <div class="tj-label">
                             <div class="tj-label-name" title="${esc(lbl.name)}">${esc(lbl.name)}</div>
@@ -19196,12 +19223,12 @@ END $$;</div>
                                 <svg id="${svgId}" class="tj-barcode-svg" data-bc-val="${esc(lbl.codeText)}"></svg>
                             </div>
                             <div class="tj-label-code">${esc(lbl.codeText)}</div>
-                            <div class="tj-label-price">Rp ${formatRp(lbl.price)}</div>
+                            ${priceHtml}
                         </div>
                     `;
                 }).join('');
                 return `
-                    <div class="tj-sheet ${showGuides ? '' : 'tj-hide-guides'}" style="${styleVars}">
+                    <div class="tj-sheet ${showGuides ? '' : 'tj-hide-guides'} ${showPrice ? '' : 'tj-no-price'}" style="${styleVars}">
                         <div class="tj-grid">${cells}</div>
                     </div>
                 `;
@@ -19216,7 +19243,7 @@ END $$;</div>
                         JsBarcode(svg, val, {
                             format: 'CODE128',
                             width: preset.labelWidth >= 50 ? 1.4 : 1.15,
-                            height: 24,
+                            height: showPrice ? 24 : 30,
                             displayValue: false,
                             margin: 0,
                             lineColor: '#000000',
