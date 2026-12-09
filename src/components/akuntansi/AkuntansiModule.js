@@ -63,42 +63,53 @@
                 font-family: 'JetBrains Mono', Consolas, monospace;
             }
             .ipos5-ribbon-bar {
-                background: #f3f4f6;
+                background: #ffffff;
                 border: 1px solid #d1d5db;
-                border-bottom: 2px solid #14532d;
+                border-bottom: 1px solid #cbd5e1;
                 border-radius: 2px;
                 margin-bottom: 8px;
                 overflow: hidden;
+            }
+            @media (min-width: 640px) {
+                .ipos5-ribbon-bar {
+                    display: none;
+                }
             }
             .ipos5-ribbon-scroll {
                 display: flex;
                 align-items: stretch;
                 overflow-x: auto;
                 padding: 4px 6px 2px 6px;
-                gap: 4px;
+                gap: 0;
             }
             .ipos5-ribbon-group {
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                padding: 0 8px 0 4px;
+                padding: 0 8px;
                 flex-shrink: 0;
             }
-            .ipos5-ribbon-group-sep {
-                border-right: 1px solid #cbd5e1;
+            .ipos5-ribbon-sep {
+                width: 0;
+                border-left: 1px solid #d4d4d8;
+                margin: 3px 2px;
+                align-self: stretch;
+                flex-shrink: 0;
             }
             .ipos5-ribbon-items {
                 display: flex;
-                align-items: stretch;
-                gap: 3px;
+                align-items: flex-start;
+                gap: 4px;
+                flex: 1;
             }
             .ipos5-rib-btn {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                justify-content: center;
+                justify-content: flex-start;
                 min-width: 62px;
-                padding: 4px 7px;
+                padding: 3px 6px;
+                height: 64px;
                 border: 1px solid transparent;
                 border-radius: 2px;
                 background: transparent;
@@ -106,34 +117,75 @@
                 cursor: pointer;
                 transition: background-color 0.12s ease, border-color 0.12s ease;
                 text-align: center;
+                box-sizing: border-box;
             }
-            .ipos5-rib-btn:hover {
-                background: #e5e7eb;
-                border-color: #cbd5e1;
+            .ipos5-rib-btn:hover,
+            .ipos5-rib-btn-sm:hover {
+                background: #eaf4ff;
+                border-color: #99c8f8;
+                color: #0f172a;
             }
-            .ipos5-rib-btn.active {
-                background: #dcfce7;
-                border-color: #166534;
-                color: #14532d;
-                font-weight: 700;
-                box-shadow: inset 0 -2px 0 #14532d;
+            .ipos5-rib-btn.active,
+            .ipos5-rib-btn-sm.active {
+                background: #d8ecff;
+                border-color: #3b93e0;
+                color: #005ea8;
+                font-weight: 600;
             }
             .ipos5-rib-ico {
-                font-size: 16px;
-                line-height: 1;
+                width: 32px;
+                height: 32px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
                 margin-bottom: 3px;
+                flex-shrink: 0;
             }
             .ipos5-rib-lbl {
-                font-size: 10.5px;
+                font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
             }
+            .ipos5-rib-stack {
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-start;
+                gap: 2px;
+                padding: 0 2px;
+                flex-shrink: 0;
+            }
+            .ipos5-rib-btn-sm {
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 6px;
+                height: 20px;
+                padding: 1px 6px;
+                border: 1px solid transparent;
+                border-radius: 2px;
+                background: transparent;
+                color: #1f2937;
+                font-size: 11px;
+                line-height: 1.15;
+                white-space: nowrap;
+                cursor: pointer;
+                box-sizing: border-box;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .ipos5-rib-ico-sm {
+                width: 16px;
+                height: 16px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
             .ipos5-ribbon-grp-label {
                 text-align: center;
-                font-size: 9.5px;
-                color: #4b5563;
-                border-top: 1px solid #e5e7eb;
-                margin-top: 3px;
+                font-size: 10.5px;
+                color: #71717a;
+                margin-top: 2px;
                 padding-top: 2px;
                 letter-spacing: 0.01em;
                 white-space: nowrap;
