@@ -407,6 +407,29 @@
             pushJ(o.id, o.date, 'PERSEDIAAN', `Stok Opname (${(o.items || []).length} barang)${o.note ? ' - ' + o.note : ''}`, o.user, lines, 'OPNAME');
         });
 
+        // 6b. Item Masuk & Item Keluar (Modul Persediaan) -> Persediaan
+        (app.stockIns || []).forEach(r => {
+            if (!r || !r.id) return;
+            const val = Math.max(0, Number(r.totalValue) || 0);
+            if (!val) return;
+            const contraAcc = (r.accountCode && getAccountByCode(r.accountCode)) ? r.accountCode : cfg.pendapatanLain;
+            pushJ(r.id, r.date, 'PERSEDIAAN', `Item Masuk (${r.warehouse || 'UTM'}): ${r.reason || '-'}`, r.user, [
+                { accountCode: cfg.persediaan, debit: val, kredit: 0, memo: `Item Masuk (${r.totalQty || 0} qty)` },
+                { accountCode: contraAcc, debit: 0, kredit: val, memo: r.reason || 'Penyesuaian Item Masuk' }
+            ], 'ITEM_MASUK');
+        });
+
+        (app.stockOuts || []).forEach(r => {
+            if (!r || !r.id) return;
+            const val = Math.max(0, Number(r.totalValue) || 0);
+            if (!val) return;
+            const expAcc = (r.accountCode && getAccountByCode(r.accountCode)) ? r.accountCode : cfg.biayaLain;
+            pushJ(r.id, r.date, 'PERSEDIAAN', `Item Keluar (${r.warehouse || 'UTM'}): ${r.reason || '-'}`, r.user, [
+                { accountCode: expAcc, debit: val, kredit: 0, memo: r.reason || 'Penyesuaian Item Keluar' },
+                { accountCode: cfg.persediaan, debit: 0, kredit: val, memo: `Item Keluar (${r.totalQty || 0} qty)` }
+            ], 'ITEM_KELUAR');
+        });
+
         // 7. Biaya Operasional -> Kas
         (app.expenses || []).forEach(x => {
             if (!x || !x.id) return;

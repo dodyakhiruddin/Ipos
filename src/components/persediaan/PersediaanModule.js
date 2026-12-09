@@ -1,0 +1,1220 @@
+/**
+ * PersediaanModule - Pengendali Utama Menu Persediaan Standar Toko iPos 5.0
+ * Gaya Klasik iPos 5 dengan Tema Hijau Tua (#18492b / #133b22) & Soft Sage (#F4F9F6).
+ * Modul: Item Masuk, Item Keluar, Item Transfer, Stok Minimum, Daftar Gudang,
+ * serta jembatan mulus ke Daftar Item, Saldo Awal Item, Kartu Stok, Stok Opname & Cetak Opname.
+ */
+(function (global) {
+    'use strict';
+
+    const SUB_META = {
+        item_masuk: { id: 'persediaan-item-masuk', title: 'Item Masuk' },
+        item_keluar: { id: 'persediaan-item-keluar', title: 'Item Keluar' },
+        item_transfer: { id: 'persediaan-item-transfer', title: 'Item Transfer' },
+        stok_minimum: { id: 'persediaan-stok-minimum', title: 'Stok Minimum' },
+        daftar_gudang: { id: 'persediaan-daftar-gudang', title: 'Daftar Gudang' }
+    };
+
+    const LEGACY_MAP = {
+        masuk: 'item_masuk',
+        keluar: 'item_keluar',
+        transfer: 'item_transfer',
+        minimum: 'stok_minimum',
+        gudang: 'daftar_gudang'
+    };
+
+    let activeTab = 'item_masuk';
+    let styleInjected = false;
+
+    const uiState = {
+        mode: 'list', // 'list' | 'form'
+        editIdx: -1,
+        selectedRowIdx: -1,
+        searchQuery: '',
+        dateFrom: '',
+        dateTo: '',
+        warehouseFilter: 'ALL',
+        minThreshold: 5,
+        minOnlyAlert: false,
+        minCategory: 'ALL',
+        formDoc: {
+            id: '',
+            date: '',
+            warehouse: 'UTM',
+            fromWarehouse: 'UTM',
+            toWarehouse: '',
+            accountCode: '',
+            reason: '',
+            lines: []
+        },
+        whEditCode: '',
+        whForm: { code: '', name: '', address: '', note: '' },
+        pickerRowIdx: -1
+    };
+
+    function normalizeSub(sub) {
+        const s = String(sub || '').trim();
+        if (LEGACY_MAP[s]) return LEGACY_MAP[s];
+        return SUB_META[s] ? s : 'item_masuk';
+    }
+
+    function getSubMeta(sub) {
+        const norm = normalizeSub(sub);
+        const m = SUB_META[norm] || SUB_META.item_masuk;
+        return { ...m, norm };
+    }
+
+    function esc(v) {
+        if (typeof global.esc === 'function') return global.esc(v);
+        return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function fmtRp(n) {
+        return Math.round(Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function fmtNum(n) {
+        if (typeof global.formatNum === 'function') return global.formatNum(n);
+        return (Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function todayIso() {
+        if (typeof global.getTodayIsoDate === 'function') return global.getTodayIsoDate();
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    function fmtDay(d) {
+        if (typeof global.rptFmtDay === 'function') return global.rptFmtDay(d);
+        if (!d) return '-';
+        const s = String(d).slice(0, 10);
+        const p = s.split('-');
+        return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s;
+    }
+
+    function canManage() {
+        if (typeof global.hasAnyPermission !== 'function') return true;
+        return global.hasAnyPermission(['persediaan.manage', 'master.opname', 'master.create_edit']);
+    }
+
+    function toast(msg, type = 'info') {
+        if (typeof global.showToast === 'function') global.showToast(msg, type);
+    }
+
+    function injectStyles() {
+        if (styleInjected || document.getElementById('ipos5-persediaan-styles')) {
+            styleInjected = true;
+            return;
+        }
+        const css = `
+            .ipos5-prs-root {
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                font-size: 11.5px;
+                line-height: 1.35;
+                background-color: #F4F9F6;
+                color: #1E2923;
+            }
+            .ipos5-prs-root .font-mono {
+                font-family: 'JetBrains Mono', Consolas, monospace;
+            }
+            .ipos5-prs-toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                background: #FAFCFB;
+                border: 1px solid #C2D9CC;
+                border-radius: 2px;
+                padding: 6px 10px;
+            }
+            .ipos5-prs-title {
+                font-size: 12px;
+                font-weight: 700;
+                color: #133b22;
+                white-space: nowrap;
+            }
+            .ipos5-prs-ctrl {
+                height: 24px !important;
+                min-height: 24px !important;
+                line-height: 22px !important;
+                padding: 0 7px !important;
+                font-size: 11.5px !important;
+                border: 1px solid #C2D9CC !important;
+                border-radius: 2px !important;
+                background: #FAFCFB !important;
+                color: #1E2923 !important;
+                box-sizing: border-box;
+            }
+            .ipos5-prs-ctrl:focus {
+                border-color: #1B4332 !important;
+                outline: none !important;
+                box-shadow: 0 0 0 1px rgba(27, 67, 50, 0.25) !important;
+            }
+            .ipos5-prs-btn {
+                height: 25px;
+                min-height: 25px;
+                padding: 0 10px;
+                font-size: 11.5px;
+                font-weight: 600;
+                border: 1px solid #C2D9CC;
+                border-radius: 2px;
+                background: #FAFCFB;
+                color: #1E2923;
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .ipos5-prs-btn:hover:not(:disabled) {
+                background: #E8F2EC;
+                border-color: #1B4332;
+            }
+            .ipos5-prs-btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+            .ipos5-prs-btn-primary {
+                background: #133b22 !important;
+                border-color: #0f2e22 !important;
+                color: #ffffff !important;
+            }
+            .ipos5-prs-btn-primary:hover:not(:disabled) {
+                background: #18492b !important;
+            }
+            .ipos5-prs-btn-danger {
+                background: #fff1f2 !important;
+                border-color: #fecdd3 !important;
+                color: #9f1239 !important;
+            }
+            .ipos5-prs-btn-danger:hover:not(:disabled) {
+                background: #ffe4e6 !important;
+                border-color: #fb7185 !important;
+            }
+            .ipos5-prs-grid-box {
+                background: #FAFCFB;
+                border: 1px solid #C2D9CC;
+                border-radius: 2px;
+                overflow: hidden;
+            }
+            .ipos5-prs-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11.5px;
+            }
+            .ipos5-prs-table thead th {
+                background: #DCECE3;
+                color: #133b22;
+                font-weight: 700;
+                padding: 5px 7px;
+                border: 1px solid #C2D9CC;
+                white-space: nowrap;
+                text-align: left;
+            }
+            .ipos5-prs-table tbody td {
+                padding: 4px 7px;
+                border: 1px solid #D1E2D8;
+                vertical-align: middle;
+            }
+            .ipos5-prs-table tbody tr:nth-child(odd) {
+                background: #FAFCFB;
+            }
+            .ipos5-prs-table tbody tr:nth-child(even) {
+                background: #F4F9F6;
+            }
+            .ipos5-prs-table tbody tr:hover {
+                background: #E3EFE8;
+            }
+            .ipos5-prs-table tbody tr.prs-row-selected {
+                background: #CBE7D5 !important;
+                font-weight: 600;
+            }
+            .ipos5-prs-footer {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: #FAFCFB;
+                border: 1px solid #C2D9CC;
+                border-radius: 2px;
+                padding: 6px 10px;
+                font-size: 11.5px;
+            }
+            .ipos5-prs-card {
+                background: #FAFCFB;
+                border: 1px solid #C2D9CC;
+                border-radius: 2px;
+                padding: 10px;
+            }
+        `;
+        const el = document.createElement('style');
+        el.id = 'ipos5-persediaan-styles';
+        el.textContent = css;
+        document.head.appendChild(el);
+        styleInjected = true;
+    }
+
+    function openSubTab(subKey) {
+        const s = String(subKey || '').trim();
+        if (s === 'daftar_item' && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab('items');
+            return;
+        }
+        if (s === 'saldo_awal_item' && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab('saldoawalitem');
+            return;
+        }
+        if (s === 'kartu_stok' && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab('kartustok');
+            return;
+        }
+        if (s === 'stok_opname' && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab('opname');
+            return;
+        }
+        if (s === 'cetak_opname' && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab('opnamecetak');
+            return;
+        }
+        if (typeof global.switchPersediaanSubTab === 'function') {
+            global.switchPersediaanSubTab(normalizeSub(s));
+        }
+    }
+
+    function initDefaultDatesIfEmpty() {
+        if (!uiState.dateFrom && !uiState.dateTo) {
+            const range = typeof global.getCurrentMonthDateRange === 'function' ? global.getCurrentMonthDateRange() : null;
+            if (range) {
+                uiState.dateFrom = range.from || '';
+                uiState.dateTo = range.to || '';
+            }
+        }
+    }
+
+    function getCollectionKey(sub) {
+        if (sub === 'item_masuk') return 'stockIns';
+        if (sub === 'item_keluar') return 'stockOuts';
+        return 'stockTransfers';
+    }
+
+    function getDocTitle(sub) {
+        if (sub === 'item_masuk') return 'Item Masuk';
+        if (sub === 'item_keluar') return 'Item Keluar';
+        if (sub === 'item_transfer') return 'Transfer Item Antar Gudang';
+        if (sub === 'stok_minimum') return 'Daftar Stok Minimum & Kritis';
+        return 'Daftar Gudang / Lokasi Stok';
+    }
+
+    function getDocPrefix(sub) {
+        if (sub === 'item_masuk') return 'IM';
+        if (sub === 'item_keluar') return 'IK';
+        return 'IT';
+    }
+
+    function buildWarehouseOptions(selectedVal, includeAll = false, excludeCode = '') {
+        const list = global.PersediaanStore ? global.PersediaanStore.getWarehouses() : [{ code: 'UTM', name: 'Gudang Utama' }];
+        let html = includeAll ? '<option value="ALL">Semua Gudang</option>' : '';
+        list.forEach(w => {
+            if (excludeCode && w.code === excludeCode) return;
+            const sel = String(selectedVal || '') === w.code ? 'selected' : '';
+            html += `<option value="${esc(w.code)}" ${sel}>${esc(w.code)} - ${esc(w.name)}</option>`;
+        });
+        return html;
+    }
+
+    function buildCoaOptions(sub, selectedCode) {
+        const list = (global.appState?.accountingCoa || []).filter(a => a && !a.isHeader);
+        const fallback = sub === 'item_masuk'
+            ? [{ code: '4-9000', name: 'Pendapatan Lain-Lain / Penyesuaian' }, { code: '3-9000', name: 'Ekuitas Saldo Awal' }, { code: '1-1100', name: 'Kas Tunai Laci Toko' }]
+            : [{ code: '6-9000', name: 'Biaya Operasional / Selisih Stok' }, { code: '5-1000', name: 'HPP Barang Dagang' }, { code: '6-4000', name: 'Biaya Perlengkapan / Internal' }];
+        const src = list.length ? list : fallback;
+        return src.map(a => `<option value="${esc(a.code)}" ${a.code === selectedCode ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
+    }
+
+    function getFilteredDocs(sub) {
+        const app = global.PersediaanStore?.ensurePersediaanState();
+        const col = getCollectionKey(sub);
+        const all = Array.isArray(app?.[col]) ? app[col] : [];
+        const q = String(uiState.searchQuery || '').trim().toLowerCase();
+        const dFrom = uiState.dateFrom || '';
+        const dTo = uiState.dateTo || '';
+        const wh = String(uiState.warehouseFilter || 'ALL').toUpperCase();
+
+        return all
+            .map((doc, idx) => ({ doc, idx }))
+            .filter(({ doc }) => {
+                if (!doc) return false;
+                const day = typeof global.rptLocalDay === 'function' ? global.rptLocalDay(doc.date) : String(doc.date || '').slice(0, 10);
+                if (dFrom && (!day || day < dFrom)) return false;
+                if (dTo && (!day || day > dTo)) return false;
+                if (wh && wh !== 'ALL') {
+                    if (sub === 'item_transfer') {
+                        if (String(doc.fromWarehouse || '').toUpperCase() !== wh && String(doc.toWarehouse || '').toUpperCase() !== wh) return false;
+                    } else {
+                        if (String(doc.warehouse || 'UTM').toUpperCase() !== wh) return false;
+                    }
+                }
+                if (q) {
+                    const itemsStr = (doc.items || []).map(it => `${it.code} ${it.name}`).join(' ');
+                    const hay = `${doc.id || ''} ${doc.reason || ''} ${doc.note || ''} ${doc.warehouse || ''} ${doc.fromWarehouse || ''} ${doc.toWarehouse || ''} ${doc.user || ''} ${itemsStr}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+    }
+
+    function createBlankLines(count = 1) {
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+            arr.push({ code: '', name: '', unit: 'PCS', qty: 1, cost: 0, note: '' });
+        }
+        return arr;
+    }
+
+    function startNewDoc(sub) {
+        if (!canManage()) {
+            toast('Akses ditolak: Anda tidak memiliki izin menambah transaksi Persediaan.', 'error');
+            return;
+        }
+        const app = global.PersediaanStore?.ensurePersediaanState();
+        const col = getCollectionKey(sub);
+        const list = app?.[col] || [];
+        const warehouses = global.PersediaanStore?.getWarehouses() || [];
+        const secondWh = warehouses.find(w => w.code !== 'UTM')?.code || '';
+        uiState.mode = 'form';
+        uiState.editIdx = -1;
+        uiState.formDoc = {
+            id: global.PersediaanStore?.nextDocNo(getDocPrefix(sub), list) || '',
+            date: todayIso(),
+            warehouse: 'UTM',
+            fromWarehouse: 'UTM',
+            toWarehouse: secondWh,
+            accountCode: sub === 'item_masuk' ? '4-9000' : '6-9000',
+            reason: '',
+            lines: createBlankLines(3)
+        };
+        render(sub);
+    }
+
+    function openEditDoc(sub, origIdx) {
+        const app = global.PersediaanStore?.ensurePersediaanState();
+        const col = getCollectionKey(sub);
+        const doc = app?.[col]?.[origIdx];
+        if (!doc) return;
+        uiState.mode = 'form';
+        uiState.editIdx = origIdx;
+        uiState.formDoc = {
+            id: doc.id || '',
+            date: (typeof global.rptLocalDay === 'function' ? global.rptLocalDay(doc.date) : String(doc.date || '').slice(0, 10)) || todayIso(),
+            warehouse: doc.warehouse || 'UTM',
+            fromWarehouse: doc.fromWarehouse || 'UTM',
+            toWarehouse: doc.toWarehouse || '',
+            accountCode: doc.accountCode || (sub === 'item_masuk' ? '4-9000' : '6-9000'),
+            reason: doc.reason || doc.note || '',
+            lines: (doc.items || []).map(it => ({
+                code: it.code || '',
+                name: it.name || '',
+                unit: it.unit || 'PCS',
+                qty: Number(it.qty) || 1,
+                cost: Number(it.cost) || 0,
+                note: it.note || ''
+            }))
+        };
+        if (uiState.formDoc.lines.length === 0) uiState.formDoc.lines = createBlankLines(2);
+        render(sub);
+    }
+
+    function printDocSlip(sub, doc) {
+        if (!doc) return;
+        const rows = (doc.items || []).map((it, i) => [
+            String(i + 1),
+            it.code || '-',
+            it.name || '-',
+            it.unit || 'PCS',
+            fmtNum(it.qty || 0),
+            Number(it.cost) || 0,
+            Number(it.subtotal) || ((Number(it.qty) || 0) * (Number(it.cost) || 0))
+        ]);
+        const totQty = (doc.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
+        const totVal = (doc.items || []).reduce((s, it) => s + (Number(it.subtotal) || ((Number(it.qty) || 0) * (Number(it.cost) || 0))), 0);
+        const subtitle = sub === 'item_transfer'
+            ? `Gudang Asal: ${doc.fromWarehouse || 'UTM'} -> Tujuan: ${doc.toWarehouse || '-'}`
+            : `Gudang: ${doc.warehouse || 'UTM'} | Ket: ${doc.reason || doc.note || '-'}`;
+        const reportData = {
+            title: `BUKTI ${getDocTitle(sub).toUpperCase()}`,
+            periodText: `No: ${doc.id} | Tgl: ${fmtDay(doc.date)} | ${subtitle}`,
+            summary: [
+                { l: 'No Transaksi', v: doc.id },
+                { l: 'Tanggal', v: fmtDay(doc.date) },
+                { l: 'Total Qty', v: fmtNum(totQty) },
+                { l: 'Total Nilai HPP', v: totVal, money: true }
+            ],
+            sections: [{
+                title: `${doc.id} (${subtitle})`,
+                cols: [
+                    { h: 'No', a: 'center' },
+                    { h: 'Kode Item' },
+                    { h: 'Nama Item' },
+                    { h: 'Sat', a: 'center' },
+                    { h: 'Qty', a: 'right' },
+                    { h: 'Harga Pokok', a: 'right' },
+                    { h: 'Subtotal', a: 'right' }
+                ],
+                rows,
+                foot: ['', 'TOTAL', '', '', totQty, '', totVal]
+            }]
+        };
+        const sheet = document.getElementById('doc-print-sheet');
+        const titleEl = document.getElementById('doc-preview-title');
+        if (titleEl) titleEl.innerHTML = `<i class="fas fa-print text-emerald-700 mr-1.5"></i> Cetak ${esc(getDocTitle(sub))}: ${esc(doc.id)}`;
+        if (sheet && typeof global.buildCompactReportPrintHtml === 'function') {
+            sheet.innerHTML = global.buildCompactReportPrintHtml(reportData);
+            document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+        }
+    }
+
+    function renderListScreen(sub) {
+        initDefaultDatesIfEmpty();
+        const rows = getFilteredDocs(sub);
+        const isTransfer = sub === 'item_transfer';
+        const totDocs = rows.length;
+        const totQty = rows.reduce((s, { doc }) => s + (Number(doc.totalQty) || 0), 0);
+        const totVal = rows.reduce((s, { doc }) => s + (Number(doc.totalValue) || 0), 0);
+        const selectedExists = uiState.selectedRowIdx >= 0 && rows.some(r => r.idx === uiState.selectedRowIdx);
+
+        const bodyRows = rows.length
+            ? rows.map(({ doc, idx }) => {
+                const isSel = uiState.selectedRowIdx === idx;
+                const itemSummary = (doc.items || []).slice(0, 2).map(it => `${it.name} (${it.qty})`).join(', ')
+                    + ((doc.items || []).length > 2 ? ` +${doc.items.length - 2} item` : '');
+                return `<tr data-prs-idx="${idx}" class="cursor-pointer ${isSel ? 'prs-row-selected' : ''}" data-prs-act="select-row" data-idx="${idx}">
+                    <td class="text-center font-mono">${isSel ? '&#9654;' : ''}</td>
+                    <td class="font-mono font-bold text-[#133b22] whitespace-nowrap">${esc(doc.id)}</td>
+                    <td class="font-mono whitespace-nowrap">${esc(fmtDay(doc.date))}</td>
+                    ${isTransfer
+                        ? `<td class="text-center font-mono font-semibold">${esc(doc.fromWarehouse || 'UTM')}</td>
+                           <td class="text-center font-mono font-semibold">${esc(doc.toWarehouse || '-')}</td>`
+                        : `<td class="text-center font-mono font-semibold">${esc(doc.warehouse || 'UTM')}</td>`}
+                    <td class="text-center font-mono">${(doc.items || []).length}</td>
+                    <td class="text-right font-mono font-bold">${fmtNum(doc.totalQty || 0)}</td>
+                    <td class="text-right font-mono font-semibold">${fmtRp(doc.totalValue || 0)}</td>
+                    <td class="max-w-[260px] truncate" title="${esc(itemSummary)}">${esc(itemSummary || '-')}</td>
+                    <td class="max-w-[200px] truncate">${esc(doc.reason || doc.note || '-')}</td>
+                    <td class="text-center font-mono">${esc(doc.user || '-')}</td>
+                </tr>`;
+            }).join('')
+            : `<tr><td colspan="${isTransfer ? 11 : 10}" class="text-center py-8 text-slate-500">Belum ada data ${esc(getDocTitle(sub))} pada periode ini. Klik <b>+ Tambah</b> untuk membuat transaksi baru.</td></tr>`;
+
+        return `
+            <div class="ipos5-prs-toolbar">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="ipos5-prs-title">${esc(getDocTitle(sub))}</span>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="new-doc" ${!canManage() ? 'disabled' : ''}>
+                        <i class="fas fa-plus"></i><span>Tambah</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="edit-selected" ${!selectedExists ? 'disabled' : ''}>
+                        <i class="fas fa-edit text-[#133b22]"></i><span>Edit / Lihat</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="print-selected" ${!selectedExists ? 'disabled' : ''}>
+                        <i class="fas fa-print text-[#133b22]"></i><span>Cetak</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger" data-prs-act="delete-selected" ${(!selectedExists || !canManage()) ? 'disabled' : ''}>
+                        <i class="fas fa-trash"></i><span>Hapus</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <label class="text-[11px] font-semibold">Periode:</label>
+                    <input type="date" id="prs-flt-from" value="${esc(uiState.dateFrom)}" class="ipos5-prs-ctrl">
+                    <span class="text-[11px]">s/d</span>
+                    <input type="date" id="prs-flt-to" value="${esc(uiState.dateTo)}" class="ipos5-prs-ctrl">
+                    <select id="prs-flt-wh" class="ipos5-prs-ctrl">${buildWarehouseOptions(uiState.warehouseFilter, true)}</select>
+                    <input type="text" id="prs-flt-q" value="${esc(uiState.searchQuery)}" placeholder="Cari No / Barang / Ket..." class="ipos5-prs-ctrl w-44">
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="reset-filter" title="Reset Filter">Reset</button>
+                </div>
+            </div>
+
+            <div class="ipos5-prs-grid-box overflow-x-auto">
+                <table class="ipos5-prs-table">
+                    <thead>
+                        <tr>
+                            <th class="w-6 text-center"></th>
+                            <th>No Transaksi</th>
+                            <th>Tanggal</th>
+                            ${isTransfer ? '<th class="text-center">Gudang Asal</th><th class="text-center">Gudang Tujuan</th>' : '<th class="text-center">Gudang</th>'}
+                            <th class="text-center">Item</th>
+                            <th class="text-right">Total Qty</th>
+                            <th class="text-right">Total Nilai (HPP)</th>
+                            <th>Rincian Barang</th>
+                            <th>Keterangan</th>
+                            <th class="text-center">User</th>
+                        </tr>
+                    </thead>
+                    <tbody>${bodyRows}</tbody>
+                </table>
+            </div>
+
+            <div class="ipos5-prs-footer">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span>Jumlah Transaksi: <b class="font-mono text-[#133b22]">${fmtNum(totDocs)}</b></span>
+                    <span>Total Qty: <b class="font-mono text-[#133b22]">${fmtNum(totQty)}</b></span>
+                    <span>Total Nilai: <b class="font-mono text-[#133b22]">Rp ${fmtRp(totVal)}</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-slate-500">Klik ganda baris untuk membuka detail transaksi.</span>
+                    <button type="button" class="ipos5-prs-btn" onclick="closeActiveTab()">
+                        <i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderFormScreen(sub) {
+        const d = uiState.formDoc;
+        const isTransfer = sub === 'item_transfer';
+        const totQty = (d.lines || []).reduce((s, l) => s + (Math.max(0, Number(l.qty) || 0)), 0);
+        const totVal = (d.lines || []).reduce((s, l) => s + (Math.max(0, Number(l.qty) || 0) * Math.max(0, Number(l.cost) || 0)), 0);
+
+        const lineRows = (d.lines || []).map((ln, idx) => {
+            const subTot = (Math.max(0, Number(ln.qty) || 0)) * (Math.max(0, Number(ln.cost) || 0));
+            return `<tr>
+                <td class="text-center font-mono w-8">${idx + 1}</td>
+                <td class="w-40">
+                    <div class="flex items-center gap-1">
+                        <input type="text" value="${esc(ln.code)}" data-prs-line="${idx}" data-field="code" placeholder="Kode / Nama..." autocomplete="off" class="ipos5-prs-ctrl w-full font-mono uppercase prs-line-code-inp">
+                        <button type="button" class="ipos5-prs-btn px-1.5" data-prs-act="pick-item" data-line="${idx}" title="Cari Barang (F3)"><i class="fas fa-search text-[#133b22]"></i></button>
+                    </div>
+                </td>
+                <td><input type="text" value="${esc(ln.name)}" readonly class="ipos5-prs-ctrl w-full bg-[#EEF5F0]"></td>
+                <td class="w-16"><input type="text" value="${esc(ln.unit || 'PCS')}" readonly class="ipos5-prs-ctrl w-full text-center font-mono"></td>
+                <td class="w-20"><input type="number" min="0" step="1" value="${esc(ln.qty)}" data-prs-line="${idx}" data-field="qty" class="ipos5-prs-ctrl w-full text-right font-mono font-bold"></td>
+                <td class="w-28"><input type="number" min="0" step="100" value="${esc(ln.cost)}" data-prs-line="${idx}" data-field="cost" class="ipos5-prs-ctrl w-full text-right font-mono"></td>
+                <td class="w-28 text-right font-mono font-bold text-[#133b22]">${fmtRp(subTot)}</td>
+                <td><input type="text" value="${esc(ln.note || '')}" data-prs-line="${idx}" data-field="note" placeholder="Catatan baris..." class="ipos5-prs-ctrl w-full"></td>
+                <td class="w-10 text-center">
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger px-1.5" data-prs-act="remove-line" data-line="${idx}" title="Hapus Baris">&times;</button>
+                </td>
+            </tr>`;
+        }).join('');
+
+        return `
+            <div class="ipos5-prs-toolbar">
+                <div class="flex items-center gap-2">
+                    <span class="ipos5-prs-title">${uiState.editIdx >= 0 ? 'Edit' : 'Input'} ${esc(getDocTitle(sub))}</span>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="save-doc" ${!canManage() ? 'disabled' : ''}>
+                        <i class="fas fa-save"></i><span>Simpan</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="add-line">
+                        <i class="fas fa-plus text-[#133b22]"></i><span>Tambah Baris</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="cancel-form">
+                        <i class="fas fa-arrow-left"></i><span>Kembali ke Daftar</span>
+                    </button>
+                </div>
+                <span class="text-[11px] font-mono text-[#133b22] font-bold">${esc(d.id)}</span>
+            </div>
+
+            <div class="ipos5-prs-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div>
+                    <label class="block text-[11px] font-bold mb-0.5">No Transaksi</label>
+                    <input type="text" id="prs-frm-id" value="${esc(d.id)}" ${uiState.editIdx >= 0 ? 'readonly' : ''} class="ipos5-prs-ctrl w-full font-mono uppercase">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold mb-0.5">Tanggal</label>
+                    <input type="date" id="prs-frm-date" value="${esc(d.date)}" class="ipos5-prs-ctrl w-full">
+                </div>
+                ${isTransfer ? `
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Dari Gudang Asal</label>
+                        <select id="prs-frm-from-wh" class="ipos5-prs-ctrl w-full">${buildWarehouseOptions(d.fromWarehouse, false)}</select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Ke Gudang Tujuan</label>
+                        <select id="prs-frm-to-wh" class="ipos5-prs-ctrl w-full"><option value="">-- Pilih Gudang --</option>${buildWarehouseOptions(d.toWarehouse, false, d.fromWarehouse)}</select>
+                    </div>
+                ` : `
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Gudang</label>
+                        <select id="prs-frm-wh" class="ipos5-prs-ctrl w-full">${buildWarehouseOptions(d.warehouse, false)}</select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">${sub === 'item_masuk' ? 'Akun Lawan (Kredit)' : 'Akun Beban / Lawan (Debit)'}</label>
+                        <select id="prs-frm-acc" class="ipos5-prs-ctrl w-full">${buildCoaOptions(sub, d.accountCode)}</select>
+                    </div>
+                `}
+                <div class="sm:col-span-2 lg:col-span-4">
+                    <label class="block text-[11px] font-bold mb-0.5">Keterangan / Alasan</label>
+                    <input type="text" id="prs-frm-reason" value="${esc(d.reason)}" placeholder="Contoh: Bonus supplier / barang rusak / pemindahan cabang..." class="ipos5-prs-ctrl w-full">
+                </div>
+            </div>
+
+            <div class="ipos5-prs-grid-box overflow-x-auto">
+                <table class="ipos5-prs-table">
+                    <thead>
+                        <tr>
+                            <th class="text-center">No</th>
+                            <th>Kode Item</th>
+                            <th>Nama Item</th>
+                            <th class="text-center">Satuan</th>
+                            <th class="text-right">Qty</th>
+                            <th class="text-right">Harga Pokok</th>
+                            <th class="text-right">Subtotal</th>
+                            <th>Keterangan Baris</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>${lineRows}</tbody>
+                </table>
+            </div>
+
+            <div class="ipos5-prs-footer">
+                <div class="flex flex-wrap items-center gap-5">
+                    <span>Total Baris Valid: <b class="font-mono text-[#133b22]">${(d.lines || []).filter(l => l.code && Number(l.qty) > 0).length}</b></span>
+                    <span>Total Qty: <b id="prs-frm-totqty" class="font-mono text-[#133b22]">${fmtNum(totQty)}</b></span>
+                    <span>Total Nilai HPP: <b id="prs-frm-totval" class="font-mono text-[#133b22]">Rp ${fmtRp(totVal)}</b></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" class="ipos5-prs-btn" data-prs-act="cancel-form">Batal</button>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="save-doc" ${!canManage() ? 'disabled' : ''}>
+                        <i class="fas fa-save"></i><span>Simpan ${esc(getDocTitle(sub))}</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderStokMinimumScreen() {
+        const cats = typeof global.getMasterUniqueCategories === 'function' ? global.getMasterUniqueCategories() : [];
+        const threshold = Math.max(0, Number(uiState.minThreshold) || 0);
+        const q = String(uiState.searchQuery || '').trim().toLowerCase();
+        const physItems = typeof global.getPhysicalStockItems === 'function'
+            ? global.getPhysicalStockItems()
+            : (global.appState?.items || []);
+
+        const filtered = physItems.filter(it => {
+            if (!it) return false;
+            if (uiState.minCategory !== 'ALL' && (it.category || '') !== uiState.minCategory) return false;
+            const st = Number(it.stock) || 0;
+            if (uiState.minOnlyAlert && st > threshold) return false;
+            if (q && !`${it.code} ${it.name} ${it.category}`.toLowerCase().includes(q)) return false;
+            return true;
+        }).sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
+
+        const lowCount = physItems.filter(it => (Number(it.stock) || 0) <= threshold).length;
+        const emptyCount = physItems.filter(it => (Number(it.stock) || 0) <= 0).length;
+        const totalAsset = filtered.reduce((s, it) => s + ((Number(it.stock) || 0) * (Number(it.cost) || 0)), 0);
+        const totalQty = filtered.reduce((s, it) => s + (Number(it.stock) || 0), 0);
+
+        const rowsHtml = filtered.length
+            ? filtered.map((it, idx) => {
+                const st = Number(it.stock) || 0;
+                const val = st * (Number(it.cost) || 0);
+                const statusBadge = st <= 0
+                    ? '<span class="px-1.5 py-0.5 rounded-sm bg-rose-100 text-rose-800 font-bold text-[10px]">HABIS</span>'
+                    : (st <= threshold
+                        ? '<span class="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 font-bold text-[10px]">MINIMUM</span>'
+                        : '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-bold text-[10px]">AMAN</span>');
+                return `<tr>
+                    <td class="text-center font-mono">${idx + 1}</td>
+                    <td class="font-mono font-bold text-[#133b22]">${esc(it.code)}</td>
+                    <td>${esc(it.name)}</td>
+                    <td>${esc(it.category || '-')}</td>
+                    <td class="text-center font-mono">${esc(it.unit || 'PCS')}</td>
+                    <td class="text-right font-mono font-bold ${st <= 0 ? 'text-rose-700' : (st <= threshold ? 'text-amber-700' : 'text-[#133b22]')}">${fmtNum(st)}</td>
+                    <td class="text-right font-mono">${fmtRp(it.cost || 0)}</td>
+                    <td class="text-right font-mono font-semibold">${fmtRp(val)}</td>
+                    <td class="text-center">${statusBadge}</td>
+                    <td class="text-center">
+                        <button type="button" class="ipos5-prs-btn px-2 py-0.5" data-prs-act="open-ks" data-code="${esc(it.code)}" title="Lihat Kartu Stok">Kartu Stok</button>
+                    </td>
+                </tr>`;
+            }).join('')
+            : '<tr><td colspan="10" class="text-center py-8 text-slate-500">Tidak ada barang yang cocok dengan filter Stok Minimum.</td></tr>';
+
+        return `
+            <div class="ipos5-prs-toolbar">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="ipos5-prs-title">Daftar Stok Minimum & Nilai Persediaan</span>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="print-min-stock">
+                        <i class="fas fa-print"></i><span>Cetak Daftar</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn" onclick="openGlobalViewTab('pembelian', 'po')">
+                        <i class="fas fa-file-invoice text-[#133b22]"></i><span>Buat PO Pembelian</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <label class="text-[11px] font-semibold">Batas Min:</label>
+                    <input type="number" id="prs-min-th" min="0" value="${threshold}" class="ipos5-prs-ctrl w-14 text-right font-mono">
+                    <label class="inline-flex items-center gap-1 text-[11px] cursor-pointer px-1.5">
+                        <input type="checkbox" id="prs-min-only" ${uiState.minOnlyAlert ? 'checked' : ''} class="accent-[#133b22]">
+                        <span>Hanya &le; Batas</span>
+                    </label>
+                    <select id="prs-min-cat" class="ipos5-prs-ctrl">
+                        <option value="ALL">Semua Kategori</option>
+                        ${cats.map(c => `<option value="${esc(c)}" ${uiState.minCategory === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                    </select>
+                    <input type="text" id="prs-flt-q" value="${esc(uiState.searchQuery)}" placeholder="Cari Kode / Nama..." class="ipos5-prs-ctrl w-40">
+                </div>
+            </div>
+
+            <div class="ipos5-prs-grid-box overflow-x-auto">
+                <table class="ipos5-prs-table">
+                    <thead>
+                        <tr>
+                            <th class="w-8 text-center">No</th>
+                            <th>Kode Item</th>
+                            <th>Nama Item</th>
+                            <th>Kategori</th>
+                            <th class="text-center">Satuan</th>
+                            <th class="text-right">Stok</th>
+                            <th class="text-right">Harga Pokok</th>
+                            <th class="text-right">Nilai Persediaan</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            </div>
+
+            <div class="ipos5-prs-footer">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span>Item Ditampilkan: <b class="font-mono">${fmtNum(filtered.length)}</b></span>
+                    <span>Stok Habis (&le;0): <b class="font-mono text-rose-700">${fmtNum(emptyCount)}</b></span>
+                    <span>Stok Minimum (&le;${threshold}): <b class="font-mono text-amber-700">${fmtNum(lowCount)}</b></span>
+                    <span>Total Qty: <b class="font-mono">${fmtNum(totalQty)}</b></span>
+                    <span>Total Nilai Aset: <b class="font-mono text-[#133b22]">Rp ${fmtRp(totalAsset)}</b></span>
+                </div>
+                <button type="button" class="ipos5-prs-btn" onclick="closeActiveTab()">
+                    <i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span>
+                </button>
+            </div>
+        `;
+    }
+
+    function renderGudangScreen() {
+        const warehouses = global.PersediaanStore ? global.PersediaanStore.getWarehouses() : [];
+        const wf = uiState.whForm;
+        const rowsHtml = warehouses.map((w, i) => `
+            <tr>
+                <td class="text-center font-mono w-8">${i + 1}</td>
+                <td class="font-mono font-bold text-[#133b22]">${esc(w.code)}</td>
+                <td class="font-semibold">${esc(w.name)}</td>
+                <td>${esc(w.address || '-')}</td>
+                <td>${esc(w.note || '-')}</td>
+                <td class="text-center">${w.code === 'UTM' ? '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-900 font-bold text-[10px]">UTAMA</span>' : '<span class="px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-700 text-[10px]">CABANG</span>'}</td>
+                <td class="text-center whitespace-nowrap">
+                    <button type="button" class="ipos5-prs-btn px-2 py-0.5" data-prs-act="edit-wh" data-code="${esc(w.code)}" ${!canManage() ? 'disabled' : ''}>Edit</button>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger px-2 py-0.5" data-prs-act="del-wh" data-code="${esc(w.code)}" ${(w.code === 'UTM' || !canManage()) ? 'disabled' : ''}>Hapus</button>
+                </td>
+            </tr>
+        `).join('');
+
+        return `
+            <div class="ipos5-prs-toolbar">
+                <span class="ipos5-prs-title">Daftar Gudang / Lokasi Persediaan</span>
+                <button type="button" class="ipos5-prs-btn" onclick="closeActiveTab()">
+                    <i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+                <div class="ipos5-prs-card space-y-2">
+                    <div class="font-bold text-[#133b22] text-xs border-b border-[#D1E2D8] pb-1">
+                        ${uiState.whEditCode ? `Edit Gudang (${esc(uiState.whEditCode)})` : 'Tambah Gudang Baru'}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Kode Gudang</label>
+                        <input type="text" id="prs-wh-code" value="${esc(wf.code)}" ${uiState.whEditCode === 'UTM' ? 'readonly' : ''} placeholder="Misal: GDG2, CAB1" class="ipos5-prs-ctrl w-full font-mono uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Nama Gudang</label>
+                        <input type="text" id="prs-wh-name" value="${esc(wf.name)}" placeholder="Gudang Cabang / Rak Toko" class="ipos5-prs-ctrl w-full">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Alamat / Lokasi</label>
+                        <input type="text" id="prs-wh-addr" value="${esc(wf.address)}" placeholder="Opsional" class="ipos5-prs-ctrl w-full">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold mb-0.5">Keterangan</label>
+                        <input type="text" id="prs-wh-note" value="${esc(wf.note)}" placeholder="Opsional" class="ipos5-prs-ctrl w-full">
+                    </div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="save-wh" ${!canManage() ? 'disabled' : ''}>
+                            <i class="fas fa-save"></i><span>${uiState.whEditCode ? 'Update' : 'Simpan'}</span>
+                        </button>
+                        ${uiState.whEditCode ? '<button type="button" class="ipos5-prs-btn" data-prs-act="cancel-wh">Batal</button>' : ''}
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 ipos5-prs-grid-box overflow-x-auto">
+                    <table class="ipos5-prs-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center">No</th>
+                                <th>Kode</th>
+                                <th>Nama Gudang</th>
+                                <th>Alamat</th>
+                                <th>Keterangan</th>
+                                <th class="text-center">Tipe</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+
+    function attachLineAutocomplete(host) {
+        if (!host || typeof global.attachItemCodeLiveSearch !== 'function') return;
+        host.querySelectorAll('.prs-line-code-inp').forEach(inp => {
+            const lineIdx = parseInt(inp.dataset.prsLine, 10);
+            if (isNaN(lineIdx)) return;
+            global.attachItemCodeLiveSearch(inp, {
+                onSelect: (it) => {
+                    if (!it || !uiState.formDoc.lines[lineIdx]) return;
+                    const ln = uiState.formDoc.lines[lineIdx];
+                    ln.code = it.code;
+                    ln.name = it.name || '';
+                    ln.unit = it.unit || 'PCS';
+                    ln.cost = Number(it.cost) || 0;
+                    if (!ln.qty || ln.qty <= 0) ln.qty = 1;
+                    render(activeTab);
+                }
+            });
+        });
+    }
+
+    function syncFormTotalsOnly() {
+        const d = uiState.formDoc;
+        const totQty = (d.lines || []).reduce((s, l) => s + (Math.max(0, Number(l.qty) || 0)), 0);
+        const totVal = (d.lines || []).reduce((s, l) => s + (Math.max(0, Number(l.qty) || 0) * Math.max(0, Number(l.cost) || 0)), 0);
+        const qEl = document.getElementById('prs-frm-totqty');
+        const vEl = document.getElementById('prs-frm-totval');
+        if (qEl) qEl.textContent = fmtNum(totQty);
+        if (vEl) vEl.textContent = `Rp ${fmtRp(totVal)}`;
+    }
+
+    function bindEvents(host, sub) {
+        host.querySelectorAll('[data-prs-nav]').forEach(btn => {
+            btn.addEventListener('click', () => openSubTab(btn.dataset.prsNav));
+        });
+
+        host.querySelectorAll('[data-prs-act]').forEach(el => {
+            const act = el.dataset.prsAct;
+            if (act === 'select-row') {
+                el.addEventListener('click', () => {
+                    uiState.selectedRowIdx = parseInt(el.dataset.idx, 10);
+                    render(sub);
+                });
+                el.addEventListener('dblclick', () => {
+                    openEditDoc(sub, parseInt(el.dataset.idx, 10));
+                });
+                return;
+            }
+            el.addEventListener('click', async () => {
+                if (act === 'new-doc') return startNewDoc(sub);
+                if (act === 'edit-selected') {
+                    if (uiState.selectedRowIdx >= 0) openEditDoc(sub, uiState.selectedRowIdx);
+                    return;
+                }
+                if (act === 'print-selected') {
+                    const col = getCollectionKey(sub);
+                    const doc = global.appState?.[col]?.[uiState.selectedRowIdx];
+                    if (doc) printDocSlip(sub, doc);
+                    return;
+                }
+                if (act === 'delete-selected') {
+                    if (!canManage() || uiState.selectedRowIdx < 0) return;
+                    const col = getCollectionKey(sub);
+                    const doc = global.appState?.[col]?.[uiState.selectedRowIdx];
+                    if (!doc) return;
+                    if (!confirm(`Hapus transaksi ${doc.id}?\nStok barang akan disesuaikan kembali.`)) return;
+                    let res = { ok: false };
+                    if (sub === 'item_masuk') res = await global.PersediaanStore.deleteStockIn(uiState.selectedRowIdx);
+                    else if (sub === 'item_keluar') res = await global.PersediaanStore.deleteStockOut(uiState.selectedRowIdx);
+                    else res = await global.PersediaanStore.deleteStockTransfer(uiState.selectedRowIdx);
+                    if (res.ok) {
+                        uiState.selectedRowIdx = -1;
+                        toast(`Transaksi ${doc.id} dihapus.`, 'success');
+                        render(sub);
+                    } else {
+                        toast(res.error || 'Gagal menghapus transaksi.', 'error');
+                    }
+                    return;
+                }
+                if (act === 'reset-filter') {
+                    uiState.searchQuery = '';
+                    uiState.dateFrom = '';
+                    uiState.dateTo = '';
+                    uiState.warehouseFilter = 'ALL';
+                    render(sub);
+                    return;
+                }
+                if (act === 'add-line') {
+                    uiState.formDoc.lines.push(...createBlankLines(1));
+                    render(sub);
+                    return;
+                }
+                if (act === 'remove-line') {
+                    const idx = parseInt(el.dataset.line, 10);
+                    if (uiState.formDoc.lines.length > 1) uiState.formDoc.lines.splice(idx, 1);
+                    else uiState.formDoc.lines = createBlankLines(1);
+                    render(sub);
+                    return;
+                }
+                if (act === 'pick-item') {
+                    uiState.pickerRowIdx = parseInt(el.dataset.line, 10);
+                    if (typeof global.openRmiItemPicker === 'function') {
+                        global.openRmiItemPicker('prs');
+                    }
+                    return;
+                }
+                if (act === 'cancel-form') {
+                    uiState.mode = 'list';
+                    uiState.editIdx = -1;
+                    render(sub);
+                    return;
+                }
+                if (act === 'save-doc') {
+                    if (!canManage()) return;
+                    const d = uiState.formDoc;
+                    const payload = {
+                        editIdx: uiState.editIdx,
+                        id: document.getElementById('prs-frm-id')?.value || d.id,
+                        date: document.getElementById('prs-frm-date')?.value || d.date,
+                        warehouse: document.getElementById('prs-frm-wh')?.value || d.warehouse || 'UTM',
+                        fromWarehouse: document.getElementById('prs-frm-from-wh')?.value || d.fromWarehouse || 'UTM',
+                        toWarehouse: document.getElementById('prs-frm-to-wh')?.value || d.toWarehouse || '',
+                        accountCode: document.getElementById('prs-frm-acc')?.value || d.accountCode,
+                        reason: document.getElementById('prs-frm-reason')?.value || '',
+                        note: document.getElementById('prs-frm-reason')?.value || '',
+                        items: d.lines
+                    };
+                    let res = { ok: false };
+                    if (sub === 'item_masuk') res = await global.PersediaanStore.saveStockIn(payload);
+                    else if (sub === 'item_keluar') res = await global.PersediaanStore.saveStockOut(payload);
+                    else res = await global.PersediaanStore.saveStockTransfer(payload);
+                    if (!res.ok) {
+                        toast(res.error || 'Gagal menyimpan transaksi.', 'error');
+                        return;
+                    }
+                    toast(`${getDocTitle(sub)} (${res.record.id}) berhasil disimpan.`, 'success');
+                    uiState.mode = 'list';
+                    uiState.editIdx = -1;
+                    render(sub);
+                    return;
+                }
+                if (act === 'open-ks') {
+                    const code = el.dataset.code || '';
+                    if (typeof global.switchMasterSubTab === 'function') {
+                        global.switchMasterSubTab('kartustok');
+                        setTimeout(() => {
+                            if (typeof global.selectKartuStokItem === 'function') global.selectKartuStokItem(code);
+                        }, 40);
+                    }
+                    return;
+                }
+                if (act === 'print-min-stock') {
+                    const th = Math.max(0, Number(uiState.minThreshold) || 0);
+                    const items = (typeof global.getPhysicalStockItems === 'function' ? global.getPhysicalStockItems() : (global.appState?.items || []))
+                        .filter(it => (uiState.minCategory === 'ALL' || (it.category || '') === uiState.minCategory) && (!uiState.minOnlyAlert || (Number(it.stock) || 0) <= th))
+                        .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
+                    const totQty = items.reduce((s, it) => s + (Number(it.stock) || 0), 0);
+                    const totVal = items.reduce((s, it) => s + ((Number(it.stock) || 0) * (Number(it.cost) || 0)), 0);
+                    const reportData = {
+                        title: 'LAPORAN STOK MINIMUM & NILAI PERSEDIAAN',
+                        periodText: `Batas Minimum: <= ${th} | Kategori: ${uiState.minCategory}`,
+                        sections: [{
+                            title: 'Daftar Stok Barang',
+                            cols: [
+                                { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Sat', a: 'center' },
+                                { h: 'Stok', a: 'right' }, { h: 'HPP', a: 'right' }, { h: 'Nilai Stok', a: 'right' }
+                            ],
+                            rows: items.map(it => [it.code, it.name, it.category || '-', it.unit || 'PCS', Number(it.stock) || 0, Number(it.cost) || 0, (Number(it.stock) || 0) * (Number(it.cost) || 0)]),
+                            foot: ['', 'TOTAL', '', '', totQty, '', totVal]
+                        }]
+                    };
+                    const sheet = document.getElementById('doc-print-sheet');
+                    const titleEl = document.getElementById('doc-preview-title');
+                    if (titleEl) titleEl.innerHTML = '<i class="fas fa-print text-emerald-700 mr-1.5"></i> Cetak Daftar Stok Minimum';
+                    if (sheet && typeof global.buildCompactReportPrintHtml === 'function') {
+                        sheet.innerHTML = global.buildCompactReportPrintHtml(reportData);
+                        document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+                    }
+                    return;
+                }
+                if (act === 'edit-wh') {
+                    const code = el.dataset.code || '';
+                    const found = (global.appState?.warehouses || []).find(w => w.code === code);
+                    if (found) {
+                        uiState.whEditCode = found.code;
+                        uiState.whForm = { code: found.code, name: found.name, address: found.address || '', note: found.note || '' };
+                        render(sub);
+                    }
+                    return;
+                }
+                if (act === 'cancel-wh') {
+                    uiState.whEditCode = '';
+                    uiState.whForm = { code: '', name: '', address: '', note: '' };
+                    render(sub);
+                    return;
+                }
+                if (act === 'del-wh') {
+                    const code = el.dataset.code || '';
+                    if (!confirm(`Hapus gudang ${code}?`)) return;
+                    const res = await global.PersediaanStore.deleteWarehouse(code);
+                    if (res.ok) {
+                        toast(`Gudang ${code} dihapus.`, 'success');
+                        render(sub);
+                    } else toast(res.error || 'Gagal menghapus gudang.', 'error');
+                    return;
+                }
+                if (act === 'save-wh') {
+                    const res = await global.PersediaanStore.saveWarehouse({
+                        editCode: uiState.whEditCode,
+                        code: document.getElementById('prs-wh-code')?.value || '',
+                        name: document.getElementById('prs-wh-name')?.value || '',
+                        address: document.getElementById('prs-wh-addr')?.value || '',
+                        note: document.getElementById('prs-wh-note')?.value || ''
+                    });
+                    if (!res.ok) {
+                        toast(res.error || 'Gagal menyimpan gudang.', 'error');
+                        return;
+                    }
+                    toast(`Gudang ${res.record.code} disimpan.`, 'success');
+                    uiState.whEditCode = '';
+                    uiState.whForm = { code: '', name: '', address: '', note: '' };
+                    render(sub);
+                }
+            });
+        });
+
+        // Filters on list / minimum
+        document.getElementById('prs-flt-from')?.addEventListener('change', e => { uiState.dateFrom = e.target.value; render(sub); });
+        document.getElementById('prs-flt-to')?.addEventListener('change', e => { uiState.dateTo = e.target.value; render(sub); });
+        document.getElementById('prs-flt-wh')?.addEventListener('change', e => { uiState.warehouseFilter = e.target.value; render(sub); });
+        document.getElementById('prs-flt-q')?.addEventListener('input', e => {
+            uiState.searchQuery = e.target.value;
+            const pos = e.target.selectionStart;
+            render(sub);
+            const inp = document.getElementById('prs-flt-q');
+            if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+        });
+        document.getElementById('prs-min-th')?.addEventListener('change', e => { uiState.minThreshold = Math.max(0, Number(e.target.value) || 0); render(sub); });
+        document.getElementById('prs-min-only')?.addEventListener('change', e => { uiState.minOnlyAlert = e.target.checked; render(sub); });
+        document.getElementById('prs-min-cat')?.addEventListener('change', e => { uiState.minCategory = e.target.value; render(sub); });
+
+        // Form fields
+        document.getElementById('prs-frm-id')?.addEventListener('input', e => { uiState.formDoc.id = e.target.value; });
+        document.getElementById('prs-frm-date')?.addEventListener('change', e => { uiState.formDoc.date = e.target.value; });
+        document.getElementById('prs-frm-wh')?.addEventListener('change', e => { uiState.formDoc.warehouse = e.target.value; });
+        document.getElementById('prs-frm-from-wh')?.addEventListener('change', e => { uiState.formDoc.fromWarehouse = e.target.value; render(sub); });
+        document.getElementById('prs-frm-to-wh')?.addEventListener('change', e => { uiState.formDoc.toWarehouse = e.target.value; });
+        document.getElementById('prs-frm-acc')?.addEventListener('change', e => { uiState.formDoc.accountCode = e.target.value; });
+        document.getElementById('prs-frm-reason')?.addEventListener('input', e => { uiState.formDoc.reason = e.target.value; });
+
+        host.querySelectorAll('[data-prs-line]').forEach(inp => {
+            const idx = parseInt(inp.dataset.prsLine, 10);
+            const fld = inp.dataset.field;
+            inp.addEventListener('input', () => {
+                const ln = uiState.formDoc.lines[idx];
+                if (!ln) return;
+                if (fld === 'qty' || fld === 'cost') {
+                    ln[fld] = Math.max(0, Number(inp.value) || 0);
+                    const tr = inp.closest('tr');
+                    const subCell = tr?.children?.[6];
+                    if (subCell) subCell.textContent = fmtRp((Number(ln.qty) || 0) * (Number(ln.cost) || 0));
+                    syncFormTotalsOnly();
+                } else {
+                    ln[fld] = inp.value;
+                }
+            });
+            if (fld === 'code') {
+                inp.addEventListener('keydown', e => {
+                    if (e.key === 'F3') {
+                        e.preventDefault();
+                        uiState.pickerRowIdx = idx;
+                        if (typeof global.openRmiItemPicker === 'function') global.openRmiItemPicker('prs');
+                    }
+                });
+            }
+        });
+
+        attachLineAutocomplete(host);
+    }
+
+    function applyPickedItemCode(code) {
+        const idx = uiState.pickerRowIdx;
+        if (idx < 0 || !uiState.formDoc.lines[idx]) return;
+        const master = global.PersediaanStore?.findMasterItem(code);
+        if (!master) return;
+        uiState.formDoc.lines[idx] = {
+            ...uiState.formDoc.lines[idx],
+            code: master.code,
+            name: master.name || '',
+            unit: master.unit || 'PCS',
+            cost: Number(master.cost) || 0,
+            qty: uiState.formDoc.lines[idx].qty || 1
+        };
+        uiState.pickerRowIdx = -1;
+        render(activeTab);
+    }
+
+    function openDocumentByRef(refId, docType) {
+        const upType = String(docType || '').toUpperCase();
+        let sub = 'item_masuk';
+        let col = 'stockIns';
+        if (upType === 'IK' || upType === 'ITEM KELUAR' || String(refId).startsWith('IK-')) {
+            sub = 'item_keluar';
+            col = 'stockOuts';
+        } else if (upType === 'IT' || upType === 'ITEM TRANSFER' || String(refId).startsWith('IT-')) {
+            sub = 'item_transfer';
+            col = 'stockTransfers';
+        }
+        const list = global.appState?.[col] || [];
+        const idx = list.findIndex(x => String(x?.id || '').toUpperCase() === String(refId || '').toUpperCase());
+        if (typeof global.openGlobalViewTab === 'function') {
+            global.openGlobalViewTab('persediaan', sub);
+        }
+        if (idx >= 0) {
+            uiState.selectedRowIdx = idx;
+            openEditDoc(sub, idx);
+        }
+    }
+
+    function render(subOpt, resetMode = false) {
+        injectStyles();
+        global.PersediaanStore?.ensurePersediaanState();
+        const host = document.getElementById('persediaan-ipos5-host');
+        if (!host) return;
+        const sub = normalizeSub(subOpt || activeTab);
+        if (sub !== activeTab || resetMode) {
+            uiState.mode = 'list';
+            uiState.editIdx = -1;
+            uiState.selectedRowIdx = -1;
+        }
+        activeTab = sub;
+
+        const ribbonHtml = global.PersediaanRibbon ? global.PersediaanRibbon.render(sub) : '';
+        let bodyHtml = '';
+        if (sub === 'stok_minimum') bodyHtml = renderStokMinimumScreen();
+        else if (sub === 'daftar_gudang') bodyHtml = renderGudangScreen();
+        else bodyHtml = uiState.mode === 'form' ? renderFormScreen(sub) : renderListScreen(sub);
+
+        host.innerHTML = `<div class="ipos5-prs-root p-2 sm:p-3 space-y-2">${ribbonHtml}${bodyHtml}</div>`;
+        bindEvents(host, sub);
+    }
+
+    global.PersediaanModule = {
+        normalizeSub,
+        getSubMeta,
+        openSubTab,
+        render,
+        applyPickedItemCode,
+        openDocumentByRef
+    };
+})(window);
