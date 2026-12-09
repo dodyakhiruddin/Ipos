@@ -11176,6 +11176,10 @@ END $$;</div>
             </div>
             <div class="p-2.5 space-y-2 text-xs bg-white">
                 <input type="text" id="tx-order-picker-search" autocomplete="off" oninput="renderTxOrderPickerList()" onkeydown="handleTxOrderPickerKeydown(event)" placeholder="Cari No. SO/PO, nama pelanggan/supplier, atau nama barang..." class="w-full border border-slate-300 rounded px-2.5 py-1 text-xs">
+                <div id="tx-order-picker-filter-bar" class="hidden flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded text-[11px]">
+                    <span id="tx-order-picker-filter-text" class="text-slate-700"></span>
+                    <button type="button" id="tx-order-picker-showall-btn" onclick="toggleTxOrderPickerCustomerFilter()" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-sky-50 text-sky-800 font-semibold transition-colors whitespace-nowrap shrink-0"></button>
+                </div>
                 <div class="max-h-72 overflow-y-auto border border-slate-300 rounded">
                     <table class="w-full table-grid border-collapse">
                         <thead>
@@ -17335,6 +17339,7 @@ END $$;</div>
                 if (typeof saleTransferProof !== 'undefined') saleTransferProof = st.saleTransferProof ?? null;
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('sale', tab.paneEl);
                 if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('sale');
+                if (typeof syncSaleCustomerLock === 'function') syncSaleCustomerLock();
             } else if (tab.modalId === 'sret-form-modal' && typeof sretDraftItems !== 'undefined') {
                 sretDraftItems = st.sretDraftItems || [];
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('sret', tab.paneEl);
@@ -26870,11 +26875,16 @@ END $$;</div>
         // REUSABLE PARTY PICKER / EDIT & SO/PO/FAKTUR ORDER PICKER POPUPS
         // =========================================================================
         let txPartyPickerState = { type: 'customer', selectId: '', activeIdx: 0, list: [] };
-        let txOrderPickerState = { kind: 'so', activeIdx: 0, list: [] };
+        let txOrderPickerState = { kind: 'so', activeIdx: 0, list: [], customerFilter: '', showAllCustomers: false };
 
         function openTxPartyEdit(type, selectId) {
+            const targetEl = document.getElementById(selectId);
+            if (targetEl?.disabled) {
+                if (targetEl.title && typeof showToast === 'function') showToast(targetEl.title, 'info');
+                return;
+            }
             const returnTabId = activeTabId;
-            const selVal = (document.getElementById(selectId)?.value || '').trim();
+            const selVal = (targetEl?.value || '').trim();
             if (type === 'supplier') {
                 const idx = (appState.suppliers || []).findIndex(s => s.name === selVal);
                 openSupplierModal(idx >= 0 ? idx : -1);
@@ -26887,6 +26897,11 @@ END $$;</div>
         }
 
         function openTxPartyPicker(type, selectId) {
+            const targetEl = document.getElementById(selectId);
+            if (targetEl?.disabled) {
+                if (targetEl.title && typeof showToast === 'function') showToast(targetEl.title, 'info');
+                return;
+            }
             txPartyPickerState = { type, selectId, activeIdx: 0, list: [] };
             const titleEl = document.getElementById('tx-party-picker-title');
             const col3El = document.getElementById('tx-party-picker-col3');
@@ -27008,7 +27023,8 @@ END $$;</div>
                     return;
                 }
             }
-            txOrderPickerState = { kind, activeIdx: 0, list: [] };
+            const customerFilter = kind === 'so' ? getSaleHeaderCustomerFilter() : '';
+            txOrderPickerState = { kind, activeIdx: 0, list: [], customerFilter, showAllCustomers: false };
             const titleEl = document.getElementById('tx-order-picker-title');
             const partyHdr = document.getElementById('tx-order-picker-party-hdr');
             const titles = {
@@ -27028,8 +27044,29 @@ END $$;</div>
             setTimeout(() => inp?.focus(), 30);
         }
 
+        function getSaleHeaderCustomerFilter() {
+            const rawCust = String(
+                (typeof getActiveFormEl === 'function' ? getActiveFormEl('sale-form-customer')?.value : null)
+                ?? document.getElementById('sale-form-customer')?.value
+                ?? ''
+            ).trim();
+            if (!rawCust || /^UMUM\b/i.test(rawCust)) return '';
+            return rawCust;
+        }
+
+        function toggleTxOrderPickerCustomerFilter() {
+            if (txOrderPickerState.kind !== 'so' || !txOrderPickerState.customerFilter) return;
+            txOrderPickerState.showAllCustomers = !txOrderPickerState.showAllCustomers;
+            txOrderPickerState.activeIdx = 0;
+            renderTxOrderPickerList();
+            document.getElementById('tx-order-picker-search')?.focus();
+        }
+
         function closeTxOrderPicker() {
             txOrderPickerSupplierFilter = '';
+            txOrderPickerState.customerFilter = '';
+            txOrderPickerState.showAllCustomers = false;
+            document.getElementById('tx-order-picker-filter-bar')?.classList.add('hidden');
             document.getElementById('tx-order-picker-modal')?.classList.add('hidden');
         }
 
@@ -27059,9 +27096,13 @@ END $$;</div>
                     });
             }
             if (kind === 'so') {
+                const activeCustFilter = (!txOrderPickerState.showAllCustomers && txOrderPickerState.customerFilter)
+                    ? String(txOrderPickerState.customerFilter).trim().toLowerCase()
+                    : '';
                 return (appState.salesOrders || [])
                     .map(p => ({ p, info: computeOrderLinesFulfillment('so', p) }))
-                    .filter(({ p, info }) => p && p.status !== 'BATAL' && info.hasRemaining)
+                    .filter(({ p, info }) => p && p.status !== 'BATAL' && info.hasRemaining
+                        && (!activeCustFilter || String(p.customer || '').trim().toLowerCase() === activeCustFilter))
                     .map(({ p, info }) => {
                         const remLines = info.lines.filter(l => l.sisaQty > 0);
                         const remTotal = remLines.reduce((s, l) => s + l.sisaQty * (Number(l.price) || 0), 0);
@@ -27087,6 +27128,24 @@ END $$;</div>
             const tbody = document.getElementById('tx-order-picker-tbody');
             if (!tbody) return;
             const kind = txOrderPickerState.kind;
+            const filterBar = document.getElementById('tx-order-picker-filter-bar');
+            const filterText = document.getElementById('tx-order-picker-filter-text');
+            const showAllBtn = document.getElementById('tx-order-picker-showall-btn');
+            const custFilter = kind === 'so' ? String(txOrderPickerState.customerFilter || '').trim() : '';
+            if (filterBar) {
+                if (kind === 'so' && custFilter) {
+                    filterBar.classList.remove('hidden');
+                    if (txOrderPickerState.showAllCustomers) {
+                        if (filterText) filterText.innerHTML = `Menampilkan semua SO aktif (filter <strong class="text-slate-900">${esc(custFilter)}</strong> dijeda)`;
+                        if (showAllBtn) showAllBtn.textContent = `Filter: ${custFilter}`;
+                    } else {
+                        if (filterText) filterText.innerHTML = `Filter Pelanggan: <strong class="text-slate-900">${esc(custFilter)}</strong>`;
+                        if (showAllBtn) showAllBtn.textContent = 'Tampilkan Semua SO';
+                    }
+                } else {
+                    filterBar.classList.add('hidden');
+                }
+            }
             const q = (document.getElementById('tx-order-picker-search')?.value || '').trim().toLowerCase();
             const src = getTxOrderPickerSource(kind);
             const filtered = src.filter(r => {
@@ -27098,7 +27157,14 @@ END $$;</div>
             if (txOrderPickerState.activeIdx >= filtered.length) txOrderPickerState.activeIdx = 0;
 
             if (!filtered.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-slate-400">Tidak ada data transaksi yang cocok.</td></tr>`;
+                if (kind === 'so' && custFilter && !txOrderPickerState.showAllCustomers && !q) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-5 text-slate-500">
+                        <div>Tidak ada SO aktif untuk pelanggan <strong class="text-slate-700">${esc(custFilter)}</strong>.</div>
+                        <button type="button" onclick="toggleTxOrderPickerCustomerFilter()" class="mt-2 px-3 py-1 rounded border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-semibold transition-colors">Tampilkan Semua SO</button>
+                    </td></tr>`;
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-slate-400">Tidak ada data transaksi yang cocok.</td></tr>`;
+                }
                 return;
             }
             tbody.innerHTML = filtered.map((r, idx) => {
@@ -27232,6 +27298,10 @@ END $$;</div>
             if (!raw) {
                 openTxOrderPicker(kind);
                 return;
+            }
+            if (kind === 'so') {
+                txOrderPickerState.customerFilter = getSaleHeaderCustomerFilter();
+                txOrderPickerState.showAllCustomers = false;
             }
             const src = getTxOrderPickerSource(kind);
             const exact = src.find(r => String(r.id || '').trim().toUpperCase() === raw);
@@ -31866,6 +31936,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get(id)?.();
                 }
             });
+            if (typeof syncSaleCustomerLock === 'function') syncSaleCustomerLock();
             if (typeof populateBpAccountDropdown === 'function') populateBpAccountDropdown('bp-form-account');
             if (typeof updateSoCustomerInfoPanel === 'function') updateSoCustomerInfoPanel();
 
@@ -33576,12 +33647,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function removeSaleDraftItem(idx) {
             const item = saleDraftItems[idx];
             if (!item) return;
-            if (item.fromOrder) {
-                showToast('Item berasal dari Pesanan (SO) dan tidak dapat dihapus! Isi Qty = 0 jika belum diproses.', 'error');
-                return;
-            }
             saleDraftItems.splice(idx, 1);
+            const hasRemainingSoItems = saleDraftItems.some(di => di && di.fromOrder);
+            if (!hasRemainingSoItems) {
+                const linkedEl = document.getElementById('sale-linked-so-id');
+                const prevLinkedSo = String(linkedEl?.value || '').trim();
+                if (linkedEl) linkedEl.value = '';
+                const soInp = document.getElementById('sale-import-so-input');
+                if (soInp) soInp.value = '';
+                const soSel = document.getElementById('sale-import-so-select');
+                if (soSel) soSel.value = '';
+                setSaleRefChip('');
+                if (prevLinkedSo && typeof showToast === 'function') {
+                    showToast(`Referensi ${prevLinkedSo} dilepas karena item SO dihapus. Pelanggan dapat diubah kembali.`, 'info');
+                }
+            } else {
+                syncSaleCustomerLock();
+            }
             renderSaleDraftItemsTable();
+            if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
         }
 
         function syncSaleItemPrice() {
@@ -33634,7 +33718,42 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        // Pelanggan dikunci selama Faktur Penjualan masih memiliki item terhubung Pesanan (SO).
+        function syncSaleCustomerLock() {
+            const linked = String(document.getElementById('sale-linked-so-id')?.value || '').trim();
+            const hasOrderRows = Array.isArray(saleDraftItems) && saleDraftItems.some(di => di && di.fromOrder);
+            const lock = Boolean(linked && hasOrderRows);
+            const lockTitle = lock ? `Pelanggan dikunci mengikuti Pesanan ${linked} (hapus item SO atau klik Baru untuk membuka)` : '';
+            const sel = (typeof getActiveFormEl === 'function' ? getActiveFormEl('sale-form-customer') : null)
+                || document.getElementById('sale-form-customer');
+            if (!sel) return;
+            sel.disabled = lock;
+            sel.title = lockTitle;
+            sel.classList.toggle('bg-slate-100', lock);
+            const acWrap = sel.closest('.ac-wrap');
+            const row = (acWrap || sel).parentElement;
+            const acInp = acWrap ? acWrap.querySelector('input.ac-input') : null;
+            if (acInp) {
+                acInp.disabled = lock;
+                acInp.title = lockTitle;
+                acInp.classList.toggle('bg-slate-100', lock);
+                acInp.classList.toggle('text-slate-500', lock);
+                acInp.classList.toggle('cursor-not-allowed', lock);
+            }
+            if (row) {
+                row.querySelectorAll('button').forEach(b => {
+                    if (b.dataset.origTitle === undefined) b.dataset.origTitle = b.title || '';
+                    b.disabled = lock;
+                    b.title = lock ? lockTitle : (b.dataset.origTitle || '');
+                    b.classList.toggle('opacity-40', lock);
+                    b.classList.toggle('pointer-events-none', lock);
+                });
+            }
+            if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
+        }
+
         function setSaleRefChip(soId) {
+            setTimeout(syncSaleCustomerLock, 0);
             const lbl = document.getElementById('sale-ref-label');
             if (!lbl) return;
             if (soId) {
@@ -33748,6 +33867,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             ensureSelectOption('sale-form-customer', so.customer);
             document.getElementById('sale-form-customer').value = so.customer;
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
+            syncSaleCustomerLock();
             renderSaleDraftItemsTable();
             if (adjustedMsgs.length > 0) {
                 showIposDialog({
@@ -33833,6 +33953,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 saleDraftItems = [];
             }
             renderSaleDraftItemsTable();
+            syncSaleCustomerLock();
             const sTime = document.getElementById('sale-form-time');
             if (sTime) sTime.value = (isEdit && t.time) ? t.time : formatSaiRealtimeClock();
             const sUser = document.getElementById('sale-form-user');
@@ -34273,6 +34394,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (noteEl) noteEl.value = '';
             setSaleRefChip('');
             saleDraftItems = [];
+            syncSaleCustomerLock();
             renderSaleDraftItemsTable();
             payModeFromValue('sale');
             if (typeof syncSaleDueDaysState === 'function') syncSaleDueDaysState();
