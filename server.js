@@ -2,6 +2,15 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  getFifoState,
+  createStockLayer,
+  consumeFifo,
+  recalculateItemFifo,
+  reverseFifoDoc,
+  migrateExistingStockToFifo,
+  setAccountingPeriodStatus
+} from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -171,6 +180,87 @@ app.put('/api/sync/:tenantId', (req, res) => {
   writeTenantRecord(tid, nextRec);
   broadcastTenantUpdate(tid, nextRec);
   res.json({ ok: true, version: nextRec.version, updatedAt: nextRec.updatedAt, serverBootId: SERVER_BOOT_ID });
+});
+
+function sendFifoError(res, err) {
+  const code = String(err?.code || '').trim().toUpperCase();
+  const status = err?.isFifoRuleError || code === 'P0001' ? 422 : (code === '400' ? 400 : 500);
+  return res.status(status).json({
+    ok: false,
+    code: code || (status === 422 ? 'P0001' : 'ERROR'),
+    error: err?.message || 'Operasi FIFO gagal'
+  });
+}
+
+app.get('/api/fifo/:tenantId/state', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(await getFifoState(tid));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/layer', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await createStockLayer(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/consume', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await consumeFifo(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/recalculate', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await recalculateItemFifo(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/reverse-doc', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await reverseFifoDoc(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/migrate', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await migrateExistingStockToFifo(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/period', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await setAccountingPeriodStatus(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
 });
 
 app.post('/share-target', (_req, res) => {

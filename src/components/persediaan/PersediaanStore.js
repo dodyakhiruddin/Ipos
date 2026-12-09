@@ -116,19 +116,33 @@
         const items = normalizeDocItems(payload?.items);
         if (!items.length) return { ok: false, error: 'Masukkan minimal 1 item barang dengan Qty > 0.' };
 
+        const wh = String(payload?.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+        const trxDateIso = payload?.date ? new Date(String(payload.date).includes('T') ? payload.date : `${payload.date}T00:00:00`).toISOString() : new Date().toISOString();
         const editIdx = typeof payload?.editIdx === 'number' ? payload.editIdx : -1;
         const existing = (editIdx >= 0 && app.stockIns[editIdx]) ? app.stockIns[editIdx] : null;
+        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IM', app.stockIns));
+
+        if (global.FifoEngine) {
+            try {
+                await global.FifoEngine.assertPeriodOpen(trxDateIso);
+                if (existing) {
+                    await global.FifoEngine.reverseFifoDoc(existing.id, 'IN');
+                }
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Operasi FIFO ditolak.' };
+            }
+        }
+
         if (existing) {
             applyStockDeltaForLines(existing.items, -1);
         }
 
         const totalQty = items.reduce((s, it) => s + it.qty, 0);
         const totalValue = items.reduce((s, it) => s + it.subtotal, 0);
-        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IM', app.stockIns));
         const record = {
             id,
             date: payload?.date || todayIso(),
-            warehouse: String(payload?.warehouse || 'UTM').trim().toUpperCase() || 'UTM',
+            warehouse: wh,
             accountCode: String(payload?.accountCode || '4-9000').trim(),
             reason: String(payload?.reason || '').trim() || 'Penyesuaian Item Masuk',
             items,
@@ -137,6 +151,27 @@
             user: existing?.user || activeUser(),
             updatedAt: new Date().toISOString()
         };
+
+        if (global.FifoEngine) {
+            try {
+                for (let idx = 0; idx < items.length; idx++) {
+                    const it = items[idx];
+                    await global.FifoEngine.createStockLayer({
+                        itemCode: it.code,
+                        warehouseCode: wh,
+                        sourceType: 'STOK_MASUK',
+                        sourceDocNo: id,
+                        sourceDetailId: `${id}#${idx + 1}`,
+                        trxTimestamp: trxDateIso,
+                        qty: it.qty,
+                        unit: it.unit,
+                        unitCost: it.cost
+                    });
+                }
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Gagal membentuk layer FIFO Item Masuk.' };
+            }
+        }
 
         applyStockDeltaForLines(items, +1);
         if (existing) {
@@ -152,6 +187,13 @@
         const app = ensurePersediaanState();
         const existing = app?.stockIns?.[idx];
         if (!existing) return { ok: false, error: 'Data Item Masuk tidak ditemukan.' };
+        if (global.FifoEngine) {
+            try {
+                await global.FifoEngine.reverseFifoDoc(existing.id, 'IN');
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Layer Item Masuk sudah terpakai transaksi keluar.' };
+            }
+        }
         applyStockDeltaForLines(existing.items, -1);
         app.stockIns.splice(idx, 1);
         await commitPersistence();
@@ -164,13 +206,28 @@
         const items = normalizeDocItems(payload?.items);
         if (!items.length) return { ok: false, error: 'Masukkan minimal 1 item barang dengan Qty > 0.' };
 
+        const wh = String(payload?.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+        const trxDateIso = payload?.date ? new Date(String(payload.date).includes('T') ? payload.date : `${payload.date}T00:00:00`).toISOString() : new Date().toISOString();
         const editIdx = typeof payload?.editIdx === 'number' ? payload.editIdx : -1;
         const existing = (editIdx >= 0 && app.stockOuts[editIdx]) ? app.stockOuts[editIdx] : null;
+        const allowNeg = Boolean(global.FifoEngine?.getAllowNegativeStock?.());
+
+        if (global.FifoEngine) {
+            try {
+                await global.FifoEngine.assertPeriodOpen(trxDateIso);
+                if (existing) {
+                    await global.FifoEngine.reverseFifoDoc(existing.id, 'OUT');
+                }
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Periode transaksi terkunci.' };
+            }
+        }
+
         if (existing) {
             applyStockDeltaForLines(existing.items, +1);
         }
 
-        // Validasi stok tersedia per item
+        // Validasi stok tersedia per item di gudang aktif
         const reqMap = new Map();
         items.forEach(it => reqMap.set(it.code.toUpperCase(), (reqMap.get(it.code.toUpperCase()) || 0) + it.qty));
         for (const [codeUp, needQty] of reqMap.entries()) {
@@ -179,20 +236,49 @@
                 if (existing) applyStockDeltaForLines(existing.items, -1);
                 return { ok: false, error: `Barang "${codeUp}" tidak ditemukan di Master Item.` };
             }
-            const avail = Number(master.stock) || 0;
-            if (avail < needQty) {
+            const avail = global.FifoEngine
+                ? global.FifoEngine.getAvailableLayerStock(codeUp, wh)
+                : (Number(master.stock) || 0);
+            if (avail < needQty && !allowNeg) {
                 if (existing) applyStockDeltaForLines(existing.items, -1);
-                return { ok: false, error: `Stok "${master.name}" tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
+                return { ok: false, error: `Stok "${master.name}" di gudang ${wh} tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
+            }
+        }
+
+        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IK', app.stockOuts));
+
+        if (global.FifoEngine) {
+            try {
+                for (let idx = 0; idx < items.length; idx++) {
+                    const it = items[idx];
+                    const res = await global.FifoEngine.consumeFifo({
+                        itemCode: it.code,
+                        warehouseCode: wh,
+                        outType: 'STOK_KELUAR',
+                        outDocNo: id,
+                        outDetailId: `${id}#${idx + 1}`,
+                        trxTimestamp: trxDateIso,
+                        qty: it.qty,
+                        unit: it.unit,
+                        allowNegative: allowNeg,
+                        fallbackUnitCost: it.cost
+                    });
+                    it.subtotal = Number(res?.total_hpp) || it.subtotal;
+                    it.cost = Number(res?.avg_unit_cost) || it.cost;
+                    it.fifoAllocations = res?.allocations || [];
+                }
+            } catch (err) {
+                if (existing) applyStockDeltaForLines(existing.items, -1);
+                return { ok: false, error: err?.message || 'Gagal memotong layer FIFO Item Keluar.' };
             }
         }
 
         const totalQty = items.reduce((s, it) => s + it.qty, 0);
         const totalValue = items.reduce((s, it) => s + it.subtotal, 0);
-        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IK', app.stockOuts));
         const record = {
             id,
             date: payload?.date || todayIso(),
-            warehouse: String(payload?.warehouse || 'UTM').trim().toUpperCase() || 'UTM',
+            warehouse: wh,
             accountCode: String(payload?.accountCode || '6-9000').trim(),
             reason: String(payload?.reason || '').trim() || 'Penyesuaian Item Keluar',
             items,
@@ -216,6 +302,13 @@
         const app = ensurePersediaanState();
         const existing = app?.stockOuts?.[idx];
         if (!existing) return { ok: false, error: 'Data Item Keluar tidak ditemukan.' };
+        if (global.FifoEngine) {
+            try {
+                await global.FifoEngine.reverseFifoDoc(existing.id, 'OUT');
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Gagal membalik alokasi FIFO Item Keluar.' };
+            }
+        }
         applyStockDeltaForLines(existing.items, +1);
         app.stockOuts.splice(idx, 1);
         await commitPersistence();
