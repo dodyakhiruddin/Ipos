@@ -25899,7 +25899,8 @@ END $$;</div>
             if (!master) return 0;
             if (kind === 'sale' || kind === 'so' || kind === 'sret') {
                 const custId = kind === 'sale' ? 'sale-form-customer' : (kind === 'so' ? 'so-form-customer' : 'sret-form-customer');
-                return Number(getItemPriceForCustomer(master, document.getElementById(custId)?.value)) || 0;
+                const custVal = (typeof getActiveFormEl === 'function' ? getActiveFormEl(custId)?.value : null) ?? document.getElementById(custId)?.value;
+                return Number(getItemPriceForCustomer(master, custVal)) || 0;
             }
             return Number(master.cost) || 0;
         }
@@ -26258,7 +26259,7 @@ END $$;</div>
                         ${orderProgressCols}
                         ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'satuan', this)" class="text-center text-slate-700 uppercase ipos-grid-cell-nav">${esc(buyMasterUnit(it))}</td>` : ''}
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(p)}" ${priceReadOnly ? `readonly title="${lockSalesPrice ? 'Hak akses ubah harga jual dibatasi' : esc(buyLockTitle)}"` : ''}
+                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(p)}" ${priceReadOnly ? `readonly title="${lockSalesPrice ? 'Hak akses ubah harga jual dibatasi' : esc(buyLockTitle)}"` : (kind === 'sale' && it.isManualPrice ? 'title="Harga diubah manual (dipertahankan saat ganti pelanggan)"' : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="harga"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -26266,7 +26267,7 @@ END $$;</div>
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
-                                class="w-full text-right font-mono ${priceReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="w-full text-right font-mono ${priceReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : (kind === 'sale' && it.isManualPrice ? 'text-amber-700 font-semibold' : '')}">
                         </td>
                         ${isIposKind ? (kind === 'buy'
                             ? `<td class="text-right">
@@ -26390,6 +26391,7 @@ END $$;</div>
                 rowObj.qtyTerproses = 0;
                 rowObj.sisaQty = 1;
             }
+            if (kind === 'sale' || kind === 'so') rowObj.isManualPrice = false;
             if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
 
             if (isBlank) list.push(rowObj);
@@ -26601,6 +26603,7 @@ END $$;</div>
                 rowObj.qtyTerproses = 0;
                 rowObj.sisaQty = 1;
             }
+            if (kind === 'sale' || kind === 'so') rowObj.isManualPrice = false;
             if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
             list.push(rowObj);
             renderTxGridTable(kind);
@@ -26678,6 +26681,7 @@ END $$;</div>
                         rowObj.qtyTerproses = 0;
                         rowObj.sisaQty = prevQty;
                     }
+                    if (kind === 'sale' || kind === 'so') rowObj.isManualPrice = false;
                     if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
                     if (wasBlank) list.push(rowObj);
                     else list[rIdx] = rowObj;
@@ -26758,6 +26762,16 @@ END $$;</div>
                 const p = Math.max(0, Number(inputEl.value) || 0);
                 item[cfg.priceField] = p;
                 item.subtotal = (kind === 'buy') ? calcBuyLineSubtotal(item) : (Math.max(0, Number(item.qty) || 0) * p);
+                if (kind === 'sale' || kind === 'so') {
+                    const custId = kind === 'sale' ? 'sale-form-customer' : 'so-form-customer';
+                    const custName = (typeof getActiveFormEl === 'function' ? getActiveFormEl(custId)?.value : null) ?? document.getElementById(custId)?.value;
+                    const master = typeof findMasterItemByCode === 'function' ? findMasterItemByCode(item.code) : null;
+                    const autoPrice = master ? Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0) : null;
+                    item.isManualPrice = (autoPrice !== null) ? (p !== autoPrice) : true;
+                    inputEl.classList.toggle('text-amber-700', Boolean(item.isManualPrice));
+                    inputEl.classList.toggle('font-semibold', Boolean(item.isManualPrice));
+                    inputEl.title = item.isManualPrice ? 'Harga diubah manual (dipertahankan saat ganti pelanggan)' : '';
+                }
             } else if (colName === 'pot' && kind === 'buy') {
                 if (buyLock?.locked) return;
                 const raw = String(inputEl.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
@@ -31751,11 +31765,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        function findCustomerRecord(custName) {
+            const q = String(custName || '').trim().toLowerCase();
+            if (!q) return null;
+            return (appState.customers || []).find(x =>
+                x && (String(x.name || '').trim().toLowerCase() === q || String(x.code || '').trim().toLowerCase() === q)
+            ) || null;
+        }
+
+        function findMasterItemByCode(code) {
+            const key = String(code || '').trim().toUpperCase();
+            if (!key) return null;
+            return (appState.items || []).find(i => i && String(i.code || '').trim().toUpperCase() === key) || null;
+        }
+
         function getItemPriceForCustomer(item, custName) {
-            const c = (appState.customers || []).find(x => x.name === custName);
-            const grp = c ? c.group : 'UMUM';
-            if (grp === 'RESELLER' || grp === 'VIP') return Number(item.wholesalePrice) || Number(item.price) || 0;
-            return Number(item.price) || 0;
+            if (!item) return 0;
+            const c = findCustomerRecord(custName);
+            const grp = String(c?.group || 'UMUM').trim().toUpperCase();
+            const basePrice = Math.max(0, Number(item.price) || 0);
+            if (grp === 'RESELLER' || grp === 'VIP') {
+                const ws = Number(item.wholesalePrice);
+                return (Number.isFinite(ws) && ws > 0) ? ws : basePrice;
+            }
+            return basePrice;
         }
 
         function normalizeSalesItems(rec) {
@@ -31961,7 +31994,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         let soSelectedRowIdx = -1;
         let soSelectedColName = 'kode';
-        let soQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', price: 0, potPct: 0, taxPct: 0 };
+        let soQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', price: 0, potPct: 0, taxPct: 0, isManualPrice: false };
         const SO_EDITABLE_COLS = ['kode', 'ket', 'jenis', 'qty', 'satuan', 'harga', 'pot', 'total'];
 
         function getDefaultSoTaxPct() {
@@ -31979,18 +32012,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 unit: 'PCS',
                 price: 0,
                 potPct: 0,
-                taxPct: getDefaultSoTaxPct()
+                taxPct: getDefaultSoTaxPct(),
+                isManualPrice: false
             };
         }
 
         function updateSoCustomerInfoPanel() {
-            const selVal = (document.getElementById('so-form-customer')?.value || '').trim();
-            const cust = (appState.customers || []).find(c =>
-                c && (String(c.name || '').trim().toLowerCase() === selVal.toLowerCase() ||
-                      String(c.code || '').trim().toLowerCase() === selVal.toLowerCase())
-            ) || null;
+            const selVal = (getActiveFormEl('so-form-customer')?.value || '').trim();
+            const cust = findCustomerRecord(selVal);
             const setText = (id, val) => {
-                const el = document.getElementById(id);
+                const el = getActiveFormEl(id) || document.getElementById(id);
                 if (el) el.textContent = (val && String(val).trim()) ? String(val).trim() : '-';
             };
             setText('so-cust-info-nama', cust?.name || selVal || '-');
@@ -32002,8 +32033,71 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setText('so-cust-info-ket', cust?.note);
         }
 
+        function recalculateSoDraftPricesForCustomer() {
+            const custName = (getActiveFormEl('so-form-customer')?.value || '').trim();
+            const cust = findCustomerRecord(custName);
+            const grpLabel = String(cust?.group || 'UMUM').trim().toUpperCase();
+            const list = Array.isArray(soDraftItems) ? soDraftItems : [];
+
+            let updatedCount = 0;
+            let keptManualCount = 0;
+            let keptLockedCount = 0;
+
+            list.forEach(it => {
+                if (!it) return;
+                if ((Number(it.qtyTerproses) || 0) > 0) {
+                    keptLockedCount += 1;
+                    return;
+                }
+                if (it.isManualPrice) {
+                    keptManualCount += 1;
+                    return;
+                }
+                const master = findMasterItemByCode(it.code);
+                if (!master) return;
+                const nextPrice = Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0);
+                if (Number(it.price) !== nextPrice) {
+                    updatedCount += 1;
+                    it.price = nextPrice;
+                    it.isManualPrice = false;
+                    it.subtotal = calcSoLineSubtotal(it);
+                }
+            });
+
+            let qaUpdated = false;
+            if (soQuickAddDraft && soQuickAddDraft.code && !soQuickAddDraft.isManualPrice) {
+                const qaMaster = findMasterItemByCode(soQuickAddDraft.code);
+                if (qaMaster) {
+                    const nextQaPrice = Math.max(0, Number(getItemPriceForCustomer(qaMaster, custName)) || 0);
+                    if (Number(soQuickAddDraft.price) !== nextQaPrice) {
+                        soQuickAddDraft.price = nextQaPrice;
+                        qaUpdated = true;
+                    }
+                }
+            }
+
+            if (updatedCount > 0) {
+                renderSoDraftItemsTable();
+                if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+            } else if (qaUpdated) {
+                syncSoQuickAddInputsFromDraft();
+            }
+
+            if (updatedCount > 0 && keptManualCount > 0) {
+                showToast(`Harga ${updatedCount} item disesuaikan ke level ${grpLabel} (${keptManualCount} harga manual dipertahankan).`, 'info');
+            } else if (updatedCount > 0) {
+                showToast(`Harga ${updatedCount} item disesuaikan ke level ${grpLabel}.`, 'info');
+            } else if (keptManualCount > 0 || keptLockedCount > 0) {
+                const notes = [];
+                if (keptManualCount > 0) notes.push(`${keptManualCount} harga manual`);
+                if (keptLockedCount > 0) notes.push(`${keptLockedCount} item sudah terproses`);
+                showToast(`Harga tetap dipertahankan (${notes.join(', ')}).`, 'info');
+            }
+        }
+
         function onSoCustomerChanged() {
             updateSoCustomerInfoPanel();
+            recalculateSoDraftPricesForCustomer();
         }
 
         function syncSoItemPrice() {
@@ -32088,7 +32182,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 unit: String(matched.unit || 'PCS').toUpperCase(),
                                 price: defPrice,
                                 qty: prevQty,
-                                sisaQty: prevQty
+                                sisaQty: prevQty,
+                                isManualPrice: false
                             };
                             updated.subtotal = calcSoLineSubtotal(updated);
                             soDraftItems[rowIdx] = updated;
@@ -32161,7 +32256,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 item.qty = q;
                 item.sisaQty = Math.max(0, q - proc);
             } else if (field === 'harga') {
-                item.price = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+                const nextPrice = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+                item.price = nextPrice;
+                const custName = getActiveFormEl('so-form-customer')?.value;
+                const master = findMasterItemByCode(item.code);
+                const autoPrice = master ? Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0) : null;
+                item.isManualPrice = (autoPrice !== null) ? (nextPrice !== autoPrice) : true;
+                el.classList.toggle('text-amber-700', Boolean(item.isManualPrice));
+                el.classList.toggle('font-semibold', Boolean(item.isManualPrice));
+                el.title = item.isManualPrice ? 'Harga diubah manual (dipertahankan saat ganti pelanggan)' : '';
             } else if (field === 'pot') {
                 const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
                 if (raw !== String(el.value)) el.value = raw;
@@ -32203,7 +32306,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function syncSoQuickAddInputsFromDraft() {
             const setEl = (id, v) => {
-                const el = document.getElementById(id);
+                const el = getActiveFormEl(id) || document.getElementById(id);
                 if (el) el.value = v;
             };
             setEl('so-qa-kode', soQuickAddDraft.code || '');
@@ -32211,10 +32314,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setEl('so-qa-jenis', soQuickAddDraft.jenis || 'Barang');
             setEl('so-qa-qty', soQuickAddDraft.qty || 1);
             setEl('so-qa-satuan', soQuickAddDraft.unit || 'PCS');
-            setEl('so-qa-harga', soQuickAddDraft.price ? formatNum(soQuickAddDraft.price) : '0');
+            const hargaEl = getActiveFormEl('so-qa-harga') || document.getElementById('so-qa-harga');
+            if (hargaEl) {
+                const rawPrice = Math.max(0, Number(soQuickAddDraft.price) || 0);
+                hargaEl.value = hargaEl._moneyEnh ? String(rawPrice) : (rawPrice ? formatNum(rawPrice) : '0');
+            }
             setEl('so-qa-pot', soQuickAddDraft.potPct || 0);
             setEl('so-qa-tax', soQuickAddDraft.taxPct ?? getDefaultSoTaxPct());
-            const totEl = document.getElementById('so-qa-total');
+            const totEl = getActiveFormEl('so-qa-total') || document.getElementById('so-qa-total');
             if (totEl) totEl.textContent = formatNum(calcSoLineSubtotal(soQuickAddDraft));
         }
 
@@ -32231,7 +32338,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (digits !== String(el.value)) el.value = digits;
                 soQuickAddDraft.qty = Math.max(0, parseInt(digits, 10) || 0);
             } else if (field === 'harga') {
-                soQuickAddDraft.price = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+                const nextPrice = Math.max(0, Number(el.value) || parsePoMoneyNum(el.value));
+                soQuickAddDraft.price = nextPrice;
+                const custName = getActiveFormEl('so-form-customer')?.value;
+                const master = findMasterItemByCode(soQuickAddDraft.code);
+                const autoPrice = master ? Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0) : null;
+                soQuickAddDraft.isManualPrice = (autoPrice !== null) ? (nextPrice !== autoPrice) : Boolean(nextPrice > 0);
             } else if (field === 'pot') {
                 const raw = String(el.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
                 if (raw !== String(el.value)) el.value = raw;
@@ -32247,7 +32359,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function applyMatchedItemToSoQuickAdd(matched) {
             if (!matched) return;
-            const custName = document.getElementById('so-form-customer')?.value;
+            const custName = getActiveFormEl('so-form-customer')?.value;
             const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
             soQuickAddDraft = {
                 code: matched.code,
@@ -32258,7 +32370,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 unit: String(matched.unit || 'PCS').toUpperCase(),
                 price: defPrice,
                 potPct: 0,
-                taxPct: getDefaultSoTaxPct()
+                taxPct: getDefaultSoTaxPct(),
+                isManualPrice: false
             };
             syncSoQuickAddInputsFromDraft();
             focusSoGridCell(soDraftItems.length, 'qty');
@@ -32279,7 +32392,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const custName = getActiveFormEl('so-form-customer')?.value;
             const qty = Math.max(1, Number(soQuickAddDraft.qty) || 1);
-            const price = Math.max(0, Number(soQuickAddDraft.price) || (matched ? Number(getItemPriceForCustomer(matched, custName)) || 0 : 0));
+            const autoPrice = matched ? Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0) : 0;
+            const price = soQuickAddDraft.isManualPrice
+                ? Math.max(0, Number(soQuickAddDraft.price) || 0)
+                : (Math.max(0, Number(soQuickAddDraft.price) || autoPrice));
             const potPct = Math.max(0, Math.min(100, Number(soQuickAddDraft.potPct) || 0));
             const taxPct = Math.max(0, Math.min(100, Number(soQuickAddDraft.taxPct) ?? getDefaultSoTaxPct()));
             const newItem = {
@@ -32293,7 +32409,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 price,
                 potPct,
                 taxPct,
-                subtotal: 0
+                subtotal: 0,
+                isManualPrice: Boolean(soQuickAddDraft.isManualPrice) || (matched ? price !== autoPrice : false)
             };
             newItem.subtotal = calcSoLineSubtotal(newItem);
             soDraftItems.push(newItem);
@@ -32314,13 +32431,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const isQa = rIdx >= soDraftItems.length;
                 attachItemCodeLiveSearch(kodeInp, {
                     priceLabel: 'Harga',
-                    getPrice: (it) => Number(getItemPriceForCustomer(it, document.getElementById('so-form-customer')?.value)) || 0,
+                    getPrice: (it) => Number(getItemPriceForCustomer(it, getActiveFormEl('so-form-customer')?.value)) || 0,
                     onSelect: (matched) => {
                         if (isQa) {
                             applyMatchedItemToSoQuickAdd(matched);
                         } else if (soDraftItems[rIdx]) {
                             const prevQty = Math.max(1, Number(soDraftItems[rIdx].qty) || 1);
-                            const custName = document.getElementById('so-form-customer')?.value;
+                            const custName = getActiveFormEl('so-form-customer')?.value;
                             const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
                             const updated = {
                                 ...soDraftItems[rIdx],
@@ -32330,7 +32447,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 unit: String(matched.unit || 'PCS').toUpperCase(),
                                 price: defPrice,
                                 qty: prevQty,
-                                sisaQty: prevQty
+                                sisaQty: prevQty,
+                                isManualPrice: false
                             };
                             updated.subtotal = calcSoLineSubtotal(updated);
                             soDraftItems[rIdx] = updated;
@@ -32343,7 +32461,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             applyMatchedItemToSoQuickAdd(matched);
                         } else if (soDraftItems[rIdx]) {
                             const prevQty = Math.max(1, Number(soDraftItems[rIdx].qty) || 1);
-                            const custName = document.getElementById('so-form-customer')?.value;
+                            const custName = getActiveFormEl('so-form-customer')?.value;
                             const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
                             const updated = {
                                 ...soDraftItems[rIdx],
@@ -32353,7 +32471,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 unit: String(matched.unit || 'PCS').toUpperCase(),
                                 price: defPrice,
                                 qty: prevQty,
-                                sisaQty: prevQty
+                                sisaQty: prevQty,
+                                isManualPrice: false
                             };
                             updated.subtotal = calcSoLineSubtotal(updated);
                             soDraftItems[rIdx] = updated;
@@ -32603,7 +32722,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 class="po-cell-input text-center font-medium uppercase text-slate-700">
                         </td>
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" data-money value="${formatNum(price)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : ''}
+                            <input type="text" inputmode="decimal" data-money value="${formatNum(price)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : (it.isManualPrice ? 'title="Harga diubah manual (dipertahankan saat ganti pelanggan)"' : '')}
                                 data-so-row="${idx}" data-so-col="harga"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -32611,7 +32730,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 onblur="commitSoRowEdit(${idx})"
                                 onkeydown="handleSoGridKeydown(event, ${idx}, 'harga', this)"
                                 onfocus="soSelectedColName='harga'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
+                                class="po-cell-input text-right font-mono tabular-nums ${lockSalesPrice ? 'text-slate-500 cursor-not-allowed' : (it.isManualPrice ? 'text-amber-700 font-semibold' : 'text-slate-800')}">
                         </td>
                         <td class="text-right">
                             <input type="text" inputmode="decimal" value="${potPct}"
@@ -32747,7 +32866,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 item.qty = nextQty;
                 item.sisaQty = Math.max(0, nextQty - proc);
             }
-            if (field === 'price') item.price = Math.max(0, Number(val) || 0);
+            if (field === 'price') {
+                const nextPrice = Math.max(0, Number(val) || 0);
+                item.price = nextPrice;
+                const custName = getActiveFormEl('so-form-customer')?.value;
+                const master = findMasterItemByCode(item.code);
+                const autoPrice = master ? Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0) : null;
+                item.isManualPrice = (autoPrice !== null) ? (nextPrice !== autoPrice) : true;
+            }
             item.subtotal = calcSoLineSubtotal(item);
             renderSoDraftItemsTable();
             syncSoFormStatusPreview();
@@ -32935,7 +33061,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('so-form-customer').value = p.customer;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('so-form-customer')?.();
                 document.getElementById('so-form-note').value = p.note || '';
-                soDraftItems = JSON.parse(JSON.stringify(info.lines));
+                soDraftItems = JSON.parse(JSON.stringify(info.lines)).map(it => {
+                    const master = findMasterItemByCode(it.code);
+                    const expectedAuto = master ? Math.max(0, Number(getItemPriceForCustomer(master, p.customer)) || 0) : null;
+                    const curPrice = Math.max(0, Number(it.price) || 0);
+                    return {
+                        ...it,
+                        isManualPrice: expectedAuto !== null ? (curPrice !== expectedAuto) : Boolean(it.isManualPrice)
+                    };
+                });
             } else {
                 const today = getTodayIsoDate();
                 document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)`;
@@ -33427,7 +33561,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 saleDraftItems[idx].qty = nextQty;
             }
-            if (field === 'price') saleDraftItems[idx].price = Math.max(0, Number(val) || 0);
+            if (field === 'price') {
+                const nextPrice = Math.max(0, Number(val) || 0);
+                saleDraftItems[idx].price = nextPrice;
+                const custName = getActiveFormEl('sale-form-customer')?.value;
+                const master = findMasterItemByCode(saleDraftItems[idx].code);
+                const autoPrice = master ? Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0) : null;
+                saleDraftItems[idx].isManualPrice = (autoPrice !== null) ? (nextPrice !== autoPrice) : true;
+            }
             saleDraftItems[idx].subtotal = saleDraftItems[idx].qty * saleDraftItems[idx].price;
             renderSaleDraftItemsTable();
         }
@@ -33443,7 +33584,55 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderSaleDraftItemsTable();
         }
 
-        function syncSaleItemPrice() {}
+        function syncSaleItemPrice() {
+            const custName = (getActiveFormEl('sale-form-customer')?.value || '').trim();
+            const cust = findCustomerRecord(custName);
+            const grpLabel = String(cust?.group || 'UMUM').trim().toUpperCase();
+            const list = Array.isArray(saleDraftItems) ? saleDraftItems : [];
+            if (!list.length) return;
+
+            let updatedCount = 0;
+            let keptManualCount = 0;
+            let keptOrderCount = 0;
+
+            list.forEach(it => {
+                if (!it) return;
+                if (it.fromOrder) {
+                    keptOrderCount += 1;
+                    return;
+                }
+                if (it.isManualPrice) {
+                    keptManualCount += 1;
+                    return;
+                }
+                const master = findMasterItemByCode(it.code);
+                if (!master) return;
+                const nextPrice = Math.max(0, Number(getItemPriceForCustomer(master, custName)) || 0);
+                if (Number(it.price) !== nextPrice) {
+                    updatedCount += 1;
+                    it.price = nextPrice;
+                    it.isManualPrice = false;
+                    const qty = Math.max(0, Number(it.qty) || 0);
+                    it.subtotal = qty * nextPrice;
+                }
+            });
+
+            if (updatedCount > 0) {
+                renderSaleDraftItemsTable();
+                if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+            }
+
+            if (updatedCount > 0 && keptManualCount > 0) {
+                showToast(`Harga ${updatedCount} item disesuaikan ke level ${grpLabel} (${keptManualCount} harga manual dipertahankan).`, 'info');
+            } else if (updatedCount > 0) {
+                showToast(`Harga ${updatedCount} item disesuaikan ke level ${grpLabel}.`, 'info');
+            } else if (keptManualCount > 0 || keptOrderCount > 0) {
+                const notes = [];
+                if (keptManualCount > 0) notes.push(`${keptManualCount} harga manual`);
+                if (keptOrderCount > 0) notes.push(`${keptOrderCount} item dari SO`);
+                showToast(`Harga tetap dipertahankan (${notes.join(', ')}).`, 'info');
+            }
+        }
 
         function setSaleRefChip(soId) {
             const lbl = document.getElementById('sale-ref-label');
@@ -33618,7 +33807,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const ck = normalizeOrderCodeKey(it.code);
                     const fromOrder = Boolean(it.fromOrder || (t.soRef && (soCodeSet.size === 0 || soCodeSet.has(ck))));
                     const orderedQty = fromOrder ? (soQtyMap.get(ck) ?? it.orderedQty ?? 0) : 0;
-                    return { ...it, fromOrder, orderedQty };
+                    const master = findMasterItemByCode(it.code);
+                    const expectedAuto = master ? Math.max(0, Number(getItemPriceForCustomer(master, t.customer)) || 0) : null;
+                    const curPrice = Math.max(0, Number(it.price) || 0);
+                    const isManualPrice = !fromOrder && (expectedAuto !== null ? (curPrice !== expectedAuto) : Boolean(it.isManualPrice));
+                    return { ...it, fromOrder, orderedQty, isManualPrice };
                 });
             } else {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
