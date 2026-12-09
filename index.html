@@ -734,8 +734,8 @@
         #mdi-tabs-scroll {
             display: flex;
             flex-wrap: nowrap;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
             scrollbar-width: none;
         }
         #mdi-tabs-scroll::-webkit-scrollbar { display: none; }
@@ -746,7 +746,11 @@
             color: #1E3A5F;
             border-radius: 4px 4px 0 0;
             white-space: nowrap;
-            transition: all 0.15s;
+            max-width: 145px;
+            font-size: 11px;
+            line-height: 1.25;
+            padding: 4px 8px;
+            transition: background-color 0.12s ease, color 0.12s ease;
         }
         .ipos-tab:hover {
             background: #EBF3FD;
@@ -761,19 +765,43 @@
             margin-bottom: -1px;
             z-index: 10;
         }
-        .ipos-tab-close {
+        .ipos-tab-label {
+            display: block;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .mdi-tab-tool-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 16px;
-            height: 16px;
-            border-radius: 3px;
+            height: 22px;
+            border: 1px solid #94a3b8;
+            background: #f8fafc;
+            color: #1e293b;
+            font-size: 10px;
             line-height: 1;
-            font-size: 13px;
+            transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
         }
-        .ipos-tab-close:hover {
-            background: rgba(220, 38, 38, 0.14);
-            color: #dc2626;
+        .mdi-tab-tool-btn:hover:not(:disabled) {
+            background: #e2e8f0;
+            border-color: #64748b;
+        }
+        .mdi-tab-tool-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        #mdi-close-active-tab-btn {
+            width: 24px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #475569;
+        }
+        #mdi-close-active-tab-btn:hover:not(:disabled) {
+            background: #dc2626;
+            border-color: #b91c1c;
+            color: #ffffff;
         }
 
         /* Sembunyikan elemen drawer lama yang tidak diperlukan */
@@ -820,7 +848,7 @@
             /* Kenyamanan sentuh & modal */
             input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
             .ipos-btn, .ipos-btn-primary, .ipos-btn-success, .ipos-btn-danger { min-height: 34px; }
-            div:has(> .ipos-tab) { overflow-x: auto; flex-wrap: nowrap !important; scrollbar-width: none; }
+            div:has(> .ipos-tab) { overflow-x: hidden; flex-wrap: nowrap !important; scrollbar-width: none; }
             [id$="-modal"] > div { max-height: 94dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
             #dash-banner-img, #dash-banner-placeholder { max-height: 160px !important; }
         }
@@ -1394,6 +1422,8 @@
         #mdi-tabs-scroll {
             gap: 0 !important;
             margin-bottom: -1px;
+            overflow-x: hidden !important;
+            scroll-behavior: smooth;
         }
         .ipos-tab {
             background: #1e4d3b;
@@ -1402,6 +1432,9 @@
             border-right-color: #ffffff;
             color: #e2f5ec;
             font-weight: 500;
+            font-size: 11px;
+            padding: 4px 8px;
+            max-width: 145px;
             border-radius: 0;
         }
         .ipos-tab:hover {
@@ -1425,6 +1458,10 @@
             border-bottom: 1px solid #143a2b;
             color: #e2f5ec;
             font-weight: 500;
+            font-size: 11px;
+            line-height: 1.25;
+            padding: 4px 8px;
+            max-width: 145px;
             border-radius: 0 !important;
             margin: 0;
             white-space: nowrap;
@@ -1451,29 +1488,6 @@
         #mdi-tabs-scroll .ipos-tab.active:hover {
             background: #ffffff;
             color: #0f2e22;
-        }
-        #mdi-tabs-scroll .ipos-tab-close {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: auto;
-            height: auto;
-            margin-left: 0.45rem;
-            padding: 0 2px;
-            border-radius: 0;
-            background: transparent;
-            color: #a7f3d0;
-            font-size: 0.75rem;
-            line-height: 1;
-            font-weight: 700;
-        }
-        #mdi-tabs-scroll .ipos-tab.active .ipos-tab-close {
-            color: #64748b;
-        }
-        #mdi-tabs-scroll .ipos-tab-close:hover,
-        #mdi-tabs-scroll .ipos-tab.active .ipos-tab-close:hover {
-            background: transparent;
-            color: #ef4444;
         }
 
         /* Tombol dokumen laporan */
@@ -4548,17 +4562,21 @@
             <div id="desktop-ipos-ribbon" class="shrink-0 select-none"></div>
 
             <!-- BARIS 4: MDI Tab Bar -->
-            <div id="mdi-tab-bar" class="px-2 pt-1 flex items-end justify-between gap-0 shrink-0 select-none border-b border-[#D1E2D8] bg-[#DCECE3]">
-                <div id="mdi-tabs-scroll" class="flex-1 min-w-0 flex items-end gap-0 overflow-x-auto -mb-[1px] relative z-10">
-                    <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active ml-0 bg-[#F4F9F6] text-[#1E2923] font-bold border border-[#D1E2D8] border-t-2 border-t-[#1B4332] border-b-[#F4F9F6] relative z-10 px-3 py-1 m-0 rounded-none text-xs flex items-center gap-0 shrink-0">
-                        <span>Menu Utama</span>
+            <div id="mdi-tab-bar" class="px-2 pt-1 flex items-end justify-between gap-1 shrink-0 select-none border-b border-[#D1E2D8] bg-[#DCECE3]">
+                <div id="mdi-tabs-scroll" class="flex-1 min-w-0 flex items-end gap-0 overflow-x-hidden scroll-smooth -mb-[1px] relative z-10">
+                    <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="ipos-tab active ml-0 bg-[#F4F9F6] text-[#1E2923] font-bold border border-[#D1E2D8] border-t-2 border-t-[#1B4332] border-b-[#F4F9F6] relative z-10 px-2 py-1 m-0 rounded-none text-[11px] max-w-[145px] flex items-center shrink-0">
+                        <span class="ipos-tab-label">Menu Utama</span>
                     </button>
                 </div>
-                <div id="mdi-tab-bar-actions" class="hidden shrink-0 flex items-center gap-1 pl-2 pb-1 ml-1 border-l border-[#C2D9CC]">
-                    <button type="button" onclick="closeAllTabs()" id="mdi-close-all-btn" class="px-2 py-0.5 rounded-none text-[11px] font-semibold bg-[#FAFCFB] hover:bg-rose-50 text-[#1E2923] hover:text-rose-700 border border-[#C2D9CC] transition flex items-center gap-1 shadow-2xs" title="Tutup Semua Tab Terbuka">
-                        <i class="fas fa-times-circle text-rose-600 text-[10px]"></i>
+                <div id="mdi-tab-bar-actions" class="shrink-0 flex items-center gap-1 pl-1.5 pb-1 ml-1 border-l border-[#94a3b8]">
+                    <button type="button" onclick="closeAllTabs()" id="mdi-close-all-btn" class="hidden mdi-tab-tool-btn px-1.5 rounded-none font-semibold whitespace-nowrap" title="Tutup Semua Tab Terbuka">
                         <span>Tutup Semua</span>
                     </button>
+                    <div id="mdi-tab-scroll-arrows" class="hidden shrink-0 flex items-center gap-0.5">
+                        <button type="button" id="mdi-tab-scroll-left" onclick="scrollMdiTabs(-1)" class="mdi-tab-tool-btn w-[20px] rounded-none font-bold" title="Geser Tab ke Kiri" aria-label="Geser Tab ke Kiri">&#9664;</button>
+                        <button type="button" id="mdi-tab-scroll-right" onclick="scrollMdiTabs(1)" class="mdi-tab-tool-btn w-[20px] rounded-none font-bold" title="Geser Tab ke Kanan" aria-label="Geser Tab ke Kanan">&#9654;</button>
+                    </div>
+                    <button type="button" onclick="closeActiveTab()" id="mdi-close-active-tab-btn" class="mdi-tab-tool-btn rounded-none" title="Tutup Tab Aktif" aria-label="Tutup Tab Aktif">&times;</button>
                 </div>
             </div>
             <div id="mdi-tab-context-menu" class="hidden fixed z-[120] min-w-[180px] bg-white border border-slate-300 rounded shadow-xl py-1 text-xs text-slate-800 select-none"></div>
@@ -12453,39 +12471,43 @@ END $$;</div>
     <!-- FLOATING DROPDOWN SUB-MENU RIBBON -->
     <div id="desktop-ribbon-dropdown" class="hidden z-50"></div>
 
-    <!-- ==================== MODAL DIALOG PESAN / ERROR DESKTOP IPOS 5 ==================== -->
-    <div id="ipos-alert-modal" class="fixed inset-0 bg-slate-900/45 z-[9999] hidden flex items-center justify-center p-3">
-        <div class="bg-[#f0f4f9] rounded-md w-full max-w-[430px] ipos-win-modal overflow-hidden border border-[#7A9CC2]">
-            <div id="ipos-alert-header" class="ipos-panel-header px-3 py-2 flex items-center justify-between border-b border-[#A9C2E0]">
-                <div class="flex items-center gap-2">
-                    <span id="ipos-alert-hdr-icon" class="w-5 h-5 rounded bg-red-100 border border-red-300 text-red-700 flex items-center justify-center text-[11px]">
-                        <i class="fas fa-exclamation-triangle"></i>
+    <!-- ==================== MODAL DIALOG MESSAGEBOX DESKTOP DONET CELL - KASIR ==================== -->
+    <div id="ipos-alert-modal" class="fixed inset-0 flex items-center justify-center bg-black/20 z-[9999] hidden p-3" role="dialog" aria-modal="true" aria-labelledby="ipos-alert-title" aria-describedby="ipos-alert-message">
+        <div class="bg-white rounded-[3px] w-full max-w-[430px] overflow-hidden border border-[#64748b] shadow-[0_12px_32px_rgba(15,23,42,0.28)]">
+            <div id="ipos-alert-header" class="bg-gradient-to-b from-[#eef4fb] to-[#d5e3f3] px-3 py-1.5 flex items-center justify-between border-b border-[#9ab0cc] select-none">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="ipos-alert-hdr-icon" class="w-4 h-4 rounded-sm bg-[#1967D2] text-white flex items-center justify-center text-[10px] shrink-0">
+                        <i class="fas fa-info"></i>
                     </span>
-                    <span id="ipos-alert-title" class="text-[12.5px] font-bold text-[#0F294A]">Peringatan</span>
+                    <span id="ipos-alert-title" class="text-[12px] font-bold text-[#0F294A] truncate">DONET CELL - Kasir</span>
                 </div>
-                <button type="button" onclick="closeIposDialog()" class="text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded transition text-sm leading-none" title="Tutup">
-                    <i class="fas fa-times"></i>
+                <button type="button" id="ipos-alert-x-btn" onclick="handleIposDialogXClose()" class="w-6 h-5 flex items-center justify-center text-slate-600 hover:bg-[#e81123] hover:text-white rounded-[2px] transition text-sm leading-none" title="Tutup (Esc)" aria-label="Tutup">
+                    &times;
                 </button>
             </div>
-            <div class="p-4 flex gap-3.5 items-start bg-[#F4F8FD]">
-                <div id="ipos-alert-badge" class="w-11 h-11 shrink-0 rounded-full bg-red-100 border-2 border-red-500 text-red-600 flex items-center justify-center text-xl shadow-inner">
-                    <i class="fas fa-times-circle"></i>
+            <div class="px-5 py-4 flex gap-3.5 items-start bg-white">
+                <div id="ipos-alert-badge" class="w-10 h-10 shrink-0 rounded-full bg-sky-600 text-white flex items-center justify-center text-lg shadow-sm">
+                    <i class="fas fa-info"></i>
                 </div>
-                <div class="flex-1 min-w-0 space-y-1.5">
+                <div class="flex-1 min-w-0 space-y-1.5 pt-0.5">
                     <div id="ipos-alert-code-wrap" class="hidden">
                         <span id="ipos-alert-code" class="inline-block px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-red-800 font-mono text-[10.5px] font-bold"></span>
                     </div>
-                    <p id="ipos-alert-message" class="text-[12px] leading-relaxed text-slate-800 font-medium whitespace-pre-wrap break-words"></p>
+                    <p id="ipos-alert-message" class="text-[12.5px] leading-relaxed text-slate-800 font-normal whitespace-pre-wrap break-words"></p>
                 </div>
             </div>
-            <div class="px-4 py-2 bg-[#E6EFFB] border-t border-[#A9C2E0] flex justify-end">
-                <button type="button" id="ipos-alert-ok-btn" onclick="closeIposDialog()" class="ipos-btn-primary px-5 py-1 text-xs font-semibold shadow-sm">OK</button>
+            <div id="ipos-alert-footer" class="px-4 py-2.5 bg-[#F0F0F0] border-t border-[#D9D9D9] flex items-center justify-end gap-2">
+                <div id="ipos-alert-info-actions" class="flex items-center justify-end gap-2">
+                    <button type="button" id="ipos-alert-ok-btn" onclick="resolveIposDialog('ok')" class="min-w-[78px] px-4 py-1 bg-[#e1e1e1] hover:bg-[#e5f1fb] border border-[#0078d7] focus:outline-none focus:ring-2 focus:ring-[#0078d7]/60 text-slate-900 text-xs font-semibold rounded-[2px] shadow-2xs transition">OK</button>
+                </div>
+                <div id="ipos-alert-confirm-actions" class="hidden flex items-center justify-end gap-2">
+                    <button type="button" id="ipos-alert-yes-btn" onclick="resolveIposDialog('yes')" class="min-w-[76px] px-3.5 py-1 bg-[#e1e1e1] hover:bg-[#e5f1fb] border border-[#0078d7] focus:outline-none focus:ring-2 focus:ring-[#0078d7]/60 text-slate-900 text-xs font-semibold rounded-[2px] shadow-2xs transition">Yes</button>
+                    <button type="button" id="ipos-alert-no-btn" onclick="resolveIposDialog('no')" class="min-w-[76px] px-3.5 py-1 bg-[#e1e1e1] hover:bg-[#e5f1fb] border border-[#adadad] hover:border-[#0078d7] focus:outline-none focus:ring-2 focus:ring-[#0078d7]/60 text-slate-900 text-xs font-medium rounded-[2px] shadow-2xs transition">No</button>
+                    <button type="button" id="ipos-alert-cancel-btn" onclick="resolveIposDialog('cancel')" class="min-w-[76px] px-3.5 py-1 bg-[#e1e1e1] hover:bg-[#e5f1fb] border border-[#adadad] hover:border-[#0078d7] focus:outline-none focus:ring-2 focus:ring-[#0078d7]/60 text-slate-900 text-xs font-medium rounded-[2px] shadow-2xs transition">Cancel</button>
+                </div>
             </div>
         </div>
     </div>
-
-    <!-- TOAST NOTIFICATION CONTAINER -->
-    <div id="toast-container" class="fixed bottom-8 right-4 z-[80] space-y-2 pointer-events-none"></div>
 
     <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
     <script>
@@ -15397,15 +15419,15 @@ END $$;</div>
             return `${prefix}-${ymd}-${String(next).padStart(3, '0')}${dev}`; // akhiran kode perangkat: mencegah nomor kembar antar-kasir
         }
 
-        function closeModal(id) {
+        function closeModal(id, opts = {}) {
             const cur = getActiveGlobalTab();
             if (cur && cur.kind === 'form' && cur.modalId === id) {
-                closeGlobalTab(cur.id);
+                closeGlobalTab(cur.id, opts);
                 return;
             }
             const formTab = globalTabs.find(t => t.kind === 'form' && t.modalId === id);
             if (formTab) {
-                closeGlobalTab(formTab.id);
+                closeGlobalTab(formTab.id, opts);
                 return;
             }
             if (id === 'item-picker-modal') {
@@ -15424,56 +15446,132 @@ END $$;</div>
         }
 
         let _iposDialogOpen = false;
+        let _iposDialogMode = 'info';
         let _iposDialogFocusAfter = null;
-        function showIposDialog({ type = 'warning', title = '', message = '', code = '', focusAfter = null } = {}) {
+        let _iposDialogResolver = null;
+        let _iposDialogQueue = [];
+        let _suppressNextSuccessToast = false;
+
+        function _renderIposDialogPayload(payload = {}) {
             const modal = document.getElementById('ipos-alert-modal');
-            if (!modal) return;
-            const isErr = type === 'error';
+            if (!modal) {
+                if (typeof payload.resolve === 'function') payload.resolve(payload.mode === 'confirm' ? 'cancel' : 'ok');
+                return;
+            }
+            const mode = payload.mode === 'confirm' ? 'confirm' : 'info';
+            const type = payload.type || (mode === 'confirm' ? 'confirm' : 'info');
+            const message = String(payload.message || '');
+            const code = String(payload.code || '').trim();
+
             const hdrIcon = document.getElementById('ipos-alert-hdr-icon');
             const titleEl = document.getElementById('ipos-alert-title');
             const badge = document.getElementById('ipos-alert-badge');
             const codeWrap = document.getElementById('ipos-alert-code-wrap');
             const codeEl = document.getElementById('ipos-alert-code');
             const msgEl = document.getElementById('ipos-alert-message');
+            const infoActions = document.getElementById('ipos-alert-info-actions');
+            const confirmActions = document.getElementById('ipos-alert-confirm-actions');
             const okBtn = document.getElementById('ipos-alert-ok-btn');
+            const yesBtn = document.getElementById('ipos-alert-yes-btn');
 
+            if (titleEl) titleEl.textContent = 'DONET CELL - Kasir';
+
+            const badgeStyles = {
+                success: {
+                    hdrCls: 'w-4 h-4 rounded-sm bg-emerald-600 text-white flex items-center justify-center text-[10px] shrink-0',
+                    hdrIco: '<i class="fas fa-check"></i>',
+                    cls: 'w-10 h-10 shrink-0 rounded-full bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center text-lg shadow-xs',
+                    ico: '<i class="fas fa-check"></i>'
+                },
+                info: {
+                    hdrCls: 'w-4 h-4 rounded-sm bg-[#1967D2] text-white flex items-center justify-center text-[10px] shrink-0',
+                    hdrIco: '<i class="fas fa-info"></i>',
+                    cls: 'w-10 h-10 shrink-0 rounded-full bg-sky-50 border-2 border-[#1967D2] text-[#1967D2] flex items-center justify-center text-lg shadow-xs',
+                    ico: '<i class="fas fa-info"></i>'
+                },
+                confirm: {
+                    hdrCls: 'w-4 h-4 rounded-sm bg-[#1967D2] text-white flex items-center justify-center text-[10px] shrink-0',
+                    hdrIco: '<i class="fas fa-question"></i>',
+                    cls: 'w-10 h-10 shrink-0 rounded-full bg-sky-50 border-2 border-[#1967D2] text-[#1967D2] flex items-center justify-center text-lg shadow-xs',
+                    ico: '<i class="fas fa-question"></i>'
+                },
+                warning: {
+                    hdrCls: 'w-4 h-4 rounded-sm bg-amber-500 text-white flex items-center justify-center text-[10px] shrink-0',
+                    hdrIco: '<i class="fas fa-exclamation"></i>',
+                    cls: 'w-10 h-10 shrink-0 rounded-full bg-amber-50 border-2 border-amber-500 text-amber-600 flex items-center justify-center text-lg shadow-xs',
+                    ico: '<i class="fas fa-exclamation"></i>'
+                },
+                error: {
+                    hdrCls: 'w-4 h-4 rounded-sm bg-amber-600 text-white flex items-center justify-center text-[10px] shrink-0',
+                    hdrIco: '<i class="fas fa-exclamation"></i>',
+                    cls: 'w-10 h-10 shrink-0 rounded-full bg-amber-50 border-2 border-amber-500 text-amber-600 flex items-center justify-center text-lg shadow-xs',
+                    ico: '<i class="fas fa-exclamation"></i>'
+                }
+            };
+            const st = badgeStyles[type] || badgeStyles.info;
             if (hdrIcon) {
-                hdrIcon.className = isErr
-                    ? 'w-5 h-5 rounded bg-red-100 border border-red-300 text-red-700 flex items-center justify-center text-[11px]'
-                    : 'w-5 h-5 rounded bg-amber-100 border border-amber-300 text-amber-700 flex items-center justify-center text-[11px]';
-                hdrIcon.innerHTML = isErr ? '<i class="fas fa-times-circle"></i>' : '<i class="fas fa-exclamation-triangle"></i>';
+                hdrIcon.className = st.hdrCls;
+                hdrIcon.innerHTML = st.hdrIco;
             }
             if (badge) {
-                badge.className = isErr
-                    ? 'w-11 h-11 shrink-0 rounded-full bg-red-100 border-2 border-red-500 text-red-600 flex items-center justify-center text-xl shadow-inner'
-                    : 'w-11 h-11 shrink-0 rounded-full bg-amber-100 border-2 border-amber-500 text-amber-600 flex items-center justify-center text-xl shadow-inner';
-                badge.innerHTML = isErr ? '<i class="fas fa-times-circle"></i>' : '<i class="fas fa-exclamation-triangle"></i>';
+                badge.className = st.cls;
+                badge.innerHTML = st.ico;
             }
-            if (titleEl) titleEl.textContent = title || (isErr ? 'Error' : 'Peringatan');
             if (codeWrap && codeEl) {
-                const cleanCode = String(code || '').trim();
-                if (cleanCode) {
-                    codeEl.textContent = `Kode Error PostgreSQL: ${cleanCode}`;
+                if (code) {
+                    codeEl.textContent = `Kode Error PostgreSQL: ${code}`;
                     codeWrap.classList.remove('hidden');
                 } else {
                     codeEl.textContent = '';
                     codeWrap.classList.add('hidden');
                 }
             }
-            if (msgEl) msgEl.textContent = String(message || '');
+            if (msgEl) msgEl.textContent = message;
 
+            if (infoActions) infoActions.classList.toggle('hidden', mode === 'confirm');
+            if (confirmActions) confirmActions.classList.toggle('hidden', mode !== 'confirm');
+
+            _iposDialogMode = mode;
             _iposDialogOpen = true;
-            _iposDialogFocusAfter = focusAfter || document.activeElement;
+            _iposDialogResolver = typeof payload.resolve === 'function' ? payload.resolve : null;
+            _iposDialogFocusAfter = payload.focusAfter || document.activeElement;
             modal.classList.remove('hidden');
-            setTimeout(() => { try { okBtn?.focus(); } catch (_) {} }, 10);
+
+            const primaryBtn = mode === 'confirm' ? yesBtn : okBtn;
+            setTimeout(() => { try { primaryBtn?.focus(); } catch (_) {} }, 15);
         }
 
-        function closeIposDialog() {
+        function showIposDialog({ mode = 'info', type = 'warning', title = '', message = '', code = '', focusAfter = null } = {}) {
+            return new Promise((resolve) => {
+                const payload = { mode, type, title, message, code, focusAfter, resolve };
+                if (_iposDialogOpen) {
+                    _iposDialogQueue.push(payload);
+                    return;
+                }
+                _renderIposDialogPayload(payload);
+            });
+        }
+
+        function showIposConfirmDialog({ message = '', type = 'confirm', focusAfter = null } = {}) {
+            return showIposDialog({ mode: 'confirm', type, message, focusAfter });
+        }
+
+        function resolveIposDialog(result = 'ok') {
             const modal = document.getElementById('ipos-alert-modal');
             if (modal) modal.classList.add('hidden');
             _iposDialogOpen = false;
+            const resolver = _iposDialogResolver;
+            _iposDialogResolver = null;
             const target = _iposDialogFocusAfter;
             _iposDialogFocusAfter = null;
+            if (resolver) {
+                try { resolver(result); } catch (_) {}
+            }
+            if (_iposDialogQueue.length > 0) {
+                const nextPayload = _iposDialogQueue.shift();
+                setTimeout(() => _renderIposDialogPayload(nextPayload), 10);
+                return;
+            }
             if (target && target.isConnected && typeof target.focus === 'function') {
                 setTimeout(() => {
                     try {
@@ -15484,32 +15582,63 @@ END $$;</div>
             }
         }
 
+        function handleIposDialogXClose() {
+            resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+        }
+
+        function closeIposDialog() {
+            resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+        }
+
         document.addEventListener('keydown', (ev) => {
             if (!_iposDialogOpen) return;
-            if (ev.key === 'Escape' || ev.key === 'Enter') {
+            const modal = document.getElementById('ipos-alert-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+
+            const actionContainerId = _iposDialogMode === 'confirm' ? 'ipos-alert-confirm-actions' : 'ipos-alert-info-actions';
+            const btns = Array.from(document.querySelectorAll(`#${actionContainerId} button`)).filter(b => !b.disabled && b.offsetParent !== null);
+
+            if (ev.key === 'Escape') {
                 ev.preventDefault();
                 ev.stopPropagation();
-                closeIposDialog();
+                resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+                return;
+            }
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const activeEl = document.activeElement;
+                if (activeEl && btns.includes(activeEl)) {
+                    activeEl.click();
+                } else {
+                    const primaryBtn = _iposDialogMode === 'confirm'
+                        ? document.getElementById('ipos-alert-yes-btn')
+                        : document.getElementById('ipos-alert-ok-btn');
+                    if (primaryBtn) primaryBtn.click();
+                    else resolveIposDialog(_iposDialogMode === 'confirm' ? 'yes' : 'ok');
+                }
+                return;
+            }
+            if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft' || ev.key === 'Tab') {
+                if (!btns.length) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const curIdx = btns.indexOf(document.activeElement);
+                const dir = (ev.key === 'ArrowLeft' || (ev.key === 'Tab' && ev.shiftKey)) ? -1 : 1;
+                const nextIdx = curIdx < 0 ? 0 : (curIdx + dir + btns.length) % btns.length;
+                btns[nextIdx]?.focus();
             }
         }, true);
 
         function showToast(msg, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const colors = {
-                success: 'bg-emerald-700 border-emerald-900 text-white',
-                warning: 'bg-amber-600 border-amber-800 text-white',
-                error: 'bg-red-700 border-red-950 text-white',
-                info: 'bg-slate-800 border-slate-950 text-white'
-            };
-            const el = document.createElement('div');
-            el.className = `px-3.5 py-2 rounded shadow-lg border text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all ${colors[type] || colors.info}`;
-            const iconCls = type === 'success'
-                ? 'fa-check-circle'
-                : (type === 'warning' ? 'fa-exclamation-triangle' : (type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'));
-            el.innerHTML = `<i class="fas ${iconCls}"></i><span>${esc(msg)}</span>`;
-            container.appendChild(el);
-            setTimeout(() => el.remove(), 3400);
+            if (_suppressNextSuccessToast && type === 'success') {
+                _suppressNextSuccessToast = false;
+                return;
+            }
+            const mappedType = type === 'success'
+                ? 'success'
+                : (type === 'error' ? 'error' : (type === 'warning' ? 'warning' : 'info'));
+            showIposDialog({ mode: 'info', type: mappedType, message: String(msg || '') });
         }
 
         function sanitizeTabId(raw) {
@@ -16321,7 +16450,232 @@ END $$;</div>
             if (typeof syncMobileTopBarState === 'function') syncMobileTopBarState(null);
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
-        function closeGlobalTab(tabId) {
+        function _readTabFieldValue(tab, id) {
+            if (!tab || !tab.paneEl) return '';
+            const el = (tab.id === activeTabId ? document.getElementById(id) : null)
+                || tab.paneEl.querySelector(`#${CSS.escape(id)}, [data-orig-id="${CSS.escape(id)}"]`);
+            if (!el) return '';
+            if (el.type === 'checkbox') return el.checked ? '1' : '0';
+            if (el.dataset && el.dataset.moneyRaw !== undefined) return String(el.dataset.moneyRaw || '0').trim();
+            return String(el.value ?? '').trim();
+        }
+        function _normDraftItemsForSnap(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .filter(r => r && ((r.code || '').trim() || (r.name || '').trim() || (Number(r.qty) || 0) > 0 || (Number(r.price) || 0) > 0 || (Number(r.cost) || 0) > 0))
+                .map(r => ({
+                    code: String(r.code || '').trim(),
+                    name: String(r.name || '').trim(),
+                    qty: Number(r.qty) || 0,
+                    cost: Number(r.cost) || 0,
+                    price: Number(r.price) || 0,
+                    potPct: Number(r.potPct) || 0,
+                    taxPct: Number(r.taxPct) || 0,
+                    unit: String(r.unit || '').trim()
+                }));
+        }
+        function _normVfItemsForSnap(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .filter(r => r && ((r.targetCode || '').trim() || (r.targetRaw || '').trim() || (r.zeroCode || '').trim() || (r.zeroRaw || '').trim() || (Number(r.injectCost) || 0) > 0))
+                .map(r => ({
+                    zeroCode: String(r.zeroCode || '').trim(),
+                    zeroRaw: String(r.zeroRaw || '').trim(),
+                    targetCode: String(r.targetCode || '').trim(),
+                    targetRaw: String(r.targetRaw || '').trim(),
+                    qty: Number(r.qty) || 0,
+                    injectCost: Number(r.injectCost) || 0,
+                    discPct: Number(r.discPct) || 0,
+                    discNom: Number(r.discNom) || 0
+                }));
+        }
+        function _normServiceItemsForSnap(list) {
+            if (!Array.isArray(list)) return [];
+            return list
+                .filter(r => r && ((r.name || '').trim() || (r.code || '').trim() || (Number(r.price) || 0) > 0))
+                .map(r => ({
+                    code: String(r.code || '').trim(),
+                    category: String(r.category || '').trim(),
+                    name: String(r.name || '').trim(),
+                    qty: Number(r.qty) || 0,
+                    modal: Number(r.modal) || 0,
+                    price: Number(r.price) || 0,
+                    note: String(r.note || '').trim()
+                }));
+        }
+        const FORM_TX_CONFIGS = {
+            'po-form-modal': {
+                noId: 'po-form-no',
+                fallbackNo: 'PO Baru',
+                fields: ['edit-po-index', 'po-form-date', 'po-form-delivery-date', 'po-form-jenis', 'po-form-warehouse', 'po-form-ppn', 'po-form-status', 'po-form-supplier', 'po-form-note', 'po-disc-pct', 'po-disc-nom', 'po-disc-nota', 'po-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof poDraftItems !== 'undefined' ? poDraftItems : []) : tab.draftState?.poDraftItems),
+                    qaCode: _readTabFieldValue(tab, 'po-qa-kode'),
+                    qaName: _readTabFieldValue(tab, 'po-qa-nama')
+                }),
+                saveFn: (e) => savePoRecord(e)
+            },
+            'purchase-form-modal': {
+                noId: 'buy-form-no',
+                fallbackNo: 'Pembelian Baru',
+                fields: ['edit-purchase-index', 'buy-form-date', 'buy-item-supplier', 'buy-pay-mode', 'buy-item-source', 'buy-due-date', 'buy-due-days', 'buy-linked-po-id', 'buy-form-note', 'buy-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof purchaseDraftItems !== 'undefined' ? purchaseDraftItems : []) : tab.draftState?.purchaseDraftItems)
+                }),
+                saveFn: (e) => submitPurchaseStock(e)
+            },
+            'return-form-modal': {
+                noId: 'ret-form-no',
+                fallbackNo: 'Retur Beli',
+                fields: ['edit-return-index', 'ret-form-date', 'ret-form-supplier', 'ret-form-wallet', 'ret-pay-mode', 'ret-form-reason', 'ret-ref-no', 'ret-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof retDraftItems !== 'undefined' ? retDraftItems : []) : tab.draftState?.retDraftItems)
+                }),
+                saveFn: (e) => savePurchaseReturnRecord(e)
+            },
+            'cashback-form-modal': {
+                noId: 'cb-form-no',
+                fallbackNo: 'Cashback',
+                fields: ['edit-cashback-index', 'cb-form-date', 'cb-form-supplier', 'cb-form-invoice', 'cb-form-amount', 'cb-form-wallet', 'cb-form-note'],
+                saveFn: (e) => savePurchaseCashbackRecord(e)
+            },
+            'so-form-modal': {
+                noId: 'so-form-no',
+                fallbackNo: 'SO Baru',
+                fields: ['edit-so-index', 'so-form-date', 'so-form-delivery-date', 'so-form-jenis', 'so-form-warehouse', 'so-form-ppn', 'so-form-status', 'so-form-customer', 'so-form-note', 'so-disc-pct', 'so-disc-nom', 'so-disc-nota', 'so-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof soDraftItems !== 'undefined' ? soDraftItems : []) : tab.draftState?.soDraftItems),
+                    qaCode: _readTabFieldValue(tab, 'so-qa-kode'),
+                    qaName: _readTabFieldValue(tab, 'so-qa-nama')
+                }),
+                saveFn: (e) => saveSoRecord(e)
+            },
+            'sale-form-modal': {
+                noId: 'sale-form-no',
+                fallbackNo: 'Penjualan Baru',
+                fields: ['edit-sale-index', 'sale-form-date', 'sale-form-customer', 'sale-pay-mode', 'sale-form-payment', 'sale-due-date', 'sale-due-days', 'sale-linked-so-id', 'sale-form-note', 'sale-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof saleDraftItems !== 'undefined' ? saleDraftItems : []) : tab.draftState?.saleDraftItems),
+                    proof: Boolean(isLive ? (typeof saleTransferProof !== 'undefined' ? saleTransferProof : null) : tab.draftState?.saleTransferProof)
+                }),
+                saveFn: (e) => saveSaleRecord(e)
+            },
+            'sret-form-modal': {
+                noId: 'sret-form-no',
+                fallbackNo: 'Retur Jual',
+                fields: ['edit-sret-index', 'sret-form-date', 'sret-form-customer', 'sret-form-wallet', 'sret-pay-mode', 'sret-form-reason', 'sret-ref-no', 'sret-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normDraftItemsForSnap(isLive ? (typeof sretDraftItems !== 'undefined' ? sretDraftItems : []) : tab.draftState?.sretDraftItems)
+                }),
+                saveFn: (e) => saveSalesReturnRecord(e)
+            },
+            'bp-form-modal': {
+                noId: 'bp-form-no',
+                fallbackNo: 'Pembayaran Piutang',
+                fields: ['edit-bp-index', 'bp-form-date', 'bp-form-customer', 'bp-form-account', 'bp-form-method', 'bp-form-ref', 'bp-form-note', 'bp-form-lunas'],
+                getExtra: (tab, isLive) => {
+                    const invs = isLive
+                        ? (typeof bpDraftInvoices !== 'undefined' ? bpDraftInvoices : [])
+                        : (tab.draftState?.bpDraftInvoices || []);
+                    return {
+                        invoices: invs.map(r => ({
+                            id: String(r.debtId || r.docNo || ''),
+                            bayar: Number(r.jumlahBayar) || 0,
+                            pot: Number(r.potongan) || 0
+                        }))
+                    };
+                },
+                saveFn: (e) => saveReceivablePaymentRecord(e)
+            },
+            'vf-form-modal': {
+                noId: 'vf-note-no',
+                fallbackNo: 'Perakitan Baru',
+                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-form-date', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normVfItemsForSnap(isLive ? (typeof vfDraftItems !== 'undefined' ? vfDraftItems : []) : tab.draftState?.vfDraftItems)
+                }),
+                saveFn: (e) => submitVoucherForm(e)
+            },
+            'service-intake-modal': {
+                noId: 'srv-trx-no',
+                fallbackNo: 'Service Baru',
+                fields: ['srv-editing-id', 'srv-cust-name', 'srv-cust-phone', 'srv-device', 'srv-issue', 'srv-est-cost', 'srv-dp', 'srv-dp-wallet'],
+                saveFn: (e) => submitServiceHp(e)
+            },
+            'service-detail-modal': {
+                noId: 'sd-ticket-select',
+                fallbackNo: 'Detail Service',
+                fields: ['sd-ticket-select', 'sd-technician', 'sd-work-status', 'sd-diagnosis', 'sd-warranty', 'sd-work-note'],
+                getExtra: (tab, isLive) => ({
+                    items: _normServiceItemsForSnap(isLive
+                        ? (typeof serviceDetailDraftItems !== 'undefined' ? serviceDetailDraftItems : [])
+                        : (tab.draftState?.serviceDetailDraftState?.items || []))
+                }),
+                saveFn: (e) => saveServiceDetailWork(e)
+            },
+            'service-kwitansi-modal': {
+                noId: 'sk-kwitansi-no',
+                fallbackNo: 'Kwitansi Service',
+                fields: ['sk-ticket-select', 'sk-kwitansi-no', 'sk-date', 'sk-payer-name', 'sk-phone', 'sk-payment-purpose', 'sk-wallet', 'sk-due-date', 'sk-note', 'sk-discount'],
+                getExtra: (tab, isLive) => ({
+                    items: _normServiceItemsForSnap(isLive
+                        ? (typeof serviceKwitansiDraftItems !== 'undefined' ? serviceKwitansiDraftItems : [])
+                        : (tab.draftState?.serviceKwitansiDraftState?.items || []))
+                }),
+                saveFn: (e) => submitServiceKwitansi(e)
+            }
+        };
+
+        function computeFormTabFingerprint(tab) {
+            if (!tab || tab.kind !== 'form') return '';
+            const cfg = FORM_TX_CONFIGS[tab.modalId];
+            if (!cfg) return '';
+            const isLive = tab.id === activeTabId;
+            const fieldsData = {};
+            (cfg.fields || []).forEach(fid => {
+                fieldsData[fid] = _readTabFieldValue(tab, fid);
+            });
+            const extraData = typeof cfg.getExtra === 'function' ? cfg.getExtra(tab, isLive) : null;
+            return JSON.stringify({ fields: fieldsData, extra: extraData });
+        }
+        function captureFormTabBaseline(tab) {
+            const target = tab || getActiveGlobalTab();
+            if (!target || target.kind !== 'form' || !FORM_TX_CONFIGS[target.modalId]) return;
+            target.cleanFingerprint = computeFormTabFingerprint(target);
+        }
+        function markActiveFormTabClean() {
+            const target = getActiveGlobalTab();
+            if (target) captureFormTabBaseline(target);
+        }
+        function isFormTabDirty(tab) {
+            if (!tab || tab.kind !== 'form' || !FORM_TX_CONFIGS[tab.modalId]) return false;
+            if (tab.cleanFingerprint === undefined || tab.cleanFingerprint === null) return false;
+            return computeFormTabFingerprint(tab) !== tab.cleanFingerprint;
+        }
+        function getFormTabDocNo(tab) {
+            const cfg = FORM_TX_CONFIGS[tab?.modalId];
+            if (!cfg) return tab?.title || '-';
+            const val = _readTabFieldValue(tab, cfg.noId);
+            return val || cfg.fallbackNo || tab?.title || '-';
+        }
+        async function saveFormTabBeforeClose(tab) {
+            const cfg = FORM_TX_CONFIGS[tab?.modalId];
+            if (!cfg || typeof cfg.saveFn !== 'function') return true;
+            const formEl = tab?.paneEl?.querySelector('form') || null;
+            const fakeEvent = { preventDefault() {}, target: formEl };
+            _suppressNextSuccessToast = true;
+            try {
+                const res = await cfg.saveFn(fakeEvent);
+                return res === true;
+            } catch (err) {
+                console.error('saveFormTabBeforeClose error:', err);
+                return false;
+            } finally {
+                _suppressNextSuccessToast = false;
+            }
+        }
+
+        function performCloseGlobalTabImmediate(tabId) {
             if (tabId === 'dashboard') return;
             if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
             if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
@@ -16348,8 +16702,49 @@ END $$;</div>
                 if (typeof syncCloseBar === 'function') syncCloseBar();
             }
         }
-        function closeTab(tabId) {
-            return closeGlobalTab(tabId);
+
+        let _closingTabGuard = false;
+        async function requestCloseGlobalTab(tabId, opts = {}) {
+            if (tabId === 'dashboard') return true;
+            const tab = globalTabs.find(t => t.id === tabId);
+            if (!tab || tab.closable === false) return true;
+            if (!opts.force && isFormTabDirty(tab)) {
+                if (tab.id !== activeTabId) {
+                    setActiveGlobalTab(tab.id);
+                }
+                const docNo = getFormTabDocNo(tab);
+                const choice = await showIposConfirmDialog({
+                    type: 'confirm',
+                    message: `Maaf Transaksi ${docNo} belum selesai disimpan. Apakah perubahan terakhir akan disimpan ?`
+                });
+                if (choice === 'cancel') {
+                    return false;
+                }
+                if (choice === 'yes') {
+                    const savedOk = await saveFormTabBeforeClose(tab);
+                    if (!savedOk) return false;
+                }
+            }
+            performCloseGlobalTabImmediate(tabId);
+            return true;
+        }
+
+        async function closeGlobalTab(tabId, opts = {}) {
+            if (tabId === 'dashboard') return;
+            if (opts && opts.force) {
+                performCloseGlobalTabImmediate(tabId);
+                return;
+            }
+            if (_closingTabGuard) return;
+            _closingTabGuard = true;
+            try {
+                await requestCloseGlobalTab(tabId, opts);
+            } finally {
+                _closingTabGuard = false;
+            }
+        }
+        function closeTab(tabId, opts = {}) {
+            return closeGlobalTab(tabId, opts);
         }
         function updateActiveFormTabTitle(newTitle) {
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
@@ -16358,39 +16753,59 @@ END $$;</div>
             renderMdiTabs(activeTabId);
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
-        function closeOtherTabs(keepTabId) {
+        async function closeOtherTabs(keepTabId) {
             if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
             if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
-            const toRemove = globalTabs.filter(t => t.closable !== false && t.id !== keepTabId);
-            if (!toRemove.length) return;
-            toRemove.forEach(cleanupFormTabPane);
-            const keepSet = new Set([keepTabId]);
-            globalTabs = globalTabs.filter(t => t.closable === false || keepSet.has(t.id));
-            const aliveSet = new Set(globalTabs.map(t => t.id));
-            tabHistory = tabHistory.filter(id => aliveSet.has(id));
-            openTabs = globalTabs.map(t => t.id);
-            const focusId = aliveSet.has(keepTabId) ? keepTabId : 'dashboard';
-            if (activeTabId !== focusId) {
-                activeTabId = null;
-                setActiveGlobalTab(focusId);
-            } else {
-                renderMdiTabs(activeTabId);
-                if (typeof syncCloseBar === 'function') syncCloseBar();
+            if (_closingTabGuard) return;
+            const toRemoveIds = globalTabs
+                .filter(t => t.closable !== false && t.id !== keepTabId)
+                .map(t => t.id);
+            if (!toRemoveIds.length) return;
+            _closingTabGuard = true;
+            try {
+                for (const id of toRemoveIds) {
+                    if (!globalTabs.some(t => t.id === id)) continue;
+                    const ok = await requestCloseGlobalTab(id);
+                    if (!ok) return;
+                }
+                const aliveSet = new Set(globalTabs.map(t => t.id));
+                const focusId = aliveSet.has(keepTabId) ? keepTabId : 'dashboard';
+                if (activeTabId !== focusId) {
+                    activeTabId = null;
+                    setActiveGlobalTab(focusId);
+                } else {
+                    renderMdiTabs(activeTabId);
+                    if (typeof syncCloseBar === 'function') syncCloseBar();
+                }
+            } finally {
+                _closingTabGuard = false;
             }
         }
-        function closeAllTabs() {
+        async function closeAllTabs() {
             if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
             if (typeof closeMdiTabContextMenu === 'function') closeMdiTabContextMenu();
-            const closables = globalTabs.filter(t => t.closable !== false);
-            if (!closables.length && activeTabId === null) return;
-            closables.forEach(cleanupFormTabPane);
-            globalTabs = globalTabs.filter(t => t.closable === false);
-            if (!globalTabs.length) {
-                globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 }];
+            if (_closingTabGuard) return;
+            const closableIds = globalTabs.filter(t => t.closable !== false).map(t => t.id);
+            if (!closableIds.length && activeTabId === null) return;
+            _closingTabGuard = true;
+            try {
+                for (const id of closableIds) {
+                    if (!globalTabs.some(t => t.id === id)) continue;
+                    const ok = await requestCloseGlobalTab(id);
+                    if (!ok) return;
+                }
+                if (globalTabs.filter(t => t.closable !== false).length === 0) {
+                    globalTabs = globalTabs.filter(t => t.closable === false);
+                    if (!globalTabs.length) {
+                        globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 }];
+                    }
+                    tabHistory = [];
+                    openTabs = globalTabs.map(t => t.id);
+                    resetWorkspaceToCleanEmptyState();
+                }
+            } finally {
+                _closingTabGuard = false;
             }
-            tabHistory = [];
-            openTabs = globalTabs.map(t => t.id);
-            resetWorkspaceToCleanEmptyState();
         }
 
         function switchTab(tabId, subOpt = null) {
@@ -18033,9 +18448,56 @@ END $$;</div>
             menu.style.top = y + 'px';
         }
 
+        function syncMdiTabScrollButtons() {
+            const scrollEl = document.getElementById('mdi-tabs-scroll');
+            const arrowsEl = document.getElementById('mdi-tab-scroll-arrows');
+            const leftBtn = document.getElementById('mdi-tab-scroll-left');
+            const rightBtn = document.getElementById('mdi-tab-scroll-right');
+            if (!scrollEl || !arrowsEl) return;
+
+            const isOverflowing = (scrollEl.scrollWidth - scrollEl.clientWidth) > 2;
+            arrowsEl.classList.toggle('hidden', !isOverflowing);
+            if (isOverflowing) {
+                const maxScroll = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
+                if (leftBtn) leftBtn.disabled = scrollEl.scrollLeft <= 1;
+                if (rightBtn) rightBtn.disabled = scrollEl.scrollLeft >= maxScroll - 1;
+            }
+        }
+
+        function scrollMdiTabs(dir = 1) {
+            const scrollEl = document.getElementById('mdi-tabs-scroll');
+            if (!scrollEl) return;
+            const step = Math.max(150, Math.round(scrollEl.clientWidth * 0.45));
+            scrollEl.scrollBy({ left: dir * step, behavior: 'smooth' });
+            setTimeout(syncMdiTabScrollButtons, 240);
+        }
+
+        function initMdiTabScrollHandlers() {
+            const scrollEl = document.getElementById('mdi-tabs-scroll');
+            if (!scrollEl || scrollEl.dataset.scrollBound === '1') return;
+            scrollEl.dataset.scrollBound = '1';
+            scrollEl.addEventListener('scroll', syncMdiTabScrollButtons, { passive: true });
+            scrollEl.addEventListener('wheel', (ev) => {
+                if ((scrollEl.scrollWidth - scrollEl.clientWidth) <= 2) return;
+                const delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+                if (delta !== 0) {
+                    ev.preventDefault();
+                    scrollEl.scrollLeft += delta;
+                    syncMdiTabScrollButtons();
+                }
+            }, { passive: false });
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(() => syncMdiTabScrollButtons()).observe(scrollEl);
+            }
+            window.addEventListener('resize', syncMdiTabScrollButtons);
+            syncMdiTabScrollButtons();
+        }
+        document.addEventListener('DOMContentLoaded', initMdiTabScrollHandlers);
+
         function renderMdiTabs(curTabId) {
             const scrollEl = document.getElementById('mdi-tabs-scroll');
-            const actionsEl = document.getElementById('mdi-tab-bar-actions');
+            const closeAllBtn = document.getElementById('mdi-close-all-btn');
+            const closeActiveBtn = document.getElementById('mdi-close-active-tab-btn');
             const target = scrollEl || document.getElementById('mdi-tab-bar');
             if (!target) return;
             const cur = (curTabId !== undefined) ? curTabId : activeTabId;
@@ -18052,17 +18514,33 @@ END $$;</div>
                         oncontextmenu="openMdiTabContextMenu(event, '${escJs(t.id)}')"
                         id="tab-${esc(t.id)}"
                         title="${esc(t.title)} (Klik kanan untuk opsi tab)"
-                        class="ipos-tab ${overlapCls} ${stateCls} px-3 py-1 m-0 rounded-none text-xs flex items-center gap-0 shrink-0">
-                        <span class="truncate max-w-[180px]">${esc(t.title)}</span>
-                        ${t.closable !== false ? `<span onclick="closeMdiTab(event, '${escJs(t.id)}')" class="ipos-tab-close text-xs ml-2 ${isActive ? 'text-slate-500' : 'text-emerald-200'} hover:text-red-500 leading-none" title="Tutup Tab">&times;</span>` : ''}
+                        class="ipos-tab ${overlapCls} ${stateCls} px-2 py-1 m-0 rounded-none text-[11px] max-w-[145px] flex items-center shrink-0">
+                        <span class="ipos-tab-label">${esc(t.title)}</span>
                     </button>
                 `;
             }).join('');
             const closableCount = globalTabs.filter(t => t.closable !== false).length;
-            if (actionsEl) {
-                actionsEl.classList.toggle('hidden', closableCount < 2);
+            if (closeAllBtn) {
+                closeAllBtn.classList.toggle('hidden', closableCount < 2);
             }
-            target.querySelector('.ipos-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const curTabObj = cur ? globalTabs.find(t => t.id === cur) : null;
+            const canCloseCur = Boolean(curTabObj && curTabObj.closable !== false);
+            if (closeActiveBtn) {
+                closeActiveBtn.disabled = !canCloseCur;
+                closeActiveBtn.title = canCloseCur ? `Tutup Tab Aktif (${curTabObj.title})` : 'Tidak ada tab aktif yang dapat ditutup';
+            }
+            const activeBtn = target.querySelector('.ipos-tab.active');
+            if (activeBtn) {
+                requestAnimationFrame(() => {
+                    try {
+                        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                    } catch (_) {
+                        activeBtn.scrollIntoView(false);
+                    }
+                    setTimeout(syncMdiTabScrollButtons, 240);
+                });
+            }
+            syncMdiTabScrollButtons();
         }
 
         function refreshAllUI() {
@@ -25757,7 +26235,7 @@ END $$;</div>
             if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
             await saveAppState();
             showToast(`Pesanan ${removed.id} berhasil dihapus!`, 'info');
-            closeModal('po-form-modal');
+            closeModal('po-form-modal', { force: true });
         }
 
         function openPoFormModal(idx = -1) {
@@ -25852,6 +26330,7 @@ END $$;</div>
             }
             updatePoSupplierInfoPanel();
             renderPoDraftItemsTable();
+            markActiveFormTabClean();
             if (!p) focusPoGridCell(0, 'kode');
         }
 
@@ -26012,6 +26491,7 @@ END $$;</div>
             if (typeof closePoFundModal === 'function') closePoFundModal();
             resetPoFormForNew();
             showToast(`Pesanan Pembelian ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetPoFormForNew() {
@@ -26059,6 +26539,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Pesanan');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             focusPoGridCell(0, 'kode');
         }
 
@@ -26582,6 +27063,7 @@ END $$;</div>
             const buyScannerEl = document.getElementById('buy-barcode-search-input');
             if (buyScannerEl) buyScannerEl.value = '';
             if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('buy');
+            markActiveFormTabClean();
             if (!p) txFocusGridCell('buy', 0, 'kode');
         }
 
@@ -26853,6 +27335,7 @@ END $$;</div>
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
             resetPurchaseFormForNew();
             showToast(`Faktur Pembelian ${docNo} (${savedItems.length} produk) berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetPurchaseFormForNew() {
@@ -26890,6 +27373,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Pembelian');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             txFocusGridCell('buy', 0, 'kode');
         }
 
@@ -27864,6 +28348,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const retFormEl = document.querySelector('#return-form-modal form, [id="tab-pane-' + activeTabId + '"] form') || document.getElementById('ret-form-no')?.form;
             if (retFormEl) retFormEl._savedReturnBatchIds = r ? [r.id] : null;
             renderRetDraftItemsTable();
+            markActiveFormTabClean();
             if (!r) txFocusGridCell('ret', 0, 'kode');
         }
 
@@ -27991,6 +28476,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             resetReturnFormForNew();
             showToast(`Retur Pembelian ${docNo} (${newBatchIds.length} item) berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetReturnFormForNew() {
@@ -28015,6 +28501,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Retur Pembelian');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             txFocusGridCell('ret', 0, 'kode');
         }
 
@@ -28133,6 +28620,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('cb-form-amount').value = '';
                 document.getElementById('cb-form-note').value = '';
             }
+            markActiveFormTabClean();
         }
 
         // Pastikan pilihan dompet di form cashback terisi (dompet diisi oleh refreshAllUI; ini cadangan bila belum)
@@ -28190,6 +28678,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             resetCashbackFormForNew();
             showToast(`Cashback ${docNo} berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetCashbackFormForNew() {
@@ -28209,6 +28698,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Cashback Pembelian');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             document.getElementById('cb-form-amount')?.focus();
         }
 
@@ -30001,7 +30491,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
             await saveAppState();
             showToast(`Pesanan ${removed.id} berhasil dihapus!`, 'info');
-            closeModal('so-form-modal');
+            closeModal('so-form-modal', { force: true });
         }
 
         function openSoFormModal(idx = -1) {
@@ -30096,6 +30586,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             updateSoCustomerInfoPanel();
             renderSoDraftItemsTable();
+            markActiveFormTabClean();
             if (!p) focusSoGridCell(0, 'kode');
         }
 
@@ -30249,6 +30740,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (typeof closeSoFundModal === 'function') closeSoFundModal();
             resetSoFormForNew();
             showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetSoFormForNew() {
@@ -30297,6 +30789,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Pesanan');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             focusSoGridCell(0, 'kode');
         }
 
@@ -30753,6 +31246,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const saleScannerEl = document.getElementById('sale-barcode-search-input');
             if (saleScannerEl) saleScannerEl.value = '';
             if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('sale');
+            markActiveFormTabClean();
             if (!isEdit) txFocusGridCell('sale', 0, 'kode');
         }
 
@@ -31068,6 +31562,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (typeof closeTxFundModal === 'function') closeTxFundModal();
                 resetSaleFormForNew();
                 showToast(`Faktur Penjualan ${docNo} (${soldItems.length} produk) berhasil disimpan!`, 'success');
+                return true;
             } finally {
                 _saleSavingInFlight = false;
                 if (submitBtn) submitBtn.disabled = false;
@@ -31109,6 +31604,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Penjualan');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             txFocusGridCell('sale', 0, 'kode');
         }
 
@@ -31257,6 +31753,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const sretFormEl = document.querySelector('#sret-form-modal form, [id="tab-pane-' + activeTabId + '"] form') || document.getElementById('sret-form-no')?.form;
             if (sretFormEl) sretFormEl._savedSretBatchIds = r ? [r.id] : null;
             renderSretDraftItemsTable();
+            markActiveFormTabClean();
             if (!r) txFocusGridCell('sret', 0, 'kode');
         }
 
@@ -31404,6 +31901,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             resetSretFormForNew();
             showToast(`Retur Penjualan ${docNo} (${sretDraftItems.length} item) berhasil disimpan!`, 'success');
+            return true;
         }
 
         function resetSretFormForNew() {
@@ -31428,6 +31926,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Retur Penjualan');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             txFocusGridCell('sret', 0, 'kode');
         }
 
@@ -31888,6 +32387,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             syncBpFormActionButtons();
             if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(document.getElementById('bp-draft-invoices-table'));
+            markActiveFormTabClean();
         }
 
         function editSelectedBp() {
@@ -32344,6 +32844,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             resetBpFormForNew();
             const bgMsg = method === 'BG' && bgStatus === 'BELUM_CAIR' ? ' (Menunggu pencairan di tab Status Lunas BG/Cek)' : '';
             showToast(`Pembayaran Piutang ${rec.id} sebesar Rp ${formatRp(totalPaid)} berhasil disimpan!${bgMsg}`, 'success');
+            return true;
         }
 
         function resetBpFormForNew() {
@@ -32384,6 +32885,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle('Tambah Pembayaran Piutang');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
         }
 
         async function deleteSelectedBp() {
@@ -32420,7 +32922,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (lbl) lbl.textContent = 'Belum ada yang dipilih';
             await saveAppState();
             showToast(`Pembayaran Piutang ${target.id} dihapus!`, 'info');
-            closeModal('bp-form-modal');
+            closeModal('bp-form-modal', { force: true });
         }
 
         // --- TAB 3: CETAK BUKTI PEMBAYARAN PIUTANG ---
@@ -33173,6 +33675,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             refreshServiceHpIntakeHeader();
             recalcServiceIntakeSummary();
             renderServiceIntakeListTable();
+            markActiveFormTabClean();
             setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 30);
         }
 
@@ -33195,6 +33698,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             recalcServiceIntakeSummary();
             renderServiceIntakeListTable();
+            if (isNew) markActiveFormTabClean();
             setTimeout(() => document.getElementById('srv-cust-name')?.focus(), 40);
         }
 
@@ -33242,7 +33746,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     await saveAppState();
                     showServiceIntakeReceipt(existing);
                     showToast(`Data tanda terima ${existing.id} diperbarui & siap dicetak (2 rangkap)!`, 'success');
-                    return;
+                    return true;
                 }
             }
 
@@ -33274,6 +33778,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             showServiceIntakeReceipt(ticket);
             showToast(`Tanda terima ${ticketId} tersimpan & siap dicetak (2 rangkap)!`, 'success');
+            return true;
         }
 
         function setReceiptModalLayoutMode(isTwoCopy) {
@@ -33553,6 +34058,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 serviceDetailSelectedRowIdx = -1;
                 renderServiceDetailRows();
                 recalcServiceDetailSummary();
+                markActiveFormTabClean();
                 return;
             }
 
@@ -33602,6 +34108,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             serviceDetailSelectedRowIdx = serviceDetailDraftItems.length ? 0 : -1;
             renderServiceDetailRows();
             recalcServiceDetailSummary();
+            markActiveFormTabClean();
         }
 
         function onServiceDetailTicketChanged() {
@@ -33799,6 +34306,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 updatedAt: new Date().toISOString()
             };
             await saveAppState();
+            markActiveFormTabClean();
             if (!opts.silent) showToast(`Detail Pekerjaan ${t.id} berhasil disimpan!`, 'success');
             return true;
         }
@@ -34008,6 +34516,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 serviceKwitansiSelectedRowIdx = -1;
                 renderServiceKwitansiRows();
                 recalcServiceKwitansiSummary();
+                markActiveFormTabClean();
                 return;
             }
 
@@ -34050,6 +34559,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             serviceKwitansiSelectedRowIdx = serviceKwitansiDraftItems.length ? 0 : -1;
             renderServiceKwitansiRows();
             recalcServiceKwitansiSummary();
+            markActiveFormTabClean();
         }
 
         function onServiceKwitansiTicketChanged() {
@@ -34320,8 +34830,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (stDisplay) stDisplay.value = 'SELESAI';
 
             await saveAppState();
+            markActiveFormTabClean();
             showToast(`Kwitansi ${kwNo} tersimpan & transaksi ${t.id} dibukukan!`, 'success');
             previewServiceKwitansiDocument();
+            return true;
         }
 
         async function deleteOrVoidServiceKwitansi() {
@@ -36361,17 +36873,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
+            markActiveFormTabClean();
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
 
         async function submitVoucherForm(ev) {
             ev.preventDefault();
-            if (!requirePermission('voucher.assemble', 'Menyimpan nota Perakitan Voucher')) return;
+            if (!requirePermission('voucher.assemble', 'Menyimpan nota Perakitan Voucher')) return false;
             const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
             if (editIdx >= 0) {
-                await saveVoucherAssemblyEdit(editIdx);
+                return await saveVoucherAssemblyEdit(editIdx);
             } else {
-                await processVoucherAssembly();
+                return await processVoucherAssembly();
             }
         }
 
@@ -36508,6 +37021,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             resetVoucherFormForNew(assemblyType);
             showToast(`Nota ${rktId} selesai! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
+            return true;
         }
 
         function resetVoucherFormForNew(assemblyType = null) {
@@ -36549,6 +37063,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tab.isEdit = false;
                 tab.assemblyType = resolvedType;
             }
+            markActiveFormTabClean();
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
 
@@ -36985,6 +37500,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             resetVoucherFormForNew(editAssemblyType);
             showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui)!`, 'success');
+            return true;
         }
 
         async function deleteVoucherAssemblyByIndex(idx, fromFormTab = false) {
@@ -37055,7 +37571,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             selectedVfIndex = -1;
-            if (fromFormTab) closeModal('vf-form-modal');
+            if (fromFormTab) closeModal('vf-form-modal', { force: true });
             closeModal('vf-detail-modal');
             await saveAppState();
             showToast(`Nota ${oldNote.id} dihapus. Stok ${delTypeTitle} Zero, ${delTypeTitle} Jadi, dan saldo inject telah dikembalikan!`, 'info');
