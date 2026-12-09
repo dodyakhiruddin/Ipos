@@ -24,6 +24,14 @@
                 <path d="M20.5 19.5H11V16l-7.5 6 7.5 6v-3.5h9.5z" fill="#fbbf24" stroke="#18492b" stroke-width="1.3" stroke-linejoin="round"/>
             </svg>`,
 
+        item_transfer: `
+            <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                <rect x="4" y="6" width="12" height="14" rx="1.5" fill="rgba(251,191,36,0.14)" stroke="#fbbf24" stroke-width="1.5"/>
+                <rect x="20" y="16" width="12" height="14" rx="1.5" fill="rgba(251,191,36,0.22)" stroke="#fde047" stroke-width="1.5"/>
+                <path d="M17.5 10.5h7v-2.8l4.5 4.3-4.5 4.3v-2.8h-7z" fill="#fbbf24" stroke="#18492b" stroke-width="1.1" stroke-linejoin="round"/>
+                <path d="M18.5 25.5h-7v2.8L7 24l4.5-4.3v2.8h7z" fill="#fde047" stroke="#18492b" stroke-width="1.1" stroke-linejoin="round"/>
+            </svg>`,
+
         saldo_awal_item: `
             <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
                 <rect x="5" y="4" width="21" height="27" rx="1.5" fill="rgba(251,191,36,0.12)" stroke="#fbbf24" stroke-width="1.5"/>
@@ -62,7 +70,8 @@
             title: 'Transaksi Persediaan',
             items: [
                 { key: 'item_masuk', label: 'Daftar Item\nMasuk', icon: 'item_masuk' },
-                { key: 'item_keluar', label: 'Daftar Item\nKeluar', icon: 'item_keluar' }
+                { key: 'item_keluar', label: 'Daftar Item\nKeluar', icon: 'item_keluar' },
+                { key: 'item_transfer', label: 'Transfer\nGudang', icon: 'item_transfer' }
             ]
         },
         {
@@ -70,7 +79,7 @@
             items: [
                 { key: 'saldo_awal_item', label: 'Saldo Awal\nItem', icon: 'saldo_awal_item' },
                 { key: 'stok_opname', label: 'Stock\nOpname', icon: 'stok_opname' },
-                { key: 'perbaikan_saldo', label: 'Proses Perbaikan\nSaldo', icon: 'perbaikan_saldo' }
+                { key: 'perbaikan_saldo', label: 'Perbaikan Saldo\n& Hitung Ulang HPP', icon: 'perbaikan_saldo' }
             ]
         }
     ];

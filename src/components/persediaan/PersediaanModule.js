@@ -10,12 +10,14 @@
     const SUB_META = {
         item_masuk: { id: 'persediaan-item-masuk', title: 'Daftar Item Masuk' },
         item_keluar: { id: 'persediaan-item-keluar', title: 'Daftar Item Keluar' },
-        perbaikan_saldo: { id: 'persediaan-perbaikan-saldo', title: 'Proses Perbaikan Saldo' }
+        item_transfer: { id: 'persediaan-item-transfer', title: 'Transfer Gudang' },
+        perbaikan_saldo: { id: 'persediaan-perbaikan-saldo', title: 'Perbaikan Saldo & Hitung Ulang HPP' }
     };
 
     const LEGACY_MAP = {
         masuk: 'item_masuk',
-        keluar: 'item_keluar'
+        keluar: 'item_keluar',
+        transfer: 'item_transfer'
     };
 
     let activeTab = 'item_masuk';
@@ -383,6 +385,7 @@
     function getDocTitle(sub) {
         if (sub === 'item_masuk') return 'Daftar Item Masuk';
         if (sub === 'item_keluar') return 'Daftar Item Keluar';
+        if (sub === 'item_transfer') return 'Transfer Gudang';
         if (sub === 'perbaikan_saldo') return 'Proses Perbaikan Saldo';
         return 'Daftar Item Masuk';
     }
@@ -1300,18 +1303,17 @@
                             <circle cx="17.2" cy="7.5" r="2.1"/>
                             <path d="M17.2 3.8v1.1M17.2 10.1v1.1M13.5 7.5h1.1M19.8 7.5h1.1" stroke-linecap="round"/>
                         </svg>
-                        <span>Proses Perbaikan Saldo</span>
+                        <span>Perbaikan Saldo &amp; Hitung Ulang HPP</span>
                     </div>
                     <button type="button" id="prs-psaldo-close-x" class="ipos5-psaldo-close-x" title="Tutup">&times;</button>
                 </div>
 
                 <div class="px-6 py-5 text-[12.5px] text-slate-800 space-y-4">
-                    <h2 class="text-center text-[20px] font-normal tracking-wide text-slate-900">PROSES SALDO</h2>
+                    <h2 class="text-center text-[18px] font-semibold tracking-wide text-slate-900">PERBAIKAN SALDO &amp; HITUNG ULANG HPP (FIFO)</h2>
 
-                    <div class="space-y-3 text-[12px] leading-[1.48] text-slate-800 max-w-[430px] mx-auto">
-                        <p>Proses Perbaikan Saldo adalah proses perhitungan Data Persediaan.</p>
-                        <p>Proses ini dapat dilakukan setiap saat jika anda membutuhkan informasi Persediaan, Laporan yang berkaitan dengan Stok.</p>
-                        <p>Apabila terdapat perbedaan data Stok maka anda diwajibkan untuk melakukan proses ini agar nilai-nilainya dapat berpindah ke Saldo Stok sebenarnya.<br>Proses ini sebaiknya dilakukan pada saat tidak ada aktivitas/tutup toko.</p>
+                    <div class="space-y-2.5 text-[12px] leading-[1.48] text-slate-800 max-w-[440px] mx-auto">
+                        <p>Proses ini menyinkronkan antrean offline FIFO ke cloud, menghitung ulang seluruh layer FIFO dan HPP historis per gudang secara kronologis, serta memperbaiki saldo akhir master barang.</p>
+                        <p>Jalankan utilitas ini setelah transaksi backdate atau ketika terdapat selisih nilai persediaan maupun HPP laporan.</p>
                     </div>
 
                     <div class="flex items-center justify-center gap-2 pt-2">
@@ -1407,9 +1409,10 @@
 
         if (statusEl) statusEl.textContent = 'Proses Selesai';
         if (sumEl) {
-            sumEl.textContent = `${fmtNum(res.totalItems)} item diperiksa • ${fmtNum(res.adjustedCount)} penyesuaian saldo • Nilai Stok: Rp ${fmtRp(res.totalAssetValue)}`;
+            const fifoCount = Number(res.fifoRecalculatedPairs) || 0;
+            sumEl.textContent = `${fmtNum(res.totalItems)} item • ${fmtNum(fifoCount)} layer FIFO dihitung ulang • ${fmtNum(res.adjustedCount)} penyesuaian stok • Nilai Stok: Rp ${fmtRp(res.totalAssetValue)}`;
         }
-        toast(`Proses Perbaikan Saldo (${res.warehouse}) selesai: ${res.totalItems} item diperiksa, ${res.adjustedCount} disesuaikan.`, 'success');
+        toast(`Perbaikan Saldo & Hitung Ulang HPP (${res.warehouse}) selesai: ${res.totalItems} item diperiksa, ${res.adjustedCount} disesuaikan.`, 'success');
     }
 
     function render(subOpt, resetMode = false) {
@@ -1435,6 +1438,8 @@
             openPerbaikanSaldoModal();
         }
     }
+
+    global.openPerbaikanSaldoModal = openPerbaikanSaldoModal;
 
     global.PersediaanModule = {
         normalizeSub,

@@ -183,6 +183,14 @@
             <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
                 <path fill="#fbbf24" d="M15.4 3.5h5.2l.8 3.9c.9.3 1.8.6 2.6 1.1l3.3-2.2 3.7 3.7-2.2 3.3c.5.8.8 1.7 1.1 2.6l3.9.8v5.2l-3.9.8c-.3.9-.6 1.8-1.1 2.6l2.2 3.3-3.7 3.7-3.3-2.2c-.8.5-1.7.8-2.6 1.1l-.8 3.9h-5.2l-.8-3.9c-.9-.3-1.8-.6-2.6-1.1l-3.3 2.2-3.7-3.7 2.2-3.3c-.5-.8-.8-1.7-1.1-2.6l-3.9-.8v-5.2l3.9-.8c.3-.9.6-1.8 1.1-2.6L5 10l3.7-3.7 3.3 2.2c.8-.5 1.7-.8 2.6-1.1l.8-3.9z"/>
                 <circle cx="18" cy="18" r="5.6" fill="#18492b"/>
+            </svg>`,
+
+        tutup_buku_bulanan: `
+            <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                <rect x="6" y="15" width="24" height="16" rx="2.5" fill="rgba(251,191,36,0.2)" stroke="#fbbf24" stroke-width="1.8"/>
+                <path d="M11.5 15v-4.2a6.5 6.5 0 0 1 13 0V15" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="18" cy="22.2" r="2.1" fill="#fbbf24"/>
+                <path d="M18 24.2v3.2" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
             </svg>`
     };
 
@@ -236,6 +244,7 @@
             id: 'proses_data',
             label: 'Proses Data',
             items: [
+                { id: 'tutup_buku_bulanan', label: 'Tutup Buku\nBulanan', iconKey: 'tutup_buku_bulanan', title: 'Tutup Buku Bulanan (Kunci Periode)' },
                 { id: 'tutup_tahun', label: 'Proses\nTutup Tahun', iconKey: 'tutup_tahun', title: 'Proses Tutup Tahun' }
             ]
         }

@@ -93,14 +93,22 @@
         return clean;
     }
 
-    function applyStockDeltaForLines(lines, sign) {
+    function applyStockDeltaForLines(lines, sign, warehouseCode = '') {
         const app = ensurePersediaanState();
         if (!app || !sign) return;
+        const defWh = (typeof global.getActiveLocationCode === 'function' ? global.getActiveLocationCode() : 'UTM') || 'UTM';
+        const wh = String(warehouseCode || defWh || 'UTM').trim().toUpperCase() || 'UTM';
         (lines || []).forEach(line => {
             const master = findMasterItem(line.code);
             if (!master) return;
+            const delta = sign * (Number(line.qty) || 0);
             const cur = Number(master.stock) || 0;
-            master.stock = cur + (sign * (Number(line.qty) || 0));
+            if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
+                master.stockByLoc = { [defWh]: cur };
+            }
+            const curWh = Number(master.stockByLoc[wh]) || 0;
+            master.stockByLoc[wh] = curWh + delta;
+            master.stock = Object.values(master.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
         });
     }
 
@@ -126,6 +134,8 @@
             try {
                 await global.FifoEngine.assertPeriodOpen(trxDateIso);
                 if (existing) {
+                    const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : trxDateIso;
+                    await global.FifoEngine.assertPeriodOpen(oldIso);
                     await global.FifoEngine.reverseFifoDoc(existing.id, 'IN');
                 }
             } catch (err) {
@@ -134,7 +144,7 @@
         }
 
         if (existing) {
-            applyStockDeltaForLines(existing.items, -1);
+            applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
         }
 
         const totalQty = items.reduce((s, it) => s + it.qty, 0);
@@ -173,7 +183,7 @@
             }
         }
 
-        applyStockDeltaForLines(items, +1);
+        applyStockDeltaForLines(items, +1, wh);
         if (existing) {
             app.stockIns[editIdx] = record;
         } else {
@@ -189,12 +199,14 @@
         if (!existing) return { ok: false, error: 'Data Item Masuk tidak ditemukan.' };
         if (global.FifoEngine) {
             try {
+                const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : '';
+                if (oldIso) await global.FifoEngine.assertPeriodOpen(oldIso);
                 await global.FifoEngine.reverseFifoDoc(existing.id, 'IN');
             } catch (err) {
                 return { ok: false, error: err?.message || 'Layer Item Masuk sudah terpakai transaksi keluar.' };
             }
         }
-        applyStockDeltaForLines(existing.items, -1);
+        applyStockDeltaForLines(existing.items, -1, existing.warehouse || 'UTM');
         app.stockIns.splice(idx, 1);
         await commitPersistence();
         return { ok: true };
@@ -216,6 +228,8 @@
             try {
                 await global.FifoEngine.assertPeriodOpen(trxDateIso);
                 if (existing) {
+                    const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : trxDateIso;
+                    await global.FifoEngine.assertPeriodOpen(oldIso);
                     await global.FifoEngine.reverseFifoDoc(existing.id, 'OUT');
                 }
             } catch (err) {
@@ -224,7 +238,7 @@
         }
 
         if (existing) {
-            applyStockDeltaForLines(existing.items, +1);
+            applyStockDeltaForLines(existing.items, +1, existing.warehouse || wh);
         }
 
         // Validasi stok tersedia per item di gudang aktif
@@ -233,14 +247,14 @@
         for (const [codeUp, needQty] of reqMap.entries()) {
             const master = findMasterItem(codeUp);
             if (!master) {
-                if (existing) applyStockDeltaForLines(existing.items, -1);
+                if (existing) applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
                 return { ok: false, error: `Barang "${codeUp}" tidak ditemukan di Master Item.` };
             }
             const avail = global.FifoEngine
                 ? global.FifoEngine.getAvailableLayerStock(codeUp, wh)
-                : (Number(master.stock) || 0);
+                : (Number(master.stockByLoc?.[wh] ?? master.stock) || 0);
             if (avail < needQty && !allowNeg) {
-                if (existing) applyStockDeltaForLines(existing.items, -1);
+                if (existing) applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
                 return { ok: false, error: `Stok "${master.name}" di gudang ${wh} tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
             }
         }
@@ -268,7 +282,7 @@
                     it.fifoAllocations = res?.allocations || [];
                 }
             } catch (err) {
-                if (existing) applyStockDeltaForLines(existing.items, -1);
+                if (existing) applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
                 return { ok: false, error: err?.message || 'Gagal memotong layer FIFO Item Keluar.' };
             }
         }
@@ -288,7 +302,7 @@
             updatedAt: new Date().toISOString()
         };
 
-        applyStockDeltaForLines(items, -1);
+        applyStockDeltaForLines(items, -1, wh);
         if (existing) {
             app.stockOuts[editIdx] = record;
         } else {
@@ -304,12 +318,14 @@
         if (!existing) return { ok: false, error: 'Data Item Keluar tidak ditemukan.' };
         if (global.FifoEngine) {
             try {
+                const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : '';
+                if (oldIso) await global.FifoEngine.assertPeriodOpen(oldIso);
                 await global.FifoEngine.reverseFifoDoc(existing.id, 'OUT');
             } catch (err) {
                 return { ok: false, error: err?.message || 'Gagal membalik alokasi FIFO Item Keluar.' };
             }
         }
-        applyStockDeltaForLines(existing.items, +1);
+        applyStockDeltaForLines(existing.items, +1, existing.warehouse || 'UTM');
         app.stockOuts.splice(idx, 1);
         await commitPersistence();
         return { ok: true };
@@ -326,11 +342,116 @@
         const items = normalizeDocItems(payload?.items);
         if (!items.length) return { ok: false, error: 'Masukkan minimal 1 item barang dengan Qty > 0.' };
 
+        const trxDateIso = payload?.date ? new Date(String(payload.date).includes('T') ? payload.date : `${payload.date}T00:00:00`).toISOString() : new Date().toISOString();
         const editIdx = typeof payload?.editIdx === 'number' ? payload.editIdx : -1;
         const existing = (editIdx >= 0 && app.stockTransfers[editIdx]) ? app.stockTransfers[editIdx] : null;
+        const allowNeg = Boolean(global.FifoEngine?.getAllowNegativeStock?.());
+
+        if (global.FifoEngine) {
+            try {
+                await global.FifoEngine.assertPeriodOpen(trxDateIso);
+                if (existing) {
+                    const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : trxDateIso;
+                    await global.FifoEngine.assertPeriodOpen(oldIso);
+                    await global.FifoEngine.reverseFifoDoc(existing.id, 'BOTH');
+                }
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Transfer tidak dapat diproses/diubah (layer tujuan sudah terpakai atau periode terkunci).' };
+            }
+        }
+
+        if (existing) {
+            applyStockDeltaForLines(existing.items, +1, existing.fromWarehouse || fromWh);
+            applyStockDeltaForLines(existing.items, -1, existing.toWarehouse || toWh);
+        }
+
+        const reqMap = new Map();
+        items.forEach(it => reqMap.set(it.code.toUpperCase(), (reqMap.get(it.code.toUpperCase()) || 0) + it.qty));
+        for (const [codeUp, needQty] of reqMap.entries()) {
+            const master = findMasterItem(codeUp);
+            if (!master) {
+                if (existing) {
+                    applyStockDeltaForLines(existing.items, -1, existing.fromWarehouse || fromWh);
+                    applyStockDeltaForLines(existing.items, +1, existing.toWarehouse || toWh);
+                }
+                return { ok: false, error: `Barang "${codeUp}" tidak ditemukan di Master Item.` };
+            }
+            const avail = global.FifoEngine
+                ? global.FifoEngine.getAvailableLayerStock(codeUp, fromWh)
+                : (Number(master.stockByLoc?.[fromWh] ?? master.stock) || 0);
+            if (avail < needQty && !allowNeg) {
+                if (existing) {
+                    applyStockDeltaForLines(existing.items, -1, existing.fromWarehouse || fromWh);
+                    applyStockDeltaForLines(existing.items, +1, existing.toWarehouse || toWh);
+                }
+                return { ok: false, error: `Stok "${master.name}" di gudang asal ${fromWh} tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
+            }
+        }
+
+        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IT', app.stockTransfers));
+
+        if (global.FifoEngine) {
+            try {
+                for (let idx = 0; idx < items.length; idx++) {
+                    const it = items[idx];
+                    const res = await global.FifoEngine.consumeFifo({
+                        itemCode: it.code,
+                        warehouseCode: fromWh,
+                        outType: 'TRANSFER_KELUAR',
+                        outDocNo: id,
+                        outDetailId: `${id}#${idx + 1}`,
+                        trxTimestamp: trxDateIso,
+                        qty: it.qty,
+                        unit: it.unit,
+                        allowNegative: allowNeg,
+                        fallbackUnitCost: it.cost
+                    });
+                    const allocs = Array.isArray(res?.allocations) ? res.allocations : [];
+                    if (allocs.length > 0) {
+                        for (let aIdx = 0; aIdx < allocs.length; aIdx++) {
+                            const chunk = allocs[aIdx];
+                            const chunkQty = Number(chunk.qty_taken) || 0;
+                            if (chunkQty <= 0) continue;
+                            await global.FifoEngine.createStockLayer({
+                                itemCode: it.code,
+                                warehouseCode: toWh,
+                                sourceType: 'TRANSFER_MASUK',
+                                sourceDocNo: id,
+                                sourceDetailId: `${id}#${idx + 1}:L${aIdx + 1}`,
+                                trxTimestamp: trxDateIso,
+                                qty: chunkQty,
+                                unit: it.unit,
+                                unitCost: Number(chunk.unit_cost) ?? it.cost
+                            });
+                        }
+                    } else {
+                        await global.FifoEngine.createStockLayer({
+                            itemCode: it.code,
+                            warehouseCode: toWh,
+                            sourceType: 'TRANSFER_MASUK',
+                            sourceDocNo: id,
+                            sourceDetailId: `${id}#${idx + 1}`,
+                            trxTimestamp: trxDateIso,
+                            qty: it.qty,
+                            unit: it.unit,
+                            unitCost: Number(res?.avg_unit_cost) || it.cost
+                        });
+                    }
+                    it.subtotal = Number(res?.total_hpp) || it.subtotal;
+                    it.cost = Number(res?.avg_unit_cost) || it.cost;
+                    it.fifoAllocations = allocs;
+                }
+            } catch (err) {
+                if (existing) {
+                    applyStockDeltaForLines(existing.items, -1, existing.fromWarehouse || fromWh);
+                    applyStockDeltaForLines(existing.items, +1, existing.toWarehouse || toWh);
+                }
+                return { ok: false, error: err?.message || 'Gagal memproses transfer FIFO antar gudang.' };
+            }
+        }
+
         const totalQty = items.reduce((s, it) => s + it.qty, 0);
         const totalValue = items.reduce((s, it) => s + it.subtotal, 0);
-        const id = existing ? existing.id : (String(payload?.id || '').trim().toUpperCase() || nextDocNo('IT', app.stockTransfers));
 
         const record = {
             id,
@@ -345,6 +466,9 @@
             updatedAt: new Date().toISOString()
         };
 
+        applyStockDeltaForLines(items, -1, fromWh);
+        applyStockDeltaForLines(items, +1, toWh);
+
         if (existing) {
             app.stockTransfers[editIdx] = record;
         } else {
@@ -356,7 +480,19 @@
 
     async function deleteStockTransfer(idx) {
         const app = ensurePersediaanState();
-        if (!app?.stockTransfers?.[idx]) return { ok: false, error: 'Data Transfer Item tidak ditemukan.' };
+        const existing = app?.stockTransfers?.[idx];
+        if (!existing) return { ok: false, error: 'Data Transfer Item tidak ditemukan.' };
+        if (global.FifoEngine) {
+            try {
+                const oldIso = existing.date ? new Date(String(existing.date).includes('T') ? existing.date : `${existing.date}T00:00:00`).toISOString() : '';
+                if (oldIso) await global.FifoEngine.assertPeriodOpen(oldIso);
+                await global.FifoEngine.reverseFifoDoc(existing.id, 'BOTH');
+            } catch (err) {
+                return { ok: false, error: err?.message || 'Transfer tidak dapat dihapus karena stok di gudang tujuan sudah terpakai atau periode terkunci.' };
+            }
+        }
+        applyStockDeltaForLines(existing.items, +1, existing.fromWarehouse || 'UTM');
+        applyStockDeltaForLines(existing.items, -1, existing.toWarehouse || 'UTM');
         app.stockTransfers.splice(idx, 1);
         await commitPersistence();
         return { ok: true };
@@ -426,6 +562,44 @@
         const targetWh = String(warehouseFilter || 'UTM').trim().toUpperCase() || 'UTM';
         const isAllWh = targetWh === 'ALL' || targetWh === 'SEMUA';
         const items = Array.isArray(app.items) ? app.items : [];
+
+        let fifoRes = null;
+        if (global.FifoEngine) {
+            try {
+                if (typeof global.FifoEngine.flushPendingSyncOps === 'function') {
+                    await global.FifoEngine.flushPendingSyncOps();
+                }
+                if (typeof global.FifoEngine.migrateExistingStockToFifo === 'function') {
+                    await global.FifoEngine.migrateExistingStockToFifo({ silent: true, skipSave: true });
+                }
+                if (typeof global.FifoEngine.recalculateAllItemsFifo === 'function') {
+                    fifoRes = await global.FifoEngine.recalculateAllItemsFifo(isAllWh ? 'ALL' : targetWh);
+                }
+            } catch (err) {
+                console.warn('Rekalkulasi FIFO parsial:', err?.message || err);
+            }
+        }
+
+        const tid = global.FifoEngine?.getTenantId?.() || (typeof global.activeDatabaseName === 'string' && global.activeDatabaseName) || 'DEFAULT';
+        const fifoLayers = Array.isArray(app.fifo?.stockLayers)
+            ? app.fifo.stockLayers.filter(sl => sl && (!sl.tenant_id || sl.tenant_id === tid))
+            : [];
+        const fifoQtyByCodeWh = new Map();
+        const fifoOldestActiveCost = new Map();
+        const sortedLayers = fifoLayers.slice().sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+        sortedLayers.forEach(sl => {
+            const ck = String(sl.item_code || '').trim().toUpperCase();
+            const wh = normWh(sl.warehouse_code);
+            if (!ck) return;
+            if (!fifoQtyByCodeWh.has(ck)) fifoQtyByCodeWh.set(ck, new Map());
+            const whMap = fifoQtyByCodeWh.get(ck);
+            const rem = Math.max(0, Number(sl.qty_remaining) || 0);
+            whMap.set(wh, (whMap.get(wh) || 0) + rem);
+            if (rem > 0 && !fifoOldestActiveCost.has(ck)) {
+                const uc = Math.round(Number(sl.unit_cost) || 0);
+                if (uc > 0) fifoOldestActiveCost.set(ck, uc);
+            }
+        });
 
         // Map kode item -> metadata + array event mutasi
         const byCode = new Map();
@@ -624,25 +798,46 @@
             });
         });
 
-        // Hitung & perbaiki saldo stok pada master item serta sinkronkan saldo akhir
+        // Hitung & perbaiki saldo stok pada master item (per gudang & total) serta sinkronkan HPP layer FIFO
         const adjustments = [];
         let totalQty = 0;
         let totalAssetValue = 0;
+        const defWh = normWh('');
 
         byCode.forEach(b => {
             const prevStock = Number(b.item.stock) || 0;
-            const netEvents = b.events.reduce((s, ev) => s + (Number(ev.delta) || 0), 0);
+            const whMap = fifoQtyByCodeWh.get(b.codeUp);
             let nextStock = prevStock;
 
-            if (b.hasExplicitOpening) {
-                nextStock = b.openingQty + netEvents;
+            if (whMap && whMap.size > 0) {
+                if (!b.item.stockByLoc || typeof b.item.stockByLoc !== 'object') {
+                    b.item.stockByLoc = { [defWh]: prevStock };
+                }
+                whMap.forEach((remQty, wh) => {
+                    if (isAllWh || wh === targetWh) {
+                        b.item.stockByLoc[wh] = Math.round(remQty * 1000) / 1000;
+                    }
+                });
+                nextStock = Math.round(Object.values(b.item.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0) * 1000) / 1000;
             } else {
-                // Untuk item tanpa entri Saldo Awal eksplisit (mis. seed awal), pertahankan stok jika belum ter-adjust,
-                // namun pastikan saldo akhir tidak menjadi NaN/desimal rusak.
-                nextStock = Math.round(prevStock * 1000) / 1000;
+                const netEvents = b.events.reduce((s, ev) => s + (Number(ev.delta) || 0), 0);
+                if (b.hasExplicitOpening) {
+                    nextStock = Math.round((b.openingQty + netEvents) * 1000) / 1000;
+                } else {
+                    nextStock = Math.round(prevStock * 1000) / 1000;
+                }
+                if (isAllWh || targetWh === defWh) {
+                    if (b.item.stockByLoc && typeof b.item.stockByLoc === 'object') {
+                        b.item.stockByLoc[targetWh === 'ALL' ? defWh : targetWh] = nextStock;
+                    }
+                }
             }
 
-            if ((isAllWh || targetWh === 'UTM') && nextStock !== prevStock) {
+            if (fifoOldestActiveCost.has(b.codeUp)) {
+                b.item.cost = fifoOldestActiveCost.get(b.codeUp);
+            }
+
+            if (nextStock !== prevStock) {
                 b.item.stock = nextStock;
                 adjustments.push({
                     code: b.item.code,
@@ -667,7 +862,7 @@
                 if (!ledgerByCode.has(ck)) ledgerByCode.set(ck, []);
                 ledgerByCode.get(ck).push({ row, idx, ts: parseDateMs(row.date) });
             });
-            ledgerByCode.forEach((entries, ck) => {
+            ledgerByCode.forEach((entries) => {
                 entries.sort((a, b) => (a.ts - b.ts) || (b.idx - a.idx));
                 let run = 0;
                 entries.forEach(({ row }) => {
@@ -687,6 +882,8 @@
             warehouse: targetWh,
             totalItems: items.length,
             adjustedCount: adjustments.length,
+            fifoRecalculatedPairs: Number(fifoRes?.recalculatedPairs) || fifoQtyByCodeWh.size,
+            fifoDeficitEvents: Number(fifoRes?.deficitEvents) || 0,
             totalQty,
             totalAssetValue,
             adjustments

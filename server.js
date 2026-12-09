@@ -7,9 +7,13 @@ import {
   createStockLayer,
   consumeFifo,
   recalculateItemFifo,
+  recalculateAllFifo,
   reverseFifoDoc,
+  reconcileInDocLayers,
   migrateExistingStockToFifo,
-  setAccountingPeriodStatus
+  setAccountingPeriodStatus,
+  syncFifoToSupabase,
+  listAllTenantIds
 } from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -179,6 +183,22 @@ app.put('/api/sync/:tenantId', (req, res) => {
   };
   writeTenantRecord(tid, nextRec);
   broadcastTenantUpdate(tid, nextRec);
+
+  const allowNegative = Boolean(nextRec.payload?.settings?.allowNegativeStock);
+  const runRecalc = Boolean(body.runFifoRecalc);
+  setImmediate(async () => {
+    try {
+      if (runRecalc) {
+        await recalculateAllFifo(tid, { allowNegative });
+      }
+      if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+        await syncFifoToSupabase(tid, { allowNegative, forceRecalcAll: runRecalc });
+      }
+    } catch (err) {
+      console.warn(`Auto FIFO sync error (${tid}):`, err?.message || err);
+    }
+  });
+
   res.json({ ok: true, version: nextRec.version, updatedAt: nextRec.updatedAt, serverBootId: SERVER_BOOT_ID });
 });
 
@@ -243,6 +263,16 @@ app.post('/api/fifo/:tenantId/reverse-doc', async (req, res) => {
   }
 });
 
+app.post('/api/fifo/:tenantId/reconcile-in', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await reconcileInDocLayers(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
 app.post('/api/fifo/:tenantId/migrate', async (req, res) => {
   const tid = sanitizeTenantId(req.params.tenantId);
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
@@ -263,6 +293,44 @@ app.post('/api/fifo/:tenantId/period', async (req, res) => {
   }
 });
 
+app.post('/api/fifo/:tenantId/recalculate-all', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    const result = await recalculateAllFifo(tid, req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.get('/api/fifo/:tenantId/supabase-status', (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  const configured = Boolean(
+    process.env.SUPABASE_URL &&
+    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)
+  );
+  return res.json({ ok: true, configured });
+});
+
+app.post('/api/fifo/:tenantId/sync-supabase', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    const body = req.body || {};
+    const result = await syncFifoToSupabase(tid, {
+      supabaseUrl: process.env.SUPABASE_URL || body.supabaseUrl,
+      supabaseKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || body.supabaseKey,
+      allowNegative: Boolean(body.allowNegative ?? body.allow_negative),
+      forceRecalcAll: Boolean(body.forceRecalcAll)
+    });
+    return res.json(result);
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
 app.post('/share-target', (_req, res) => {
   res.redirect(303, '/?share-target=1');
 });
@@ -274,4 +342,19 @@ app.get('*', (_req, res) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`Server running at http://${HOST}:${PORT}`);
+  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+    const flushAll = async () => {
+      for (const tid of listAllTenantIds()) {
+        try {
+          const rec = readTenantRecord(tid);
+          const allowNegative = Boolean(rec?.payload?.settings?.allowNegativeStock);
+          await syncFifoToSupabase(tid, { allowNegative });
+        } catch (err) {
+          console.warn(`Background FIFO Supabase sync failed (${tid}):`, err?.message || err);
+        }
+      }
+    };
+    setTimeout(flushAll, 5000);
+    setInterval(flushAll, 120000);
+  }
 });

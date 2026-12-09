@@ -4957,13 +4957,16 @@
                                     <div class="shrink-0 space-y-2">
                                         <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Hitung stok fisik di rak, isi kolom <b>Stok Fisik</b>, lalu simpan. Stok sistem otomatis disesuaikan, tercatat di Kartu Stok, dan selisihnya masuk Laba Rugi (kurang = kerugian, lebih = keuntungan). Kolom yang dikosongkan tidak diubah.</div>
                                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs bg-white border border-slate-300 rounded p-2">
-                                            <div class="sm:col-span-4">
+                                            <div class="sm:col-span-3">
                                                 <input type="text" id="opname-search" oninput="renderStockOpname()" placeholder="Scan Kode / Ketik Nama + Enter..." autocomplete="off" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                            </div>
+                                            <div class="sm:col-span-3">
+                                                <select id="opname-wh" onchange="renderStockOpname()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-semibold"></select>
                                             </div>
                                             <div class="sm:col-span-3">
                                                 <select id="opname-cat" onchange="renderStockOpname()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
                                             </div>
-                                            <div class="sm:col-span-5">
+                                            <div class="sm:col-span-3">
                                                 <input type="text" id="opname-note" placeholder="Catatan (mis. opname akhir bulan)" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                                             </div>
                                         </div>
@@ -8938,6 +8941,7 @@
                             <button type="button" onclick="showSqlSchemaHelp()" class="ipos-btn px-3 py-1.5 rounded font-semibold">Lihat SQL Tabel</button>
                             <button type="button" onclick="syncNowWithSupabase()" class="ipos-btn px-3 py-1.5 rounded font-bold text-sky-800"><i class="fas fa-sync mr-1"></i> Sync Sekarang</button>
                             <button type="button" onclick="runManualFifoMigration()" class="ipos-btn px-3 py-1.5 rounded font-bold text-emerald-800"><i class="fas fa-layer-group mr-1"></i> Migrasi Stok Awal ke FIFO</button>
+                            <button type="button" onclick="window.openPerbaikanSaldoModal?.()" class="ipos-btn px-3 py-1.5 rounded font-bold text-indigo-800"><i class="fas fa-calculator mr-1"></i> Perbaikan Saldo &amp; Hitung Ulang HPP</button>
                         </div>
                         <div id="sql-schema-box" class="hidden bg-slate-900 text-emerald-300 p-2.5 rounded font-mono text-[10.5px] overflow-x-auto whitespace-pre-wrap max-h-64">-- SKEMA DATABASE LENGKAP (Supabase & PostgreSQL Laragon)
 CREATE TABLE IF NOT EXISTS donet_cell_state (
@@ -9079,6 +9083,16 @@ END $$;</div>
                                     <button type="button" onclick="confirmApplyImportedJson()" class="ipos-btn-success px-3 py-1 rounded font-bold"><i class="fas fa-check-circle mr-1"></i> Timpa &amp; Terapkan Data</button>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="bg-indigo-50 border border-indigo-200 rounded p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div>
+                                <div class="font-bold text-indigo-950"><i class="fas fa-calculator mr-1 text-indigo-700"></i> Perbaikan Saldo &amp; Hitung Ulang HPP (FIFO)</div>
+                                <div class="text-[11px] text-slate-700">Menyinkronkan antrean offline, menghitung ulang layer FIFO &amp; HPP secara kronologis per gudang, serta memperbaiki saldo akhir stok barang.</div>
+                            </div>
+                            <button type="button" onclick="window.openPerbaikanSaldoModal?.()" class="ipos-btn-primary px-3 py-1.5 rounded font-bold shrink-0">
+                                <i class="fas fa-sync-alt mr-1"></i> Perbaikan Saldo &amp; Hitung Ulang HPP
+                            </button>
                         </div>
 
                         <div class="bg-amber-50 border border-amber-300 rounded p-3 space-y-2.5">
@@ -13388,11 +13402,8 @@ END $$;</div>
                     <!-- Kolom Tengah -->
                     <div class="ipos-tx-col">
                         <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl">Tarik SO/PO</label>
-                            <div class="ipos-tx-ctrl-group">
-                                <input type="text" readonly disabled value="-" class="ipos-tx-ctrl ipos-tx-ctrl-sm font-mono">
-                                <button type="button" disabled class="ipos-tx-iconbtn ipos-btn opacity-40" title="Tidak berlaku untuk Perakitan"><i class="fas fa-search"></i></button>
-                            </div>
+                            <label class="ipos-tx-lbl" for="vf-warehouse">Gudang</label>
+                            <select id="vf-warehouse" onchange="onVoucherWarehouseChange()" class="ipos-tx-ctrl font-mono font-semibold"></select>
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl">Mode Bayar</label>
@@ -16435,6 +16446,11 @@ END $$;</div>
                         syncAgain = false;
                         lastRes = await runSingleSyncPass();
                     } while (syncAgain);
+                    if (lastRes && lastRes.ok !== false && window.FifoEngine && typeof window.FifoEngine.flushPendingSyncOps === 'function') {
+                        try {
+                            await window.FifoEngine.flushPendingSyncOps();
+                        } catch (_) {}
+                    }
                     return lastRes;
                 } catch (e) {
                     const pgError = extractPgSaveError(e);
@@ -16543,7 +16559,13 @@ END $$;</div>
             if (!syncListenersBound && typeof window !== 'undefined') {
                 syncListenersBound = true;
                 window.addEventListener('focus', () => { if (isLoggedIn && navigator.onLine) syncNow(); });
-                window.addEventListener('online', () => { if (isLoggedIn) syncNow(); });
+                window.addEventListener('online', () => {
+                    if (isLoggedIn) {
+                        syncNow();
+                    } else if (window.FifoEngine && typeof window.FifoEngine.flushPendingSyncOps === 'function') {
+                        window.FifoEngine.flushPendingSyncOps().catch(() => {});
+                    }
+                });
                 document.addEventListener('visibilitychange', () => {
                     if (isLoggedIn && navigator.onLine) syncNow();
                 });
@@ -18301,9 +18323,41 @@ END $$;</div>
         // STOK OPNAME (hitung fisik vs sistem)
         // =========================================================================
         const opnameDraft = {};
+        function getOpnameActiveWarehouse() {
+            const sel = document.getElementById('opname-wh');
+            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            return String(sel?.value || defWh || 'UTM').trim().toUpperCase() || 'UTM';
+        }
+        function getOpnameSystemStock(item, wh) {
+            if (!item) return 0;
+            const targetWh = String(wh || getOpnameActiveWarehouse() || 'UTM').trim().toUpperCase() || 'UTM';
+            if (window.FifoEngine && typeof window.FifoEngine.getAvailableLayerStock === 'function') {
+                const layers = (appState.stockLayers || []).filter(l => l && String(l.item_code || '').trim().toUpperCase() === String(item.code || '').trim().toUpperCase());
+                if (layers.length > 0) return window.FifoEngine.getAvailableLayerStock(item.code, targetWh);
+            }
+            if (item.stockByLoc && typeof item.stockByLoc === 'object') {
+                if (Object.prototype.hasOwnProperty.call(item.stockByLoc, targetWh)) return Number(item.stockByLoc[targetWh]) || 0;
+                const foundKey = Object.keys(item.stockByLoc).find(k => String(k).trim().toUpperCase() === targetWh);
+                if (foundKey !== undefined) return Number(item.stockByLoc[foundKey]) || 0;
+            }
+            return targetWh === 'UTM' ? (Number(item.stock) || 0) : 0;
+        }
+        function populateOpnameWarehouseSelect() {
+            const whSel = document.getElementById('opname-wh');
+            if (!whSel) return;
+            const warehouses = (window.PersediaanStore && typeof window.PersediaanStore.getWarehouses === 'function')
+                ? window.PersediaanStore.getWarehouses()
+                : [{ code: 'UTM', name: 'Gudang Utama' }];
+            const prev = whSel.value || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+            whSel.innerHTML = warehouses.map(w => `<option value="${esc(w.code)}">${esc(w.code)} - ${esc(w.name)}</option>`).join('');
+            if (warehouses.some(w => w.code === prev)) whSel.value = prev;
+            else if (warehouses[0]) whSel.value = warehouses[0].code;
+        }
         function renderStockOpname() {
             const tb = document.getElementById('opname-tbody');
             if (!tb) return;
+            populateOpnameWarehouseSelect();
+            const wh = getOpnameActiveWarehouse();
             const items = getPhysicalStockItems();
             const catSel = document.getElementById('opname-cat');
             const cats = [...new Set(items.map(i => i.category || '-'))].sort();
@@ -18312,7 +18366,7 @@ END $$;</div>
             const q = (document.getElementById('opname-search').value || '').trim();
             const list = items.filter(i => (!curCat || (i.category || '-') === curCat) && (!q || matchItemMultiWord(i, q)));
             tb.innerHTML = list.map(i => {
-                const sys = Number(i.stock) || 0, cost = Number(i.cost) || 0, d = opnameDraft[i.code];
+                const sys = getOpnameSystemStock(i, wh), cost = Number(i.cost) || 0, d = opnameDraft[i.code];
                 const has = d !== undefined && d !== '';
                 const diff = has ? Number(d) - sys : 0;
                 return `<tr><td class="font-mono">${esc(i.code)}</td><td>${esc(i.name)}</td><td>${esc(i.unit || 'PCS')}</td><td class="text-right font-mono">${formatNum(sys)}</td>
@@ -18322,15 +18376,16 @@ END $$;</div>
             }).join('') || '<tr><td colspan="7" class="text-center text-slate-400 py-3">Tidak ada barang.</td></tr>';
             renderOpnameSummary();
             const hist = appState.stockOpnames || [];
-            document.getElementById('opname-history').innerHTML = hist.slice(0, 20).map(o => `<details data-opn-id="${esc(o.id)}" class="border border-slate-300 rounded bg-white"><summary class="px-2 py-1 cursor-pointer"><b class="font-mono">${esc(o.id)}</b> | ${rptFmtDay(o.date)} | ${o.items.length} barang | Nilai selisih <b class="font-mono ${o.totalValue < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatNum(o.totalValue)}</b>${o.note ? ' | ' + esc(o.note) : ''}</summary>
+            document.getElementById('opname-history').innerHTML = hist.slice(0, 20).map(o => `<details data-opn-id="${esc(o.id)}" class="border border-slate-300 rounded bg-white"><summary class="px-2 py-1 cursor-pointer"><b class="font-mono">${esc(o.id)}</b> | ${rptFmtDay(o.date)} | ${esc(o.warehouse || o.location || 'UTM')} | ${o.items.length} barang | Nilai selisih <b class="font-mono ${o.totalValue < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatNum(o.totalValue)}</b>${o.note ? ' | ' + esc(o.note) : ''}</summary>
                 <div class="px-2 pb-1">${o.items.map(x => `<div class="flex justify-between border-t border-slate-100 py-0.5"><span>${esc(x.code)} - ${esc(x.name)}</span><span class="font-mono">${formatNum(x.system)} → ${formatNum(x.physical)} (${x.diff > 0 ? '+' : ''}${formatNum(x.diff)})</span></div>`).join('')}</div></details>`).join('') || '<div class="text-slate-400">Belum ada riwayat opname.</div>';
         }
         function opnameCalc() {
             let n = 0, val = 0;
+            const wh = getOpnameActiveWarehouse();
             getPhysicalStockItems().forEach(i => {
                 const d = opnameDraft[i.code];
                 if (d === undefined || d === '') return;
-                const diff = Number(d) - (Number(i.stock) || 0);
+                const diff = Number(d) - getOpnameSystemStock(i, wh);
                 if (diff) { n++; val += diff * (Number(i.cost) || 0); }
             });
             return { n, val };
@@ -18339,7 +18394,7 @@ END $$;</div>
             const el = document.getElementById('opname-summary');
             if (!el) return;
             const { n, val } = opnameCalc();
-            el.innerHTML = `Barang berselisih: ${n} | Nilai selisih: <span class="font-mono ${val < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatNum(val)}</span>`;
+            el.innerHTML = `Gudang: <span class="font-mono">${esc(getOpnameActiveWarehouse())}</span> | Barang berselisih: ${n} | Nilai selisih: <span class="font-mono ${val < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatNum(val)}</span>`;
         }
         function opnameSet(inp) {
             opnameDraft[inp.dataset.code] = inp.value;
@@ -18352,34 +18407,135 @@ END $$;</div>
             renderOpnameSummary();
         }
         function opnameFillSystem() {
-            getPhysicalStockItems().forEach(i => { opnameDraft[i.code] = String(Number(i.stock) || 0); });
+            const wh = getOpnameActiveWarehouse();
+            getPhysicalStockItems().forEach(i => { opnameDraft[i.code] = String(getOpnameSystemStock(i, wh)); });
             renderStockOpname();
         }
         function opnameClear() { Object.keys(opnameDraft).forEach(k => delete opnameDraft[k]); renderStockOpname(); }
         async function saveStockOpname() {
             if (!requirePermission('master.opname', 'Menyimpan stok opname')) return;
+            const wh = getOpnameActiveWarehouse();
+            const now = new Date().toISOString();
+            if (window.FifoEngine) {
+                try {
+                    await window.FifoEngine.assertPeriodOpen(now);
+                } catch (err) {
+                    showToast(err?.message || 'Periode bulan ini sudah Tutup Buku.', 'error');
+                    return;
+                }
+            }
             const rows = [];
             getPhysicalStockItems().forEach(i => {
                 const d = opnameDraft[i.code];
                 if (d === undefined || d === '' || isNaN(Number(d)) || Number(d) < 0) return;
-                const sys = Number(i.stock) || 0, phys = Number(d);
+                const sys = getOpnameSystemStock(i, wh), phys = Number(d);
                 if (phys !== sys) rows.push({ it: i, sys, phys });
             });
             if (!rows.length) { showToast('Tidak ada selisih stok untuk disimpan.', 'info'); return; }
-            const val = rows.reduce((a, r) => a + (r.phys - r.sys) * (Number(r.it.cost) || 0), 0);
-            if (!confirm(`Simpan stok opname?\n\n${rows.length} barang akan disesuaikan.\nNilai selisih: Rp ${formatNum(val)}\n\nStok sistem diubah sesuai stok fisik.`)) return;
-            const id = generateInvoiceId('OPN'), now = new Date().toISOString();
-            rows.forEach(({ it, sys, phys }) => {
-                it.stock = phys;
-                appState.stockLedger.unshift({ date: now, ref: id, code: it.code, name: it.name, type: 'OPNAME', inQty: phys > sys ? phys - sys : 0, outQty: phys < sys ? sys - phys : 0, balance: phys });
-            });
+            const valEst = rows.reduce((a, r) => a + (r.phys - r.sys) * (Number(r.it.cost) || 0), 0);
+            if (!confirm(`Simpan stok opname di gudang ${wh}?\n\n${rows.length} barang akan disesuaikan.\nEstimasi nilai selisih: Rp ${formatNum(valEst)}\n\nStok sistem & layer FIFO gudang ${wh} disesuaikan dengan stok fisik.`)) return;
+
+            const id = generateInvoiceId('OPN');
+            const opnameItems = [];
+            let actualTotalVal = 0;
+
+            for (let idx = 0; idx < rows.length; idx++) {
+                const { it, sys, phys } = rows[idx];
+                const diff = phys - sys;
+                const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+                let lineVal = diff * (Number(it.cost) || 0);
+                let unitCost = Number(it.cost) || 0;
+
+                if (window.FifoEngine) {
+                    try {
+                        if (diff > 0) {
+                            const lastCost = (typeof window.FifoEngine.getLastPurchaseUnitCost === 'function'
+                                ? window.FifoEngine.getLastPurchaseUnitCost(it.code, wh)
+                                : 0) || (Number(it.cost) || 0);
+                            unitCost = lastCost;
+                            lineVal = Math.round(diff * unitCost);
+                            await window.FifoEngine.createStockLayer({
+                                itemCode: it.code,
+                                warehouseCode: wh,
+                                sourceType: 'OPNAME_PLUS',
+                                sourceDocNo: id,
+                                sourceDetailId: `${id}#${idx + 1}`,
+                                trxTimestamp: now,
+                                qty: diff,
+                                unit: it.unit || 'PCS',
+                                unitCost: unitCost
+                            });
+                        } else if (diff < 0) {
+                            const outQty = Math.abs(diff);
+                            const allowNeg = Boolean(window.FifoEngine.getAllowNegativeStock?.());
+                            const res = await window.FifoEngine.consumeFifo({
+                                itemCode: it.code,
+                                warehouseCode: wh,
+                                outType: 'OPNAME_MINUS',
+                                outDocNo: id,
+                                outDetailId: `${id}#${idx + 1}`,
+                                trxTimestamp: now,
+                                qty: outQty,
+                                unit: it.unit || 'PCS',
+                                allowNegative: allowNeg,
+                                fallbackUnitCost: Number(it.cost) || 0
+                            });
+                            lineVal = -Math.round(Number(res?.total_hpp) || (outQty * (Number(it.cost) || 0)));
+                            unitCost = outQty > 0 ? Math.round((Math.abs(lineVal) / outQty) * 100) / 100 : (Number(it.cost) || 0);
+                        }
+                    } catch (fifoErr) {
+                        showToast(`Gagal FIFO Opname ${it.code}: ${fifoErr?.message || fifoErr}`, 'error');
+                        return;
+                    }
+                }
+
+                actualTotalVal += lineVal;
+                const prevStock = Number(it.stock) || 0;
+                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') {
+                    it.stockByLoc = { [defWh || 'UTM']: prevStock };
+                }
+                it.stockByLoc[wh] = phys;
+                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
+
+                appState.stockLedger.unshift({
+                    date: now,
+                    ref: id,
+                    code: it.code,
+                    name: it.name,
+                    type: 'OPNAME',
+                    warehouse: wh,
+                    location: wh,
+                    inQty: diff > 0 ? diff : 0,
+                    outQty: diff < 0 ? Math.abs(diff) : 0,
+                    balance: phys
+                });
+                opnameItems.push({
+                    code: it.code,
+                    name: it.name,
+                    unit: it.unit || 'PCS',
+                    warehouse: wh,
+                    system: sys,
+                    physical: phys,
+                    diff,
+                    cost: Math.round(unitCost)
+                });
+            }
+
             if (!Array.isArray(appState.stockOpnames)) appState.stockOpnames = [];
-            appState.stockOpnames.unshift({ id, date: now, note: (document.getElementById('opname-note').value || '').trim(), totalValue: val,
-                items: rows.map(({ it, sys, phys }) => ({ code: it.code, name: it.name, unit: it.unit || 'PCS', system: sys, physical: phys, diff: phys - sys, cost: Number(it.cost) || 0 })) });
+            appState.stockOpnames.unshift({
+                id,
+                date: now,
+                warehouse: wh,
+                location: wh,
+                note: (document.getElementById('opname-note').value || '').trim(),
+                totalValue: Math.round(actualTotalVal),
+                user: (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
+                items: opnameItems
+            });
             opnameClear();
             document.getElementById('opname-note').value = '';
             await saveAppState();
-            showToast(`Stok opname ${id} tersimpan (${rows.length} barang).`, 'success');
+            showToast(`Stok opname ${id} (${wh}) tersimpan (${rows.length} barang).`, 'success');
         }
 
 
@@ -19259,12 +19415,13 @@ END $$;</div>
                     return pack([
                         grp('Transaksi Persediaan', [
                             g(C.amber, 'prs:item_masuk', 'Daftar Item\nMasuk', () => switchPersediaanSubTab('item_masuk'), isPrsActive('item_masuk'), null, false, canPrs),
-                            g(C.orange, 'prs:item_keluar', 'Daftar Item\nKeluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs)
+                            g(C.orange, 'prs:item_keluar', 'Daftar Item\nKeluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs),
+                            g(C.teal, 'prs:item_transfer', 'Transfer\nGudang', () => switchPersediaanSubTab('item_transfer'), isPrsActive('item_transfer'), null, false, canPrs)
                         ]),
                         grp('Saldo & Opname', [
                             g(C.emerald, 'prs:saldo_awal_item', 'Saldo Awal\nItem', () => openSaldoAwalFromPersediaan(), isPrsActive('saldo_awal_item'), null, false, hasPermission('master.saldo_awal')),
                             g(C.indigo, 'prs:stok_opname', 'Stock\nOpname', () => switchMasterSubTab('opname'), isPrsActive('stok_opname'), null, false, hasPermission('master.opname')),
-                            g(C.sky, 'prs:perbaikan_saldo', 'Proses Perbaikan\nSaldo', () => switchPersediaanSubTab('perbaikan_saldo'), isPrsActive('perbaikan_saldo'), null, false, canPrs)
+                            g(C.sky, 'prs:perbaikan_saldo', 'Perbaikan Saldo\n& Hitung Ulang HPP', () => switchPersediaanSubTab('perbaikan_saldo'), isPrsActive('perbaikan_saldo'), null, false, canPrs)
                         ])
                     ]);
                 }
@@ -19332,6 +19489,7 @@ END $$;</div>
                             g(C.teal, 'acc:setting_perkiraan', 'Setting Perkiraan', () => switchAccSubTab('setting_perkiraan'), isAccActive('setting_perkiraan'), null, true, hasPermission('acc.view'))
                         ]),
                         grp('Proses Data', [
+                            g(C.amber, 'acc:tutup_buku_bulanan', 'Tutup Buku\nBulanan', () => switchAccSubTab('tutup_buku_bulanan'), isAccActive('tutup_buku_bulanan'), null, false, hasPermission('acc.view')),
                             g(C.slate, 'acc:tutup_tahun', 'Proses\nTutup Tahun', () => switchAccSubTab('tutup_tahun'), isAccActive('tutup_tahun'), null, false, hasPermission('acc.view'))
                         ])
                     ]);
@@ -19518,9 +19676,10 @@ END $$;</div>
                     return list([
                         { key: 'item_masuk', label: 'Daftar Item Masuk', fn: () => switchPersediaanSubTab('item_masuk'), allow: canPrs },
                         { key: 'item_keluar', label: 'Daftar Item Keluar', fn: () => switchPersediaanSubTab('item_keluar'), allow: canPrs },
+                        { key: 'item_transfer', label: 'Transfer Gudang', fn: () => switchPersediaanSubTab('item_transfer'), allow: canPrs },
                         { key: 'saldo_awal_item', label: 'Saldo Awal Item', fn: () => openSaldoAwalFromPersediaan(), allow: hasPermission('master.saldo_awal') },
                         { key: 'stok_opname', label: 'Stock Opname', fn: () => switchMasterSubTab('opname'), allow: hasPermission('master.opname') },
-                        { key: 'perbaikan_saldo', label: 'Proses Perbaikan Saldo', fn: () => switchPersediaanSubTab('perbaikan_saldo'), allow: canPrs }
+                        { key: 'perbaikan_saldo', label: 'Perbaikan Saldo & Hitung Ulang HPP', fn: () => switchPersediaanSubTab('perbaikan_saldo'), allow: canPrs }
                     ]);
                 }
                 case 'ppob':
@@ -19555,6 +19714,7 @@ END $$;</div>
                         { key: 'saldo_awal_hutang', label: 'Saldo Awal Hutang', fn: () => switchTab('akuntansi', 'saldo_awal_hutang'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
                         { key: 'saldo_awal_piutang', label: 'Saldo Awal Piutang', fn: () => switchTab('akuntansi', 'saldo_awal_piutang'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
                         { key: 'setting_perkiraan', label: 'Setting Perkiraan', fn: () => switchTab('akuntansi', 'setting_perkiraan'), allow: hasPermission('acc.view') },
+                        { key: 'tutup_buku_bulanan', label: 'Tutup Buku Bulanan', fn: () => switchTab('akuntansi', 'tutup_buku_bulanan'), allow: hasPermission('acc.view') },
                         { key: 'tutup_tahun', label: 'Proses Tutup Tahun', fn: () => switchTab('akuntansi', 'tutup_tahun'), allow: hasPermission('acc.view') }
                     ]);
                 case 'laporan':
@@ -19806,9 +19966,10 @@ END $$;</div>
                 sec('Persediaan', [
                     item(C.amber, 'fa-boxes', 'Daftar Item Masuk', () => switchPersediaanSubTab('item_masuk'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'])),
                     item(C.orange, 'fa-boxes', 'Daftar Item Keluar', () => switchPersediaanSubTab('item_keluar'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'])),
+                    item(C.teal, 'fa-exchange-alt', 'Transfer Gudang', () => switchPersediaanSubTab('item_transfer'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'])),
                     item(C.emerald, 'fa-layer-group', 'Saldo Awal Item', () => openSaldoAwalFromPersediaan(), hasPermission('master.saldo_awal')),
                     item(C.indigo, 'fa-tasks', 'Stock Opname', () => switchMasterSubTab('opname'), hasPermission('master.opname')),
-                    item(C.sky, 'fa-sync-alt', 'Proses Perbaikan Saldo', () => switchPersediaanSubTab('perbaikan_saldo'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']))
+                    item(C.sky, 'fa-sync-alt', 'Perbaikan Saldo & HPP', () => switchPersediaanSubTab('perbaikan_saldo'), hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']))
                 ]),
                 sec('Sumber Dana & Akuntansi', [
                     item(C.teal, 'fa-wallet', 'Sumber Dana', () => switchTab('sumberdana'), hasPermission('wallet.view')),
@@ -19819,7 +19980,8 @@ END $$;</div>
                     item(C.indigo, 'fa-book-open', 'Daftar Jurnal', () => switchTab('akuntansi', 'daftar_jurnal'), hasPermission('acc.view')),
                     item(C.purple, 'fa-file-invoice-dollar', 'Buku Besar', () => switchTab('akuntansi', 'buku_besar'), hasPermission('acc.view')),
                     item(C.amber, 'fa-balance-scale', 'Laba Rugi', () => switchTab('akuntansi', 'labarugi'), hasPermission('acc.view')),
-                    item(C.orange, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldo_awal_perkiraan'), hasAnyPermission(['acc.saldo_awal', 'acc.view']))
+                    item(C.orange, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldo_awal_perkiraan'), hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
+                    item(C.rose, 'fa-lock', 'Tutup Buku Bulanan', () => switchTab('akuntansi', 'tutup_buku_bulanan'), hasPermission('acc.view'))
                 ]),
                 sec('Laporan', [
                     item(C.blue, 'fa-database', 'Lap. Master', () => switchTab('laporan', 'master_items'), hasPermission('report.view')),
@@ -22359,20 +22521,37 @@ END $$;</div>
             }
         }
 
+        async function guardOpenPeriod(...dates) {
+            if (!window.FifoEngine || typeof window.FifoEngine.assertPeriodOpen !== 'function') return true;
+            try {
+                for (const d of dates) {
+                    if (d) await window.FifoEngine.assertPeriodOpen(d);
+                }
+                return true;
+            } catch (err) {
+                const msg = err?.message || 'Periode akuntansi sudah Tutup Buku dan terkunci.';
+                if (typeof showToast === 'function') showToast(msg, 'error');
+                return false;
+            }
+        }
+
         // =========================================================================
-        // ATURAN FIFO: dokumen & barang yang sudah masuk transaksi TIDAK BOLEH dihapus
+        // ATURAN FIFO iPOS 5: barang yang memiliki histori / stock_layers TIDAK BOLEH dihapus
         // =========================================================================
-        // Barang dianggap sudah bertransaksi bila muncul di PO, Pembelian, Retur Pembelian, SO, Penjualan,
-        // Retur Penjualan, Perakitan Voucher, atau punya riwayat kartu stok selain STOK AWAL.
+        // Barang dianggap memiliki histori bila tercatat di PO, Pembelian, Retur, SO, Penjualan,
+        // Perakitan, Stock Opname, Persediaan (Item Masuk/Keluar/Transfer), Service, Kartu Stok,
+        // atau tabel FIFO stock_layers / stock_layer_allocations.
         // Mengembalikan daftar keterangan (kosong = boleh dihapus).
         function getItemTransactionUsage(item) {
             const hits = [];
             if (!item) return hits;
             const code = item.code, name = item.name;
+            const codeUp = String(code || '').trim().toUpperCase();
             const hasCode = (rec) => {
                 if (!rec) return false;
-                if (Array.isArray(rec.items) && rec.items.some(x => x && x.code === code)) return true;
-                return rec.itemCode === code || rec.code === code;
+                if (Array.isArray(rec.items) && rec.items.some(x => x && String(x.code || '').trim().toUpperCase() === codeUp)) return true;
+                if (Array.isArray(rec.stockOut) && rec.stockOut.some(x => x && String(x.code || '').trim().toUpperCase() === codeUp)) return true;
+                return String(rec.itemCode || '').trim().toUpperCase() === codeUp || String(rec.code || '').trim().toUpperCase() === codeUp;
             };
             const add = (label, list) => {
                 const n = (list || []).filter(hasCode).length;
@@ -22382,20 +22561,30 @@ END $$;</div>
             add('Pembelian', appState.purchaseRecords);
             add('Retur Pembelian', appState.purchaseReturns);
             add('Pesanan Penjualan', appState.salesOrders);
-            add('Penjualan', appState.transactions);
+            add('Penjualan & Service', appState.transactions);
             add('Retur Penjualan', appState.salesReturns);
+            add('Stock Opname', appState.stockOpnames);
+            add('Item Masuk', appState.stockIns);
+            add('Item Keluar', appState.stockOuts);
+            add('Transfer Gudang', appState.stockTransfers);
+            const srv = (appState.serviceTickets || []).filter(st =>
+                st && (
+                    String(st.sparepartCode || '').trim().toUpperCase() === codeUp ||
+                    (Array.isArray(st.workDetails?.items) && st.workDetails.items.some(x => x && String(x.code || '').trim().toUpperCase() === codeUp))
+                )
+            ).length;
+            if (srv) hits.push(`Service HP (${srv})`);
             const vp = (appState.voucherProductions || []).filter(v => {
                 if (!v) return false;
-                if (v.zeroCode === code) return true;
-                if (Array.isArray(v.items)) return v.items.some(x => x && (x.targetCode === code || (name && x.targetName === name)));
-                return v.targetCode === code || (name && v.targetName === name);
+                if (String(v.zeroCode || '').trim().toUpperCase() === codeUp) return true;
+                if (Array.isArray(v.items)) return v.items.some(x => x && (String(x.targetCode || '').trim().toUpperCase() === codeUp || (name && x.targetName === name)));
+                return String(v.targetCode || '').trim().toUpperCase() === codeUp || (name && v.targetName === name);
             }).length;
             if (vp) hits.push(`Perakitan Voucher (${vp})`);
-            if (!hits.length) {
-                const liveRefs = new Set([].concat(appState.transactions || [], appState.purchaseRecords || [], appState.purchaseReturns || [],
-                    appState.salesReturns || [], appState.serviceTickets || [], appState.purchaseOrders || [], appState.salesOrders || []).map(x => x && x.id));
-                const led = (appState.stockLedger || []).filter(r => r && r.code === code && r.type !== 'STOK AWAL' && liveRefs.has(r.ref)).length;
-                if (led) hits.push(`Riwayat Kartu Stok (${led})`);
+            const led = (appState.stockLedger || []).filter(r => r && String(r.code || '').trim().toUpperCase() === codeUp).length;
+            if (led) hits.push(`Kartu Stok (${led})`);
+            if (window.FifoEngine && typeof window.FifoEngine.hasItemHistoryInFifo === 'function' && window.FifoEngine.hasItemHistoryInFifo(code)) {
+                hits.push('Layer FIFO (stock_layers)');
             }
             return hits;
         }
@@ -22596,13 +22785,22 @@ END $$;</div>
         // Mengembalikan alasan ('' = boleh dihapus).
         function getPurchaseLockReason(rec) {
             if (!rec) return '';
+            if (window.FifoEngine && typeof window.FifoEngine.isPeriodClosed === 'function' && window.FifoEngine.isPeriodClosed(rec.date)) {
+                return 'masuk periode Tutup Buku Bulanan';
+            }
+            if (window.FifoEngine && typeof window.FifoEngine.getLayerUsageForDoc === 'function') {
+                const usage = window.FifoEngine.getLayerUsageForDoc(rec.id);
+                if (usage && usage.consumed > 0) {
+                    const hit = (usage.layers || []).find(l => (Number(l.qty_in) - Number(l.qty_remaining)) > 0);
+                    return `stok layer pembelian${hit ? ' ' + hit.item_code : ''} sudah terpakai ${formatNum(usage.consumed)} unit oleh transaksi keluar`;
+                }
+            }
             const ledger = appState.stockLedger || [];
             const liveRefs = new Set([]
                 .concat(appState.transactions || [], appState.purchaseReturns || [], appState.salesReturns || [])
                 .map(x => x && x.id));
             for (const it of normalizeOrderItems(rec)) {
                 if (!it || !it.code || (Number(it.qty) || 0) <= 0) continue;
-                // Kartu stok disimpan terbaru di depan: entri yang lebih baru dari pembelian ini ada sebelum indeksnya
                 const ownIdx = ledger.findIndex(r => r && r.ref === rec.id && r.code === it.code);
                 const ownT = ownIdx >= 0 ? Date.parse(ledger[ownIdx].date) : NaN;
                 const newer = ownIdx >= 0 ? ledger.filter((r, i) => {
@@ -22613,14 +22811,6 @@ END $$;</div>
                 const out = newer.find(r => r && r.code === it.code && (Number(r.outQty) || 0) > 0
                     && r.ref !== rec.id && liveRefs.has(r.ref));
                 if (out) return `barang ${it.name || it.code} sudah ada transaksinya (${out.type} ${out.ref})`;
-                const ownDate = ownIdx >= 0 ? new Date(ledger[ownIdx].date).getTime() : 0;
-                const vp = (appState.voucherProductions || []).find(v => {
-                    if (!v || (ownDate && new Date(v.date).getTime() < ownDate)) return false;
-                    if (v.zeroCode === it.code) return true;
-                    if (Array.isArray(v.items)) return v.items.some(x => x && (x.targetCode === it.code || x.targetName === it.name));
-                    return v.targetCode === it.code || v.targetName === it.name;
-                });
-                if (vp) return `barang ${it.name || it.code} sudah ada transaksinya (Perakitan Voucher)`;
             }
             return '';
         }
@@ -25861,7 +26051,10 @@ END $$;</div>
             } else {
                 const cfg = TX_GRID_CFG[kind];
                 if (cfg) {
-                    grandTotal = (cfg.getList() || []).reduce((s, it) => s + ((Number(it.qty) || 0) * (Number(it[cfg.priceField]) || 0)), 0);
+                    grandTotal = (cfg.getList() || []).reduce((s, it) => {
+                        if (kind === 'buy') return s + calcBuyLineSubtotal(it);
+                        return s + ((Number(it.qty) || 0) * (Number(it[cfg.priceField]) || 0));
+                    }, 0);
                 }
             }
             const paid = payEl ? (Number(String(payEl.value || '').replace(/[^0-9.,-]/g, '').replace(',', '.')) || 0) : 0;
@@ -25880,6 +26073,30 @@ END $$;</div>
             }
         }
 
+        function calcBuyLineSubtotal(it) {
+            const q = Math.max(0, Number(it?.qty) || 0);
+            const p = Math.max(0, Number(it?.cost) || 0);
+            const potPct = Math.max(0, Math.min(100, Number(it?.potPct) || 0));
+            return Math.round(q * p * (1 - potPct / 100));
+        }
+
+        function getBuyDraftRowFifoLock(it) {
+            const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+            const docNo = String(document.getElementById('buy-form-no')?.value || '').trim();
+            const buyDate = document.getElementById('buy-form-date')?.value || '';
+            const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const oldRec = (editIdx >= 0 && appState.purchaseRecords[editIdx]) ? appState.purchaseRecords[editIdx] : null;
+            const trxIso = typeof dateInputToIso === 'function' ? dateInputToIso(buyDate, oldRec && oldRec.date) : buyDate;
+            const periodClosed = Boolean(window.FifoEngine?.isPeriodClosed?.(trxIso));
+            if (editIdx < 0 || !docNo || !it?.code) {
+                return { consumed: 0, periodClosed, locked: periodClosed, canDelete: !periodClosed, minQty: 0 };
+            }
+            const usage = window.FifoEngine?.getLayerUsageForDoc?.(docNo, it.code, buyWh);
+            const consumed = Math.max(0, Number(usage?.consumed) || 0);
+            const locked = consumed > 0 || periodClosed;
+            return { consumed, periodClosed, locked, canDelete: !locked, minQty: consumed };
+        }
+
         function recalcTxGridTotals(kind) {
             const cfg = TX_GRID_CFG[kind];
             if (!cfg) return;
@@ -25890,7 +26107,7 @@ END $$;</div>
                 const q = Number(it.qty) || 0;
                 const p = Number(it[cfg.priceField]) || 0;
                 totalQty += q;
-                grandTotal += q * p;
+                grandTotal += (kind === 'buy') ? calcBuyLineSubtotal(it) : (q * p);
             });
             const qEl = document.getElementById(cfg.qtyTotalId);
             const gEl = document.getElementById(cfg.grandTotalId);
@@ -25949,14 +26166,19 @@ END $$;</div>
                 const rawQty = (it.qty === undefined || it.qty === null || it.qty === '') ? (isInvoiceKind ? 0 : 1) : (Number(it.qty) || 0);
                 const q = isInvoiceKind ? Math.max(0, rawQty) : Math.max(1, rawQty);
                 const p = Math.max(0, Number(it[cfg.priceField]) || 0);
-                const sub = q * p;
+                const potPct = (kind === 'buy') ? Math.max(0, Math.min(100, Number(it.potPct) || 0)) : 0;
+                const sub = (kind === 'buy') ? Math.round(q * p * (1 - potPct / 100)) : (q * p);
                 const isSel = (activeTxSelected.kind === kind && activeTxSelected.idx === idx);
                 const qtyTerproses = isOrderKind ? Math.max(0, Number(it.qtyTerproses) || 0) : 0;
                 const sisaQty = isOrderKind ? Math.max(0, q - qtyTerproses) : 0;
                 const isOrderLineLocked = isOrderKind && qtyTerproses > 0;
-                const isInvoiceOrderLocked = isInvoiceKind && Boolean(it.fromOrder);
-                const rowSavedLocked = (kind === 'buy') && Boolean(it.fromOrder && it.lockedSaved && q > 0);
-                const codeLocked = isOrderLineLocked || isInvoiceOrderLocked;
+                const isSaleOrderLocked = (kind === 'sale') && Boolean(it.fromOrder);
+                const buyLock = (kind === 'buy') ? getBuyDraftRowFifoLock(it) : { consumed: 0, periodClosed: false, locked: false, canDelete: true, minQty: 0 };
+                const buyFifoLocked = (kind === 'buy') && buyLock.locked;
+                const codeLocked = isOrderLineLocked || isSaleOrderLocked || buyFifoLocked;
+                const qtyReadOnly = (kind === 'buy') && buyLock.periodClosed;
+                const priceReadOnly = lockSalesPrice || buyFifoLocked;
+                const potReadOnly = buyFifoLocked;
 
                 let orderProgressCols = '';
                 if (isOrderKind) {
@@ -25975,7 +26197,7 @@ END $$;</div>
                             </button>
                         </td>
                     `;
-                } else if (isInvoiceOrderLocked) {
+                } else if (isSaleOrderLocked) {
                     actionCellHtml = `
                         <td class="text-center">
                             <button type="button" disabled title="Item dari pesanan tidak dapat dihapus; isi Qty = 0 jika belum diproses" class="px-1.5 py-0.5 rounded text-slate-300 bg-slate-100 border border-slate-200 cursor-not-allowed">
@@ -25993,13 +26215,17 @@ END $$;</div>
                     `;
                 }
 
+                const buyLockTitle = buyLock.periodClosed
+                    ? 'Terkunci: Periode sudah Tutup Buku Bulanan'
+                    : (buyLock.consumed > 0 ? `Terkunci FIFO: ${formatNum(buyLock.consumed)} unit dari layer ini sudah terpakai transaksi keluar` : '');
+
                 return `
                     <tr onclick="selectTxRow('${kind}', ${idx}, this)" data-grid-row="${idx}" class="${isSel ? 'ipos-grid-row-selected' : ''}">
                         ${isIposKind ? `<td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : ''}</td>` : ''}
                         <td class="text-center font-mono text-slate-500">${idx + 1}</td>
                         <td>
                             <input type="text" autocomplete="off" value="${esc(it.code)}" placeholder="Kode / Nama + Enter..." ${codeLocked ? 'readonly' : ''}
-                                title="${codeLocked ? (isOrderLineLocked ? 'Kode item terkunci karena sudah masuk transaksi' : 'Item berasal dari pesanan (kode terkunci)') : ''}"
+                                title="${codeLocked ? (isOrderLineLocked ? 'Kode item terkunci karena sudah masuk transaksi' : (buyFifoLocked ? buyLockTitle : 'Item berasal dari pesanan (kode terkunci)')) : ''}"
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="kode"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -26013,12 +26239,13 @@ END $$;</div>
                             onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'ket', this)"
                             class="font-semibold text-slate-800 ipos-grid-cell-nav">
                             <span>${esc(it.name)}</span>
-                            ${isInvoiceOrderLocked ? `<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>${rowSavedLocked ? '<i class="fas fa-lock ml-1 text-[9px] text-slate-500" title="Qty & harga terkunci"></i>' : ''}` : ''}
+                            ${isSaleOrderLocked ? `<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>` : ''}
+                            ${buyFifoLocked ? `<i class="fas fa-lock ml-1 text-[9px] text-amber-700" title="${esc(buyLockTitle)}"></i>` : ''}
                         </td>
                         ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="jenis" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'jenis')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'jenis', this)" class="text-center text-slate-700 ipos-grid-cell-nav">${esc(buyMasterJenis(it.code))}</td>` : ''}
                         ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pesanan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pesanan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pesanan', this)" class="text-center font-mono tabular-nums text-[11px] text-slate-600 ipos-grid-cell-nav">${txOrderedQty(kind, it)}</td>` : ''}
                         <td class="text-center">
-                            <input type="text" inputmode="numeric" autocomplete="off" value="${q}" ${rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian. Tekan Delete / Hapus Detail untuk menolkan."' : ''}
+                            <input type="text" inputmode="numeric" autocomplete="off" value="${q}" ${qtyReadOnly ? `readonly title="${esc(buyLockTitle)}"` : (buyFifoLocked ? `title="Minimal qty ${formatNum(buyLock.minQty)} unit (sudah terpakai)"` : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -26026,12 +26253,12 @@ END $$;</div>
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'qty', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'qty', this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
-                                class="w-full text-center font-mono font-bold ${rowSavedLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="w-full text-center font-mono font-bold ${qtyReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${orderProgressCols}
                         ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'satuan', this)" class="text-center text-slate-700 uppercase ipos-grid-cell-nav">${esc(buyMasterUnit(it))}</td>` : ''}
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(p)}" ${lockSalesPrice ? 'readonly title="Hak akses ubah harga jual dibatasi"' : (rowSavedLocked ? 'readonly title="Terkunci: item sudah masuk Pembelian"' : '')}
+                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(p)}" ${priceReadOnly ? `readonly title="${lockSalesPrice ? 'Hak akses ubah harga jual dibatasi' : esc(buyLockTitle)}"` : ''}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="harga"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -26039,9 +26266,22 @@ END $$;</div>
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
-                                class="w-full text-right font-mono ${(lockSalesPrice || rowSavedLocked) ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="w-full text-right font-mono ${priceReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
-                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pot" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pot')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pot', this)" class="text-right font-mono text-slate-500 ipos-grid-cell-nav">0</td>` : ''}
+                        ${isIposKind ? (kind === 'buy'
+                            ? `<td class="text-right">
+                                <input type="text" inputmode="decimal" autocomplete="off" value="${potPct}" ${potReadOnly ? `readonly title="${esc(buyLockTitle)}"` : ''}
+                                    data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pot"
+                                    onmousedown="onGridInputMouseDown(this)"
+                                    ondblclick="onGridInputDblClick(this)"
+                                    oninput="onTxGridCellInput('${kind}', ${idx}, 'pot', this)"
+                                    onblur="onTxGridCellBlur('${kind}', ${idx}, 'pot', this)"
+                                    onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'pot', this)"
+                                    onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pot'); enterGridCellSelectionMode(this);"
+                                    class="w-full text-right font-mono ${potReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                            </td>`
+                            : `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pot" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pot')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pot', this)" class="text-right font-mono text-slate-500 ipos-grid-cell-nav">0</td>`
+                        ) : ''}
                         <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="total" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'total')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'total', this)" class="tx-row-subtotal text-right font-mono font-bold text-blue-900 ipos-grid-cell-nav">${formatRp(sub)}</td>
                         ${isIposKind ? '' : actionCellHtml}
                     </tr>
@@ -26107,7 +26347,7 @@ END $$;</div>
             const raw = String(inputEl.value || '').trim().toUpperCase();
             const isBlank = rowIdx >= list.length;
 
-            if (!isBlank && list[rowIdx] && (inputEl.readOnly || (Number(list[rowIdx].qtyTerproses) || 0) > 0 || list[rowIdx].fromOrder)) {
+            if (!isBlank && list[rowIdx] && (inputEl.readOnly || (Number(list[rowIdx].qtyTerproses) || 0) > 0 || (kind === 'sale' && list[rowIdx].fromOrder) || (kind === 'buy' && getBuyDraftRowFifoLock(list[rowIdx]).locked))) {
                 inputEl.value = list[rowIdx].code;
                 return false;
             }
@@ -26323,8 +26563,7 @@ END $$;</div>
             const existingIdx = list.findIndex(r =>
                 r &&
                 String(r.code || '').trim().toUpperCase() === matchedCode &&
-                !r.fromOrder &&
-                !r.lockedSaved &&
+                !(kind === 'sale' && r.fromOrder) &&
                 (Number(r.qtyTerproses) || 0) <= 0
             );
             if (existingIdx >= 0) {
@@ -26414,7 +26653,7 @@ END $$;</div>
                         }
                         return;
                     }
-                    if (!wasBlank && list[rIdx] && ((Number(list[rIdx].qtyTerproses) || 0) > 0 || list[rIdx].fromOrder)) {
+                    if (!wasBlank && list[rIdx] && ((Number(list[rIdx].qtyTerproses) || 0) > 0 || (kind === 'sale' && list[rIdx].fromOrder) || (kind === 'buy' && getBuyDraftRowFifoLock(list[rIdx]).locked))) {
                         kodeInp.value = list[rIdx].code;
                         return;
                     }
@@ -26467,6 +26706,8 @@ END $$;</div>
                 ev.preventDefault();
                 if (colName === 'qty') {
                     txFocusGridCell(kind, rowIdx, 'harga');
+                } else if (colName === 'harga' && kind === 'buy') {
+                    txFocusGridCell(kind, rowIdx, 'pot');
                 } else {
                     const maxRow = Math.max(0, (txGridRefs[kind]?.length || 1) - 1);
                     txFocusGridCell(kind, Math.min(rowIdx + 1, maxRow), 'kode');
@@ -26482,9 +26723,10 @@ END $$;</div>
             const item = list?.[rowIdx];
             if (!item) return;
             const isOrderKind = (kind === 'po' || kind === 'so');
-            if (kind === 'buy' && item.lockedSaved && item.fromOrder) return;
+            const buyLock = (kind === 'buy') ? getBuyDraftRowFifoLock(item) : null;
 
             if (colName === 'qty') {
+                if (buyLock?.periodClosed) return;
                 const digits = String(inputEl.value || '').replace(/\D/g, '');
                 if (digits !== String(inputEl.value)) inputEl.value = digits;
                 const q = parseInt(digits, 10) || 0;
@@ -26504,7 +26746,7 @@ END $$;</div>
                     }
                 }
                 item.qty = q;
-                item.subtotal = q * (Number(item[cfg.priceField]) || 0);
+                item.subtotal = (kind === 'buy') ? calcBuyLineSubtotal(item) : (q * (Number(item[cfg.priceField]) || 0));
                 if (isOrderKind) {
                     const proc = Math.max(0, Number(item.qtyTerproses) || 0);
                     item.sisaQty = Math.max(0, q - proc);
@@ -26512,9 +26754,16 @@ END $$;</div>
                     if (sisaEl) sisaEl.textContent = formatNum(item.sisaQty);
                 }
             } else if (colName === 'harga') {
+                if (buyLock?.locked) return;
                 const p = Math.max(0, Number(inputEl.value) || 0);
                 item[cfg.priceField] = p;
-                item.subtotal = Math.max(0, Number(item.qty) || 0) * p;
+                item.subtotal = (kind === 'buy') ? calcBuyLineSubtotal(item) : (Math.max(0, Number(item.qty) || 0) * p);
+            } else if (colName === 'pot' && kind === 'buy') {
+                if (buyLock?.locked) return;
+                const raw = String(inputEl.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                if (raw !== String(inputEl.value)) inputEl.value = raw;
+                item.potPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+                item.subtotal = calcBuyLineSubtotal(item);
             }
             const subEl = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
             if (subEl) subEl.textContent = formatRp(item.subtotal);
@@ -26529,9 +26778,13 @@ END $$;</div>
             if (!item) return;
             const isOrderKind = (kind === 'po' || kind === 'so');
             const isInvoiceKind = (kind === 'buy' || kind === 'sale');
-            if (kind === 'buy' && item.lockedSaved && item.fromOrder) return;
+            const buyLock = (kind === 'buy') ? getBuyDraftRowFifoLock(item) : null;
 
             if (colName === 'qty') {
+                if (buyLock?.periodClosed) {
+                    inputEl.value = String(item.qty ?? 0);
+                    return;
+                }
                 const rawDigits = String(inputEl.value || '').replace(/\D/g, '');
                 let q = rawDigits === '' ? (isInvoiceKind ? 0 : 1) : (parseInt(rawDigits, 10) || 0);
                 if (isOrderKind) {
@@ -26552,6 +26805,11 @@ END $$;</div>
                     q = Math.max(0, q);
                 }
 
+                if (kind === 'buy' && buyLock && buyLock.minQty > 0 && q < buyLock.minQty) {
+                    q = buyLock.minQty;
+                    showToast(`Jumlah ${item.name || item.code} tidak boleh dikurangi di bawah ${formatNum(buyLock.minQty)} unit (sudah terpakai transaksi keluar)!`, 'error');
+                }
+
                 if (kind === 'sale' && q > 0 && typeof validateSaleItemStock === 'function') {
                     const check = validateSaleItemStock(item.code, q, rowIdx);
                     if (!check.ok) {
@@ -26569,12 +26827,25 @@ END $$;</div>
                 }
                 item.qty = q;
                 inputEl.value = String(q);
-                item.subtotal = q * (Number(item[cfg.priceField]) || 0);
+                item.subtotal = (kind === 'buy') ? calcBuyLineSubtotal(item) : (q * (Number(item[cfg.priceField]) || 0));
             } else if (colName === 'harga') {
+                if (buyLock?.locked) {
+                    inputEl.value = formatNum(item[cfg.priceField] || 0);
+                    return;
+                }
                 const p = Math.max(0, Number(inputEl.value) || 0);
                 item[cfg.priceField] = p;
                 inputEl.value = p;
-                item.subtotal = Math.max(0, Number(item.qty) || 0) * p;
+                item.subtotal = (kind === 'buy') ? calcBuyLineSubtotal(item) : (Math.max(0, Number(item.qty) || 0) * p);
+            } else if (colName === 'pot' && kind === 'buy') {
+                if (buyLock?.locked) {
+                    inputEl.value = String(item.potPct || 0);
+                    return;
+                }
+                const raw = String(inputEl.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+                item.potPct = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+                inputEl.value = String(item.potPct);
+                item.subtotal = calcBuyLineSubtotal(item);
             }
             const subEl = inputEl.closest('tr')?.querySelector('.tx-row-subtotal');
             if (subEl) subEl.textContent = formatRp(item.subtotal);
@@ -27164,6 +27435,13 @@ END $$;</div>
         function onPoRowFieldInput(idx, field, el) {
             const item = poDraftItems[idx];
             if (!item) return;
+            const proc = Math.max(0, Number(item.qtyTerproses) || 0);
+            const poLineLocked = proc > 0;
+            if (poLineLocked && field !== 'qty') {
+                renderPoDraftItemsTable();
+                showToast('Baris PO sudah pernah ditarik ke Faktur Pembelian. Harga, potongan, dan detail terkunci.', 'error');
+                return;
+            }
             if (field === 'ket') {
                 item.name = el.value;
             } else if (field === 'jenis') {
@@ -27173,7 +27451,6 @@ END $$;</div>
             } else if (field === 'qty') {
                 const digits = String(el.value || '').replace(/[^0-9]/g, '');
                 if (digits !== String(el.value)) el.value = digits;
-                const proc = Math.max(0, Number(item.qtyTerproses) || 0);
                 const q = parseInt(digits, 10) || 0;
                 item.qty = q;
                 item.sisaQty = Math.max(0, q - proc);
@@ -27582,22 +27859,24 @@ END $$;</div>
                 const locked = proc > 0;
                 const isSel = idx === poSelectedRowIdx;
 
+                const lockPoTitle = locked ? 'Terkunci: item sudah pernah ditarik ke Faktur Pembelian' : '';
                 return `
                     <tr onclick="selectPoGridRow(${idx})" data-po-row="${idx}" class="${isSel ? 'po-row-selected' : ''}">
-                        <td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : ''}</td>
+                        <td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : (locked ? '<i class="fas fa-lock text-[9px] text-amber-700" title="Sudah ditarik ke Faktur Pembelian"></i>' : '')}</td>
                         <td class="text-center font-mono text-slate-700 tabular-nums">${idx + 1}</td>
                         <td>
                             <input type="text" autocomplete="off" value="${esc(it.code || '')}" placeholder="Kode / Nama..." ${locked ? 'readonly' : ''}
-                                title="${locked ? 'Kode terkunci karena sudah ada penerimaan' : ''}"
+                                title="${lockPoTitle}"
                                 data-po-row="${idx}" data-po-col="kode"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'kode', this)"
                                 onfocus="poSelectedColName='kode'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input font-mono font-bold uppercase ${locked ? 'text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
+                                class="po-cell-input font-mono font-bold uppercase ${locked ? 'bg-slate-100/70 text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
                         </td>
                         <td>
-                            <input type="text" autocomplete="off" value="${esc(it.name || '')}"
+                            <input type="text" autocomplete="off" value="${esc(it.name || '')}" ${locked ? 'readonly' : ''}
+                                title="${lockPoTitle}"
                                 data-po-row="${idx}" data-po-col="ket"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -27605,7 +27884,7 @@ END $$;</div>
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'ket', this)"
                                 onfocus="poSelectedColName='ket'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input font-medium text-slate-800 truncate">
+                                class="po-cell-input font-medium truncate ${locked ? 'bg-slate-100/70 text-slate-600 cursor-not-allowed' : 'text-slate-800'}">
                         </td>
                         <td tabindex="0" data-po-row="${idx}" data-po-col="jenis"
                             onfocus="poSelectedColName='jenis'; selectPoGridRow(${idx})"
@@ -27613,6 +27892,7 @@ END $$;</div>
                             class="text-center text-slate-700 ipos-grid-cell-nav">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
                         <td class="text-right">
                             <input type="text" inputmode="numeric" autocomplete="off" value="${qty}"
+                                title="${locked ? `Minimal qty ${formatNum(proc)} (sudah ditarik ke Pembelian)` : ''}"
                                 data-po-row="${idx}" data-po-col="qty"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -27623,7 +27903,8 @@ END $$;</div>
                                 class="po-cell-input text-right font-mono font-bold tabular-nums text-slate-900">
                         </td>
 <td class="text-center">
-                            <input type="text" autocomplete="off" value="${esc(unit)}"
+                            <input type="text" autocomplete="off" value="${esc(unit)}" ${locked ? 'readonly' : ''}
+                                title="${lockPoTitle}"
                                 data-po-row="${idx}" data-po-col="satuan"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -27631,10 +27912,11 @@ END $$;</div>
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'satuan', this)"
                                 onfocus="poSelectedColName='satuan'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input text-center font-medium uppercase text-slate-700">
+                                class="po-cell-input text-center font-medium uppercase ${locked ? 'bg-slate-100/70 text-slate-500 cursor-not-allowed' : 'text-slate-700'}">
                         </td>
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(cost)}"
+                            <input type="text" inputmode="decimal" data-money autocomplete="off" value="${formatNum(cost)}" ${locked ? 'readonly' : ''}
+                                title="${lockPoTitle}"
                                 data-po-row="${idx}" data-po-col="harga"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -27642,10 +27924,11 @@ END $$;</div>
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'harga', this)"
                                 onfocus="poSelectedColName='harga'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input text-right font-mono tabular-nums text-slate-800">
+                                class="po-cell-input text-right font-mono tabular-nums ${locked ? 'bg-slate-100/70 text-slate-500 cursor-not-allowed' : 'text-slate-800'}">
                         </td>
                         <td class="text-right">
-                            <input type="text" inputmode="decimal" autocomplete="off" value="${potPct}"
+                            <input type="text" inputmode="decimal" autocomplete="off" value="${potPct}" ${locked ? 'readonly' : ''}
+                                title="${lockPoTitle}"
                                 data-po-row="${idx}" data-po-col="pot"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -27653,7 +27936,7 @@ END $$;</div>
                                 onblur="commitPoRowEdit(${idx})"
                                 onkeydown="handlePoGridKeydown(event, ${idx}, 'pot', this)"
                                 onfocus="poSelectedColName='pot'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input text-right font-mono tabular-nums text-slate-700">
+                                class="po-cell-input text-right font-mono tabular-nums ${locked ? 'bg-slate-100/70 text-slate-500 cursor-not-allowed' : 'text-slate-700'}">
                         </td>
                         <td tabindex="0" data-po-row="${idx}" data-po-col="total"
                             onfocus="poSelectedColName='total'; selectPoGridRow(${idx})"
@@ -28025,6 +28308,7 @@ END $$;</div>
                 return;
             }
             const target = appState.purchaseOrders[idx];
+            if (!(await guardOpenPeriod(target.date))) return;
             const lockPo = getPoLockReason(target);
             if (lockPo) {
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockPo}.`, 'error');
@@ -28210,6 +28494,8 @@ END $$;</div>
                 idx = appState.purchaseOrders.findIndex(p => p && p.id === poNo);
             }
             const old = (idx >= 0 && appState.purchaseOrders[idx]) ? appState.purchaseOrders[idx] : null;
+            const newPoDateIso = dateInputToIso(document.getElementById('po-form-date').value, old && old.date);
+            if (!(await guardOpenPeriod(newPoDateIso, old?.date))) return;
 
             for (const it of poDraftItems) {
                 const proc = Math.max(0, Number(it.qtyTerproses) || 0);
@@ -28351,6 +28637,7 @@ END $$;</div>
                 return;
             }
             const target = appState.purchaseOrders[selectedPoIndex];
+            if (!(await guardOpenPeriod(target.date))) return;
             const lockPo = getPoLockReason(target);
             if (lockPo) {
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockPo}.`, 'error');
@@ -28658,13 +28945,13 @@ END $$;</div>
         function removePurchaseDraftItem(idx) {
             const item = purchaseDraftItems[idx];
             if (!item) return;
-            if (item.fromOrder && item.lockedSaved && (Number(item.qty) || 0) > 0) {
-                // Item sudah masuk Pembelian: dinolkan dulu (qty & harga terbuka lagi). Qty baru kembali ke sisa PO setelah disimpan.
-                item.qty = 0;
-                item.subtotal = 0;
-                item.lockedSaved = false;
-                renderPurchaseDraftItemsTable();
-                showToast(`${item.name || item.code} dinolkan. Qty kembali ke sisa PO setelah disimpan; tekan Hapus lagi untuk membuang baris.`, 'info');
+            const buyLock = getBuyDraftRowFifoLock(item);
+            if (buyLock.periodClosed) {
+                showToast('Detail pembelian tidak dapat dihapus karena masuk periode Tutup Buku Bulanan.', 'error');
+                return;
+            }
+            if (buyLock.consumed > 0) {
+                showToast(`Baris ${item.name || item.code} terkunci FIFO karena ${formatNum(buyLock.consumed)} unit sudah terpakai transaksi keluar.`, 'error');
                 return;
             }
             purchaseDraftItems.splice(idx, 1);
@@ -28770,23 +29057,24 @@ END $$;</div>
                 const poOrderedTotal = info.lines.reduce((s, l) => normalizeOrderCodeKey(l.code) === ck ? s + Math.max(0, Number(l.qty) || 0) : s, 0);
                 if (existingIdx >= 0) {
                     const row = purchaseDraftItems[existingIdx];
-                    if (row.lockedSaved && row.fromOrder) return; // sudah ditarik & terkunci
                     const curQty = Math.max(0, Number(row.qty) || 0);
-                    const targetQty = savedQty + line.sisaQty; // qty yang dinolkan ikut kembali tersedia
+                    const targetQty = savedQty + line.sisaQty;
                     const pullQty = Math.max(0, targetQty - curQty);
                     row.qty = curQty + pullQty;
                     row.fromOrder = true;
                     row.orderedQty = poOrderedTotal;
-                    row.subtotal = row.qty * (Number(row.cost) || 0);
+                    row.subtotal = calcBuyLineSubtotal(row);
                 } else {
                     const cost = Math.max(0, Number(line.cost) || 0);
+                    const potPct = Math.max(0, Math.min(100, Number(line.potPct) || 0));
                     purchaseDraftItems.push({
                         code: line.code,
                         name: line.name,
                         qty: line.sisaQty,
                         orderedQty: poOrderedTotal,
                         cost,
-                        subtotal: line.sisaQty * cost,
+                        potPct,
+                        subtotal: Math.round(line.sisaQty * cost * (1 - potPct / 100)),
                         fromOrder: true
                     });
                 }
@@ -28847,8 +29135,9 @@ END $$;</div>
                     const ck = normalizeOrderCodeKey(it.code);
                     const fromOrder = Boolean(it.fromOrder || (p.poRef && (poCodeSet.size === 0 || poCodeSet.has(ck))));
                     const orderedQty = fromOrder ? (poQtyMap.get(ck) ?? it.orderedQty ?? 0) : 0;
-                    return { ...it, fromOrder, orderedQty };
-                }).map(it => ({ ...it, lockedSaved: Boolean(it.fromOrder && (Number(it.qty) || 0) > 0) }));
+                    const potPct = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                    return { ...it, potPct, fromOrder, orderedQty };
+                });
             } else {
                 document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
                 document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
@@ -28912,10 +29201,6 @@ END $$;</div>
                 const selIdx = (activeTxSelected && activeTxSelected.kind === 'buy' && activeTxSelected.idx >= 0 && activeTxSelected.idx < purchaseDraftItems.length)
                     ? activeTxSelected.idx
                     : 0;
-                const targetItem = purchaseDraftItems[selIdx];
-                if (targetItem && targetItem.fromOrder && targetItem.lockedSaved && (Number(targetItem.qty) || 0) > 0) {
-                    showToast('Baris item dari PO sudah tersimpan dan terkunci. Klik Hapus Detail untuk menolkan jika ingin mengubah.', 'info');
-                }
                 txFocusGridCell('buy', selIdx, 'qty');
             } else {
                 txFocusGridCell('buy', 0, 'kode');
@@ -29035,15 +29320,17 @@ END $$;</div>
             const savedItems = purchaseDraftItems.map(di => {
                 const qty = Math.max(0, Number(di.qty) || 0);
                 const cost = Math.max(0, Number(di.cost) || 0);
-                const sub = qty * cost;
+                const potPct = Math.max(0, Math.min(100, Number(di.potPct) || 0));
+                const sub = Math.round(qty * cost * (1 - potPct / 100));
+                const netUnitCost = qty > 0 ? Math.round((sub / qty) * 10000) / 10000 : cost;
                 totalQty += qty;
                 grandTotal += sub;
                 const ck = normalizeOrderCodeKey(di.code);
                 if (ck) {
                     newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + qty);
-                    newCostMap.set(ck, cost);
+                    newCostMap.set(ck, netUnitCost);
                 }
-                return { code: di.code, name: di.name, unit: di.unit || 'PCS', qty, cost, subtotal: sub, fromOrder: Boolean(di.fromOrder), orderedQty: di.fromOrder ? (Number(di.orderedQty) || 0) : 0 };
+                return { code: di.code, name: di.name, unit: di.unit || 'PCS', qty, cost, potPct, subtotal: sub, fromOrder: Boolean(di.fromOrder), orderedQty: di.fromOrder ? (Number(di.orderedQty) || 0) : 0 };
             });
 
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
@@ -29052,7 +29339,21 @@ END $$;</div>
                 try {
                     await window.FifoEngine.assertPeriodOpen(buyTrxIso);
                     if (oldRecord) {
-                        await window.FifoEngine.reverseFifoDoc(oldDocId, 'IN');
+                        const fifoItems = savedItems.filter(di => (Number(di.qty) || 0) > 0).map(di => {
+                            const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
+                            return { code: di.code, unit: di.unit || 'PCS', qty: di.qty, unitCost: netCost };
+                        });
+                        if (typeof window.FifoEngine.reconcileInDocLayers === 'function') {
+                            await window.FifoEngine.reconcileInDocLayers({
+                                docNo: oldDocId,
+                                warehouseCode: buyWh,
+                                sourceType: 'PEMBELIAN',
+                                trxTimestamp: buyTrxIso,
+                                items: fifoItems
+                            });
+                        } else {
+                            await window.FifoEngine.reverseFifoDoc(oldDocId, 'IN');
+                        }
                     }
                 } catch (fifoErr) {
                     if (oldRecord && !oldRecord.isTempo && oldRecord.sourceWallet && appState.wallets[oldRecord.sourceWallet] !== undefined) {
@@ -29072,7 +29373,8 @@ END $$;</div>
                 savedItems.forEach(di => {
                     const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
                     if (!it) return;
-                    it.cost = di.cost;
+                    const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
+                    it.cost = netCost;
                     if (di.qty > 0) {
                         it.stock = (Number(it.stock) || 0) + di.qty;
                         appState.stockLedger.unshift({
@@ -29173,11 +29475,12 @@ END $$;</div>
                 selectedPurchaseIndex = 0;
             }
 
-            if (window.FifoEngine) {
+            if (window.FifoEngine && (!oldRecord || typeof window.FifoEngine.reconcileInDocLayers !== 'function')) {
                 try {
                     for (let rIdx = 0; rIdx < savedItems.length; rIdx++) {
                         const di = savedItems[rIdx];
                         if ((Number(di.qty) || 0) <= 0) continue;
+                        const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
                         await window.FifoEngine.createStockLayer({
                             itemCode: di.code,
                             warehouseCode: buyWh,
@@ -29187,7 +29490,7 @@ END $$;</div>
                             trxTimestamp: buyTrxIso,
                             qty: di.qty,
                             unit: di.unit || 'PCS',
-                            unitCost: di.cost
+                            unitCost: netCost
                         });
                     }
                 } catch (fifoErr) {
@@ -29197,6 +29500,17 @@ END $$;</div>
 
             if (prevLinkedPoId && prevLinkedPoId !== linkedPoId) recomputeOrderFulfillment('po', prevLinkedPoId);
             if (linkedPoId) recomputeOrderFulfillment('po', linkedPoId);
+
+            // Jika form PO aktif sedang membuka PO yang terhubung, perbarui kunci & qtyTerproses otomatis
+            const openPoNo = String(document.getElementById('po-form-no')?.value || '').trim().toUpperCase();
+            if (openPoNo && (openPoNo === String(linkedPoId || '').toUpperCase() || openPoNo === String(prevLinkedPoId || '').toUpperCase()) && Array.isArray(poDraftItems)) {
+                const updatedPoObj = (appState.purchaseOrders || []).find(o => o && String(o.id || '').toUpperCase() === openPoNo);
+                if (updatedPoObj) {
+                    const poInfo = computeOrderLinesFulfillment('po', updatedPoObj);
+                    poDraftItems = JSON.parse(JSON.stringify(poInfo.lines));
+                    renderPoDraftItemsTable();
+                }
+            }
 
             await saveAppState();
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
@@ -29284,6 +29598,12 @@ END $$;</div>
             if (old.poRef) {
                 const updatedPo = recomputeOrderFulfillment('po', old.poRef);
                 if (updatedPo) poNote = ` Status ${updatedPo.id} diperbarui ke ${getOrderStatusMeta(updatedPo.status).label}.`;
+                const openPoNo = String(document.getElementById('po-form-no')?.value || '').trim().toUpperCase();
+                if (openPoNo && openPoNo === String(old.poRef || '').trim().toUpperCase() && updatedPo && Array.isArray(poDraftItems)) {
+                    const poInfo = computeOrderLinesFulfillment('po', updatedPo);
+                    poDraftItems = JSON.parse(JSON.stringify(poInfo.lines));
+                    renderPoDraftItemsTable();
+                }
             }
             selectedPurchaseIndex = -1;
             document.getElementById('selected-beli-label').textContent = 'Belum ada yang dipilih';
@@ -30285,6 +30605,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (window.FifoEngine) {
                 try {
                     await window.FifoEngine.assertPeriodOpen(retIso);
+                    for (const pr of prevRecords) {
+                        if (pr?.date) await window.FifoEngine.assertPeriodOpen(pr.date);
+                    }
                 } catch (err) {
                     showToast(err?.message || 'Periode transaksi terkunci.', 'error');
                     return;
@@ -30456,6 +30779,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const target = appState.purchaseReturns[selectedReturnIndex];
+            if (!(await guardOpenPeriod(target.date))) return;
             if (window.FifoEngine) {
                 try {
                     await window.FifoEngine.reverseFifoDoc(target.id, 'OUT');
@@ -30609,8 +30933,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!(amount > 0)) { showToast('Nominal cashback harus lebih dari 0!', 'error'); return; }
             if (!wallet) { showToast('Pilih dompet tujuan cashback!', 'error'); return; }
 
-            if (idx >= 0 && appState.purchaseCashbacks[idx]) {
-                const old = appState.purchaseCashbacks[idx];
+            const oldCashback = (idx >= 0 && appState.purchaseCashbacks[idx]) ? appState.purchaseCashbacks[idx] : null;
+            if (!(await guardOpenPeriod(date, oldCashback?.date))) return;
+
+            if (oldCashback) {
+                const old = oldCashback;
                 if (old.wallet !== 'POTONG_UTANG' && appState.wallets[old.wallet] !== undefined) {
                     appState.wallets[old.wallet] -= Number(old.amount) || 0; // batalkan efek lama dulu
                 }
@@ -30663,6 +30990,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const cur = list[selectedCashbackIndex];
+            if (!(await guardOpenPeriod(cur.date))) return;
             if (!confirm(`Hapus cashback ${cur.id} (${formatRp(cur.amount)})?\n\nSaldo dompet akan dikurangi kembali.`)) return;
             const old = list.splice(selectedCashbackIndex, 1)[0];
             if (old.wallet !== 'POTONG_UTANG' && appState.wallets[old.wallet] !== undefined) {
@@ -30850,6 +31178,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const savedIdEl = document.getElementById('dep-saved-id');
             const prevSavedId = (savedIdEl?.value || '').trim();
+            const prevDepObj = prevSavedId
+                ? ((appState.fundTransfers || []).find(x => x && x.id === prevSavedId) || (appState.debtsReceivables || []).find(d => d && d.id === prevSavedId))
+                : null;
+            if (!(await guardOpenPeriod(depDateIso, prevDepObj?.date))) return;
             if (prevSavedId) {
                 const ftIdx = (appState.fundTransfers || []).findIndex(x => x && x.id === prevSavedId);
                 if (ftIdx >= 0) {
@@ -32536,6 +32868,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             if (!requirePermission('sales.delete', 'Menghapus Pesanan Penjualan (SO)')) return;
             const target = appState.salesOrders[idx];
+            if (!(await guardOpenPeriod(target.date))) return;
             const lockSo = getSoLockReason(target);
             if (lockSo) {
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo}.`, 'error');
@@ -32715,6 +33048,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 idx = appState.salesOrders.findIndex(p => p && p.id === soNo);
             }
             const old = (idx >= 0 && appState.salesOrders[idx]) ? appState.salesOrders[idx] : null;
+            const newSoDateIso = dateInputToIso(document.getElementById('so-form-date').value, old && old.date);
+            if (!(await guardOpenPeriod(newSoDateIso, old?.date))) return;
 
             for (const it of soDraftItems) {
                 const proc = Math.max(0, Number(it.qtyTerproses) || 0);
@@ -32856,6 +33191,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const target = appState.salesOrders[selectedSoIndex];
+            if (!(await guardOpenPeriod(target.date))) return;
             const lockSo = getSoLockReason(target);
             if (lockSo) {
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo}.`, 'error');
@@ -33451,6 +33787,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (window.FifoEngine) {
                 try {
                     await window.FifoEngine.assertPeriodOpen(dateIso);
+                    if (old?.date) await window.FifoEngine.assertPeriodOpen(old.date);
                 } catch (err) {
                     showIposDialog({ type: 'error', title: 'Periode Terkunci', message: err?.message || 'Periode akuntansi sudah Tutup Buku.' });
                     return;
@@ -33761,6 +34098,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Pilih salah satu baris Penjualan yang ingin dihapus!', 'error');
                 return;
             }
+            if (!(await guardOpenPeriod(trx.date))) return;
             if (!confirm(`Hapus transaksi penjualan ${trx.id}?\n\nStok, layer FIFO, saldo, dan piutang akan dikembalikan.`)) return;
             if (window.FifoEngine) {
                 try {
@@ -34001,6 +34339,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 try {
                     await window.FifoEngine.assertPeriodOpen(sretIso);
                     for (const pr of prevRecords) {
+                        if (pr?.date) await window.FifoEngine.assertPeriodOpen(pr.date);
                         await window.FifoEngine.reverseFifoDoc(pr.id, 'IN');
                     }
                 } catch (fifoErr) {
@@ -34126,6 +34465,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const target = appState.salesReturns[selectedSretIndex];
+            if (!(await guardOpenPeriod(target.date))) return;
             if (!confirm(`Hapus retur penjualan ${target.id}?\n\nStok, layer FIFO, dan saldo akan dikembalikan seperti sebelum retur.`)) return;
             if (window.FifoEngine) {
                 try {
@@ -34973,6 +35313,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const docNo = (document.getElementById('bp-form-no')?.value || '').trim() || generateInvoiceId('BP');
             const timeClean = /^\d{2}:\d{2}(:\d{2})?$/.test(timeStr) ? (timeStr.length === 5 ? timeStr + ':00' : timeStr) : '12:00:00';
             const isoDate = `${dateStr}T${timeClean}`;
+            if (!(await guardOpenPeriod(isoDate, oldRec?.date))) return;
 
             let bgStatus = 'NONE';
             let bgClearDate = '';
@@ -35093,6 +35434,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const target = list[selectedBpIndex];
+            if (!(await guardOpenPeriod(target.date))) return;
             if (!confirm(`Hapus transaksi pembayaran piutang ${target.id} (${target.customerName} - Rp ${formatRp(target.totalPaid)})?\n\nSisa piutang pelanggan dan saldo akun akan dikembalikan seperti semula.`)) return;
 
             reverseBpEffects(target);
@@ -35110,6 +35452,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const list = appState.receivablePayments || [];
             if (editIdx < 0 || !list[editIdx]) return;
             const target = list[editIdx];
+            if (!(await guardOpenPeriod(target.date))) return;
             if (!confirm(`Hapus transaksi pembayaran piutang ${target.id}?\n\nSisa piutang pelanggan dan saldo akun akan dikembalikan seperti semula.`)) return;
 
             reverseBpEffects(target);
@@ -35924,6 +36267,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (editingId) {
                 const existing = (appState.serviceTickets || []).find(x => x.id === editingId);
                 if (existing) {
+                    if (!(await guardOpenPeriod(existing.date))) return;
                     const oldDp = existing.status !== 'BATAL' ? Math.max(0, Number(existing.dp) || 0) : 0;
                     if (oldDp > 0 && existing.dpWallet && walletExists(existing.dpWallet)) {
                         appState.wallets[existing.dpWallet] -= oldDp;
@@ -35947,9 +36291,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
+            const srvNowIso = new Date().toISOString();
+            if (!(await guardOpenPeriod(srvNowIso))) return;
+
             const ticket = {
                 id: ticketId,
-                date: new Date().toISOString(),
+                date: srvNowIso,
                 customer,
                 phone,
                 device,
@@ -36477,6 +36824,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Pilih nomor transaksi service terlebih dahulu!', 'error');
                 return false;
             }
+            if (!(await guardOpenPeriod(t.date))) return false;
             const cleanItems = serviceDetailDraftItems
                 .filter(r => (r.name || '').trim() || (r.code || '').trim() || (Number(r.price) || 0) > 0)
                 .map(r => ({
@@ -36887,6 +37235,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const kwNo = (document.getElementById('sk-kwitansi-no')?.value || '').trim() || generateInvoiceId('KWT');
             const kwDate = document.getElementById('sk-date')?.value || getTodayIsoDate();
+            if (!(await guardOpenPeriod(kwDate, t.date))) return;
             const payerName = (document.getElementById('sk-payer-name')?.value || '').trim() || t.customer;
             const phone = (document.getElementById('sk-phone')?.value || '').trim() || t.phone || '';
             const purpose = (document.getElementById('sk-payment-purpose')?.value || '').trim() || `Service ${t.device}`;
@@ -37042,6 +37391,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Tiket ini belum memiliki Kwitansi tersimpan.', 'info');
                 return;
             }
+            if (!(await guardOpenPeriod(t.kwitansiDate || t.date))) return;
             if (!confirm(`Hapus / batalkan Kwitansi ${t.kwitansiNo || t.id}?\n\nPelunasan & stok sparepart yang sudah dibukukan akan dikembalikan dan status tiket kembali menjadi PROSES (DP awal tetap terjaga).`)) return;
             const { notes } = rollbackServiceEffects(t, { includeDp: false });
             t.status = 'PROSES';
@@ -37578,6 +37928,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const id = document.getElementById('se-ticket-id')?.value || '';
             const t = (appState.serviceTickets || []).find(x => x.id === id);
             if (!t) { showToast('Tiket service tidak ditemukan!', 'error'); return; }
+            if (!(await guardOpenPeriod(t.date))) return;
 
             const customer = (document.getElementById('se-cust-name')?.value || '').trim();
             const phone = (document.getElementById('se-cust-phone')?.value || '').trim();
@@ -37736,6 +38087,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const idx = (appState.serviceTickets || []).findIndex(x => x.id === ticketId);
             if (idx === -1) { showToast('Tiket service tidak ditemukan!', 'error'); return; }
             const t = appState.serviceTickets[idx];
+            if (!(await guardOpenPeriod(t.kwitansiDate || t.date))) return;
             const dpAmt = Math.max(0, Number(t.dp) || 0);
             const extraMsg = t.status === 'SELESAI'
                 ? `\n\n• Mengembalikan stok sparepart (FIFO) jika dipakai\n• Membalikkan mutasi kas/saldo atau piutang sebesar Rp ${formatRp(t.price)}`
@@ -38075,6 +38427,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function buildZeroFifoLayers(zeroCode, opts = {}) {
             const zeroIt = (appState.items || []).find(i => i.code === zeroCode);
             if (!zeroIt) return [];
+            const wh = String(opts?.warehouseCode || (typeof getActiveVoucherWarehouse === 'function' ? getActiveVoucherWarehouse() : '') || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase();
+            if (window.FifoEngine && !opts?.excludeVoucherId && opts?.stockOverride === undefined) {
+                const realLayers = (appState.stockLayers || [])
+                    .filter(l => l && String(l.item_code || '').trim().toUpperCase() === String(zeroCode || '').trim().toUpperCase()
+                        && String(l.warehouse_code || 'UTM').trim().toUpperCase() === wh
+                        && (Number(l.qty_remaining) || 0) > 0)
+                    .sort((a, b) => (Date.parse(a.trx_timestamp || 0) - Date.parse(b.trx_timestamp || 0)) || ((Number(a.seq) || 0) - (Number(b.seq) || 0)))
+                    .map(l => ({ qty: Number(l.qty_remaining) || 0, unitCost: Number(l.unit_cost) || 0 }));
+                if (realLayers.length > 0) return realLayers;
+            }
             const excludeVoucherId = opts && opts.excludeVoucherId ? String(opts.excludeVoucherId) : '';
             const currentStock = Math.max(0, opts && opts.stockOverride !== undefined ? Number(opts.stockOverride) : (Number(zeroIt.stock) || 0));
             const fallbackCost = Math.max(0, Number(zeroIt.cost) || 0);
@@ -39021,6 +39383,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 submitBtn.title = isEdit ? 'Simpan Perubahan (FIFO & Saldo) [F11]' : `Proses Perakitan ${typeTitle} [F11]`;
             }
 
+            const whSel = document.getElementById('vf-warehouse');
+            if (whSel) {
+                const warehouses = (window.PersediaanStore && typeof window.PersediaanStore.getWarehouses === 'function')
+                    ? window.PersediaanStore.getWarehouses()
+                    : [{ code: 'UTM', name: 'Gudang Utama' }];
+                whSel.innerHTML = warehouses.map(w => `<option value="${esc(w.code)}">${esc(w.code)} - ${esc(w.name)}</option>`).join('');
+                const targetWh = isEdit
+                    ? String(v.warehouse || v.location || getActiveLocationCode() || 'UTM').trim().toUpperCase()
+                    : String(getActiveLocationCode() || 'UTM').trim().toUpperCase();
+                if (warehouses.some(w => w.code === targetWh)) whSel.value = targetWh;
+                else if (warehouses[0]) whSel.value = warehouses[0].code;
+            }
+
             const walletSel = document.getElementById('vf-source-wallet');
             if (walletSel) {
                 walletSel.innerHTML = '<option value="">-- Pilih Akun Keluar --</option>' + (appState.walletList || []).map(w =>
@@ -39095,11 +39470,34 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        function getActiveVoucherWarehouse() {
+            const sel = document.getElementById('vf-warehouse');
+            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            return String(sel?.value || defWh || 'UTM').trim().toUpperCase() || 'UTM';
+        }
+
+        function onVoucherWarehouseChange() {
+            renderVoucherDraftTable();
+            updateVoucherHeaderInfo();
+        }
+
         async function processVoucherAssembly() {
             const check = validateVoucherDraftRows(vfDraftItems);
             if (!check.ok) {
                 showToast(check.msg, 'error');
                 return;
+            }
+
+            const vfWh = getActiveVoucherWarehouse();
+            const formDateVal = document.getElementById('vf-form-date')?.value;
+            const nowIso = formDateVal ? dateInputToIso(formDateVal) : new Date().toISOString();
+            if (window.FifoEngine) {
+                try {
+                    await window.FifoEngine.assertPeriodOpen(nowIso);
+                } catch (err) {
+                    showToast(err?.message || 'Periode bulan ini sudah Tutup Buku.', 'error');
+                    return;
+                }
             }
 
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
@@ -39111,37 +39509,80 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            // Akumulasi kebutuhan Qty per kode Bahan Baku Zero & validasi kecukupan stok
+            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
                 const zeroIt = (appState.items || []).find(i => i.code === zCode);
-                const avail = Number(zeroIt?.stock) || 0;
-                if (!zeroIt || avail < needQty) {
-                    showToast(`Stok Bahan Baku "${zeroIt?.name || zCode}" tidak cukup (tersedia ${formatNum(avail)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
+                const avail = window.FifoEngine
+                    ? window.FifoEngine.getAvailableLayerStock(zCode, vfWh)
+                    : (Number(zeroIt?.stock) || 0);
+                if (!zeroIt || (avail < needQty && !allowNeg)) {
+                    showToast(`Stok Bahan Baku "${zeroIt?.name || zCode}" di gudang ${vfWh} tidak cukup (tersedia ${formatNum(avail)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
                     return;
                 }
             }
             if (sim.totalInject > 0 && !confirmIfInsufficient(srcWallet, sim.totalInject)) return;
 
-            // Potong stok setiap Bahan Baku Zero & perbarui HPP FIFO-nya
             const assemblyType = getActiveVoucherAssemblyType();
             const isPerdana = assemblyType === 'PERDANA';
             const ledgerType = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
-            const formDateVal = document.getElementById('vf-form-date')?.value;
-            const nowIso = formDateVal ? dateInputToIso(formDateVal) : new Date().toISOString();
             let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
             if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
                 rktId = generateRktNoteNo(assemblyType);
             }
             if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
 
+            const rowZeroCosts = [];
+            const consumedByZero = {};
+            if (window.FifoEngine) {
+                try {
+                    for (let rIdx = 0; rIdx < sim.allocated.length; rIdx++) {
+                        const row = sim.allocated[rIdx];
+                        if (row.zeroCode) {
+                            const resOut = await window.FifoEngine.consumeFifo({
+                                itemCode: row.zeroCode,
+                                warehouseCode: vfWh,
+                                outType: 'PERAKITAN_KELUAR',
+                                outDocNo: rktId,
+                                outDetailId: `${rktId}#${rIdx + 1}`,
+                                trxTimestamp: nowIso,
+                                qty: row.qty,
+                                unit: row.zeroIt?.unit || 'PCS',
+                                allowNegative: allowNeg,
+                                fallbackUnitCost: Number(row.zeroIt?.cost) || 0
+                            });
+                            const zc = Number(resOut?.total_hpp) || row.zeroCost || 0;
+                            rowZeroCosts[rIdx] = zc;
+                            consumedByZero[row.zeroCode] = (consumedByZero[row.zeroCode] || 0) + zc;
+                        } else {
+                            rowZeroCosts[rIdx] = 0;
+                        }
+                    }
+                } catch (fifoErr) {
+                    try { await window.FifoEngine.reverseFifoDoc(rktId, 'BOTH'); } catch (_) {}
+                    showToast(`Gagal memotong FIFO bahan baku: ${fifoErr?.message || fifoErr}`, 'error');
+                    return;
+                }
+            }
+
+            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const adjustLocStock = (it, whCode, delta) => {
+                const prev = Number(it.stock) || 0;
+                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
+                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
+                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
+            };
+
             const zeroMetaList = [];
             for (const [zCode, usedQty] of Object.entries(sim.zeroUsageMap)) {
                 const zeroIt = (appState.items || []).find(i => i.code === zCode);
                 if (!zeroIt) continue;
-                zeroIt.stock = Math.max(0, (Number(zeroIt.stock) || 0) - usedQty);
-                const remLayers = sim.remainingLayersByZero[zCode] || [];
+                adjustLocStock(zeroIt, vfWh, -usedQty);
+                const remLayers = window.FifoEngine
+                    ? (appState.stockLayers || []).filter(l => l && l.item_code === zeroIt.code && l.warehouse_code === vfWh && (Number(l.qty_remaining) || 0) > 0)
+                        .sort((a, b) => Date.parse(a.trx_timestamp || 0) - Date.parse(b.trx_timestamp || 0))
+                    : (sim.remainingLayersByZero[zCode] || []);
                 if (remLayers.length > 0) {
-                    zeroIt.cost = Math.round(remLayers[0].unitCost);
+                    zeroIt.cost = Math.round(Number(remLayers[0].unit_cost ?? remLayers[0].unitCost) || zeroIt.cost);
                 }
                 zeroMetaList.push({ code: zeroIt.code, name: zeroIt.name, qty: usedQty });
                 appState.stockLedger.unshift({
@@ -39150,6 +39591,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     code: zeroIt.code,
                     name: zeroIt.name,
                     type: ledgerType,
+                    warehouse: vfWh,
+                    location: vfWh,
                     inQty: 0,
                     outQty: usedQty,
                     balance: zeroIt.stock
@@ -39160,13 +39603,42 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.wallets[srcWallet] -= sim.totalInject;
             }
 
+            let actualTotalZeroCost = 0;
+            let actualGrandTotal = 0;
             const savedItems = [];
-            sim.allocated.forEach(row => {
+            for (let rIdx = 0; rIdx < sim.allocated.length; rIdx++) {
+                const row = sim.allocated[rIdx];
                 const targetIt = (appState.items || []).find(i => i.code === row.targetCode);
-                if (!targetIt) return;
+                if (!targetIt) continue;
                 const prevHpp = Number(targetIt.cost) || 0;
-                targetIt.stock = (Number(targetIt.stock) || 0) + row.qty;
-                targetIt.cost = row.newHpp;
+                const actualZeroCost = rowZeroCosts[rIdx] !== undefined ? rowZeroCosts[rIdx] : (Number(row.zeroCost) || 0);
+                const actualZeroUnit = row.qty > 0 ? Math.round(actualZeroCost / row.qty) : row.zeroUnitCost;
+                const totalModalRow = Math.round(actualZeroCost + row.injectSub);
+                const exactNewHpp = row.qty > 0 ? Math.round(((actualZeroCost + row.injectSub) / row.qty) * 10000) / 10000 : row.newHpp;
+                const displayNewHpp = Math.round(exactNewHpp);
+
+                if (window.FifoEngine) {
+                    try {
+                        await window.FifoEngine.createStockLayer({
+                            itemCode: targetIt.code,
+                            warehouseCode: vfWh,
+                            sourceType: 'PERAKITAN_MASUK',
+                            sourceDocNo: rktId,
+                            sourceDetailId: `${rktId}#${rIdx + 1}`,
+                            trxTimestamp: nowIso,
+                            qty: row.qty,
+                            unit: targetIt.unit || 'PCS',
+                            unitCost: exactNewHpp
+                        });
+                    } catch (fifoInErr) {
+                        showToast(`Peringatan layer barang jadi: ${fifoInErr?.message || fifoInErr}`, 'error');
+                    }
+                }
+
+                adjustLocStock(targetIt, vfWh, row.qty);
+                targetIt.cost = displayNewHpp;
+                actualTotalZeroCost += Math.round(actualZeroCost);
+                actualGrandTotal += totalModalRow;
                 savedItems.push({
                     zeroCode: row.zeroCode,
                     zeroName: row.zeroName,
@@ -39178,12 +39650,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     discPct: row.discPct,
                     discNom: row.discNom,
                     refInjectCost: row.refInjectCost,
-                    zeroUnitCost: row.zeroUnitCost,
-                    zeroCost: row.zeroCost,
+                    zeroUnitCost: actualZeroUnit,
+                    zeroCost: Math.round(actualZeroCost),
                     prevHpp,
-                    newHpp: row.newHpp,
+                    newHpp: displayNewHpp,
                     subtotalInject: row.injectSub,
-                    subtotalModal: row.subtotalModal
+                    subtotalModal: totalModalRow
                 });
                 appState.stockLedger.unshift({
                     date: nowIso,
@@ -39191,16 +39663,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     code: targetIt.code,
                     name: targetIt.name,
                     type: ledgerType,
+                    warehouse: vfWh,
+                    location: vfWh,
                     inQty: row.qty,
                     outQty: 0,
                     balance: targetIt.stock
                 });
-            });
+            }
 
             if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
             appState.voucherProductions.unshift({
                 id: rktId,
                 assemblyType,
+                warehouse: vfWh,
+                location: vfWh,
                 date: nowIso,
                 user: (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 zeroCode: zeroMetaList.map(z => z.code).join(', '),
@@ -39209,15 +39685,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 note,
                 totalQty: sim.totalQty,
                 totalInject: sim.totalInject,
-                totalZeroCost: sim.totalZeroCost,
-                totalModal: sim.grandTotal,
+                totalZeroCost: actualTotalZeroCost || sim.totalZeroCost,
+                totalModal: actualGrandTotal || sim.grandTotal,
                 items: savedItems
             });
             selectedVfIndex = 0;
 
             await saveAppState();
             resetVoucherFormForNew(assemblyType);
-            showToast(`Nota ${rktId} selesai! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
+            showToast(`Nota ${rktId} selesai (${vfWh})! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
             return true;
         }
 
@@ -39522,10 +39998,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!check.ok) { showToast(check.msg, 'error'); return; }
 
             const oldNote = normalizeVoucherNote(rawOld);
+            const oldWh = String(rawOld.warehouse || rawOld.location || getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM';
+            const vfWh = getActiveVoucherWarehouse();
+            const vfDateVal = document.getElementById('vf-form-date')?.value;
+            const ledgerDate = vfDateVal ? dateInputToIso(vfDateVal, oldNote.date) : (oldNote.date || new Date().toISOString());
+
+            if (window.FifoEngine) {
+                try {
+                    if (oldNote.date) await window.FifoEngine.assertPeriodOpen(oldNote.date);
+                    await window.FifoEngine.assertPeriodOpen(ledgerDate);
+                } catch (err) {
+                    showToast(err?.message || 'Periode transaksi terkunci.', 'error');
+                    return;
+                }
+            }
+
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
 
-            // Validasi kecukupan stok Voucher Jadi agar rollback + penerapan item edit tidak pernah membuat stok minus
             const oldByTarget = {};
             const oldByZero = {};
             oldNote.items.forEach(it => {
@@ -39548,7 +40038,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            // Simulasi FIFO multi-zero pasca-rollback untuk validasi stok Bahan Baku & saldo inject
             const stockOverrides = {};
             Object.entries(oldByZero).forEach(([zc, q]) => {
                 const zIt = (appState.items || []).find(i => i.code === zc);
@@ -39561,10 +40050,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 document.getElementById('vf-source-wallet')?.focus();
                 return;
             }
+            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
                 const zIt = (appState.items || []).find(i => i.code === zCode);
                 const postRollbackZeroStock = stockOverrides[zCode] !== undefined ? stockOverrides[zCode] : (Number(zIt?.stock) || 0);
-                if (!zIt || postRollbackZeroStock < needQty) {
+                if (!zIt || (postRollbackZeroStock < needQty && !allowNeg)) {
                     showToast(`Stok bahan baku ${zIt?.name || zCode} pasca-rollback tidak cukup (tersedia ${formatNum(postRollbackZeroStock)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
                     return;
                 }
@@ -39578,10 +40068,28 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            // 1. Rollback nota versi lama (semua bahan baku zero & produk jadi)
+            // Validasi & balikkan layer FIFO transaksi perakitan lama terlebih dahulu (menolak bila barang jadi sudah terpotong keluar)
+            if (window.FifoEngine) {
+                try {
+                    await window.FifoEngine.reverseFifoDoc(oldNote.id, 'BOTH');
+                } catch (fifoErr) {
+                    showToast(fifoErr?.message || `Nota ${oldNote.id} tidak bisa diubah karena hasil rakitannya sudah terjual/terpakai.`, 'error');
+                    return;
+                }
+            }
+
+            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const adjustLocStock = (it, whCode, delta) => {
+                const prev = Number(it.stock) || 0;
+                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
+                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
+                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
+            };
+
+            // 1. Rollback stok lokal nota versi lama
             Object.entries(oldByZero).forEach(([zc, q]) => {
                 const zIt = (appState.items || []).find(i => i.code === zc);
-                if (zIt) zIt.stock = (Number(zIt.stock) || 0) + q;
+                if (zIt) adjustLocStock(zIt, oldWh, q);
             });
             if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
                 appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
@@ -39589,7 +40097,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             for (const [code, oldQ] of Object.entries(oldByTarget)) {
                 const tIt = (appState.items || []).find(i => i.code === code);
                 if (tIt) {
-                    tIt.stock = Math.max(0, (Number(tIt.stock) || 0) - oldQ);
+                    adjustLocStock(tIt, oldWh, -oldQ);
                     const oldRow = oldNote.items.find(x => x.targetCode === code);
                     if (oldRow && oldRow.prevHpp !== undefined && !(newByTarget[code] > 0)) {
                         tIt.cost = Number(oldRow.prevHpp) || tIt.cost;
@@ -39602,7 +40110,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             Object.keys(oldByZero).forEach(zc => {
                 const zIt = (appState.items || []).find(i => i.code === zc);
                 if (zIt) {
-                    const layers = buildZeroFifoLayers(zc);
+                    const layers = buildZeroFifoLayers(zc, { warehouseCode: oldWh });
                     if (layers.length > 0) zIt.cost = Math.round(layers[0].unitCost);
                 }
             });
@@ -39611,14 +40119,41 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const editAssemblyType = getVoucherAssemblyType(oldNote);
             const editLedgerType = editAssemblyType === 'PERDANA' ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
             const finalSim = previewMultiZeroFifoAllocation(check.rows);
-            const vfDateVal = document.getElementById('vf-form-date')?.value;
-            const ledgerDate = vfDateVal ? dateInputToIso(vfDateVal, oldNote.date) : (oldNote.date || new Date().toISOString());
+
+            const rowZeroCosts = [];
+            if (window.FifoEngine) {
+                try {
+                    for (let rIdx = 0; rIdx < finalSim.allocated.length; rIdx++) {
+                        const row = finalSim.allocated[rIdx];
+                        if (row.zeroCode) {
+                            const resOut = await window.FifoEngine.consumeFifo({
+                                itemCode: row.zeroCode,
+                                warehouseCode: vfWh,
+                                outType: 'PERAKITAN_KELUAR',
+                                outDocNo: oldNote.id,
+                                outDetailId: `${oldNote.id}#${rIdx + 1}`,
+                                trxTimestamp: ledgerDate,
+                                qty: row.qty,
+                                unit: row.zeroIt?.unit || 'PCS',
+                                allowNegative: allowNeg,
+                                fallbackUnitCost: Number(row.zeroIt?.cost) || 0
+                            });
+                            rowZeroCosts[rIdx] = Number(resOut?.total_hpp) || row.zeroCost || 0;
+                        } else {
+                            rowZeroCosts[rIdx] = 0;
+                        }
+                    }
+                } catch (fifoErr) {
+                    showToast(`Peringatan potong FIFO bahan baku edit: ${fifoErr?.message || fifoErr}`, 'error');
+                }
+            }
+
             const zeroMetaList = [];
             for (const [zCode, usedQty] of Object.entries(finalSim.zeroUsageMap)) {
                 const zIt = (appState.items || []).find(i => i.code === zCode);
                 if (!zIt) continue;
-                zIt.stock = Math.max(0, (Number(zIt.stock) || 0) - usedQty);
-                const remLayers = finalSim.remainingLayersByZero[zCode] || [];
+                adjustLocStock(zIt, vfWh, -usedQty);
+                const remLayers = buildZeroFifoLayers(zCode, { warehouseCode: vfWh });
                 if (remLayers.length > 0) zIt.cost = Math.round(remLayers[0].unitCost);
                 zeroMetaList.push({ code: zIt.code, name: zIt.name, qty: usedQty });
                 appState.stockLedger.unshift({
@@ -39627,6 +40162,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     code: zIt.code,
                     name: zIt.name,
                     type: editLedgerType,
+                    warehouse: vfWh,
+                    location: vfWh,
                     inQty: 0,
                     outQty: usedQty,
                     balance: zIt.stock
@@ -39637,14 +40174,43 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.wallets[srcWallet] -= finalSim.totalInject;
             }
 
+            let actualTotalZeroCost = 0;
+            let actualGrandTotal = 0;
             const savedItems = [];
-            finalSim.allocated.forEach(row => {
+            for (let rIdx = 0; rIdx < finalSim.allocated.length; rIdx++) {
+                const row = finalSim.allocated[rIdx];
                 const targetIt = (appState.items || []).find(i => i.code === row.targetCode);
-                if (!targetIt) return;
+                if (!targetIt) continue;
                 const oldRow = oldNote.items.find(x => x.targetCode === targetIt.code);
                 const prevHpp = (oldRow && oldRow.prevHpp !== undefined) ? Number(oldRow.prevHpp) : (Number(targetIt.cost) || 0);
-                targetIt.stock = (Number(targetIt.stock) || 0) + row.qty;
-                targetIt.cost = row.newHpp;
+                const actualZeroCost = rowZeroCosts[rIdx] !== undefined ? rowZeroCosts[rIdx] : (Number(row.zeroCost) || 0);
+                const actualZeroUnit = row.qty > 0 ? Math.round(actualZeroCost / row.qty) : row.zeroUnitCost;
+                const totalModalRow = Math.round(actualZeroCost + row.injectSub);
+                const exactNewHpp = row.qty > 0 ? Math.round(((actualZeroCost + row.injectSub) / row.qty) * 10000) / 10000 : row.newHpp;
+                const displayNewHpp = Math.round(exactNewHpp);
+
+                if (window.FifoEngine) {
+                    try {
+                        await window.FifoEngine.createStockLayer({
+                            itemCode: targetIt.code,
+                            warehouseCode: vfWh,
+                            sourceType: 'PERAKITAN_MASUK',
+                            sourceDocNo: oldNote.id,
+                            sourceDetailId: `${oldNote.id}#${rIdx + 1}`,
+                            trxTimestamp: ledgerDate,
+                            qty: row.qty,
+                            unit: targetIt.unit || 'PCS',
+                            unitCost: exactNewHpp
+                        });
+                    } catch (fifoInErr) {
+                        showToast(`Peringatan layer barang jadi edit: ${fifoInErr?.message || fifoInErr}`, 'error');
+                    }
+                }
+
+                adjustLocStock(targetIt, vfWh, row.qty);
+                targetIt.cost = displayNewHpp;
+                actualTotalZeroCost += Math.round(actualZeroCost);
+                actualGrandTotal += totalModalRow;
                 savedItems.push({
                     zeroCode: row.zeroCode,
                     zeroName: row.zeroName,
@@ -39656,12 +40222,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     discPct: row.discPct,
                     discNom: row.discNom,
                     refInjectCost: row.refInjectCost,
-                    zeroUnitCost: row.zeroUnitCost,
-                    zeroCost: row.zeroCost,
+                    zeroUnitCost: actualZeroUnit,
+                    zeroCost: Math.round(actualZeroCost),
                     prevHpp,
-                    newHpp: row.newHpp,
+                    newHpp: displayNewHpp,
                     subtotalInject: row.injectSub,
-                    subtotalModal: row.subtotalModal
+                    subtotalModal: totalModalRow
                 });
                 appState.stockLedger.unshift({
                     date: ledgerDate,
@@ -39669,16 +40235,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     code: targetIt.code,
                     name: targetIt.name,
                     type: editLedgerType,
+                    warehouse: vfWh,
+                    location: vfWh,
                     inQty: row.qty,
                     outQty: 0,
                     balance: targetIt.stock
                 });
-            });
+            }
 
-            // Timpa data nota pada indeks yang sama tanpa membuat No. Nota baru
             appState.voucherProductions.splice(idx, 0, {
                 id: oldNote.id,
                 assemblyType: editAssemblyType,
+                warehouse: vfWh,
+                location: vfWh,
                 date: ledgerDate,
                 updatedAt: new Date().toISOString(),
                 user: oldNote.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
@@ -39688,8 +40257,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 note,
                 totalQty: finalSim.totalQty,
                 totalInject: finalSim.totalInject,
-                totalZeroCost: finalSim.totalZeroCost,
-                totalModal: finalSim.grandTotal,
+                totalZeroCost: actualTotalZeroCost || finalSim.totalZeroCost,
+                totalModal: actualGrandTotal || finalSim.grandTotal,
                 items: savedItems
             });
             selectedVfIndex = idx;
@@ -39705,7 +40274,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const raw = (appState.voucherProductions || [])[idx];
             if (!raw) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
             const oldNote = normalizeVoucherNote(raw);
+            const oldWh = String(raw.warehouse || raw.location || getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM';
             const delTypeTitle = getVoucherAssemblyType(oldNote) === 'PERDANA' ? 'Perdana' : 'Voucher';
+
+            if (window.FifoEngine && oldNote.date) {
+                try {
+                    await window.FifoEngine.assertPeriodOpen(oldNote.date);
+                } catch (err) {
+                    showToast(err?.message || 'Periode transaksi sudah Tutup Buku.', 'error');
+                    return;
+                }
+            }
 
             const rollbackByTarget = {};
             const rollbackByZero = {};
@@ -39719,7 +40298,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (zc) rollbackByZero[zc] = (rollbackByZero[zc] || 0) + (Number(it.qty) || 0);
             });
 
-            // Validasi ketat agar stok Produk Jadi & FIFO tidak minus saat ditarik kembali
             for (const req of Object.values(rollbackByTarget)) {
                 const tIt = req.code
                     ? (appState.items || []).find(i => i.code === req.code)
@@ -39735,33 +40313,46 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            // 1. Hapus nota & catatan kartu stoknya terlebih dahulu agar perhitungan layer FIFO bersih
+            if (window.FifoEngine) {
+                try {
+                    await window.FifoEngine.reverseFifoDoc(oldNote.id, 'BOTH');
+                } catch (fifoErr) {
+                    showToast(fifoErr?.message || `Nota ${oldNote.id} tidak dapat dihapus karena hasil rakitan sudah terjual/terpakai.`, 'error');
+                    return;
+                }
+            }
+
+            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const adjustLocStock = (it, whCode, delta) => {
+                const prev = Number(it.stock) || 0;
+                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
+                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
+                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
+            };
+
             appState.voucherProductions.splice(idx, 1);
             appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && (r.type === 'PERAKITAN VOUCHER' || r.type === 'PERAKITAN PERDANA')));
 
-            // 2. Kembalikan stok semua Bahan Baku Zero & pulihkan HPP FIFO-nya
             Object.entries(rollbackByZero).forEach(([zc, q]) => {
                 const zeroIt = (appState.items || []).find(i => i.code === zc);
                 if (zeroIt) {
-                    zeroIt.stock = (Number(zeroIt.stock) || 0) + q;
-                    const restoredLayers = buildZeroFifoLayers(zeroIt.code);
+                    adjustLocStock(zeroIt, oldWh, q);
+                    const restoredLayers = buildZeroFifoLayers(zeroIt.code, { warehouseCode: oldWh });
                     if (restoredLayers.length > 0) zeroIt.cost = Math.round(restoredLayers[0].unitCost);
                 }
             });
 
-            // 3. Kembalikan saldo inject
             if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
                 appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
             }
 
-            // 4. Tarik kembali stok Produk Jadi & pulihkan HPP sebelumnya bila tersedia
             for (const req of Object.values(rollbackByTarget)) {
                 const tIt = req.code
                     ? (appState.items || []).find(i => i.code === req.code)
                     : (appState.items || []).find(i => i.name === req.name);
                 if (tIt) {
-                    tIt.stock = Math.max(0, (Number(tIt.stock) || 0) - req.qty);
-                    const tLayers = buildZeroFifoLayers(tIt.code);
+                    adjustLocStock(tIt, oldWh, -req.qty);
+                    const tLayers = buildZeroFifoLayers(tIt.code, { warehouseCode: oldWh });
                     if (tLayers.length > 0) tIt.cost = Math.round(tLayers[0].unitCost);
                     else if (req.prevHpp !== undefined) tIt.cost = Number(req.prevHpp) || tIt.cost;
                 }
@@ -39946,10 +40537,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast('Pilih sumber dan tujuan dana yang berbeda!', 'error');
                 return;
             }
+            const mutNowIso = new Date().toISOString();
+            if (!(await guardOpenPeriod(mutNowIso))) return;
             if (!applySumberDanaMutasiSaldo(from, to, amount, amount)) return;
 
             appState.fundTransfers.unshift({
-                date: new Date().toISOString(),
+                date: mutNowIso,
                 fromId: from,
                 toId: to,
                 from: getWalletNameById(from),
@@ -40055,6 +40648,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const idx = Number(document.getElementById('sde-index').value);
             const m = (appState.fundTransfers || [])[idx];
             if (!m) { showToast('Data mutasi tidak ditemukan.', 'error'); return; }
+            if (!(await guardOpenPeriod(m.date))) return;
 
             const newFrom = document.getElementById('sde-from').value;
             const newTo = document.getElementById('sde-to').value;
@@ -40103,6 +40697,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!requirePermission('wallet.manage', 'Menghapus mutasi sumber dana')) return;
             const m = (appState.fundTransfers || [])[idx];
             if (!m) { showToast('Data mutasi tidak ditemukan.', 'error'); return; }
+            if (!(await guardOpenPeriod(m.date))) return;
             const ok = confirm(`Hapus riwayat mutasi ini?\n\nDari: ${m.from}\nKe: ${m.to}\nNominal: Rp ${formatRp(m.amount)}\nKeterangan: ${m.note || '-'}\n\nSaldo dompet terkait akan dikembalikan otomatis seperti sebelum mutasi.`);
             if (!ok) return;
 
@@ -40308,6 +40903,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!rec) { showToast('Catatan tidak ditemukan.', 'error'); return; }
 
             const dateStr = document.getElementById('de-date-input').value;
+            if (!(await guardOpenPeriod(dateStr, rec.date))) return;
             const dueStr = document.getElementById('de-due-input').value;
             const desc = document.getElementById('de-desc-input').value.trim();
             const newTotal = Math.max(0, Number(document.getElementById('de-total-input').value) || 0);
@@ -40440,6 +41036,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!requirePermission('debt.delete', 'Menghapus catatan utang/piutang')) return;
             const rec = (appState.debtsReceivables || []).find(d => d.id === id);
             if (!rec) { showToast('Catatan tidak ditemukan.', 'error'); return; }
+            if (!(await guardOpenPeriod(rec.date))) return;
             const word = rec.type === 'PIUTANG' ? 'piutang' : 'utang';
             const nPay = Array.isArray(rec.payments) ? rec.payments.length : 0;
             let msg = `Hapus catatan ${word} ${rec.id}?\n\nPihak: ${rec.party}\nTotal: Rp ${formatRp(rec.totalAmount)} | Dibayar: Rp ${formatRp(rec.paidAmount)}`;
@@ -40490,6 +41087,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (editId) {
                 const existing = (appState.debtsReceivables || []).find(d => d && d.id === editId);
                 if (existing) {
+                    if (!(await guardOpenPeriod(existing.date))) return;
                     if (existing.manual && existing.initWallet && existing.initWallet !== 'NONE' && appState.wallets[existing.initWallet] !== undefined) {
                         const oldAmt = Number(existing.totalAmount) || 0;
                         if (existing.type === 'PIUTANG') appState.wallets[existing.initWallet] += oldAmt;
@@ -40513,6 +41111,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     return;
                 }
             }
+
+            const debtNowIso = new Date().toISOString();
+            if (!(await guardOpenPeriod(debtNowIso))) return;
 
             if (wallet !== 'NONE' && appState.wallets[wallet] !== undefined) {
                 if (type === 'PIUTANG') appState.wallets[wallet] -= amount;
@@ -40615,11 +41216,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast(`Nominal melebihi sisa tagihan, disesuaikan menjadi Rp ${formatRp(remaining)}.`, 'info');
                 pay = remaining;
             }
+            const dpPayIso = new Date().toISOString();
+            if (!(await guardOpenPeriod(dpPayIso))) return;
             if (rec.type !== 'PIUTANG' && !confirmIfInsufficient(wallet, pay)) return;
 
             rec.paidAmount = (Number(rec.paidAmount) || 0) + pay;
             if (!Array.isArray(rec.payments)) rec.payments = [];
-            rec.payments.push({ date: new Date().toISOString(), amount: pay, wallet });
+            rec.payments.push({ date: dpPayIso, amount: pay, wallet });
             if (rec.paidAmount >= rec.totalAmount) {
                 rec.paidAmount = rec.totalAmount;
                 rec.status = 'LUNAS';
@@ -41535,6 +42138,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!walletExists(w)) { showToast('Pilih dompet pembayaran.', 'error'); return; }
             if ((Number(appState.wallets[w]) || 0) < amt) { showToast(`Saldo ${getWalletNameById(w)} tidak cukup (Rp ${formatRp(appState.wallets[w])}).`, 'error'); return; }
             const d = document.getElementById('ex-date').value || getTodayIsoDate();
+            if (!(await guardOpenPeriod(d))) return;
             if (!Array.isArray(appState.expenses)) appState.expenses = [];
             appState.expenses.unshift({ id: generateInvoiceId('BYA'), date: d === getTodayIsoDate() ? new Date().toISOString() : d, category: document.getElementById('ex-cat').value, desc, amount: amt, wallet: w });
             appState.wallets[w] -= amt;
@@ -41548,7 +42152,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         async function deleteExpense(id) {
             if (!requirePermission('acc.biaya', 'Menghapus biaya operasional')) return;
             const x = (appState.expenses || []).find(e => e.id === id);
-            if (!x || !confirm(`Hapus biaya ${x.category} Rp ${formatRp(x.amount)}?\nSaldo ${getWalletNameById(x.wallet)} dikembalikan.`)) return;
+            if (!x) return;
+            if (!(await guardOpenPeriod(x.date))) return;
+            if (!confirm(`Hapus biaya ${x.category} Rp ${formatRp(x.amount)}?\nSaldo ${getWalletNameById(x.wallet)} dikembalikan.`)) return;
             if (walletExists(x.wallet)) appState.wallets[x.wallet] += Number(x.amount) || 0;
             appState.expenses = appState.expenses.filter(e => e.id !== id);
             await saveAppState();
@@ -48943,6 +49549,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isToko = kind === 'toko';
             const idKey = isToko ? 'nomor_setoran' : 'nomor_hitung';
             const tableName = isToko ? 'setoran_toko' : 'kas_laci';
+            const targetRec = getLocalSetoranRecords(kind).find(r => r && r[idKey] === docNo);
+            if (targetRec && !(await guardOpenPeriod(targetRec.tanggal || targetRec.waktu_setoran || targetRec.waktu_hitung))) return;
 
             const remaining = getLocalSetoranRecords(kind).filter(r => r && r[idKey] !== docNo);
             saveLocalSetoranRecords(kind, remaining);
@@ -49001,6 +49609,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const existing = getLocalSetoranRecords('toko');
             const prevRec = isEdit ? existing.find(r => r && r.nomor_setoran === nomor) : null;
+            if (!(await guardOpenPeriod(tanggal, prevRec?.tanggal))) return;
             const jamSql = jam.length === 5 ? `${jam}:00` : jam;
             const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
             const basePayload = {
@@ -49077,6 +49686,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const existing = getLocalSetoranRecords('laci');
             const prevRec = isEdit ? existing.find(r => r && r.nomor_hitung === nomor) : null;
+            if (!(await guardOpenPeriod(tanggal, prevRec?.tanggal))) return;
             const jamSql = jam.length === 5 ? `${jam}:00` : jam;
             const waktuIso = new Date(`${tanggal}T${jamSql}`).toISOString();
             const rec = {
@@ -54974,6 +55584,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/akuntansi/DaftarJurnal.js"></script>
     <script src="src/components/akuntansi/BukuBesar.js"></script>
     <script src="src/components/akuntansi/SaldoAwalDanSetting.js"></script>
+    <script src="src/components/akuntansi/TutupBukuBulanan.js"></script>
     <script src="src/components/akuntansi/AkuntansiModule.js"></script>
     <script src="src/components/persediaan/FifoEngine.js"></script>
     <script src="src/components/persediaan/PersediaanStore.js"></script>

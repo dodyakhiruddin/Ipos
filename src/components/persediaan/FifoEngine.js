@@ -151,18 +151,32 @@
         return app.fifo;
     }
 
-    function assertPeriodOpenMirror(trxTimestamp) {
+    function isPeriodClosed(trxTimestamp) {
         const fifo = ensureFifoState();
-        if (!fifo) return;
+        if (!fifo) return false;
         const tid = getTenantId();
         const { year, month } = getJakartaYearMonth(trxTimestamp);
-        const closed = fifo.accountingPeriods.find(p =>
+        return Boolean(fifo.accountingPeriods.find(p =>
             p && (!p.tenant_id || p.tenant_id === tid) &&
             Number(p.period_year) === year &&
             Number(p.period_month) === month &&
             Boolean(p.is_closed)
-        );
-        if (closed) {
+        ));
+    }
+
+    function getAccountingPeriods() {
+        const fifo = ensureFifoState();
+        if (!fifo) return [];
+        const tid = getTenantId();
+        return (fifo.accountingPeriods || [])
+            .filter(p => p && (!p.tenant_id || p.tenant_id === tid))
+            .slice()
+            .sort((a, b) => (Number(b.period_year) - Number(a.period_year)) || (Number(b.period_month) - Number(a.period_month)));
+    }
+
+    function assertPeriodOpenMirror(trxTimestamp) {
+        const { year, month } = getJakartaYearMonth(trxTimestamp);
+        if (isPeriodClosed(trxTimestamp)) {
             const err = new Error(`Periode akuntansi ${String(month).padStart(2, '0')}/${year} sudah Tutup Buku dan terkunci.`);
             err.code = 'P0001';
             err.isFifoRuleError = true;
@@ -619,11 +633,11 @@
      * Sinkronisasi ulang HPP/Modal pada transaksi penjualan di appState ketika rekalkulasi
      * FIFO mengubah alokasi dokumen lama (misalnya pelunasan stok minus).
      */
-    function applyRecalcDocHppToTransactions(recalcRes, itemCode) {
+    function applyRecalcDocHppToTransactions(recalcRes, itemCode = null) {
         if (!recalcRes || !recalcRes.doc_hpp_map || !Array.isArray(global.appState?.transactions)) return;
         const fifo = ensureFifoState();
         const tid = getTenantId();
-        const ck = normCode(itemCode);
+        const ck = itemCode ? normCode(itemCode) : null;
 
         for (const [docNo] of Object.entries(recalcRes.doc_hpp_map)) {
             const trx = global.appState.transactions.find(t => t && t.id === docNo && t.module === 'POS');
@@ -638,7 +652,7 @@
                     normCode(a.item_code) === lineCode &&
                     (a.out_detail_id === detailId || trx.items.length === 1)
                 );
-                if (lineCode === ck && lineAllocs.length > 0) {
+                if ((!ck || lineCode === ck) && lineAllocs.length > 0) {
                     const sumHpp = lineAllocs.reduce((s, a) => s + (Number(a.subtotal_hpp) || 0), 0);
                     const sumQty = lineAllocs.reduce((s, a) => s + (Number(a.qty_taken) || 0), 0);
                     line.totalHpp = roundCurrency(sumHpp);
@@ -1110,6 +1124,423 @@
         return { ok: true };
     }
 
+    function getLayerUsageForDoc(docNo, itemCode = null, warehouseCode = null) {
+        const fifo = ensureFifoState();
+        const cleanDoc = String(docNo || '').trim();
+        if (!fifo || !cleanDoc) {
+            return { totalQtyIn: 0, totalRemaining: 0, consumed: 0, isLockedByUsage: false, layers: [] };
+        }
+        const tid = getTenantId();
+        const ck = itemCode ? normCode(itemCode) : null;
+        const wh = warehouseCode ? normWh(warehouseCode) : null;
+        const matched = fifo.stockLayers.filter(sl =>
+            (!sl.tenant_id || sl.tenant_id === tid) &&
+            String(sl.source_doc_no || '').trim() === cleanDoc &&
+            (!ck || normCode(sl.item_code) === ck) &&
+            (!wh || normWh(sl.warehouse_code) === wh)
+        );
+        const totalQtyIn = roundQty(matched.reduce((s, l) => s + roundQty(l.qty_in), 0));
+        const totalRemaining = roundQty(matched.reduce((s, l) => s + roundQty(l.qty_remaining), 0));
+        const consumed = roundQty(Math.max(0, totalQtyIn - totalRemaining));
+        return {
+            totalQtyIn,
+            totalRemaining,
+            consumed,
+            isLockedByUsage: consumed > 0,
+            layers: matched
+        };
+    }
+
+    function hasItemHistoryInFifo(itemCode) {
+        const fifo = ensureFifoState();
+        const ck = normCode(itemCode);
+        if (!fifo || !ck) return false;
+        const tid = getTenantId();
+        const inLayers = fifo.stockLayers.some(sl => (!sl.tenant_id || sl.tenant_id === tid) && normCode(sl.item_code) === ck);
+        if (inLayers) return true;
+        return fifo.stockLayerAllocations.some(a => (!a.tenant_id || a.tenant_id === tid) && normCode(a.item_code) === ck);
+    }
+
+    function getLastPurchaseUnitCost(itemCode, warehouseCode = null) {
+        const fifo = ensureFifoState();
+        const ck = normCode(itemCode);
+        const master = getMasterItem(ck);
+        const wh = warehouseCode ? normWh(warehouseCode) : null;
+        if (fifo && ck) {
+            const tid = getTenantId();
+            const sortDesc = (a, b) => ((Date.parse(b.trx_timestamp) || 0) - (Date.parse(a.trx_timestamp) || 0)) || ((Number(b.id) || 0) - (Number(a.id) || 0));
+            const allLayers = fifo.stockLayers
+                .filter(sl => (!sl.tenant_id || sl.tenant_id === tid) && normCode(sl.item_code) === ck && Number(sl.unit_cost) > 0)
+                .sort(sortDesc);
+            const preferTypes = new Set(['PEMBELIAN', 'PEMBELIAN_PO', 'SALDO_AWAL', 'TRANSFER_MASUK', 'PERAKITAN_MASUK', 'STOK_MASUK']);
+            const whPurchase = wh ? allLayers.find(l => normWh(l.warehouse_code) === wh && l.source_type === 'PEMBELIAN') : null;
+            if (whPurchase) return roundCost(whPurchase.unit_cost);
+            const anyPurchase = allLayers.find(l => l.source_type === 'PEMBELIAN');
+            if (anyPurchase) return roundCost(anyPurchase.unit_cost);
+            const whAny = wh ? allLayers.find(l => normWh(l.warehouse_code) === wh && preferTypes.has(l.source_type)) : null;
+            if (whAny) return roundCost(whAny.unit_cost);
+            if (allLayers[0]) return roundCost(allLayers[0].unit_cost);
+        }
+        return roundCost(master?.cost || 0);
+    }
+
+    async function flushPendingSyncOps() {
+        const fifo = ensureFifoState();
+        if (!fifo) return { ok: true, flushed: 0, recalculated: 0 };
+
+        let flushed = 0;
+        const recalcPairs = new Set();
+
+        if (isSupabaseOnlineMode() && Array.isArray(fifo.pendingSyncOps) && fifo.pendingSyncOps.length > 0) {
+            const tid = getTenantId();
+            const remaining = [];
+            for (let i = 0; i < fifo.pendingSyncOps.length; i++) {
+                const entry = fifo.pendingSyncOps[i];
+                if (!entry || !entry.op) continue;
+                try {
+                    const p = entry.payload || {};
+                    if (entry.op === 'create_layer') {
+                        await callSupabaseRpc('rpc_create_stock_layer', {
+                            p_tenant_id: p.tenant_id || tid,
+                            p_item_code: p.item_code,
+                            p_warehouse_code: p.warehouse_code,
+                            p_source_type: p.source_type,
+                            p_source_doc_no: p.source_doc_no,
+                            p_source_detail_id: p.source_detail_id,
+                            p_trx_timestamp: p.trx_timestamp,
+                            p_qty_in: p.qty_in,
+                            p_unit_cost: p.unit_cost,
+                            p_allow_negative: p.allow_negative
+                        });
+                        recalcPairs.add(`${normCode(p.item_code)}::${normWh(p.warehouse_code)}`);
+                    } else if (entry.op === 'consume') {
+                        await callSupabaseRpc('rpc_consume_fifo', {
+                            p_tenant_id: p.tenant_id || tid,
+                            p_item_code: p.item_code,
+                            p_warehouse_code: p.warehouse_code,
+                            p_out_type: p.out_type,
+                            p_out_doc_no: p.out_doc_no,
+                            p_out_detail_id: p.out_detail_id,
+                            p_trx_timestamp: p.trx_timestamp,
+                            p_qty_out: p.qty_out,
+                            p_allow_negative: p.allow_negative,
+                            p_fallback_unit_cost: p.fallback_unit_cost
+                        });
+                        recalcPairs.add(`${normCode(p.item_code)}::${normWh(p.warehouse_code)}`);
+                    } else if (entry.op === 'reverse_doc') {
+                        await callSupabaseRpc('rpc_reverse_fifo_doc', {
+                            p_tenant_id: tid,
+                            p_doc_no: p.doc_no,
+                            p_doc_direction: p.doc_direction || 'BOTH'
+                        });
+                    }
+                    flushed++;
+                } catch (e) {
+                    const info = classifyError(e);
+                    if (!info.isRule && !info.isMissingRpc) {
+                        remaining.push(...fifo.pendingSyncOps.slice(i));
+                        break;
+                    }
+                }
+            }
+            fifo.pendingSyncOps = remaining;
+        }
+
+        try {
+            const url = (global.appState?.settings?.supabaseUrl || '').trim();
+            const key = (global.appState?.settings?.supabaseKey || '').trim();
+            const serverRes = await callLocalServerFifo('sync-supabase', {
+                supabaseUrl: url || undefined,
+                supabaseKey: key || undefined,
+                allowNegative: getAllowNegativeStock()
+            });
+            if (serverRes && serverRes.flushed_count) {
+                flushed += Number(serverRes.flushed_count) || 0;
+            }
+        } catch (_) {}
+
+        let recalculated = 0;
+        for (const pair of recalcPairs) {
+            const [item, wh] = pair.split('::');
+            if (!item) continue;
+            try {
+                await recalculateItemFifo(item, wh);
+                recalculated++;
+            } catch (_) {}
+        }
+
+        return { ok: true, flushed, recalculated };
+    }
+
+    async function recalculateAllItemsFifo(warehouseCode = 'ALL') {
+        const fifo = ensureFifoState();
+        if (!fifo) return { ok: false, error: 'State FIFO tidak tersedia.' };
+        const tid = getTenantId();
+        const whFilterRaw = String(warehouseCode || 'ALL').trim().toUpperCase();
+        const isAll = !whFilterRaw || whFilterRaw === 'ALL' || whFilterRaw === 'SEMUA';
+        const allowNegative = getAllowNegativeStock();
+
+        try { await flushPendingSyncOps(); } catch (_) {}
+
+        const pairSet = new Set();
+        const fallbackCosts = {};
+        (fifo.stockLayers || []).forEach(sl => {
+            if (sl.tenant_id && sl.tenant_id !== tid) return;
+            const item = normCode(sl.item_code);
+            const wh = normWh(sl.warehouse_code);
+            if (!item || (!isAll && wh !== whFilterRaw)) return;
+            pairSet.add(`${item}::${wh}`);
+            if (fallbackCosts[item] === undefined) {
+                const m = getMasterItem(item);
+                fallbackCosts[item] = roundCost(m?.cost || 0);
+            }
+        });
+        (fifo.stockLayerAllocations || []).forEach(al => {
+            if (al.tenant_id && al.tenant_id !== tid) return;
+            const item = normCode(al.item_code);
+            const wh = normWh(al.warehouse_code);
+            if (!item || (!isAll && wh !== whFilterRaw)) return;
+            pairSet.add(`${item}::${wh}`);
+            if (fallbackCosts[item] === undefined) {
+                const m = getMasterItem(item);
+                fallbackCosts[item] = roundCost(m?.cost || 0);
+            }
+        });
+
+        let localRes = null;
+        try {
+            localRes = await callLocalServerFifo('recalculate-all', {
+                warehouse_code: isAll ? 'ALL' : whFilterRaw,
+                allow_negative: allowNegative,
+                fallback_costs: fallbackCosts
+            });
+            await refreshMirrorFromLocalServer();
+        } catch (_) {
+            const combinedHpp = {};
+            let deficitEvents = 0;
+            let recalculatedPairs = 0;
+            for (const pair of pairSet) {
+                const [item, wh] = pair.split('::');
+                try {
+                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0);
+                    if (r) {
+                        recalculatedPairs++;
+                        deficitEvents += Number(r.deficit_events) || 0;
+                        for (const [docNo, v] of Object.entries(r.doc_hpp_map || {})) {
+                            combinedHpp[docNo] = roundCurrency((combinedHpp[docNo] || 0) + (Number(v) || 0));
+                        }
+                    }
+                } catch (_) {}
+            }
+            localRes = {
+                ok: true,
+                recalculated_pairs: recalculatedPairs,
+                deficit_events: deficitEvents,
+                doc_hpp_map: combinedHpp
+            };
+        }
+
+        if (isSupabaseOnlineMode()) {
+            for (const pair of pairSet) {
+                const [item, wh] = pair.split('::');
+                try {
+                    await callSupabaseRpc('rpc_recalculate_item_fifo', {
+                        p_tenant_id: tid,
+                        p_item_code: item,
+                        p_warehouse_code: wh,
+                        p_allow_negative: allowNegative,
+                        p_fallback_unit_cost: fallbackCosts[item] || 0
+                    });
+                } catch (_) {}
+            }
+        }
+
+        if (localRes && localRes.doc_hpp_map) {
+            applyRecalcDocHppToTransactions(localRes, null);
+        }
+
+        return {
+            ok: true,
+            recalculatedPairs: Number(localRes?.recalculated_pairs) || pairSet.size,
+            itemCount: pairSet.size,
+            deficitEvents: Number(localRes?.deficit_events) || 0,
+            docHppMap: localRes?.doc_hpp_map || {}
+        };
+    }
+
+    async function reconcileInDocLayers(opts = {}) {
+        const tid = getTenantId();
+        const docNo = String(opts.docNo || opts.doc_no || '').trim();
+        if (!docNo) return { ok: false, error: 'Nomor dokumen wajib diisi.' };
+        const wh = normWh(opts.warehouseCode || opts.warehouse_code);
+        const trxTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp);
+        const sourceType = normCode(opts.sourceType || opts.source_type || 'PEMBELIAN');
+        const allowNegative = opts.allowNegative !== undefined ? Boolean(opts.allowNegative) : getAllowNegativeStock();
+        const items = (Array.isArray(opts.items) ? opts.items : []).map((it, idx) => {
+            const master = getMasterItem(it.code || it.item_code);
+            const unitCode = it.unit || master?.unit || 'PCS';
+            const qtyBase = toBaseQty(it.qty ?? it.qty_in, unitCode, master);
+            const unitCost = roundCost((Number(it.unitCost ?? it.cost) || 0) / Math.max(1, getUnitConversionFactor(master, unitCode)));
+            return {
+                item_code: normCode(it.code || it.item_code),
+                qty_in: qtyBase,
+                unit_cost: unitCost,
+                detail_id: `${docNo}#${idx + 1}`
+            };
+        }).filter(x => x.item_code && x.qty_in > 0);
+
+        assertPeriodOpenMirror(trxTs);
+
+        const fifo = ensureFifoState();
+        const existingLayers = (fifo?.stockLayers || []).filter(sl =>
+            (!sl.tenant_id || sl.tenant_id === tid) && sl.source_doc_no === docNo
+        );
+        const anyConsumed = existingLayers.some(sl => roundQty(sl.qty_in) - roundQty(sl.qty_remaining) > 0);
+
+        if (!anyConsumed) {
+            await reverseFifoDoc(docNo, 'IN');
+            for (let i = 0; i < items.length; i++) {
+                await createStockLayer({
+                    itemCode: items[i].item_code,
+                    warehouseCode: wh,
+                    sourceType,
+                    sourceDocNo: docNo,
+                    sourceDetailId: items[i].detail_id,
+                    trxTimestamp: trxTs,
+                    qty: items[i].qty_in,
+                    isBaseQty: true,
+                    unitCost: items[i].unit_cost,
+                    isBaseUnitCost: true,
+                    allowNegative
+                });
+            }
+            return { ok: true, doc_no: docNo };
+        }
+
+        // Some lines have consumed units: update via local server endpoint or mirror cleanly
+        const desiredMap = new Map();
+        items.forEach(x => {
+            if (!desiredMap.has(x.item_code)) desiredMap.set(x.item_code, { ...x });
+            else {
+                const cur = desiredMap.get(x.item_code);
+                const sub = cur.qty_in * cur.unit_cost + x.qty_in * x.unit_cost;
+                cur.qty_in = roundQty(cur.qty_in + x.qty_in);
+                cur.unit_cost = cur.qty_in > 0 ? roundCost(sub / cur.qty_in) : x.unit_cost;
+            }
+        });
+
+        const consumedMap = new Map();
+        existingLayers.forEach(sl => {
+            const ck = normCode(sl.item_code);
+            const cons = roundQty(Math.max(0, roundQty(sl.qty_in) - roundQty(sl.qty_remaining)));
+            consumedMap.set(ck, roundQty((consumedMap.get(ck) || 0) + cons));
+        });
+        for (const [ck, cons] of consumedMap.entries()) {
+            if (cons <= 0) continue;
+            const d = desiredMap.get(ck);
+            if (!d) {
+                const err = new Error(`Barang ${ck} pada ${docNo} tidak bisa dihapus karena ${cons} unit sudah terpakai transaksi keluar.`);
+                err.code = 'P0001';
+                err.isFifoRuleError = true;
+                throw err;
+            }
+            if (d.qty_in < cons) {
+                const err = new Error(`Jumlah barang ${ck} pada ${docNo} (${d.qty_in}) tidak boleh kurang dari jumlah terpakai (${cons} unit).`);
+                err.code = 'P0001';
+                err.isFifoRuleError = true;
+                throw err;
+            }
+        }
+
+        try {
+            await callLocalServerFifo('reconcile-in', {
+                doc_no: docNo,
+                warehouse_code: wh,
+                source_type: sourceType,
+                trx_timestamp: trxTs,
+                allow_negative: allowNegative,
+                items
+            });
+            await refreshMirrorFromLocalServer();
+        } catch (e) {
+            const info = classifyError(e);
+            if (info.isRule) throw e;
+            // Fallback mirror update
+            const recalcPairs = new Set();
+            const kept = [];
+            for (const sl of (fifo.stockLayers || [])) {
+                if ((sl.tenant_id && sl.tenant_id !== tid) || sl.source_doc_no !== docNo) {
+                    kept.push(sl);
+                    continue;
+                }
+                const ck = normCode(sl.item_code);
+                const cons = roundQty(Math.max(0, roundQty(sl.qty_in) - roundQty(sl.qty_remaining)));
+                if (cons > 0) {
+                    const d = desiredMap.get(ck);
+                    if (d) {
+                        if (d.qty_in !== roundQty(sl.qty_in)) {
+                            sl.qty_in = d.qty_in;
+                            sl.qty_remaining = roundQty(Math.max(0, d.qty_in - cons));
+                            recalcPairs.add(`${ck}::${normWh(sl.warehouse_code)}`);
+                        }
+                        desiredMap.delete(ck);
+                    }
+                    kept.push(sl);
+                } else {
+                    recalcPairs.add(`${ck}::${normWh(sl.warehouse_code)}`);
+                }
+            }
+            fifo.stockLayers = kept;
+            for (const [ck, d] of desiredMap.entries()) {
+                fifo.stockLayers.push({
+                    id: fifo.nextLayerId++,
+                    tenant_id: tid,
+                    item_code: ck,
+                    warehouse_code: wh,
+                    source_type: sourceType,
+                    source_doc_no: docNo,
+                    source_detail_id: d.detail_id,
+                    trx_timestamp: trxTs,
+                    qty_in: d.qty_in,
+                    qty_remaining: d.qty_in,
+                    unit_cost: d.unit_cost,
+                    created_at: new Date().toISOString()
+                });
+                recalcPairs.add(`${ck}::${wh}`);
+            }
+            for (const pair of recalcPairs) {
+                const [item, w] = pair.split('::');
+                recalculateMirror(item, w, allowNegative, 0);
+            }
+        }
+
+        if (isSupabaseOnlineMode()) {
+            // Queue or create additional delta layers if Supabase is active
+            for (const [ck, d] of desiredMap.entries()) {
+                const prevCons = consumedMap.get(ck) || 0;
+                const oldTotal = existingLayers.filter(l => normCode(l.item_code) === ck).reduce((s, l) => s + roundQty(l.qty_in), 0);
+                if (prevCons === 0 && oldTotal === 0) {
+                    try {
+                        await callSupabaseRpc('rpc_create_stock_layer', {
+                            p_tenant_id: tid,
+                            p_item_code: ck,
+                            p_warehouse_code: wh,
+                            p_source_type: sourceType,
+                            p_source_doc_no: docNo,
+                            p_source_detail_id: d.detail_id,
+                            p_trx_timestamp: trxTs,
+                            p_qty_in: d.qty_in,
+                            p_unit_cost: d.unit_cost,
+                            p_allow_negative: allowNegative
+                        });
+                    } catch (_) {}
+                }
+            }
+        }
+
+        return { ok: true, doc_no: docNo };
+    }
+
     global.FifoEngine = {
         ensureFifoState,
         getTenantId,
@@ -1119,11 +1550,19 @@
         toBaseQty,
         calcBaseUnitCost,
         getAvailableLayerStock,
+        getAccountingPeriods,
+        isPeriodClosed,
         assertPeriodOpen,
+        getLayerUsageForDoc,
+        hasItemHistoryInFifo,
+        getLastPurchaseUnitCost,
         createStockLayer,
         consumeFifo,
         reverseFifoDoc,
+        reconcileInDocLayers,
         recalculateItemFifo,
+        recalculateAllItemsFifo,
+        flushPendingSyncOps,
         migrateExistingStockToFifo,
         setAccountingPeriodStatus,
         refreshMirrorFromLocalServer

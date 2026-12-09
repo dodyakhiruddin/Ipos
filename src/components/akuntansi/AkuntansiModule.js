@@ -22,6 +22,7 @@
         saldo_awal_hutang: { id: 'akuntansi-sa-hutang', title: 'Saldo Awal Hutang' },
         saldo_awal_piutang: { id: 'akuntansi-sa-piutang', title: 'Saldo Awal Piutang' },
         setting_perkiraan: { id: 'akuntansi-setting-perkiraan', title: 'Setting Perkiraan' },
+        tutup_buku_bulanan: { id: 'akuntansi-tutup-buku-bulanan', title: 'Tutup Buku Bulanan' },
         tutup_tahun: { id: 'akuntansi-tutup-tahun', title: 'Proses Tutup Tahun' }
     };
 
@@ -30,7 +31,8 @@
         kas: 'kas_transfer',
         biaya: 'kas_keluar',
         saldoawal: 'saldo_awal_perkiraan',
-        saldoawal_hp: 'saldo_awal_hutang'
+        saldoawal_hp: 'saldo_awal_hutang',
+        tutup_buku: 'tutup_buku_bulanan'
     };
 
     let activeTab = 'daftar_perkiraan';
@@ -601,6 +603,7 @@
         else if (activeTab === 'buku_besar') pageHtml = global.AkuntansiBukuBesar.render();
         else if (activeTab === 'labarugi') pageHtml = renderLabaRugi();
         else if (activeTab === 'neraca') pageHtml = renderNeraca();
+        else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
         host.className = 'ipos5-acc-root p-2';

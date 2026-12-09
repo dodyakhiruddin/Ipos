@@ -720,6 +720,13 @@
         return { ok: true };
     }
 
+    async function assertAccountingPeriodOpen(dateIso) {
+        if (!dateIso) return;
+        if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
+            await global.FifoEngine.assertPeriodOpen(dateIso);
+        }
+    }
+
     async function saveManualJournal({ editId, noTransaksi, date, description, lines }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State aplikasi tidak siap.' };
@@ -748,6 +755,16 @@
 
         const docNo = String(noTransaksi || '').trim() || `JM-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${String((app.accountingJournals || []).length + 1).padStart(3, '0')}`;
         const isoDate = date ? (date.length === 10 ? `${date}T${new Date().toISOString().slice(11)}` : date) : new Date().toISOString();
+
+        try {
+            await assertAccountingPeriodOpen(isoDate);
+            if (editId) {
+                const oldRec = (app.accountingJournals || []).find(j => j.id === editId && j.isManual);
+                if (oldRec?.date) await assertAccountingPeriodOpen(oldRec.date);
+            }
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
 
         if (editId) {
             const idx = app.accountingJournals.findIndex(j => j.id === editId && j.isManual);
@@ -781,6 +798,11 @@
         const app = ensureAccountingState();
         const target = (app.accountingJournals || []).find(j => j.id === id && j.isManual);
         if (!target) return { ok: false, error: 'Hanya jurnal Input Manual yang dapat dihapus di sini.' };
+        try {
+            if (target.date) await assertAccountingPeriodOpen(target.date);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
         app.accountingJournals = app.accountingJournals.filter(j => j.id !== id);
         await persistAndSyncModules();
         return { ok: true };
@@ -791,6 +813,11 @@
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
         const cfg = getAccountingSettings();
         const isoDate = dateStr ? `${dateStr}T00:00:00.000Z` : new Date().toISOString();
+        try {
+            await assertAccountingPeriodOpen(isoDate);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
 
         // Hitung total Aktiva vs Kewajiban + Modal untuk validasi keseimbangan (kecuali akun penyeimbang 3-9000)
         let totalAktiva = 0;
@@ -905,6 +932,11 @@
         }
 
         const isoDate = date ? `${date}T${new Date().toISOString().slice(11)}` : new Date().toISOString();
+        try {
+            await assertAccountingPeriodOpen(isoDate);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
         const prefix = mode === 'kas_masuk' ? 'KM' : (mode === 'kas_keluar' ? 'KK' : 'KT');
         const docNo = String(noTransaksi || '').trim() || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
         const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
@@ -982,6 +1014,11 @@
         if (amt <= 0) return { ok: false, error: 'Nominal deposit harus lebih dari 0.' };
 
         const isoDate = date ? `${date}T${new Date().toISOString().slice(11)}` : new Date().toISOString();
+        try {
+            await assertAccountingPeriodOpen(isoDate);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
         const cleanNote = String(note || '').trim();
 
         if (kind === 'SALDO_PPOB_BRILINK') {

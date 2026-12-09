@@ -1006,6 +1006,15 @@
             laba = admin;
         }
 
+        if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
+            try {
+                await global.FifoEngine.assertPeriodOpen(new Date().toISOString());
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi sudah Tutup Buku.', 'error');
+                return;
+            }
+        }
+
         if (typeof global.applySumberDanaMutasiSaldo === 'function') {
             if (!global.applySumberDanaMutasiSaldo(fromId, toId, fromDeduct, toAdd)) return;
         } else {
