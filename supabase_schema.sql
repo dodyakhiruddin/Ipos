@@ -61,7 +61,37 @@ CREATE INDEX IF NOT EXISTS idx_kas_laci_toko
 CREATE INDEX IF NOT EXISTS idx_kas_laci_tenant_tgl
     ON kas_laci (tenant_id, tanggal DESC);
 
--- 4. Row Level Security (RLS)
+-- 4. Tabel Master Data Barang (dengan Barcode Opsional Nullable & Unique)
+CREATE TABLE IF NOT EXISTS barang (
+    id BIGSERIAL PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'DEFAULT',
+    code VARCHAR(100) NOT NULL,
+    barcode VARCHAR(100) NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    unit VARCHAR(50) NOT NULL DEFAULT 'PCS',
+    stock NUMERIC(18, 4) NOT NULL DEFAULT 0,
+    cost NUMERIC(18, 2) NOT NULL DEFAULT 0,
+    price NUMERIC(18, 2) NOT NULL DEFAULT 0,
+    wholesale_price NUMERIC(18, 2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE barang
+    ADD COLUMN IF NOT EXISTS barcode VARCHAR(100) NULL;
+
+UPDATE barang
+SET barcode = NULL
+WHERE barcode IS NOT NULL AND BTRIM(barcode) = '';
+
+CREATE INDEX IF NOT EXISTS idx_barang_code
+    ON barang (code);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_barang_barcode_unique
+    ON barang (barcode)
+    WHERE barcode IS NOT NULL;
+
+-- 5. Row Level Security (RLS)
 -- Di Supabase, mengaktifkan RLS + policy untuk role anon & authenticated.
 -- Di PostgreSQL lokal (Laragon), role anon tidak ada sehingga RLS dilewati agar query lokal lancar.
 DO $$
@@ -70,6 +100,7 @@ BEGIN
         ALTER TABLE donet_cell_state ENABLE ROW LEVEL SECURITY;
         ALTER TABLE setoran_toko ENABLE ROW LEVEL SECURITY;
         ALTER TABLE kas_laci ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE barang ENABLE ROW LEVEL SECURITY;
 
         DROP POLICY IF EXISTS "donet_cell_state_all_access" ON donet_cell_state;
         CREATE POLICY "donet_cell_state_all_access"
@@ -85,9 +116,15 @@ BEGIN
         CREATE POLICY "kas_laci_all_access"
             ON kas_laci FOR ALL TO anon, authenticated
             USING (true) WITH CHECK (true);
+
+        DROP POLICY IF EXISTS "barang_all_access" ON barang;
+        CREATE POLICY "barang_all_access"
+            ON barang FOR ALL TO anon, authenticated
+            USING (true) WITH CHECK (true);
     ELSE
         ALTER TABLE donet_cell_state DISABLE ROW LEVEL SECURITY;
         ALTER TABLE setoran_toko DISABLE ROW LEVEL SECURITY;
         ALTER TABLE kas_laci DISABLE ROW LEVEL SECURITY;
+        ALTER TABLE barang DISABLE ROW LEVEL SECURITY;
     END IF;
 END $$;

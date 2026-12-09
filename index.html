@@ -26,6 +26,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
     <!-- html2canvas untuk nota JPG -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Library JsBarcode (Code 128) untuk cetak label barcode tajam -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -266,6 +268,168 @@
                 padding: 10px;
                 font-family: 'Courier New', Courier, monospace;
             }
+            /* Cetak Label Barcode Tom & Jerry No. 108 / No. 107 */
+            body.printing-barcode-labels {
+                overflow: visible !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+            }
+            body.printing-barcode-labels > *:not(#barcode-print-modal) {
+                display: none !important;
+            }
+            body.printing-barcode-labels #barcode-print-modal {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: auto !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                visibility: visible !important;
+            }
+            body.printing-barcode-labels #barcode-print-modal *,
+            body.printing-barcode-labels #barcode-print-area,
+            body.printing-barcode-labels #barcode-print-area * {
+                visibility: visible !important;
+            }
+            body.printing-barcode-labels #barcode-print-modal .tj-no-print {
+                display: none !important;
+            }
+            body.printing-barcode-labels #barcode-print-modal .tj-print-shell {
+                display: block !important;
+                position: static !important;
+                border: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                width: auto !important;
+                height: auto !important;
+                max-width: none !important;
+                max-height: none !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+            }
+            body.printing-barcode-labels #barcode-print-modal .tj-preview-scroll {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+                height: auto !important;
+                max-height: none !important;
+            }
+            body.printing-barcode-labels #barcode-print-area {
+                display: block !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body.printing-barcode-labels .tj-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+            body.printing-barcode-labels .tj-sheet:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            body.printing-barcode-labels .tj-label {
+                border-color: transparent !important;
+                background: transparent !important;
+            }
+        }
+
+        /* Preview Label Barcode Tom & Jerry */
+        .tj-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            box-shadow: 0 4px 18px rgba(15, 46, 34, 0.16);
+            border: 1px solid #cbd5e1;
+            box-sizing: border-box;
+            padding-top: var(--tj-mt, 9mm);
+            padding-left: var(--tj-ml, 5mm);
+            margin: 0 auto 14px auto;
+            overflow: hidden;
+        }
+        .tj-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--tj-cols, 5), var(--tj-w, 38mm));
+            grid-auto-rows: var(--tj-h, 18mm);
+            column-gap: var(--tj-col-gap, 2.5mm);
+            row-gap: var(--tj-row-gap, 2.5mm);
+            align-content: start;
+        }
+        .tj-label {
+            width: var(--tj-w, 38mm);
+            height: var(--tj-h, 18mm);
+            box-sizing: border-box;
+            padding: 0.7mm 1.1mm;
+            border: 1px dashed #cbd5e1;
+            border-radius: 0.8mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+            overflow: hidden;
+            background: #ffffff;
+            color: #000000;
+        }
+        .tj-sheet.tj-hide-guides .tj-label {
+            border-color: transparent;
+        }
+        .tj-label-name {
+            width: 100%;
+            font-size: 6.3pt;
+            font-weight: 700;
+            line-height: 1.1;
+            color: #000000;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.01em;
+        }
+        .tj-barcode-wrap {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .tj-barcode-svg {
+            display: block;
+            max-width: 100%;
+            height: 7.4mm;
+            width: auto;
+            shape-rendering: crispEdges;
+        }
+        .tj-label-code {
+            width: 100%;
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 5.5pt;
+            font-weight: 600;
+            line-height: 1.05;
+            color: #111827;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .tj-label-price {
+            width: 100%;
+            font-size: 7.2pt;
+            font-weight: 800;
+            line-height: 1.05;
+            color: #000000;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
 
         /* Hilangkan panah spinner pada semua input angka */
@@ -4497,7 +4661,7 @@
                             <div id="mpane-items" class="space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <input type="text" id="master-search-input" onkeyup="renderMasterItemsTable()" placeholder="Cari kode atau nama barang..." class="bg-white border border-slate-300 rounded px-3 py-1.5 w-60">
+                                        <input type="text" id="master-search-input" onkeyup="renderMasterItemsTable()" placeholder="Cari kode, barcode, atau nama barang..." class="bg-white border border-slate-300 rounded px-3 py-1.5 w-64">
                                         <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1">
                                             <label for="master-cat-from" class="font-bold text-slate-700 whitespace-nowrap">Jenis :</label>
                                             <select id="master-cat-from" onchange="renderMasterItemsTable()" class="bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold"></select>
@@ -4506,6 +4670,9 @@
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" id="master-print-barcode-btn" onclick="openBarcodePrintModalFromSelection()" class="ipos-btn px-3 py-1.5 rounded font-bold text-[#133b22] border-[#18492b]/40 shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-barcode"></i> <span>Cetak Barcode</span><span id="master-barcode-sel-count" class="hidden font-mono text-[10px] bg-[#18492b] text-white px-1.5 py-0.2 rounded">0</span>
+                                        </button>
                                         <button type="button" onclick="previewMasterItemsPrint()" class="ipos-btn px-3 py-1.5 rounded font-bold text-emerald-800 shadow-sm flex items-center gap-1">
                                             <i class="fas fa-print"></i> Preview
                                         </button>
@@ -4516,7 +4683,9 @@
                                     <table class="w-full table-grid border-collapse">
                                         <thead>
                                             <tr>
+                                                <th class="w-7 text-center px-1"><input type="checkbox" id="master-select-all-cb" onclick="toggleAllMasterItemCheckboxes(this.checked)" title="Pilih semua barang untuk cetak label barcode"></th>
                                                 <th class="w-20 max-w-[92px] text-left">Kode</th>
+                                                <th class="w-28 max-w-[125px] text-left">Barcode</th>
                                                 <th class="max-w-[200px] text-left">Nama Barang</th>
                                                 <th class="w-24 text-left">Kategori</th>
                                                 <th class="w-12 text-center">Sat</th>
@@ -7927,22 +8096,46 @@ CREATE INDEX IF NOT EXISTS idx_kas_laci_tanggal ON kas_laci (tanggal DESC, jam D
 CREATE INDEX IF NOT EXISTS idx_kas_laci_toko ON kas_laci (toko);
 CREATE INDEX IF NOT EXISTS idx_kas_laci_tenant_tgl ON kas_laci (tenant_id, tanggal DESC);
 
+CREATE TABLE IF NOT EXISTS barang (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'DEFAULT',
+  code VARCHAR(100) NOT NULL,
+  barcode VARCHAR(100) NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT '',
+  unit VARCHAR(50) NOT NULL DEFAULT 'PCS',
+  stock NUMERIC(18, 4) NOT NULL DEFAULT 0,
+  cost NUMERIC(18, 2) NOT NULL DEFAULT 0,
+  price NUMERIC(18, 2) NOT NULL DEFAULT 0,
+  wholesale_price NUMERIC(18, 2) NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE barang ADD COLUMN IF NOT EXISTS barcode VARCHAR(100) NULL;
+UPDATE barang SET barcode = NULL WHERE barcode IS NOT NULL AND BTRIM(barcode) = '';
+CREATE INDEX IF NOT EXISTS idx_barang_code ON barang (code);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_barang_barcode_unique ON barang (barcode) WHERE barcode IS NOT NULL;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
     ALTER TABLE donet_cell_state ENABLE ROW LEVEL SECURITY;
     ALTER TABLE setoran_toko ENABLE ROW LEVEL SECURITY;
     ALTER TABLE kas_laci ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE barang ENABLE ROW LEVEL SECURITY;
     DROP POLICY IF EXISTS "donet_cell_state_all_access" ON donet_cell_state;
     CREATE POLICY "donet_cell_state_all_access" ON donet_cell_state FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
     DROP POLICY IF EXISTS "setoran_toko_all_access" ON setoran_toko;
     CREATE POLICY "setoran_toko_all_access" ON setoran_toko FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
     DROP POLICY IF EXISTS "kas_laci_all_access" ON kas_laci;
     CREATE POLICY "kas_laci_all_access" ON kas_laci FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+    DROP POLICY IF EXISTS "barang_all_access" ON barang;
+    CREATE POLICY "barang_all_access" ON barang FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
   ELSE
     ALTER TABLE donet_cell_state DISABLE ROW LEVEL SECURITY;
     ALTER TABLE setoran_toko DISABLE ROW LEVEL SECURITY;
     ALTER TABLE kas_laci DISABLE ROW LEVEL SECURITY;
+    ALTER TABLE barang DISABLE ROW LEVEL SECURITY;
   END IF;
 END $$;</div>
                     </div>
@@ -8492,6 +8685,16 @@ END $$;</div>
                     </div>
                 </div>
 
+                <!-- BAR SCANNER BARCODE / CARI CEPAT PEMBELIAN -->
+                <div class="bg-[#edf5f0] border-b border-[#cfe0d5] px-2.5 py-1 flex flex-wrap items-center gap-2 shrink-0">
+                    <label for="buy-barcode-search-input" class="text-[11px] font-bold text-[#133b22] flex items-center gap-1 whitespace-nowrap">
+                        <i class="fas fa-barcode text-[#18492b]"></i>
+                        <span>Scan Barcode / Cari Barang :</span>
+                    </label>
+                    <input type="text" id="buy-barcode-search-input" autocomplete="off" placeholder="Scan barcode USB (auto-enter) atau ketik kode / nama barang..." class="flex-1 min-w-[220px] max-w-[440px] h-[24px] px-2 text-[11px] font-mono bg-white border border-[#9ec3ad] rounded text-slate-900">
+                    <span class="text-[10px] text-[#133b22]/80 font-medium whitespace-nowrap">Scan exact barcode + Enter otomatis menambah item (+1 qty) &amp; siap scan berikutnya</span>
+                </div>
+
                 <!-- TABEL ITEM: hanya area ini yang bisa di-scroll -->
                 <div class="buy-grid-scroll w-full bg-white border-b border-slate-300">
                     <table id="buy-draft-items-table" class="po-grid-table po-buy-grid">
@@ -8690,6 +8893,100 @@ END $$;</div>
         </div>
     </div>
 
+    <!-- ==================== MODAL: CETAK LABEL BARCODE (TOM & JERRY 108 / 107) ==================== -->
+    <div id="barcode-print-modal" class="fixed inset-0 bg-slate-900/65 z-[70] hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="tj-print-shell ipos-panel rounded-lg w-full max-w-6xl h-[92vh] overflow-hidden shadow-2xl flex flex-col bg-white">
+            <div class="tj-no-print bg-[#133b22] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#0f2e22] shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-barcode text-[#fbbf24]"></i>
+                    <span class="font-bold text-xs sm:text-sm tracking-tight">Cetak Label Barcode (Code 128 &bull; Tom &amp; Jerry)</span>
+                </div>
+                <button type="button" onclick="closeBarcodePrintModal()" class="text-emerald-100 hover:text-white font-bold px-2 text-base leading-none">&times;</button>
+            </div>
+            <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                <!-- Panel Kiri: Pilih Barang & Jumlah Salinan -->
+                <div class="tj-no-print w-full lg:w-[360px] border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50 flex flex-col min-h-0 shrink-0 max-h-[38vh] lg:max-h-none">
+                    <div class="p-2.5 border-b border-slate-200 bg-white space-y-2 shrink-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-xs text-[#133b22]">Pilih Barang &amp; Jumlah Label</span>
+                            <span id="tj-selection-summary" class="text-[11px] font-mono font-bold text-[#18492b]">0 item &bull; 0 label</span>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="tj-item-search" oninput="renderBarcodePrintItemList()" placeholder="Cari kode, barcode, nama..." class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 py-1 text-[11px]">
+                            <select id="tj-item-filter" onchange="renderBarcodePrintItemList()" class="bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-semibold">
+                                <option value="all">Semua Barang</option>
+                                <option value="with_barcode">Punya Barcode</option>
+                                <option value="selected">Dipilih Saja</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[10.5px]">
+                            <button type="button" onclick="selectAllFilteredBarcodeItems(true)" class="ipos-btn px-2 py-0.5 rounded font-semibold text-[#133b22]">Pilih Semua</button>
+                            <button type="button" onclick="selectFilteredWithBarcodeOnly()" class="ipos-btn px-2 py-0.5 rounded font-semibold text-emerald-800">Yang Punya Barcode</button>
+                            <button type="button" onclick="selectAllFilteredBarcodeItems(false)" class="ipos-btn px-2 py-0.5 rounded font-semibold text-rose-700">Kosongkan Pilihan</button>
+                        </div>
+                    </div>
+                    <div id="tj-item-selector-list" class="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-200 bg-white text-[11px]">
+                        <!-- Rendered dynamically -->
+                    </div>
+                    <div class="px-2.5 py-1.5 border-t border-slate-200 bg-[#edf5f0] text-[10.5px] text-[#133b22] shrink-0">
+                        Tip: Barang tanpa barcode tetap bisa dicetak memakai <b>Kode Item</b> sebagai fallback, atau isi barcode di Data Barang terlebih dahulu.
+                    </div>
+                </div>
+
+                <!-- Panel Kanan: Kalibrasi & Preview Cetak -->
+                <div class="flex-1 min-w-0 flex flex-col min-h-0 bg-slate-200/80">
+                    <!-- Toolbar Kalibrasi Cepat -->
+                    <div class="tj-no-print bg-white border-b border-slate-300 px-3 py-2 space-y-2 shrink-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="tj-preset-select" class="text-[11px] font-bold text-[#133b22] whitespace-nowrap">Ukuran Kertas :</label>
+                                <select id="tj-preset-select" onchange="onBarcodePaperPresetChange()" class="bg-white border border-slate-300 rounded px-2 py-1 text-[11px] font-bold text-[#133b22]">
+                                    <option value="108">Tom &amp; Jerry No. 108 (18 x 38 mm &bull; 40 label/lembar)</option>
+                                    <option value="107">Tom &amp; Jerry No. 107 (18 x 50 mm &bull; 30 label/lembar)</option>
+                                </select>
+                                <span id="tj-sheet-count-info" class="text-[11px] font-mono text-slate-600">0 lembar</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="resetBarcodeCalibration()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-700"><i class="fas fa-undo mr-1"></i> Reset Kalibrasi</button>
+                                <button type="button" onclick="closeBarcodePrintModal()" class="ipos-btn px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                                <button type="button" onclick="printBarcodeLabelsNow()" class="bg-[#18492b] hover:bg-[#133b22] text-white border border-[#0f2e22] px-3.5 py-1 rounded text-[11px] font-bold shadow flex items-center gap-1.5">
+                                    <i class="fas fa-print text-[#fbbf24]"></i> <span>Cetak Label</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center bg-[#f4f9f6] border border-[#cde0d4] rounded px-2.5 py-1.5 text-[11px]">
+                            <label class="flex items-center justify-between gap-1.5">
+                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Atas (mm)</span>
+                                <input type="number" step="0.5" min="-15" max="100" id="tj-cal-mt" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                            </label>
+                            <label class="flex items-center justify-between gap-1.5">
+                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Margin Kiri (mm)</span>
+                                <input type="number" step="0.5" min="-15" max="100" id="tj-cal-ml" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                            </label>
+                            <label class="flex items-center justify-between gap-1.5">
+                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Kolom (mm)</span>
+                                <input type="number" step="0.5" min="0" max="40" id="tj-cal-colgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                            </label>
+                            <label class="flex items-center justify-between gap-1.5">
+                                <span class="font-semibold text-[#133b22] whitespace-nowrap">Jarak Baris (mm)</span>
+                                <input type="number" step="0.5" min="0" max="40" id="tj-cal-rowgap" oninput="onBarcodeCalibrationInput()" class="w-16 bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-right text-[11px]">
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[#133b22] font-semibold">
+                                <input type="checkbox" id="tj-show-guides" checked onchange="renderBarcodePrintSheets()" class="rounded border-slate-300">
+                                <span>Garis Preview</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Preview Lembar Cetak A4 (@media print target) -->
+                    <div class="tj-preview-scroll flex-1 min-h-0 overflow-auto p-3 sm:p-5">
+                        <div id="barcode-print-area"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== FORM TAB: TAMBAH / EDIT MASTER ITEM ==================== -->
     <div id="item-modal" class="hidden">
         <div class="ipos-panel ipos-fulltab-panel w-full h-full flex flex-col bg-slate-50">
@@ -8737,7 +9034,7 @@ END $$;</div>
                                     <button type="button" id="item-import-run-btn" disabled onclick="importItemsFromFile()" class="ipos-btn-success disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import / Proses</button>
                                 </div>
                             </div>
-                            <div class="text-[10px] leading-relaxed text-emerald-900">Kolom: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (opsional: <b>Stok Awal</b> khusus barang baru). Patokan utama: <b>Kode Barang</b> — jika kode sudah ada, stok saat ini <b>tetap utuh</b> (tidak ditambah &amp; tidak membuat batch stok baru), hanya Nama Item, Kategori, Satuan, HPP, Harga Eceran &amp; Grosir yang diperbarui. Barang baru stok awal = 0 (kecuali ada kolom <b>Stok Awal</b> &gt; 0).</div>
+                            <div class="text-[10px] leading-relaxed text-emerald-900">Urutan kolom: <b>No, Kode, Barcode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir</b> (opsional: <b>Stok Awal</b> khusus barang baru). Kolom Barcode boleh dikosongkan (tersimpan NULL). Patokan update re-import tetap <b>Kode Barang</b> (atau Nama Item jika Kode kosong); jika sel Barcode kosong saat re-import, barcode lama tetap dipertahankan dan stok saat ini tetap utuh.</div>
                         </div>
 
                         <!-- Kotak Kanan: Input Barang Manual -->
@@ -8749,7 +9046,7 @@ END $$;</div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block font-bold mb-1 flex items-center justify-between">
-                                        <span>Kode Item / Barcode</span>
+                                        <span>Kode Item</span>
                                         <button type="button" onclick="fillAutoGeneratedItemCode()" class="text-[10.5px] text-sky-700 hover:underline font-semibold">
                                             <i class="fas fa-magic mr-0.5"></i> Generate
                                         </button>
@@ -8757,6 +9054,18 @@ END $$;</div>
                                     <input type="text" id="item-code" placeholder="Kosongkan = Auto By Sistem" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono uppercase">
                                     <div class="text-[10px] text-slate-500 mt-0.5">Bisa ketik manual atau biarkan kosong untuk otomatis.</div>
                                 </div>
+                                <div>
+                                    <label class="block font-bold mb-1 flex items-center justify-between">
+                                        <span>Barcode (Opsional)</span>
+                                        <button type="button" onclick="fillAutoGeneratedItemBarcode()" class="text-[10.5px] text-[#18492b] hover:underline font-semibold" title="Buat kode barcode pendek otomatis dari Kode Barang">
+                                            <i class="fas fa-barcode mr-0.5"></i> Generate
+                                        </button>
+                                    </label>
+                                    <input type="text" id="item-barcode" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('item-name')?.focus();}" placeholder="Scan barcode atau ketik manual..." class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                                    <div class="text-[10px] text-slate-500 mt-0.5">Scan barcode scanner / ketik manual, atau klik Generate.</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block font-bold mb-1">Kategori / Jenis</label>
                                     <div class="flex gap-1">
@@ -8770,6 +9079,10 @@ END $$;</div>
                                             <i class="fas fa-edit"></i><i class="fas fa-trash text-[10px] text-rose-600"></i>
                                         </button>
                                     </div>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">Nama Item / Barang</label>
+                                    <input type="text" id="item-name" required placeholder="Voucher Telkomsel 3GB / 5 Hari" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                                 </div>
                             </div>
                             <!-- Panel Inline Tambah Kategori Cepat -->
@@ -8788,10 +9101,6 @@ END $$;</div>
                                 <div id="custom-categories-list" class="flex flex-wrap gap-1 pt-1">
                                     <!-- Rendered dynamically -->
                                 </div>
-                            </div>
-                            <div>
-                                <label class="block font-bold mb-1">Nama Item / Barang</label>
-                                <input type="text" id="item-name" required placeholder="Voucher Telkomsel 3GB / 5 Hari" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -11357,6 +11666,16 @@ END $$;</div>
                     </div>
                 </div>
 
+                <!-- BAR SCANNER BARCODE / CARI CEPAT PENJUALAN -->
+                <div class="bg-[#edf5f0] border-b border-[#cfe0d5] px-2.5 py-1 flex flex-wrap items-center gap-2 shrink-0">
+                    <label for="sale-barcode-search-input" class="text-[11px] font-bold text-[#133b22] flex items-center gap-1 whitespace-nowrap">
+                        <i class="fas fa-barcode text-[#18492b]"></i>
+                        <span>Scan Barcode / Cari Barang :</span>
+                    </label>
+                    <input type="text" id="sale-barcode-search-input" autocomplete="off" placeholder="Scan barcode USB (auto-enter) atau ketik kode / nama barang..." class="flex-1 min-w-[220px] max-w-[440px] h-[24px] px-2 text-[11px] font-mono bg-white border border-[#9ec3ad] rounded text-slate-900">
+                    <span class="text-[10px] text-[#133b22]/80 font-medium whitespace-nowrap">Scan exact barcode + Enter otomatis menambah item (+1 qty) &amp; siap scan berikutnya</span>
+                </div>
+
                 <!-- TABEL ITEM: hanya area ini yang bisa di-scroll -->
                 <div class="buy-grid-scroll w-full bg-white border-b border-slate-300">
                     <table id="sale-draft-items-table" class="po-grid-table po-buy-grid">
@@ -13899,18 +14218,18 @@ END $$;</div>
                 },
                 walletList: getDefaultWalletListSeed(),
                 items: [
-                    { code: 'VCR-ZERO-ALL', name: 'Voucher Zero / Kosong All Operator', category: 'Voucher Fisik', unit: 'PCS', stock: 100, cost: 1000, price: 2000, wholesalePrice: 1500 },
-                    { code: 'VCR-TRI-10G2H', name: 'Voucher Three 10GB 2 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 20, cost: 19500, price: 23000, wholesalePrice: 21500 },
-                    { code: 'VCR-TSEL-3', name: 'Voucher Telkomsel 3GB / 5 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 45, cost: 11500, price: 14000, wholesalePrice: 12500 },
-                    { code: 'VCR-TSEL-7', name: 'Voucher Telkomsel 7GB / 7 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 30, cost: 21500, price: 25000, wholesalePrice: 23000 },
-                    { code: 'VCR-ISAT-5', name: 'Voucher Indosat Freedom 5GB', category: 'Voucher Fisik', unit: 'PCS', stock: 28, cost: 15000, price: 18000, wholesalePrice: 16500 },
-                    { code: 'VCR-XL-4', name: 'Voucher XL Xtra Combo 4.5GB', category: 'Voucher Fisik', unit: 'PCS', stock: 22, cost: 16500, price: 20000, wholesalePrice: 18000 },
-                    { code: 'PRD-TSEL-0', name: 'Kartu Perdana Telkomsel Segel 3GB', category: 'Kartu Perdana', unit: 'PCS', stock: 18, cost: 14000, price: 18000, wholesalePrice: 16000 },
-                    { code: 'PRD-BYU-0', name: 'Kartu Perdana by.U Kuota 3GB', category: 'Kartu Perdana', unit: 'PCS', stock: 15, cost: 12000, price: 15000, wholesalePrice: 13500 },
-                    { code: 'AKS-KBL-C', name: 'Kabel Data Fast Charging Type-C 1M', category: 'Aksesoris HP', unit: 'PCS', stock: 25, cost: 12000, price: 25000, wholesalePrice: 18000 },
-                    { code: 'AKS-CHG-20', name: 'Kepala Charger 20W PD Original OEM', category: 'Aksesoris HP', unit: 'PCS', stock: 12, cost: 35000, price: 55000, wholesalePrice: 45000 },
-                    { code: 'AKS-TG-ALL', name: 'Tempered Glass Anti Spy All Type', category: 'Aksesoris HP', unit: 'PCS', stock: 40, cost: 6000, price: 15000, wholesalePrice: 10000 },
-                    { code: 'AKS-HF-01', name: 'Headset Handsfree Bass Stereo', category: 'Aksesoris HP', unit: 'PCS', stock: 20, cost: 10000, price: 20000, wholesalePrice: 15000 }
+                    { code: 'VCR-ZERO-ALL', barcode: null, name: 'Voucher Zero / Kosong All Operator', category: 'Voucher Fisik', unit: 'PCS', stock: 100, cost: 1000, price: 2000, wholesalePrice: 1500 },
+                    { code: 'VCR-TRI-10G2H', barcode: null, name: 'Voucher Three 10GB 2 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 20, cost: 19500, price: 23000, wholesalePrice: 21500 },
+                    { code: 'VCR-TSEL-3', barcode: null, name: 'Voucher Telkomsel 3GB / 5 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 45, cost: 11500, price: 14000, wholesalePrice: 12500 },
+                    { code: 'VCR-TSEL-7', barcode: null, name: 'Voucher Telkomsel 7GB / 7 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 30, cost: 21500, price: 25000, wholesalePrice: 23000 },
+                    { code: 'VCR-ISAT-5', barcode: null, name: 'Voucher Indosat Freedom 5GB', category: 'Voucher Fisik', unit: 'PCS', stock: 28, cost: 15000, price: 18000, wholesalePrice: 16500 },
+                    { code: 'VCR-XL-4', barcode: null, name: 'Voucher XL Xtra Combo 4.5GB', category: 'Voucher Fisik', unit: 'PCS', stock: 22, cost: 16500, price: 20000, wholesalePrice: 18000 },
+                    { code: 'PRD-TSEL-0', barcode: null, name: 'Kartu Perdana Telkomsel Segel 3GB', category: 'Kartu Perdana', unit: 'PCS', stock: 18, cost: 14000, price: 18000, wholesalePrice: 16000 },
+                    { code: 'PRD-BYU-0', barcode: null, name: 'Kartu Perdana by.U Kuota 3GB', category: 'Kartu Perdana', unit: 'PCS', stock: 15, cost: 12000, price: 15000, wholesalePrice: 13500 },
+                    { code: 'AKS-KBL-C', barcode: null, name: 'Kabel Data Fast Charging Type-C 1M', category: 'Aksesoris HP', unit: 'PCS', stock: 25, cost: 12000, price: 25000, wholesalePrice: 18000 },
+                    { code: 'AKS-CHG-20', barcode: null, name: 'Kepala Charger 20W PD Original OEM', category: 'Aksesoris HP', unit: 'PCS', stock: 12, cost: 35000, price: 55000, wholesalePrice: 45000 },
+                    { code: 'AKS-TG-ALL', barcode: null, name: 'Tempered Glass Anti Spy All Type', category: 'Aksesoris HP', unit: 'PCS', stock: 40, cost: 6000, price: 15000, wholesalePrice: 10000 },
+                    { code: 'AKS-HF-01', barcode: null, name: 'Headset Handsfree Bass Stereo', category: 'Aksesoris HP', unit: 'PCS', stock: 20, cost: 10000, price: 20000, wholesalePrice: 15000 }
                 ],
                 voucherProductions: [],
                 suppliers: [
@@ -14114,12 +14433,51 @@ END $$;</div>
             } catch (e) {}
         }
 
+        function normalizeBarcodeValue(raw) {
+            if (raw === null || raw === undefined) return null;
+            const clean = String(raw).trim();
+            return clean === '' ? null : clean;
+        }
+        function normalizeItemsBarcodeState(itemsList) {
+            if (!Array.isArray(itemsList)) return;
+            itemsList.forEach(it => {
+                if (it && typeof it === 'object') {
+                    it.barcode = normalizeBarcodeValue(it.barcode);
+                }
+            });
+        }
+        function findDuplicateBarcodeItem(barcodeVal, ignoreIdx = -1) {
+            const norm = normalizeBarcodeValue(barcodeVal);
+            if (!norm) return null;
+            const key = norm.toUpperCase();
+            const list = appState?.items || [];
+            for (let i = 0; i < list.length; i++) {
+                if (i === ignoreIdx) continue;
+                const it = list[i];
+                if (!it) continue;
+                const bc = normalizeBarcodeValue(it.barcode);
+                if (bc && bc.toUpperCase() === key) return it;
+            }
+            return null;
+        }
+        function findItemByExactBarcode(rawInput) {
+            const norm = normalizeBarcodeValue(rawInput);
+            if (!norm) return null;
+            const key = norm.toUpperCase();
+            return (appState?.items || []).find(it => {
+                if (!it) return false;
+                const bc = normalizeBarcodeValue(it.barcode);
+                return bc && bc.toUpperCase() === key;
+            }) || null;
+        }
+
         const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
             if (!saved.wallets || typeof saved.wallets !== 'object') d.wallets = {};
             const merged = Object.assign(d, saved);
+            normalizeItemsBarcodeState(merged.items);
             ensureAccessControlState(merged);
             return merged;
         }
@@ -15338,6 +15696,7 @@ END $$;</div>
             } else if (tab.modalId === 'purchase-form-modal' && typeof purchaseDraftItems !== 'undefined') {
                 purchaseDraftItems = st.purchaseDraftItems || [];
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('buy', tab.paneEl);
+                if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('buy');
             } else if (tab.modalId === 'return-form-modal' && typeof retDraftItems !== 'undefined') {
                 retDraftItems = st.retDraftItems || [];
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('ret', tab.paneEl);
@@ -15371,6 +15730,7 @@ END $$;</div>
                 if (typeof saleDraftItems !== 'undefined') saleDraftItems = st.saleDraftItems || [];
                 if (typeof saleTransferProof !== 'undefined') saleTransferProof = st.saleTransferProof ?? null;
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('sale', tab.paneEl);
+                if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('sale');
             } else if (tab.modalId === 'sret-form-modal' && typeof sretDraftItems !== 'undefined') {
                 sretDraftItems = st.sretDraftItems || [];
                 if (typeof refreshTxGridRefs === 'function') refreshTxGridRefs('sret', tab.paneEl);
@@ -18280,20 +18640,69 @@ END $$;</div>
             return { list, q, catFrom, catTo };
         }
 
+        const masterSelectedBarcodeCodes = new Set();
+
+        function updateMasterBarcodeSelectionBadge() {
+            const countEl = document.getElementById('master-barcode-sel-count');
+            const selectAllCb = document.getElementById('master-select-all-cb');
+            const validCodeSet = new Set((appState.items || []).map(it => String(it?.code || '')).filter(Boolean));
+            Array.from(masterSelectedBarcodeCodes).forEach(c => {
+                if (!validCodeSet.has(c)) masterSelectedBarcodeCodes.delete(c);
+            });
+            const totalSel = masterSelectedBarcodeCodes.size;
+            if (countEl) {
+                countEl.textContent = String(totalSel);
+                countEl.classList.toggle('hidden', totalSel === 0);
+            }
+            if (selectAllCb) {
+                const { list } = getFilteredMasterItems();
+                const visibleCodes = list.map(it => String(it?.code || '')).filter(Boolean);
+                const checkedVisible = visibleCodes.filter(c => masterSelectedBarcodeCodes.has(c)).length;
+                selectAllCb.checked = visibleCodes.length > 0 && checkedVisible === visibleCodes.length;
+                selectAllCb.indeterminate = checkedVisible > 0 && checkedVisible < visibleCodes.length;
+            }
+        }
+
+        function toggleMasterItemCheckbox(code, checked) {
+            const c = String(code || '').trim();
+            if (!c) return;
+            if (checked) masterSelectedBarcodeCodes.add(c);
+            else masterSelectedBarcodeCodes.delete(c);
+            updateMasterBarcodeSelectionBadge();
+        }
+
+        function toggleAllMasterItemCheckboxes(checked) {
+            const { list } = getFilteredMasterItems();
+            list.forEach(it => {
+                const c = String(it?.code || '').trim();
+                if (!c) return;
+                if (checked) masterSelectedBarcodeCodes.add(c);
+                else masterSelectedBarcodeCodes.delete(c);
+            });
+            renderMasterItemsTable();
+        }
+
         function renderMasterItemsTable() {
             const tbody = document.getElementById('master-items-tbody');
             if (!tbody) return;
             const { list } = getFilteredMasterItems();
             const showCost = canViewCost();
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">Tidak ada barang yang cocok dengan filter pencarian / kategori.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="11" class="text-center py-6 text-slate-400">Tidak ada barang yang cocok dengan filter pencarian / kategori.</td></tr>`;
+                updateMasterBarcodeSelectionBadge();
                 return;
             }
             tbody.innerHTML = list.map((it) => {
                 const realIdx = appState.items.indexOf(it);
+                const bc = normalizeBarcodeValue(it.barcode);
+                const isChecked = masterSelectedBarcodeCodes.has(String(it.code || ''));
                 return `
                     <tr>
+                        <td class="text-center px-1">
+                            <input type="checkbox" class="master-item-cb cursor-pointer" ${isChecked ? 'checked' : ''} onchange="toggleMasterItemCheckbox('${escJs(it.code)}', this.checked)" title="Pilih untuk Cetak Label Barcode">
+                        </td>
                         <td class="font-mono font-bold text-sky-900 text-[11px] max-w-[92px] truncate" title="${esc(it.code)}">${esc(it.code)}</td>
+                        <td class="font-mono text-[11px] max-w-[125px] truncate ${bc ? 'text-emerald-900 font-semibold' : 'text-slate-400 text-center'}" title="${esc(bc || '-')}">${bc ? esc(bc) : '-'}</td>
                         <td class="font-semibold text-[11.5px] max-w-[200px] truncate" title="${esc(it.name)}">${esc(it.name)}</td>
                         <td class="max-w-[110px] truncate" title="${esc(it.category)}">${esc(it.category)}</td>
                         <td class="text-center whitespace-nowrap">${esc(it.unit)}</td>
@@ -18303,6 +18712,7 @@ END $$;</div>
                         <td class="text-right font-mono font-bold text-emerald-700 whitespace-nowrap">${formatRp(it.wholesalePrice || it.price)}</td>
                         <td class="text-center whitespace-nowrap px-1.5">
                             <div class="inline-flex items-center justify-center gap-1 flex-nowrap whitespace-nowrap">
+                                <button type="button" onclick="openBarcodePrintModalForSingleItem('${escJs(it.code)}')" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-[#18492b] shrink-0" title="Cetak Label Barcode"><i class="fas fa-barcode"></i></button>
                                 <button type="button" onclick="openItemModal(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-sky-700 shrink-0" title="Edit Barang"><i class="fas fa-edit"></i></button>
                                 <button type="button" onclick="deleteMasterItem(${realIdx})" class="ipos-btn px-1.5 py-0.5 rounded text-[11px] text-red-600 shrink-0" title="Hapus Barang"><i class="fas fa-trash"></i></button>
                             </div>
@@ -18310,6 +18720,7 @@ END $$;</div>
                     </tr>
                 `;
             }).join('');
+            updateMasterBarcodeSelectionBadge();
         }
 
         function previewMasterItemsPrint() {
@@ -18346,6 +18757,7 @@ END $$;</div>
                     <tr class="border-b border-slate-300">
                         <td class="py-1 px-1.5 text-center border-r border-slate-300">${idx + 1}</td>
                         <td class="py-1 px-1.5 font-mono font-bold border-r border-slate-300">${esc(it.code)}</td>
+                        <td class="py-1 px-1.5 font-mono border-r border-slate-300">${esc(normalizeBarcodeValue(it.barcode) || '-')}</td>
                         <td class="py-1 px-1.5 border-r border-slate-300">${esc(it.name)}</td>
                         <td class="py-1 px-1.5 border-r border-slate-300">${esc(it.category || '-')}</td>
                         <td class="py-1 px-1.5 text-center border-r border-slate-300">${esc(it.unit || 'PCS')}</td>
@@ -18355,7 +18767,7 @@ END $$;</div>
                         <td class="py-1 px-1.5 text-right font-mono">${formatRp(it.wholesalePrice || it.price)}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="9" class="py-6 text-center text-slate-400">Tidak ada barang sesuai filter aktif.</td></tr>`;
+                : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Tidak ada barang sesuai filter aktif.</td></tr>`;
 
             const sheet = document.getElementById('doc-print-sheet');
             if (sheet) {
@@ -18380,6 +18792,7 @@ END $$;</div>
                             <tr class="bg-slate-200 border-b border-slate-400">
                                 <th class="py-1 px-1.5 text-center border-r border-slate-400 w-7">No</th>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Kode</th>
+                                <th class="py-1 px-1.5 text-left border-r border-slate-400">Barcode</th>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Nama Barang</th>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Jenis</th>
                                 <th class="py-1 px-1.5 text-center border-r border-slate-400">Sat</th>
@@ -18404,6 +18817,458 @@ END $$;</div>
             const cat = (document.getElementById('item-category')?.value || 'BRG').slice(0, 3).toUpperCase();
             const rnd = Math.floor(100 + Math.random() * 900);
             document.getElementById('item-code').value = `${cat}-${rnd}`;
+        }
+
+        function generateShortBarcodeFromCode(rawCode, ignoreIdx = -1) {
+            let base = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (base.length > 12) base = base.slice(0, 12);
+            if (!base || base.length < 3) {
+                base = (base || 'BC') + String(Math.floor(1000 + Math.random() * 9000));
+            }
+            let candidate = base;
+            let attempt = 1;
+            while (findDuplicateBarcodeItem(candidate, ignoreIdx)) {
+                const suffix = String(attempt++);
+                candidate = base.slice(0, Math.max(1, 14 - suffix.length)) + suffix;
+            }
+            return candidate;
+        }
+
+        function fillAutoGeneratedItemBarcode() {
+            const codeEl = document.getElementById('item-code');
+            const bcEl = document.getElementById('item-barcode');
+            if (!bcEl) return;
+            const idx = Number(document.getElementById('edit-item-index')?.value ?? -1);
+            if (codeEl && !codeEl.value.trim()) {
+                fillAutoGeneratedItemCode();
+            }
+            const baseCode = codeEl?.value || '';
+            bcEl.value = generateShortBarcodeFromCode(baseCode, idx);
+            bcEl.focus();
+            try { bcEl.select(); } catch (_) {}
+        }
+
+        // ==================== CETAK LABEL BARCODE (TOM & JERRY 108 / 107) ====================
+        const TJ_BARCODE_PRESETS = {
+            '108': {
+                name: 'Tom & Jerry No. 108 (18 x 38 mm)',
+                labelWidth: 38,
+                labelHeight: 18,
+                cols: 5,
+                rows: 8,
+                perSheet: 40,
+                defaults: { marginTop: 9, marginLeft: 5, colGap: 2.5, rowGap: 2.5 }
+            },
+            '107': {
+                name: 'Tom & Jerry No. 107 (18 x 50 mm)',
+                labelWidth: 50,
+                labelHeight: 18,
+                cols: 3,
+                rows: 10,
+                perSheet: 30,
+                defaults: { marginTop: 9, marginLeft: 12, colGap: 4, rowGap: 2.5 }
+            }
+        };
+        const TJ_CAL_STORAGE_KEY = 'donet_tj_barcode_cal_v1';
+        const barcodePrintState = {
+            preset: '108',
+            copiesByCode: new Map(), // code -> copies (>= 1)
+            calibration: { ...TJ_BARCODE_PRESETS['108'].defaults }
+        };
+
+        function loadBarcodeCalibrationForPreset(presetKey) {
+            const preset = TJ_BARCODE_PRESETS[presetKey] || TJ_BARCODE_PRESETS['108'];
+            let cal = { ...preset.defaults };
+            try {
+                const raw = localStorage.getItem(TJ_CAL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed[presetKey]) {
+                        cal = {
+                            marginTop: Number.isFinite(Number(parsed[presetKey].marginTop)) ? Number(parsed[presetKey].marginTop) : preset.defaults.marginTop,
+                            marginLeft: Number.isFinite(Number(parsed[presetKey].marginLeft)) ? Number(parsed[presetKey].marginLeft) : preset.defaults.marginLeft,
+                            colGap: Number.isFinite(Number(parsed[presetKey].colGap)) ? Math.max(0, Number(parsed[presetKey].colGap)) : preset.defaults.colGap,
+                            rowGap: Number.isFinite(Number(parsed[presetKey].rowGap)) ? Math.max(0, Number(parsed[presetKey].rowGap)) : preset.defaults.rowGap
+                        };
+                    }
+                }
+            } catch (_) {}
+            barcodePrintState.calibration = cal;
+            syncBarcodeCalibrationInputs();
+        }
+
+        function saveBarcodeCalibrationForPreset() {
+            try {
+                const raw = localStorage.getItem(TJ_CAL_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                parsed[barcodePrintState.preset] = { ...barcodePrintState.calibration };
+                parsed._lastPreset = barcodePrintState.preset;
+                localStorage.setItem(TJ_CAL_STORAGE_KEY, JSON.stringify(parsed));
+            } catch (_) {}
+        }
+
+        function syncBarcodeCalibrationInputs() {
+            const c = barcodePrintState.calibration;
+            const mt = document.getElementById('tj-cal-mt');
+            const ml = document.getElementById('tj-cal-ml');
+            const cg = document.getElementById('tj-cal-colgap');
+            const rg = document.getElementById('tj-cal-rowgap');
+            const sel = document.getElementById('tj-preset-select');
+            if (sel) sel.value = barcodePrintState.preset;
+            if (mt) mt.value = String(c.marginTop);
+            if (ml) ml.value = String(c.marginLeft);
+            if (cg) cg.value = String(c.colGap);
+            if (rg) rg.value = String(c.rowGap);
+        }
+
+        function onBarcodePaperPresetChange() {
+            const sel = document.getElementById('tj-preset-select');
+            const nextPreset = (sel && TJ_BARCODE_PRESETS[sel.value]) ? sel.value : '108';
+            barcodePrintState.preset = nextPreset;
+            loadBarcodeCalibrationForPreset(nextPreset);
+            saveBarcodeCalibrationForPreset();
+            renderBarcodePrintSheets();
+        }
+
+        function onBarcodeCalibrationInput() {
+            const mt = parseFloat(document.getElementById('tj-cal-mt')?.value);
+            const ml = parseFloat(document.getElementById('tj-cal-ml')?.value);
+            const cg = parseFloat(document.getElementById('tj-cal-colgap')?.value);
+            const rg = parseFloat(document.getElementById('tj-cal-rowgap')?.value);
+            const def = (TJ_BARCODE_PRESETS[barcodePrintState.preset] || TJ_BARCODE_PRESETS['108']).defaults;
+            barcodePrintState.calibration = {
+                marginTop: Number.isFinite(mt) ? mt : def.marginTop,
+                marginLeft: Number.isFinite(ml) ? ml : def.marginLeft,
+                colGap: Number.isFinite(cg) ? Math.max(0, cg) : def.colGap,
+                rowGap: Number.isFinite(rg) ? Math.max(0, rg) : def.rowGap
+            };
+            saveBarcodeCalibrationForPreset();
+            renderBarcodePrintSheets();
+        }
+
+        function resetBarcodeCalibration() {
+            const def = (TJ_BARCODE_PRESETS[barcodePrintState.preset] || TJ_BARCODE_PRESETS['108']).defaults;
+            barcodePrintState.calibration = { ...def };
+            syncBarcodeCalibrationInputs();
+            saveBarcodeCalibrationForPreset();
+            renderBarcodePrintSheets();
+            showToast('Kalibrasi posisi kertas dikembalikan ke standar.', 'info');
+        }
+
+        function openBarcodePrintModal(initialCodes = []) {
+            const modal = document.getElementById('barcode-print-modal');
+            if (!modal) return;
+            const validCodeSet = new Set((appState.items || []).map(it => String(it?.code || '')).filter(Boolean));
+            Array.from(barcodePrintState.copiesByCode.keys()).forEach(c => {
+                if (!validCodeSet.has(c)) barcodePrintState.copiesByCode.delete(c);
+            });
+            if (Array.isArray(initialCodes) && initialCodes.length > 0) {
+                initialCodes.forEach(c => {
+                    const key = String(c || '').trim();
+                    if (key && validCodeSet.has(key) && !barcodePrintState.copiesByCode.has(key)) {
+                        barcodePrintState.copiesByCode.set(key, 1);
+                    }
+                });
+            }
+            try {
+                const raw = localStorage.getItem(TJ_CAL_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && parsed._lastPreset && TJ_BARCODE_PRESETS[parsed._lastPreset]) {
+                    barcodePrintState.preset = parsed._lastPreset;
+                } else {
+                    barcodePrintState.preset = '108';
+                }
+            } catch (_) {
+                barcodePrintState.preset = '108';
+            }
+            loadBarcodeCalibrationForPreset(barcodePrintState.preset);
+            const searchEl = document.getElementById('tj-item-search');
+            if (searchEl) searchEl.value = '';
+            const filterEl = document.getElementById('tj-item-filter');
+            if (filterEl) filterEl.value = 'all';
+            modal.classList.remove('hidden');
+            renderBarcodePrintItemList();
+            renderBarcodePrintSheets();
+        }
+
+        function openBarcodePrintModalFromSelection() {
+            const preselected = Array.from(masterSelectedBarcodeCodes);
+            openBarcodePrintModal(preselected);
+        }
+
+        function openBarcodePrintModalForSingleItem(code) {
+            const c = String(code || '').trim();
+            if (!c) return;
+            barcodePrintState.copiesByCode.clear();
+            barcodePrintState.copiesByCode.set(c, 5);
+            openBarcodePrintModal([c]);
+        }
+
+        function closeBarcodePrintModal() {
+            document.body.classList.remove('printing-barcode-labels');
+            document.getElementById('barcode-print-modal')?.classList.add('hidden');
+        }
+
+        function getBarcodePrintFilteredItems() {
+            const q = (document.getElementById('tj-item-search')?.value || '').trim();
+            const filterMode = document.getElementById('tj-item-filter')?.value || 'all';
+            let list = q ? searchItemsMultiWord(appState.items || [], q, 500).items : [...(appState.items || [])];
+            if (filterMode === 'with_barcode') {
+                list = list.filter(it => normalizeBarcodeValue(it?.barcode) !== null);
+            } else if (filterMode === 'selected') {
+                list = list.filter(it => barcodePrintState.copiesByCode.has(String(it?.code || '')));
+            }
+            return list;
+        }
+
+        function toggleBarcodePrintItem(code, checked) {
+            const key = String(code || '').trim();
+            if (!key) return;
+            if (checked) {
+                if (!barcodePrintState.copiesByCode.has(key)) barcodePrintState.copiesByCode.set(key, 1);
+            } else {
+                barcodePrintState.copiesByCode.delete(key);
+            }
+            renderBarcodePrintItemList();
+            renderBarcodePrintSheets();
+        }
+
+        function setBarcodePrintItemCopies(code, rawVal) {
+            const key = String(code || '').trim();
+            if (!key) return;
+            const qty = Math.max(0, Math.min(500, Math.floor(Number(rawVal) || 0)));
+            if (qty <= 0) {
+                barcodePrintState.copiesByCode.delete(key);
+            } else {
+                barcodePrintState.copiesByCode.set(key, qty);
+            }
+            renderBarcodePrintSheets();
+            updateBarcodePrintSelectionSummary();
+        }
+
+        function selectAllFilteredBarcodeItems(selectAll) {
+            const list = getBarcodePrintFilteredItems();
+            if (selectAll) {
+                list.forEach(it => {
+                    const key = String(it?.code || '').trim();
+                    if (key && !barcodePrintState.copiesByCode.has(key)) {
+                        barcodePrintState.copiesByCode.set(key, 1);
+                    }
+                });
+            } else {
+                list.forEach(it => {
+                    const key = String(it?.code || '').trim();
+                    if (key) barcodePrintState.copiesByCode.delete(key);
+                });
+            }
+            renderBarcodePrintItemList();
+            renderBarcodePrintSheets();
+        }
+
+        function selectFilteredWithBarcodeOnly() {
+            const list = getBarcodePrintFilteredItems();
+            list.forEach(it => {
+                const key = String(it?.code || '').trim();
+                if (!key) return;
+                if (normalizeBarcodeValue(it.barcode)) {
+                    if (!barcodePrintState.copiesByCode.has(key)) barcodePrintState.copiesByCode.set(key, 1);
+                } else {
+                    barcodePrintState.copiesByCode.delete(key);
+                }
+            });
+            renderBarcodePrintItemList();
+            renderBarcodePrintSheets();
+        }
+
+        function updateBarcodePrintSelectionSummary() {
+            const summaryEl = document.getElementById('tj-selection-summary');
+            const sheetInfoEl = document.getElementById('tj-sheet-count-info');
+            const preset = TJ_BARCODE_PRESETS[barcodePrintState.preset] || TJ_BARCODE_PRESETS['108'];
+            let itemCount = 0;
+            let totalLabels = 0;
+            barcodePrintState.copiesByCode.forEach((copies) => {
+                const c = Math.max(0, Number(copies) || 0);
+                if (c > 0) {
+                    itemCount++;
+                    totalLabels += c;
+                }
+            });
+            const sheets = totalLabels > 0 ? Math.ceil(totalLabels / preset.perSheet) : 0;
+            if (summaryEl) summaryEl.textContent = `${itemCount} item • ${totalLabels} label`;
+            if (sheetInfoEl) sheetInfoEl.textContent = `${sheets} lembar (${preset.perSheet} label/lbr)`;
+        }
+
+        function renderBarcodePrintItemList() {
+            const listEl = document.getElementById('tj-item-selector-list');
+            if (!listEl) return;
+            const list = getBarcodePrintFilteredItems();
+            if (!list.length) {
+                listEl.innerHTML = '<div class="p-4 text-center text-slate-400">Tidak ada barang yang cocok dengan filter.</div>';
+                updateBarcodePrintSelectionSummary();
+                return;
+            }
+            listEl.innerHTML = list.map(it => {
+                const code = String(it.code || '');
+                const bc = normalizeBarcodeValue(it.barcode);
+                const copies = barcodePrintState.copiesByCode.get(code) || 0;
+                const checked = copies > 0;
+                return `
+                    <div class="px-2.5 py-2 flex items-center gap-2 hover:bg-[#f4f9f6] ${checked ? 'bg-[#edf5f0]' : ''}">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBarcodePrintItem('${escJs(code)}', this.checked)" class="cursor-pointer shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-slate-900 truncate" title="${esc(it.name)}">${esc(it.name)}</div>
+                            <div class="flex items-center gap-1.5 text-[10px] font-mono text-slate-600 mt-0.5">
+                                <span class="font-bold text-[#133b22]">${esc(code)}</span>
+                                <span>&bull;</span>
+                                <span class="${bc ? 'text-emerald-800 font-semibold' : 'text-amber-700'}">${bc ? ('BC: ' + esc(bc)) : 'Tanpa Barcode (pakai Kode)'}</span>
+                                <span>&bull;</span>
+                                <span class="text-slate-800 font-bold">Rp ${formatRp(it.price)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <span class="text-[10px] text-slate-500">Jml:</span>
+                            <input type="number" min="1" max="500" value="${checked ? copies : 1}"
+                                oninput="setBarcodePrintItemCopies('${escJs(code)}', this.value)"
+                                onfocus="if(!barcodePrintState.copiesByCode.has('${escJs(code)}')){barcodePrintState.copiesByCode.set('${escJs(code)}', 1);renderBarcodePrintSheets();updateBarcodePrintSelectionSummary();} this.select();"
+                                class="w-12 bg-white border border-slate-300 rounded px-1 py-0.5 text-center font-mono font-bold text-[11px]">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            updateBarcodePrintSelectionSummary();
+        }
+
+        function buildBarcodePrintLabelQueue() {
+            const queue = [];
+            const itemMap = new Map((appState.items || []).map(it => [String(it?.code || ''), it]));
+            barcodePrintState.copiesByCode.forEach((copies, code) => {
+                const it = itemMap.get(code);
+                if (!it) return;
+                const count = Math.max(0, Math.min(500, Math.floor(Number(copies) || 0)));
+                const encodeValue = normalizeBarcodeValue(it.barcode) || String(it.code || '').trim();
+                if (!encodeValue) return;
+                for (let i = 0; i < count; i++) {
+                    queue.push({
+                        name: String(it.name || it.code || ''),
+                        codeText: encodeValue,
+                        price: Number(it.price) || 0
+                    });
+                }
+            });
+            return queue;
+        }
+
+        function renderBarcodePrintSheets() {
+            const area = document.getElementById('barcode-print-area');
+            if (!area) return;
+            updateBarcodePrintSelectionSummary();
+
+            const preset = TJ_BARCODE_PRESETS[barcodePrintState.preset] || TJ_BARCODE_PRESETS['108'];
+            const cal = barcodePrintState.calibration;
+            const showGuides = document.getElementById('tj-show-guides')?.checked !== false;
+            const queue = buildBarcodePrintLabelQueue();
+
+            if (!queue.length) {
+                area.innerHTML = `
+                    <div class="bg-white border border-slate-300 rounded-lg p-8 text-center text-slate-500 max-w-md mx-auto my-8 shadow-sm tj-no-print">
+                        <i class="fas fa-barcode text-3xl text-[#18492b]/50 mb-2"></i>
+                        <div class="font-bold text-slate-700 mb-1">Belum ada label yang dipilih</div>
+                        <div class="text-xs">Centang satu atau lebih barang di panel sebelah kiri dan tentukan jumlah salinan label untuk melihat preview cetak.</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const sheets = [];
+            for (let i = 0; i < queue.length; i += preset.perSheet) {
+                sheets.push(queue.slice(i, i + preset.perSheet));
+            }
+
+            const styleVars = `--tj-w:${preset.labelWidth}mm;--tj-h:${preset.labelHeight}mm;--tj-cols:${preset.cols};--tj-mt:${cal.marginTop}mm;--tj-ml:${cal.marginLeft}mm;--tj-col-gap:${cal.colGap}mm;--tj-row-gap:${cal.rowGap}mm;`;
+            let globalIdx = 0;
+            area.innerHTML = sheets.map((sheetLabels) => {
+                const cells = sheetLabels.map((lbl) => {
+                    const svgId = `tj-bc-svg-${globalIdx++}`;
+                    return `
+                        <div class="tj-label">
+                            <div class="tj-label-name" title="${esc(lbl.name)}">${esc(lbl.name)}</div>
+                            <div class="tj-barcode-wrap">
+                                <svg id="${svgId}" class="tj-barcode-svg" data-bc-val="${esc(lbl.codeText)}"></svg>
+                            </div>
+                            <div class="tj-label-code">${esc(lbl.codeText)}</div>
+                            <div class="tj-label-price">Rp ${formatRp(lbl.price)}</div>
+                        </div>
+                    `;
+                }).join('');
+                return `
+                    <div class="tj-sheet ${showGuides ? '' : 'tj-hide-guides'}" style="${styleVars}">
+                        <div class="tj-grid">${cells}</div>
+                    </div>
+                `;
+            }).join('');
+
+            if (typeof JsBarcode === 'function') {
+                const svgs = area.querySelectorAll('svg.tj-barcode-svg[data-bc-val]');
+                svgs.forEach(svg => {
+                    const val = svg.getAttribute('data-bc-val') || '';
+                    if (!val) return;
+                    try {
+                        JsBarcode(svg, val, {
+                            format: 'CODE128',
+                            width: preset.labelWidth >= 50 ? 1.4 : 1.15,
+                            height: 24,
+                            displayValue: false,
+                            margin: 0,
+                            lineColor: '#000000',
+                            background: 'transparent'
+                        });
+                    } catch (err) {
+                        svg.outerHTML = `<span class="text-[7px] font-mono text-rose-700">${esc(val)}</span>`;
+                    }
+                });
+            } else {
+                showToast('Library JsBarcode belum termuat. Periksa koneksi internet.', 'warning');
+            }
+        }
+
+        function ensureBarcodePrintPageStyle() {
+            let st = document.getElementById('tj-dynamic-page-style');
+            if (!st) {
+                st = document.createElement('style');
+                st.id = 'tj-dynamic-page-style';
+                document.head.appendChild(st);
+            }
+            st.textContent = '@media print { @page { size: A4 portrait; margin: 0; } }';
+        }
+
+        function printBarcodeLabelsNow() {
+            const queue = buildBarcodePrintLabelQueue();
+            if (!queue.length) {
+                showToast('Pilih minimal 1 barang untuk dicetak label barcodenya.', 'error');
+                return;
+            }
+            if (typeof JsBarcode !== 'function') {
+                showToast('Library JsBarcode belum termuat. Muat ulang halaman lalu coba lagi.', 'error');
+                return;
+            }
+            renderBarcodePrintSheets();
+            ensureBarcodePrintPageStyle();
+            document.body.classList.add('printing-barcode-labels');
+
+            let cleaned = false;
+            const cleanup = () => {
+                if (cleaned) return;
+                cleaned = true;
+                document.body.classList.remove('printing-barcode-labels');
+                const st = document.getElementById('tj-dynamic-page-style');
+                if (st) st.textContent = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            setTimeout(() => {
+                window.print();
+                setTimeout(cleanup, 1500);
+            }, 60);
         }
 
         let catMgrEditingIdx = -1;
@@ -18770,6 +19635,8 @@ END $$;</div>
             if (it) {
                 document.getElementById('item-modal-title').textContent = `Edit Barang: ${it.code}`;
                 document.getElementById('item-code').value = it.code;
+                const bcEl = document.getElementById('item-barcode');
+                if (bcEl) bcEl.value = normalizeBarcodeValue(it.barcode) || '';
                 document.getElementById('item-category').value = it.category || '';
                 document.getElementById('item-name').value = it.name;
                 document.getElementById('item-unit').value = it.unit;
@@ -18779,6 +19646,8 @@ END $$;</div>
             } else {
                 document.getElementById('item-modal-title').textContent = 'Tambah Item Barang Baru';
                 document.getElementById('item-code').value = '';
+                const bcEl = document.getElementById('item-barcode');
+                if (bcEl) bcEl.value = '';
                 document.getElementById('item-name').value = '';
                 document.getElementById('item-unit').value = 'PCS';
                 document.getElementById('item-cost').value = allowCost ? 10000 : '';
@@ -18808,6 +19677,19 @@ END $$;</div>
                 fillAutoGeneratedItemCode();
                 code = document.getElementById('item-code').value.trim().toUpperCase();
             }
+            const bcEl = document.getElementById('item-barcode');
+            const barcode = normalizeBarcodeValue(bcEl ? bcEl.value : null);
+            if (barcode) {
+                const dup = findDuplicateBarcodeItem(barcode, idx);
+                if (dup) {
+                    showToast(`Barcode "${barcode}" sudah dipakai barang lain (${dup.name} / ${dup.code}).`, 'error');
+                    if (bcEl) {
+                        bcEl.focus();
+                        try { bcEl.select(); } catch (_) {}
+                    }
+                    return;
+                }
+            }
             const oldItem = idx >= 0 ? appState.items[idx] : null;
             const preservedStock = oldItem ? (Number(oldItem.stock) || 0) : 0;
             const resolvedCost = canViewCost()
@@ -18815,6 +19697,7 @@ END $$;</div>
                 : (oldItem ? (Number(oldItem.cost) || 0) : 0);
             const itemObj = {
                 code,
+                barcode,
                 category: document.getElementById('item-category').value,
                 name: document.getElementById('item-name').value.trim(),
                 unit: document.getElementById('item-unit').value.trim().toUpperCase() || 'PCS',
@@ -18828,6 +19711,7 @@ END $$;</div>
 
             const codeInp = document.getElementById('item-code');
             if (codeInp) codeInp.value = code;
+            if (bcEl) bcEl.value = barcode || '';
             const editIdxEl = document.getElementById('edit-item-index');
             if (editIdxEl && idx < 0) editIdxEl.value = '0';
             const titleEl = document.getElementById('item-modal-title');
@@ -18850,6 +19734,8 @@ END $$;</div>
             if (titleEl) titleEl.textContent = 'Tambah Item Barang Baru';
             const codeEl = document.getElementById('item-code');
             if (codeEl) { codeEl.value = ''; codeEl.focus(); }
+            const bcEl = document.getElementById('item-barcode');
+            if (bcEl) bcEl.value = '';
             const nameEl = document.getElementById('item-name');
             if (nameEl) nameEl.value = '';
             const unitEl = document.getElementById('item-unit');
@@ -18870,8 +19756,8 @@ END $$;</div>
         }
 
                 // ---------- EXPORT / IMPORT DATA BARANG (Excel & CSV) ----------
-        const ITEM_IO_HEADERS = ['No', 'Kode', 'Nama Item', 'Kategori', 'Satuan', 'HPP', 'Harga Eceran (Umum)', 'Harga Grosir'];
-        const ITEM_IO_COLS = [{ wch: 6 }, { wch: 14 }, { wch: 38 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 20 }, { wch: 12 }];
+        const ITEM_IO_HEADERS = ['No', 'Kode', 'Barcode', 'Nama Item', 'Kategori', 'Satuan', 'HPP', 'Harga Eceran (Umum)', 'Harga Grosir'];
+        const ITEM_IO_COLS = [{ wch: 6 }, { wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 20 }, { wch: 14 }];
 
         function itemIoCheckLib() {
             if (typeof XLSX === 'undefined') {
@@ -18893,18 +19779,18 @@ END $$;</div>
             if (!itemIoCheckLib()) return;
             const rows = [
                 ITEM_IO_HEADERS,
-                [1, 'VCR-001', 'Voucher Telkomsel 3GB / 5 Hari', 'Voucher', 'PCS', 10000, 13000, 12000],
-                [2, '', 'Kabel Data Type-C', 'Aksesoris', 'PCS', 15000, 25000, 20000]
+                [1, 'VCR-001', '8991234560012', 'Voucher Telkomsel 3GB / 5 Hari', 'Voucher', 'PCS', 10000, 13000, 12000],
+                [2, '', '', 'Kabel Data Type-C', 'Aksesoris', 'PCS', 15000, 25000, 20000]
             ];
             const guide = [
                 ['Petunjuk Pengisian'],
                 ['1. Jangan ubah nama kolom pada baris pertama sheet "Data Barang". Kolom No hanya nomor urut.'],
                 ['2. Kode boleh dikosongkan (dibuat otomatis). Nama Item wajib diisi.'],
-                ['3. Patokan import adalah Kode Barang. Jika Kode sudah ada di database (duplikat), stok saat ini TIDAK ditambah/diubah dan TIDAK dibuat batch stok baru; hanya Nama Item, Kategori, Satuan, HPP, Harga Eceran, dan Harga Grosir yang diperbarui.'],
-                ['4. Jika Kode dikosongkan, pencocokan memakai Nama Item (atau dibuatkan kode otomatis jika barang baru).'],
-                ['5. Kategori baru otomatis ditambahkan. Satuan kosong = PCS. Barang baru wajib memiliki stok awal = 0 (kecuali jika ada kolom khusus "Stok Awal" yang diisi angka > 0).'],
+                ['3. Kolom Barcode bersifat opsional (boleh dikosongkan dan otomatis disimpan sebagai NULL). Jika diisi, barcode harus unik dan tidak boleh bentrok dengan barang lain.'],
+                ['4. Patokan re-import adalah Kode Barang (atau Nama Item jika Kode kosong). Jika Kode sudah ada di database, stok saat ini TIDAK diubah dan bila sel Barcode kosong, barcode lama tetap dipertahankan.'],
+                ['5. Kategori baru otomatis ditambahkan. Satuan kosong = PCS. Barang baru memiliki stok awal = 0 (kecuali jika ada kolom khusus "Stok Awal" yang diisi angka > 0).'],
                 ['6. HPP, Harga Eceran (Umum), Harga Grosir diisi angka tanpa titik/Rp.'],
-                ['7. Urutan kolom standar: No, Kode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (+ opsional: Stok Awal).']
+                ['7. Urutan kolom standar: No, Kode, Barcode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (+ opsional: Stok Awal).']
             ];
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -18923,7 +19809,7 @@ END $$;</div>
                 return;
             }
             const rows = [ITEM_IO_HEADERS].concat(items.map((it, i) => [
-                i + 1, it.code || '', it.name || '', it.category || '', it.unit || 'PCS',
+                i + 1, it.code || '', normalizeBarcodeValue(it.barcode) || '', it.name || '', it.category || '', it.unit || 'PCS',
                 Number(it.cost) || 0, Number(it.price) || 0,
                 Number(it.wholesalePrice) || Number(it.price) || 0
             ]));
@@ -18952,7 +19838,8 @@ END $$;</div>
             if (k.startsWith('hargaeceran') || k.startsWith('hargaumum')) return 'price'; // "Harga Eceran (Umum)", "Harga Umum", dst.
             if (k === 'stokawal' || k === 'saldoawal' || k === 'openingstock' || k === 'initialstock' || k.startsWith('stokawal') || k.startsWith('saldoawal')) return 'openingStock';
             const map = {
-                kode: 'code', kodeitem: 'code', kodebarang: 'code', kdbarang: 'code', kditem: 'code', barcode: 'code', code: 'code', sku: 'code', plu: 'code',
+                kode: 'code', kodeitem: 'code', kodebarang: 'code', kdbarang: 'code', kditem: 'code', code: 'code', sku: 'code', plu: 'code',
+                barcode: 'barcode', kodebarcode: 'barcode', nobarcode: 'barcode', ean: 'barcode', eanthirteen: 'barcode', upc: 'barcode',
                 kategori: 'category', jenis: 'category', category: 'category', kategoribarang: 'category',
                 namabarang: 'name', nama: 'name', namaitem: 'name', namaproduk: 'name', barang: 'name', name: 'name', produk: 'name', uraian: 'name',
                 satuan: 'unit', sat: 'unit', unit: 'unit', uom: 'unit',
@@ -19069,8 +19956,12 @@ END $$;</div>
 
             const headerKeys = (aoa[0] || []).map(h => itemIoKey(h));
             const hasRecognizedHeader = headerKeys.some(k => k === 'name' || k === 'code');
-            const defaultCols = [null, 'code', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
-            const colMap = hasRecognizedHeader ? headerKeys : (fallbackColMap || defaultCols);
+            const default9Cols = [null, 'code', 'barcode', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
+            const legacy8Cols = [null, 'code', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
+            const maxColCount = aoa.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0);
+            const colMap = hasRecognizedHeader
+                ? headerKeys
+                : (fallbackColMap || (maxColCount <= 8 ? legacy8Cols : default9Cols));
 
             const startIdx = importHeader ? 0 : 1;
             const rows = [];
@@ -19148,9 +20039,14 @@ END $$;</div>
                 ensureCategoriesIntegrity();
                 const items = appState.items;
                 const itemsByCode = new Map();
+                const existingBarcodeOwner = new Map();
                 items.forEach(x => {
                     const c = String(x.code ?? '').trim().toUpperCase();
                     if (c && !itemsByCode.has(c)) itemsByCode.set(c, x);
+                    const bc = normalizeBarcodeValue(x.barcode);
+                    if (bc && !existingBarcodeOwner.has(bc.toUpperCase())) {
+                        existingBarcodeOwner.set(bc.toUpperCase(), x);
+                    }
                 });
                 const usedCodes = new Set(itemsByCode.keys());
                 const newCatsMap = new Map();
@@ -19172,6 +20068,8 @@ END $$;</div>
                     const existingByCode = code ? (itemsByCode.get(code) || null) : null;
                     if (!name && !existingByCode) { skippedEmpty++; return; }
 
+                    const barcode = normalizeBarcodeValue(r.barcode);
+                    const hasBarcode = barcode !== null;
                     const hasCategory = 'category' in r && normalizeCategoryLabel(r.category) !== '';
                     const hasUnit = 'unit' in r && String(r.unit ?? '').trim() !== '';
                     const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
@@ -19183,8 +20081,12 @@ END $$;</div>
 
                     const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
                     const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
+                    const key = code ? `C:${code}` : `N:${itemIoNameKey(name)}`;
+                    const prevSameKey = parsed.get(key);
                     const obj = {
                         code,
+                        barcode: hasBarcode ? barcode : (prevSameKey?.hasBarcode ? prevSameKey.barcode : null),
+                        hasBarcode: hasBarcode || Boolean(prevSameKey?.hasBarcode),
                         name,
                         category,
                         unit: hasUnit ? String(r.unit).trim().toUpperCase() : 'PCS',
@@ -19199,10 +20101,41 @@ END $$;</div>
                         hasPrice,
                         hasWholesale
                     };
-                    const key = code ? `C:${code}` : `N:${itemIoNameKey(name)}`;
-                    if (parsed.has(key)) mergedInFile++;
+                    if (prevSameKey) mergedInFile++;
                     parsed.set(key, obj);
                 });
+
+                // Validasi keunikan Barcode antar-baris Excel & terhadap barang existing di database
+                const fileBarcodeOwner = new Map();
+                const barcodeConflicts = [];
+                parsed.forEach((obj, parsedKey) => {
+                    if (!obj.hasBarcode || !obj.barcode) return;
+                    const bcKey = obj.barcode.toUpperCase();
+                    const existingTarget = obj.code
+                        ? (itemsByCode.get(obj.code) || null)
+                        : (items.find(x => itemIoNameKey(x.name) === itemIoNameKey(obj.name)) || null);
+
+                    const dbOwner = existingBarcodeOwner.get(bcKey);
+                    if (dbOwner && dbOwner !== existingTarget) {
+                        barcodeConflicts.push(`Barcode "${obj.barcode}" (${obj.name || obj.code}) bentrok dengan barang existing "${dbOwner.name}" (${dbOwner.code})`);
+                        return;
+                    }
+                    const prevFileOwner = fileBarcodeOwner.get(bcKey);
+                    if (prevFileOwner && prevFileOwner.parsedKey !== parsedKey) {
+                        barcodeConflicts.push(`Barcode "${obj.barcode}" ganda di Excel (${prevFileOwner.label} & ${obj.name || obj.code})`);
+                        return;
+                    }
+                    fileBarcodeOwner.set(bcKey, { parsedKey, label: obj.name || obj.code || parsedKey });
+                });
+                if (barcodeConflicts.length) {
+                    const previewErr = barcodeConflicts.slice(0, 5).join('\n• ');
+                    showIposDialog({
+                        type: 'warning',
+                        title: 'Import Dibatalkan: Konflik Barcode',
+                        message: `Ditemukan ${barcodeConflicts.length} duplikat barcode yang harus diperbaiki sebelum import:\n• ${previewErr}${barcodeConflicts.length > 5 ? `\n...dan ${barcodeConflicts.length - 5} konflik lainnya.` : ''}`
+                    });
+                    return;
+                }
 
                 // Daftarkan semua kode eksplisit di file agar auto-generate kode tidak bentrok
                 parsed.forEach(obj => {
@@ -19237,6 +20170,7 @@ END $$;</div>
                     if (obj.category) obj.category = resolveCat(obj.category);
                     toAdd.push({
                         code: obj.code,
+                        barcode: obj.barcode || null, // Wajib NULL jika kosong, bukan string ""
                         category: obj.category,
                         name: obj.name,
                         unit: obj.unit,
@@ -19264,7 +20198,7 @@ END $$;</div>
                     : '';
                 const msg = `Import dari "${itemImportState.fileName}" [${sheetInfo}]:\n` +
                     `• Barang baru: ${toAdd.length}${newStockSummary}\n` +
-                    `• Kode sudah ada → update Nama, Kategori, Satuan, HPP & Harga (stok tetap utuh): ${toUpdate.length}` +
+                    `• Kode sudah ada → update Nama, Barcode (jika diisi), Kategori, Satuan, HPP & Harga (stok tetap utuh): ${toUpdate.length}` +
                     (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
                     `• Dilewati (nama kosong): ${skippedEmpty}\n` +
                     `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
@@ -19274,6 +20208,8 @@ END $$;</div>
                 newCats.forEach(c => appState.categories.push(c));
                 toUpdate.forEach(({ existing, obj }) => {
                     if (obj.hasName) existing.name = obj.name;
+                    if (obj.hasBarcode && obj.barcode !== null) existing.barcode = obj.barcode;
+                    else existing.barcode = normalizeBarcodeValue(existing.barcode); // pertahankan barcode lama atau NULL
                     if (obj.hasCategory) existing.category = obj.category;
                     if (obj.hasUnit) existing.unit = obj.unit;
                     if (obj.hasCost) existing.cost = obj.cost;
@@ -22924,9 +23860,9 @@ END $$;</div>
                 return true;
             }
 
-            const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
+            const matched = findItemByExactBarcode(raw) || (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
             if (!matched) {
-                if (fromEnter) showToast(`Kode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
+                if (fromEnter) showToast(`Kode / Barcode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
                 if (!isBlank && list[rowIdx]) inputEl.value = list[rowIdx].code;
                 else if (fromEnter) setTimeout(() => { try { inputEl.select(); } catch (_) {} }, 0);
                 return false;
@@ -23119,6 +24055,85 @@ END $$;</div>
             }
         }
 
+        function addOrIncrementTxDraftItem(kind, matched) {
+            const cfg = TX_GRID_CFG[kind];
+            if (!cfg || !matched) return false;
+            const list = cfg.getList();
+            const matchedCode = String(matched.code || '').trim().toUpperCase();
+            const existingIdx = list.findIndex(r =>
+                r &&
+                String(r.code || '').trim().toUpperCase() === matchedCode &&
+                !r.fromOrder &&
+                !r.lockedSaved &&
+                (Number(r.qtyTerproses) || 0) <= 0
+            );
+            if (existingIdx >= 0) {
+                const row = list[existingIdx];
+                const nextQty = (Number(row.qty) || 0) + 1;
+                if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                    const check = validateSaleItemStock(matched.code, nextQty, existingIdx);
+                    if (!check.ok) {
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message });
+                        return false;
+                    }
+                }
+                const unitPrice = Math.max(0, Number(row[cfg.priceField]) || getTxGridDefaultPrice(kind, matched) || 0);
+                row.qty = nextQty;
+                row.subtotal = nextQty * unitPrice;
+                renderTxGridTable(kind);
+                return true;
+            }
+            if (kind === 'sale' && typeof validateSaleItemStock === 'function') {
+                const check = validateSaleItemStock(matched.code, 1, -1);
+                if (!check.ok) {
+                    showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: check.message });
+                    return false;
+                }
+            }
+            const defPrice = getTxGridDefaultPrice(kind, matched);
+            const rowObj = {
+                code: matched.code,
+                name: matched.name,
+                qty: 1,
+                [cfg.priceField]: defPrice,
+                subtotal: defPrice
+            };
+            if (kind === 'po' || kind === 'so') {
+                rowObj.qtyTerproses = 0;
+                rowObj.sisaQty = 1;
+            }
+            if (kind === 'sale' || kind === 'sret') rowObj.cost = Number(matched.cost) || 0;
+            list.push(rowObj);
+            renderTxGridTable(kind);
+            return true;
+        }
+
+        function attachTxBarcodeScannerSearch(kind) {
+            if (typeof attachItemCodeLiveSearch !== 'function') return null;
+            const inputId = kind === 'buy' ? 'buy-barcode-search-input' : (kind === 'sale' ? 'sale-barcode-search-input' : '');
+            if (!inputId) return null;
+            const inputEl = document.getElementById(inputId);
+            if (!inputEl) return null;
+            const applyScannedOrSelected = (item) => {
+                if (addOrIncrementTxDraftItem(kind, item)) {
+                    inputEl.value = '';
+                    setTimeout(() => { try { inputEl.focus(); } catch (_) {} }, 0);
+                } else {
+                    setTimeout(() => { try { inputEl.focus(); inputEl.select(); } catch (_) {} }, 0);
+                }
+            };
+            return attachItemCodeLiveSearch(inputEl, {
+                priceLabel: kind === 'sale' ? 'Harga' : 'HPP',
+                getPrice: (it) => getTxGridDefaultPrice(kind, it),
+                onExactEnter: (item) => applyScannedOrSelected(item),
+                onSelect: (item) => applyScannedOrSelected(item),
+                onNotFound: (rawUpper) => {
+                    showToast(`Barang "${rawUpper}" tidak ditemukan di Master Data.`, 'error');
+                    setTimeout(() => { try { inputEl.focus(); inputEl.select(); } catch (_) {} }, 0);
+                }
+            });
+        }
+
         function attachTxGridCodeLiveSearch(kind) {
             if (typeof attachItemCodeLiveSearch !== 'function') return;
             const cfg = TX_GRID_CFG[kind];
@@ -23127,9 +24142,18 @@ END $$;</div>
             refs.forEach((ref, rIdx) => {
                 const kodeInp = ref?.kode;
                 if (!kodeInp || kodeInp.readOnly) return;
-                const commitMatched = (matched) => {
+                const commitMatched = (matched, meta = {}) => {
                     const list = cfg.getList();
                     const wasBlank = rIdx >= list.length;
+                    if ((kind === 'buy' || kind === 'sale') && meta.matchedByBarcode && wasBlank) {
+                        if (addOrIncrementTxDraftItem(kind, matched)) {
+                            const blankRow = (cfg.getList() || []).length;
+                            setTimeout(() => txFocusGridCell(kind, blankRow, 'kode'), 0);
+                        } else {
+                            setTimeout(() => { try { kodeInp.select(); } catch (_) {} }, 0);
+                        }
+                        return;
+                    }
                     if (!wasBlank && list[rIdx] && ((Number(list[rIdx].qtyTerproses) || 0) > 0 || list[rIdx].fromOrder)) {
                         kodeInp.value = list[rIdx].code;
                         return;
@@ -23164,8 +24188,8 @@ END $$;</div>
                 attachItemCodeLiveSearch(kodeInp, {
                     priceLabel: (kind === 'sale' || kind === 'so' || kind === 'sret') ? 'Harga' : 'HPP',
                     getPrice: (it) => getTxGridDefaultPrice(kind, it),
-                    onExactEnter: (matched) => commitMatched(matched),
-                    onSelect: (matched) => commitMatched(matched),
+                    onExactEnter: (matched, ev, meta) => commitMatched(matched, meta || {}),
+                    onSelect: (matched) => commitMatched(matched, {}),
                     onFallbackArrow: (ev) => handleTxGridArrowNav(ev, kind, rIdx, 'kode', kodeInp)
                 });
             });
@@ -25528,6 +26552,9 @@ END $$;</div>
             payModeFromValue('buy');
             syncBuyDueDaysState();
             updateBuySupplierInfoPanel();
+            const buyScannerEl = document.getElementById('buy-barcode-search-input');
+            if (buyScannerEl) buyScannerEl.value = '';
+            if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('buy');
             if (!p) txFocusGridCell('buy', 0, 'kode');
         }
 
@@ -27476,10 +28503,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 e.preventDefault();
                 const q = e.target.value.trim().toLowerCase();
                 if (!q) return;
-                const found = appState.items.find(it => it.code.toLowerCase() === q || it.name.toLowerCase().includes(q));
+                const found = findItemByExactBarcode(q)
+                    || appState.items.find(it => String(it.code || '').trim().toLowerCase() === q)
+                    || appState.items.find(it => String(it.name || '').toLowerCase().includes(q));
                 if (found) {
                     addToPosCart(found.code);
                     e.target.value = '';
+                    e.target.focus();
                 } else {
                     showToast('Barang tidak ditemukan!', 'error');
                 }
@@ -29693,6 +30723,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (sDept) sDept.value = String(appState.settings?.branchName || 'GROSIRDONET').toUpperCase();
             payModeFromValue('sale');
             syncSaleDueDaysState();
+            const saleScannerEl = document.getElementById('sale-barcode-search-input');
+            if (saleScannerEl) saleScannerEl.value = '';
+            if (typeof attachTxBarcodeScannerSearch === 'function') attachTxBarcodeScannerSearch('sale');
             if (!isEdit) txFocusGridCell('sale', 0, 'kode');
         }
 
@@ -47375,7 +48408,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function matchItemMultiWord(item, query) {
             const tokens = Array.isArray(query) ? query : tokenizeItemQuery(query);
             if (!tokens.length) return true;
-            const hay = `${item?.code || ''} ${item?.name || ''}`.toLowerCase();
+            const hay = `${item?.code || ''} ${item?.barcode || ''} ${item?.name || ''}`.toLowerCase();
             return tokens.every(t => hay.includes(t));
         }
 
@@ -47388,15 +48421,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             list.forEach((it, idx) => {
                 if (!it) return;
                 const codeL = String(it.code || '').toLowerCase();
+                const bcL = String(it.barcode || '').toLowerCase();
                 const nameL = String(it.name || '').toLowerCase();
-                const hay = `${codeL} ${nameL}`;
+                const hay = `${codeL} ${bcL} ${nameL}`;
                 if (!tokens.every(t => hay.includes(t))) return;
-                let score = 5;
-                if (codeL === rawLower) score = 0;
-                else if (codeL.startsWith(rawLower)) score = 1;
-                else if (nameL.startsWith(rawLower)) score = 2;
-                else if (tokens.every(t => codeL.includes(t))) score = 3;
-                else if (tokens.every(t => nameL.includes(t))) score = 4;
+                let score = 6;
+                if (bcL && bcL === rawLower) score = 0;
+                else if (codeL === rawLower) score = 1;
+                else if (bcL && bcL.startsWith(rawLower)) score = 2;
+                else if (codeL.startsWith(rawLower)) score = 2;
+                else if (nameL.startsWith(rawLower)) score = 3;
+                else if (tokens.every(t => (bcL.includes(t) || codeL.includes(t)))) score = 4;
+                else if (tokens.every(t => nameL.includes(t))) score = 5;
                 scored.push({ it, score, idx });
             });
             scored.sort((a, b) => (a.score - b.score) || (a.idx - b.idx));
@@ -47529,9 +48565,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         const stock = Number(it.stock) || 0;
                         const stockCls = stock <= 0 ? 'text-red-700' : (stock <= 5 ? 'text-amber-700' : 'text-emerald-700');
                         const priceVal = typeof cfg.getPrice === 'function' ? cfg.getPrice(it) : (Number(it.price) || 0);
+                        const bc = typeof normalizeBarcodeValue === 'function' ? normalizeBarcodeValue(it.barcode) : (it.barcode ? String(it.barcode).trim() : null);
+                        const bcBadge = bc ? `<span class="text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 shrink-0" title="Barcode">${highlightItemMatchTokens(bc, res.tokens)}</span>` : '';
                         return `<div class="icls-option${i === activeIdx ? ' icls-active' : ''}" data-icls-idx="${i}">
                             <div class="icls-main">
                                 <span class="icls-code">${highlightItemMatchTokens(it.code, res.tokens)}</span>
+                                ${bcBadge}
                                 <span class="icls-name" title="${esc(it.name)}">${highlightItemMatchTokens(it.name, res.tokens)}</span>
                             </div>
                             <div class="icls-meta">
@@ -47667,14 +48706,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         return;
                     }
                     const allItems = typeof cfg.getItems === 'function' ? (cfg.getItems() || []) : (appState.items || []);
-                    const exact = allItems.find(i => String(i.code || '').trim().toUpperCase() === rawUpper);
+                    const exactBarcode = allItems.find(i => i?.barcode && String(i.barcode).trim().toUpperCase() === rawUpper);
+                    const exactCode = !exactBarcode ? allItems.find(i => String(i.code || '').trim().toUpperCase() === rawUpper) : null;
+                    const exact = exactBarcode || exactCode;
                     if (exact) {
                         closeDropdown();
                         markJustSelected();
                         if (typeof cfg.onExactEnter === 'function') {
-                            cfg.onExactEnter(exact, ev);
+                            cfg.onExactEnter(exact, ev, { matchedByBarcode: Boolean(exactBarcode) });
                         } else {
-                            chooseItem(exact, 'exact-enter', ev);
+                            chooseItem(exact, exactBarcode ? 'barcode-enter' : 'exact-enter', ev);
                         }
                         return;
                     }
