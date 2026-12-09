@@ -9709,7 +9709,7 @@ END $$;</div>
             <div class="p-4 space-y-2">
                 <div id="tx-fund-text" class="text-slate-700">Pembayaran pembelian ini diambil dari akun:</div>
                 <select id="tx-fund-select" class="w-full h-[26px] px-2 bg-white border border-slate-300 rounded text-slate-800 font-semibold"></select>
-                <div class="text-[10.5px] text-slate-500">Daftar akun mengikuti pilihan Mode Bayar pada form.</div>
+                <div class="text-[10.5px] text-slate-500">Akun yang dipilih akan disimpan sebagai <b>default</b> untuk mode bayar ini sampai diganti kembali.</div>
             </div>
             <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2">
                 <button type="button" onclick="applyTxFundModal()" class="px-5 py-1.5 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-emerald-50 text-slate-800 min-w-[84px]">OK</button>
@@ -10016,6 +10016,7 @@ END $$;</div>
                     <span class="text-[11px] font-semibold text-slate-600"><i class="fas fa-box mr-1 text-sky-700"></i> Master Data Barang</span>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="resetItemFormForNew()" class="ipos-btn px-3 py-1.5 rounded font-semibold text-sky-800"><i class="fas fa-plus mr-1"></i> + Tambah / Baru</button>
+                        <button type="button" id="item-modal-delete-btn" onclick="deleteMasterItemFromModal()" disabled title="Simpan item terlebih dahulu atau buka Edit Barang untuk menghapus" class="ipos-btn px-3 py-1.5 rounded font-semibold text-rose-700 border-rose-300 hover:bg-rose-50 disabled:opacity-45 disabled:cursor-not-allowed"><i class="fas fa-trash mr-1"></i> Hapus</button>
                         <button type="button" onclick="closeModal('item-modal')" class="ipos-btn px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
                         <button type="submit" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow">Simpan Item</button>
                     </div>
@@ -11155,6 +11156,7 @@ END $$;</div>
                     <table class="w-full table-grid border-collapse">
                         <thead>
                             <tr>
+                                <th class="w-6 text-center"></th>
                                 <th class="w-32 text-left">No. Pesanan</th>
                                 <th class="w-24 text-left">Tanggal</th>
                                 <th class="w-36 text-left" id="tx-order-picker-party-hdr">Pelanggan</th>
@@ -11166,6 +11168,13 @@ END $$;</div>
                         </thead>
                         <tbody id="tx-order-picker-tbody"></tbody>
                     </table>
+                </div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+                    <span class="text-[11px] text-slate-500">Pilih 1 pesanan pada daftar lalu klik Pilih (1 faktur hanya boleh 1 pesanan).</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="confirmActiveTxOrderPickerSelection()" class="ipos-btn-primary px-3 py-1 rounded text-xs font-bold inline-flex items-center gap-1"><i class="fas fa-check text-emerald-300"></i><span>Pilih</span></button>
+                        <button type="button" onclick="closeTxOrderPicker()" class="ipos-btn px-3 py-1 rounded text-xs font-semibold inline-flex items-center gap-1"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -20283,6 +20292,53 @@ END $$;</div>
             buy:  { mode: 'buy-pay-mode',  select: 'buy-item-source',   due: 'buy-due-date',  debtVal: 'UTANG_TEMPO',   debtLabel: 'TEMPO / HUTANG SUPPLIER',        lbl: 'buy-pay-label',  who: 'Sumber Dana' },
             sale: { mode: 'sale-pay-mode', select: 'sale-form-payment', due: 'sale-due-date', debtVal: 'PIUTANG_TEMPO', debtLabel: 'TEMPO / KASBON (MASUK PIUTANG)', lbl: 'sale-pay-label', who: 'Masuk Ke' }
         };
+        const TX_DEFAULT_WALLETS_KEY = 'donet_tx_default_wallets_v1';
+        function _readTxDefaultWalletsStore() {
+            const fromSettings = (typeof appState !== 'undefined' && appState?.settings?.txDefaultWallets && typeof appState.settings.txDefaultWallets === 'object')
+                ? appState.settings.txDefaultWallets : null;
+            let fromLs = {};
+            try {
+                const raw = localStorage.getItem(TX_DEFAULT_WALLETS_KEY);
+                if (raw) fromLs = JSON.parse(raw) || {};
+            } catch (_) {}
+            return {
+                buy: Object.assign({}, fromLs.buy || {}, fromSettings?.buy || {}),
+                sale: Object.assign({}, fromLs.sale || {}, fromSettings?.sale || {})
+            };
+        }
+        function getTxDefaultWalletId(key, mode) {
+            const c = PAY_MODE_CFG[key];
+            if (!c) return '';
+            if (mode === 'UTANG') return c.debtVal;
+            const wallets = (typeof appState !== 'undefined' && Array.isArray(appState.walletList)) ? appState.walletList : [];
+            const list = mode === 'TUNAI' ? wallets.filter(w => w.type === 'TUNAI') : wallets.filter(w => w.type !== 'TUNAI');
+            if (!list.length) return '';
+            const store = _readTxDefaultWalletsStore();
+            const savedId = store?.[key]?.[mode];
+            if (savedId && list.some(w => w.id === savedId)) return savedId;
+            return list[0].id;
+        }
+        function setTxDefaultWalletId(key, mode, walletId) {
+            if (!key || !mode || mode === 'UTANG' || !walletId) return;
+            const store = _readTxDefaultWalletsStore();
+            if (!store[key]) store[key] = {};
+            store[key][mode] = walletId;
+            if (typeof appState !== 'undefined' && appState && appState.settings) {
+                appState.settings.txDefaultWallets = store;
+            }
+            try { localStorage.setItem(TX_DEFAULT_WALLETS_KEY, JSON.stringify(store)); } catch (_) {}
+        }
+        function updateTxFundButtonMeta(key) {
+            const c = PAY_MODE_CFG[key];
+            if (!c) return;
+            const sel = document.getElementById(c.select);
+            const val = sel?.value || '';
+            const accName = val === c.debtVal ? c.debtLabel : (val ? getWalletNameById(val) : 'Belum ada akun');
+            const modalId = key === 'buy' ? 'purchase-form-modal' : 'sale-form-modal';
+            const scope = document.getElementById(modalId) || document;
+            const btn = scope.querySelector(`button[onclick*="openTxFundModal('${key}')"]`);
+            if (btn) btn.title = `Ganti Sumber Dana (Akun aktif: ${accName})`;
+        }
         function payWalletOptions(list) {
             return list.map(w => `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`).join('');
         }
@@ -20309,17 +20365,20 @@ END $$;</div>
             const wallets = appState.walletList || [];
             if (mode === 'UTANG') {
                 sel.innerHTML = `<option value="${c.debtVal}">${c.debtLabel}</option>`;
+                sel.value = c.debtVal;
                 if (lbl) lbl.textContent = 'Dicatat Sebagai';
                 if (due) { due.disabled = false; due.classList.remove('bg-slate-100'); }
             } else {
                 const list = mode === 'TUNAI' ? wallets.filter(w => w.type === 'TUNAI') : wallets.filter(w => w.type !== 'TUNAI');
                 sel.innerHTML = list.length
-                    ? ('<option value="">-- Pilih Akun --</option>' + payWalletOptions(list))
+                    ? payWalletOptions(list)
                     : '<option value="">(Belum ada akun untuk mode ini)</option>';
-                sel.value = (keepVal && list.some(w => w.id === keepVal)) ? keepVal : '';
+                const fallbackDefault = getTxDefaultWalletId(key, mode);
+                sel.value = (keepVal && list.some(w => w.id === keepVal)) ? keepVal : fallbackDefault;
                 if (lbl) lbl.textContent = c.who + (mode === 'TUNAI' ? ' (Kas Tunai)' : ' (Rekening / Non-Tunai)');
                 if (due) { due.value = ''; due.disabled = true; due.classList.add('bg-slate-100'); }
             }
+            updateTxFundButtonMeta(key);
         }
         // Tentukan mode dari nilai dropdown / jatuh tempo yang sudah terisi (mode edit & data lama)
         function payModeFromValue(key) {
@@ -21665,6 +21724,35 @@ END $$;</div>
             document.getElementById('item-io-box')?.classList.toggle('hidden', idx >= 0);
             document.getElementById('item-split-grid')?.classList.toggle('lg:grid-cols-2', idx < 0);
             if (idx < 0 && typeof resetItemImportState === 'function') resetItemImportState();
+            syncItemModalDeleteButton();
+        }
+
+        function syncItemModalDeleteButton() {
+            const btn = document.getElementById('item-modal-delete-btn');
+            if (!btn) return;
+            const idx = Number(document.getElementById('edit-item-index')?.value ?? -1);
+            const hasItem = idx >= 0 && Boolean(appState.items?.[idx]);
+            const canDel = typeof hasPermission === 'function' ? hasPermission('master.delete') : true;
+            btn.disabled = !(hasItem && canDel);
+            if (!hasItem) {
+                btn.title = 'Simpan item terlebih dahulu atau buka Edit Barang untuk menghapus';
+            } else if (!canDel) {
+                btn.title = 'Hak akses menghapus barang dibatasi';
+            } else {
+                btn.title = `Hapus barang ${appState.items[idx].name || appState.items[idx].code}`;
+            }
+        }
+
+        async function deleteMasterItemFromModal() {
+            const idx = Number(document.getElementById('edit-item-index')?.value ?? -1);
+            if (idx < 0 || !appState.items?.[idx]) {
+                showToast('Simpan barang terlebih dahulu atau pilih barang yang ingin dihapus.', 'info');
+                return;
+            }
+            const deleted = await deleteMasterItem(idx);
+            if (deleted) {
+                closeModal('item-modal', { force: true });
+            }
         }
 
         async function saveMasterItem(e) {
@@ -21719,6 +21807,7 @@ END $$;</div>
             document.getElementById('item-split-grid')?.classList.remove('lg:grid-cols-2');
             updateActiveFormTabTitle(`Edit Barang: ${itemObj.code}`);
             await saveAppState();
+            syncItemModalDeleteButton();
             const catEl = document.getElementById('item-category');
             if (catEl && itemObj.category && Array.from(catEl.options).some(o => o.value === itemObj.category)) {
                 catEl.value = itemObj.category;
@@ -21752,6 +21841,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Item Barang Baru');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            syncItemModalDeleteButton();
         }
 
                 // ---------- EXPORT / IMPORT DATA BARANG (Excel & CSV) ----------
@@ -22521,19 +22611,25 @@ END $$;</div>
         }
 
         async function deleteMasterItem(idx) {
-            if (!requirePermission('master.delete', 'Menghapus barang')) return;
+            if (!requirePermission('master.delete', 'Menghapus barang')) return false;
             const item = appState.items[idx];
+            if (!item) return false;
             const usage = getItemTransactionUsage(item);
             if (usage.length) {
                 showToast(`Barang ${item.name} (${item.code}) tidak bisa dihapus karena sudah ada transaksi (sistem FIFO): ${usage.join(', ')}.`, 'error');
-                return;
+                return false;
             }
             const sisa = Number(item.stock) || 0;
-            if (!confirm(`Hapus barang ${item.name} (${item.code})?` + (sisa ? `\n\nSisa stok ${sisa} ${item.unit || 'PCS'} ikut terhapus.` : '') + '\n\nBarang ini tidak memiliki transaksi.')) return;
+            const ans = await showIposConfirmDialog({
+                type: 'warning',
+                message: `Hapus barang ${item.name} (${item.code})?` + (sisa ? `\n\nSisa stok ${sisa} ${item.unit || 'PCS'} ikut terhapus.` : '') + '\n\nBarang ini tidak memiliki transaksi.'
+            });
+            if (ans !== 'yes') return false;
             appState.items.splice(idx, 1);
             appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.code === item.code)); // sisa STOK AWAL / catatan pembatalan
             await saveAppState();
             showToast('Barang dihapus dari Master Data.', 'info');
+            return true;
         }
 
         function renderMasterSuppliersTable() {
@@ -26546,12 +26642,36 @@ END $$;</div>
         }
 
         function openTxOrderPicker(kind, initialQuery = '') {
+            if (kind === 'po') {
+                const curPo = String(document.getElementById('buy-linked-po-id')?.value || '').trim().toUpperCase();
+                const hasPoRows = Array.isArray(purchaseDraftItems) && purchaseDraftItems.some(di => di && di.fromOrder);
+                if (curPo && hasPoRows) {
+                    showIposDialog({
+                        type: 'warning',
+                        title: 'Aturan Penarikan Pesanan',
+                        message: `Tidak boleh menarik dua faktur pesanan (PO) sekaligus!\n\nFaktur pembelian ini sudah terhubung dengan ${curPo}. Klik Baru [F9] jika ingin memproses pesanan lain.`
+                    });
+                    return;
+                }
+            }
+            if (kind === 'so') {
+                const curSo = String(document.getElementById('sale-linked-so-id')?.value || '').trim().toUpperCase();
+                const hasSoRows = Array.isArray(saleDraftItems) && saleDraftItems.some(di => di && di.fromOrder);
+                if (curSo && hasSoRows) {
+                    showIposDialog({
+                        type: 'warning',
+                        title: 'Aturan Penarikan Pesanan',
+                        message: `Tidak boleh menarik dua faktur pesanan (SO) sekaligus!\n\nFaktur penjualan ini sudah terhubung dengan ${curSo}. Klik Baru [F9] jika ingin memproses pesanan lain.`
+                    });
+                    return;
+                }
+            }
             txOrderPickerState = { kind, activeIdx: 0, list: [] };
             const titleEl = document.getElementById('tx-order-picker-title');
             const partyHdr = document.getElementById('tx-order-picker-party-hdr');
             const titles = {
-                so: '<i class="fas fa-search mr-1 text-sky-700"></i> Pilih Pesanan Penjualan (SO)',
-                po: '<i class="fas fa-search mr-1 text-sky-700"></i> Pilih Pesanan Pembelian (PO)',
+                so: '<i class="fas fa-search mr-1 text-sky-700"></i> Daftar Pesanan Penjualan (SO)',
+                po: '<i class="fas fa-search mr-1 text-sky-700"></i> Daftar Pesanan Pembelian (PO)',
                 sale: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Penjualan',
                 purchase: '<i class="fas fa-search mr-1 text-sky-700"></i> Tarik Item dari Faktur Pembelian',
                 purchase_edit: '<i class="fas fa-edit mr-1 text-emerald-700"></i> Pilih Faktur Pembelian untuk Diedit',
@@ -26569,6 +26689,16 @@ END $$;</div>
         function closeTxOrderPicker() {
             txOrderPickerSupplierFilter = '';
             document.getElementById('tx-order-picker-modal')?.classList.add('hidden');
+        }
+
+        function confirmActiveTxOrderPickerSelection() {
+            const list = txOrderPickerState.list || [];
+            if (!list.length) {
+                showToast('Tidak ada data pesanan yang dapat dipilih.', 'info');
+                return;
+            }
+            const chosen = list[txOrderPickerState.activeIdx] || list[0];
+            if (chosen) selectTxOrderFromPicker(chosen.id);
         }
 
         function getTxOrderPickerSource(kind) {
@@ -26626,7 +26756,7 @@ END $$;</div>
             if (txOrderPickerState.activeIdx >= filtered.length) txOrderPickerState.activeIdx = 0;
 
             if (!filtered.length) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-slate-400">Tidak ada data transaksi yang cocok.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-slate-400">Tidak ada data transaksi yang cocok.</td></tr>`;
                 return;
             }
             tbody.innerHTML = filtered.map((r, idx) => {
@@ -26642,6 +26772,7 @@ END $$;</div>
                     : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(r.status)}</span>`;
                 return `
                     <tr onclick="txOrderPickerState.activeIdx=${idx};renderTxOrderPickerList()" ondblclick="selectTxOrderFromPicker('${escJs(r.id)}')" class="cursor-pointer ${active ? '!bg-sky-100 font-semibold' : ''}">
+                        <td class="text-center text-sky-800">${active ? '<i class="fas fa-caret-right"></i>' : ''}</td>
                         <td class="font-mono font-bold text-blue-900">${esc(r.id)}</td>
                         <td class="font-mono">${esc(r.date)}</td>
                         <td>${esc(r.party)}</td>
@@ -27303,11 +27434,19 @@ END $$;</div>
         const PO_FUND_TEMP_ACCOUNTS = [
             { code: '1-9100', name: 'UANG MUKA PESANAN PEMBELIAN' }
         ];
+        const PO_DEFAULT_FUND_KEY = 'donet_po_default_fund_v1';
         function getDefaultPoFundSource() {
-            return {
+            const fallback = {
                 cashCode: PO_FUND_CASH_ACCOUNTS[0].code, cashName: PO_FUND_CASH_ACCOUNTS[0].name,
                 tempCode: PO_FUND_TEMP_ACCOUNTS[0].code, tempName: PO_FUND_TEMP_ACCOUNTS[0].name
             };
+            const fromSettings = (typeof appState !== 'undefined' && appState?.settings?.poDefaultFundSource) ? appState.settings.poDefaultFundSource : null;
+            let fromLs = null;
+            try {
+                const raw = localStorage.getItem(PO_DEFAULT_FUND_KEY);
+                if (raw) fromLs = JSON.parse(raw);
+            } catch (_) {}
+            return Object.assign(fallback, fromLs || {}, fromSettings || {});
         }
         let poFundSource = getDefaultPoFundSource();
         function onPoFundCodeChange(kind) {
@@ -27340,8 +27479,11 @@ END $$;</div>
                 tempCode: document.getElementById('po-fund-temp-code')?.value || '',
                 tempName: document.getElementById('po-fund-temp-name')?.value || ''
             };
+            if (typeof appState !== 'undefined' && appState && appState.settings) {
+                appState.settings.poDefaultFundSource = { ...poFundSource };
+            }
+            try { localStorage.setItem(PO_DEFAULT_FUND_KEY, JSON.stringify(poFundSource)); } catch (_) {}
             closePoFundModal();
-            if (typeof showToast === 'function') showToast('Sumber dana DP: ' + poFundSource.cashCode + ' - ' + poFundSource.cashName, 'success');
         }
 
         function setPoFullPayment() {
@@ -28092,7 +28234,7 @@ END $$;</div>
             await saveAppState();
             if (typeof closePoFundModal === 'function') closePoFundModal();
             resetPoFormForNew();
-            showToast(`Pesanan Pembelian ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
+            showToast(`Transaksi Pesanan Pembelian nomor faktur ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
             return true;
         }
 
@@ -28345,26 +28487,38 @@ END $$;</div>
         let _txFundKind = 'buy';
         function openTxFundModal(kind) {
             _txFundKind = (kind === 'sale') ? 'sale' : 'buy';
-            const src = document.getElementById(_txFundKind === 'sale' ? 'sale-form-payment' : 'buy-item-source');
+            const cfg = PAY_MODE_CFG[_txFundKind];
+            const src = document.getElementById(cfg.select);
+            const mode = document.getElementById(cfg.mode)?.value || 'TUNAI';
             const modal = document.getElementById('tx-fund-modal');
             const sel = document.getElementById('tx-fund-select');
             if (!src || !modal || !sel) return;
             const txt = document.getElementById('tx-fund-text');
-            if (txt) txt.textContent = _txFundKind === 'sale' ? 'Pembayaran penjualan ini masuk ke akun:' : 'Pembayaran pembelian ini diambil dari akun:';
+            if (txt) {
+                txt.textContent = _txFundKind === 'sale'
+                    ? 'Akun penerimaan default penjualan (berlaku seterusnya hingga diganti):'
+                    : 'Akun pembayaran default pembelian (berlaku seterusnya hingga diganti):';
+            }
             sel.innerHTML = src.innerHTML;
-            sel.value = src.value;
+            sel.value = src.value || getTxDefaultWalletId(_txFundKind, mode);
             modal.classList.remove('hidden');
         }
         function closeTxFundModal() {
             document.getElementById('tx-fund-modal')?.classList.add('hidden');
         }
         function applyTxFundModal() {
-            const src = document.getElementById(_txFundKind === 'sale' ? 'sale-form-payment' : 'buy-item-source');
+            const cfg = PAY_MODE_CFG[_txFundKind];
+            const src = document.getElementById(cfg.select);
+            const mode = document.getElementById(cfg.mode)?.value || 'TUNAI';
             const sel = document.getElementById('tx-fund-select');
             if (src && sel) {
-                src.value = sel.value || '';
+                const chosen = sel.value || '';
+                src.value = chosen;
+                if (chosen && mode !== 'UTANG') {
+                    setTxDefaultWalletId(_txFundKind, mode, chosen);
+                }
                 src.dispatchEvent(new Event('change', { bubbles: true }));
-                if (sel.value && typeof showToast === 'function') showToast('Sumber dana: ' + (sel.options[sel.selectedIndex]?.text || sel.value), 'success');
+                updateTxFundButtonMeta(_txFundKind);
             }
             closeTxFundModal();
         }
@@ -28457,6 +28611,14 @@ END $$;</div>
                 return;
             }
             purchaseDraftItems.splice(idx, 1);
+            const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+            if (editIdx < 0 && !purchaseDraftItems.some(di => di && di.fromOrder)) {
+                const linkedEl = document.getElementById('buy-linked-po-id');
+                if (linkedEl) linkedEl.value = '';
+                const poInp = document.getElementById('buy-import-po-input');
+                if (poInp) poInp.value = '';
+                setPurchaseRefChip('');
+            }
             renderPurchaseDraftItemsTable();
         }
 
@@ -28511,12 +28673,16 @@ END $$;</div>
             }
 
             const curLinkedId = String(document.getElementById('buy-linked-po-id')?.value || '').trim().toUpperCase();
-            if (curLinkedId && curLinkedId !== String(po.id || '').trim().toUpperCase()) {
-                const curSup = String(document.getElementById('buy-item-supplier')?.value || '').trim().toLowerCase();
-                if (curSup && curSup !== String(po.supplier || '').trim().toLowerCase()) {
-                    showToast(`Supplier dikunci (${document.getElementById('buy-item-supplier').value}). PO "${po.id}" milik supplier ${po.supplier}, tidak dapat ditarik di transaksi ini.`, 'error');
-                    return;
-                }
+            const hasOrderRows = Array.isArray(purchaseDraftItems) && purchaseDraftItems.some(di => di && di.fromOrder);
+            if (curLinkedId && curLinkedId !== String(po.id || '').trim().toUpperCase() && hasOrderRows) {
+                const inp = document.getElementById('buy-import-po-input');
+                if (inp) inp.value = curLinkedId;
+                showIposDialog({
+                    type: 'warning',
+                    title: 'Aturan Penarikan Pesanan',
+                    message: `Tidak boleh menarik dua faktur pesanan (PO) sekaligus!\n\nFaktur pembelian ini sudah terhubung dengan ${curLinkedId}. Klik Baru [F9] jika ingin memproses ${po.id}.`
+                });
+                return;
             }
             const info = computeOrderLinesFulfillment('po', po);
             const remainingLines = info.lines.filter(l => l.sisaQty > 0);
@@ -28540,8 +28706,6 @@ END $$;</div>
                 if (poOrderCodeSet.has(normalizeOrderCodeKey(di.code))) di.fromOrder = true;
             });
 
-            let addedCount = 0;
-            let updatedCount = 0;
             remainingLines.forEach(line => {
                 const ck = normalizeOrderCodeKey(line.code);
                 const existingIdx = purchaseDraftItems.findIndex(di => normalizeOrderCodeKey(di.code) === ck);
@@ -28557,7 +28721,6 @@ END $$;</div>
                     row.fromOrder = true;
                     row.orderedQty = poOrderedTotal;
                     row.subtotal = row.qty * (Number(row.cost) || 0);
-                    if (pullQty > 0) updatedCount++;
                 } else {
                     const cost = Math.max(0, Number(line.cost) || 0);
                     purchaseDraftItems.push({
@@ -28569,7 +28732,6 @@ END $$;</div>
                         subtotal: line.sisaQty * cost,
                         fromOrder: true
                     });
-                    addedCount++;
                 }
             });
 
@@ -28581,7 +28743,6 @@ END $$;</div>
             document.getElementById('buy-item-supplier').value = po.supplier;
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
             renderPurchaseDraftItemsTable();
-            showToast(`Tarik ${po.id}: ${addedCount} item baru & ${updatedCount} item diperbarui dari sisa pesanan!`, 'success');
         }
 
         function openPurchaseFormModal(idx = -1) {
@@ -28641,7 +28802,7 @@ END $$;</div>
                 const modeEl = document.getElementById('buy-pay-mode');
                 if (modeEl) modeEl.value = 'TUNAI';
                 const srcEl = document.getElementById('buy-item-source');
-                if (srcEl) srcEl.value = '';
+                if (srcEl) srcEl.value = getTxDefaultWalletId('buy', 'TUNAI');
                 document.getElementById('buy-due-date').value = '';
                 const daysEl = document.getElementById('buy-due-days');
                 if (daysEl) daysEl.value = '';
@@ -28778,10 +28939,14 @@ END $$;</div>
                 document.getElementById('buy-item-supplier')?.focus();
                 return;
             }
-            const srcWallet = document.getElementById('buy-item-source').value;
+            let srcWallet = document.getElementById('buy-item-source').value;
             if (!srcWallet) {
-                showToast('Pilih akun pembayaran terlebih dahulu!', 'error');
-                if (typeof openTxFundModal === 'function') openTxFundModal('buy');
+                const modeNow = document.getElementById('buy-pay-mode')?.value || 'TUNAI';
+                srcWallet = getTxDefaultWalletId('buy', modeNow);
+                if (srcWallet) document.getElementById('buy-item-source').value = srcWallet;
+            }
+            if (!srcWallet) {
+                showToast('Belum ada akun sumber dana untuk mode bayar ini. Tambahkan akun di Sumber Dana terlebih dahulu!', 'error');
                 return;
             }
             const dueDate = document.getElementById('buy-due-date').value;
@@ -28936,7 +29101,7 @@ END $$;</div>
             await saveAppState();
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
             resetPurchaseFormForNew();
-            showToast(`Faktur Pembelian ${docNo} (${savedItems.length} produk) berhasil disimpan!`, 'success');
+            showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${savedItems.length} produk)`, 'success');
             return true;
         }
 
@@ -28959,7 +29124,7 @@ END $$;</div>
             const modeEl = document.getElementById('buy-pay-mode');
             if (modeEl) modeEl.value = 'TUNAI';
             const srcEl = document.getElementById('buy-item-source');
-            if (srcEl) srcEl.value = '';
+            if (srcEl) srcEl.value = getTxDefaultWalletId('buy', 'TUNAI');
             document.getElementById('buy-due-date').value = '';
             const daysEl = document.getElementById('buy-due-days');
             if (daysEl) daysEl.value = '';
@@ -31704,11 +31869,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         const SO_FUND_TEMP_ACCOUNTS = [
             { code: '2-9100', name: 'UANG MUKA PESANAN PENJUALAN' }
         ];
+        const SO_DEFAULT_FUND_KEY = 'donet_so_default_fund_v1';
         function getDefaultSoFundSource() {
-            return {
+            const fallback = {
                 cashCode: SO_FUND_CASH_ACCOUNTS[0].code, cashName: SO_FUND_CASH_ACCOUNTS[0].name,
                 tempCode: SO_FUND_TEMP_ACCOUNTS[0].code, tempName: SO_FUND_TEMP_ACCOUNTS[0].name
             };
+            const fromSettings = (typeof appState !== 'undefined' && appState?.settings?.soDefaultFundSource) ? appState.settings.soDefaultFundSource : null;
+            let fromLs = null;
+            try {
+                const raw = localStorage.getItem(SO_DEFAULT_FUND_KEY);
+                if (raw) fromLs = JSON.parse(raw);
+            } catch (_) {}
+            return Object.assign(fallback, fromLs || {}, fromSettings || {});
         }
         let soFundSource = getDefaultSoFundSource();
         function onSoFundCodeChange(kind) {
@@ -31741,8 +31914,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tempCode: document.getElementById('so-fund-temp-code')?.value || '',
                 tempName: document.getElementById('so-fund-temp-name')?.value || ''
             };
+            if (typeof appState !== 'undefined' && appState && appState.settings) {
+                appState.settings.soDefaultFundSource = { ...soFundSource };
+            }
+            try { localStorage.setItem(SO_DEFAULT_FUND_KEY, JSON.stringify(soFundSource)); } catch (_) {}
             closeSoFundModal();
-            if (typeof showToast === 'function') showToast('Sumber dana DP: ' + soFundSource.cashCode + ' - ' + soFundSource.cashName, 'success');
         }
 
         function renderSoDraftItemsTable() {
@@ -32341,7 +32517,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             await saveAppState();
             if (typeof closeSoFundModal === 'function') closeSoFundModal();
             resetSoFormForNew();
-            showToast(`Pesanan Penjualan ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
+            showToast(`Transaksi Pesanan Penjualan nomor faktur ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
             return true;
         }
 
@@ -32678,6 +32854,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
+            const curLinkedId = String(document.getElementById('sale-linked-so-id')?.value || '').trim().toUpperCase();
+            const hasOrderRows = Array.isArray(saleDraftItems) && saleDraftItems.some(di => di && di.fromOrder);
+            if (curLinkedId && curLinkedId !== String(so.id || '').trim().toUpperCase() && hasOrderRows) {
+                const inp = document.getElementById('sale-import-so-input');
+                if (inp) inp.value = curLinkedId;
+                showIposDialog({
+                    type: 'warning',
+                    title: 'Aturan Penarikan Pesanan',
+                    message: `Tidak boleh menarik dua faktur pesanan (SO) sekaligus!\n\nFaktur penjualan ini sudah terhubung dengan ${curLinkedId}. Klik Baru [F9] jika ingin memproses ${so.id}.`
+                });
+                return;
+            }
+
             const info = computeOrderLinesFulfillment('so', so);
             const remainingLines = info.lines.filter(l => l.sisaQty > 0);
             if (remainingLines.length === 0) {
@@ -32701,8 +32890,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (soOrderCodeSet.has(normalizeOrderCodeKey(di.code))) di.fromOrder = true;
             });
 
-            let addedCount = 0;
-            let updatedCount = 0;
             const adjustedMsgs = [];
 
             remainingLines.forEach(line => {
@@ -32729,7 +32916,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     row.fromOrder = true;
                     row.orderedQty = soOrderedTotal;
                     row.subtotal = finalQty * (Number(row.price) || 0);
-                    if (finalQty > curQty) updatedCount++;
                 } else {
                     const m = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
                     const unitCost = m ? (Number(m.cost) || 0) : 0;
@@ -32744,7 +32930,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         subtotal: finalQty * price,
                         fromOrder: true
                     });
-                    addedCount++;
                 }
             });
 
@@ -32756,7 +32941,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('sale-form-customer').value = so.customer;
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
             renderSaleDraftItemsTable();
-            showToast(`Tarik ${so.id}: ${addedCount} item baru & ${updatedCount} item diperbarui dari sisa pesanan!`, 'success');
             if (adjustedMsgs.length > 0) {
                 showIposDialog({
                     type: 'warning',
@@ -32827,7 +33011,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const modeEl = document.getElementById('sale-pay-mode');
                 if (modeEl) modeEl.value = 'TUNAI';
                 const paySel = document.getElementById('sale-form-payment');
-                if (paySel) paySel.value = '';
+                if (paySel) paySel.value = getTxDefaultWalletId('sale', 'TUNAI');
                 document.getElementById('sale-due-date').value = '';
                 const daysEl = document.getElementById('sale-due-days');
                 if (daysEl) daysEl.value = '';
@@ -32952,10 +33136,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const old = (idx >= 0 && appState.transactions[idx] && appState.transactions[idx].module === 'POS') ? appState.transactions[idx] : null;
             const rawCust = (document.getElementById('sale-form-customer')?.value || '').trim();
-            const payWallet = document.getElementById('sale-form-payment').value;
+            let payWallet = document.getElementById('sale-form-payment').value;
             if (!payWallet) {
-                showToast('Pilih akun pembayaran untuk mode ini terlebih dahulu!', 'error');
-                if (typeof openTxFundModal === 'function') openTxFundModal('sale');
+                const modeNow = document.getElementById('sale-pay-mode')?.value || 'TUNAI';
+                payWallet = getTxDefaultWalletId('sale', modeNow);
+                if (payWallet) document.getElementById('sale-form-payment').value = payWallet;
+            }
+            if (!payWallet) {
+                showToast('Belum ada akun penerimaan untuk mode bayar ini. Tambahkan akun di Sumber Dana terlebih dahulu!', 'error');
                 return;
             }
             const dueDate = document.getElementById('sale-due-date').value;
@@ -33163,7 +33351,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
                 if (typeof closeTxFundModal === 'function') closeTxFundModal();
                 resetSaleFormForNew();
-                showToast(`Faktur Penjualan ${docNo} (${soldItems.length} produk) berhasil disimpan!`, 'success');
+                showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${soldItems.length} produk)`, 'success');
                 return true;
             } finally {
                 _saleSavingInFlight = false;
@@ -33191,7 +33379,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const modeEl = document.getElementById('sale-pay-mode');
             if (modeEl) modeEl.value = 'TUNAI';
             const paySel = document.getElementById('sale-form-payment');
-            if (paySel) paySel.value = '';
+            if (paySel) paySel.value = getTxDefaultWalletId('sale', 'TUNAI');
             document.getElementById('sale-due-date').value = '';
             const daysEl = document.getElementById('sale-due-days');
             if (daysEl) daysEl.value = '';
