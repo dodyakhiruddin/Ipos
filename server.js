@@ -112,6 +112,37 @@ app.use(express.static(__dirname, {
   }
 }));
 
+app.get('/api/tenants', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  try {
+    const files = fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR) : [];
+    const seen = new Set();
+    const databases = [];
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+      const stem = file.slice(0, -5);
+      const dbName = stem.startsWith('tenant_') ? stem.slice(7) : stem;
+      const clean = dbName.trim().toUpperCase();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      const filePath = path.join(DATA_DIR, file);
+      let stat = null;
+      try { stat = fs.statSync(filePath); } catch (_) {}
+      databases.push({
+        name: clean,
+        tenantId: stem,
+        updatedAt: stat ? stat.mtime.toISOString() : null,
+        size: stat ? stat.size : 0
+      });
+    }
+    databases.sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ ok: true, serverBootId: SERVER_BOOT_ID, databases });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Gagal membaca daftar database' });
+  }
+});
+
 app.get('/api/sync/:tenantId/events', (req, res) => {
   const tid = sanitizeTenantId(req.params.tenantId);
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
