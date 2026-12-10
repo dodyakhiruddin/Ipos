@@ -11,9 +11,9 @@
     <meta name="apple-mobile-web-app-title" content="DONET CELL">
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <title>DONET CELL - Kasir</title>
+    <title>DONET CELL - EraPOS</title>
     <meta name="description" content="Aplikasi kasir, pembelian, penjualan, PPOB &amp; BRILink">
-    <meta property="og:title" content="DONET CELL - Kasir">
+    <meta property="og:title" content="DONET CELL - EraPOS">
     <meta property="og:description" content="Aplikasi kasir, pembelian, penjualan, PPOB &amp; BRILink">
     <meta property="og:type" content="website">
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -4829,8 +4829,8 @@
                                 </div>
                                 <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0f2e22]/90 via-[#0f2e22]/55 to-transparent px-6 pt-10 pb-4 flex flex-wrap items-end justify-between gap-2">
                                     <div>
-                                        <div class="text-white font-extrabold text-2xl sm:text-3xl leading-none drop-shadow"><span>DONET</span> <span class="text-amber-400">CELL</span></div>
-                                        <div class="text-emerald-100 text-xs sm:text-sm font-medium mt-1.5">Pulsa &bull; Data &bull; Service &bull; Transfer &bull; Agen BRILink</div>
+                                        <div id="dash-banner-store-name" class="text-white font-extrabold text-2xl sm:text-3xl leading-none drop-shadow"><span>DONET</span> <span class="text-amber-400">CELL</span></div>
+                                        <div id="dash-banner-tagline" class="text-emerald-100 text-xs sm:text-sm font-medium mt-1.5">Pulsa &bull; Data &bull; Service &bull; Transfer &bull; Agen BRILink</div>
                                     </div>
                                     <button type="button" onclick="openSettingsModal('general')" class="bg-white/95 hover:bg-white text-[#0f2e22] text-[11px] font-semibold px-2.5 py-1 rounded shadow flex items-center gap-1.5">
                                         <i class="fas fa-image text-[#143a2b]"></i> Ganti Foto
@@ -8579,6 +8579,10 @@
                         <div>
                             <label class="block font-bold mb-1">Nama Toko / Konter</label>
                             <input type="text" id="set-store-name" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Tagline / Slogan Toko</label>
+                            <input type="text" id="set-store-tagline" placeholder="Pulsa • Data • Service • Transfer • Agen BRILink" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
                         </div>
                         <div>
                             <label class="block font-bold mb-1">Alamat Lengkap</label>
@@ -13896,7 +13900,7 @@ END $$;</div>
                     <span id="ipos-alert-hdr-icon" class="w-4 h-4 rounded-sm bg-[#1967D2] text-white flex items-center justify-center text-[10px] shrink-0">
                         <i class="fas fa-info"></i>
                     </span>
-                    <span id="ipos-alert-title" class="text-[12px] font-bold text-[#0F294A] truncate">DONET CELL - Kasir</span>
+                    <span id="ipos-alert-title" class="text-[12px] font-bold text-[#0F294A] truncate">DONET CELL - EraPOS</span>
                 </div>
                 <button type="button" id="ipos-alert-x-btn" onclick="handleIposDialogXClose()" class="w-6 h-5 flex items-center justify-center text-slate-600 hover:bg-[#e81123] hover:text-white rounded-[2px] transition text-sm leading-none" title="Tutup (Esc)" aria-label="Tutup">
                     &times;
@@ -15260,10 +15264,28 @@ END $$;</div>
             if (ev.key === 'Escape') closeHeaderProfileDropdown();
         });
 
-        function updateDatabaseIdentityUI() {
-            document.title = `Menu Utama - DONET CELL [${activeDatabaseName}]`;
+        function getAppWindowTitle() {
+            const rawName = (typeof appState !== 'undefined' && appState?.settings?.storeName)
+                ? String(appState.settings.storeName).trim()
+                : '';
+            const dbLabel = (typeof activeDatabaseName !== 'undefined' && activeDatabaseName)
+                ? activeDatabaseName
+                : 'GROSIRDONET';
+            const storeLabel = rawName || `DONET CELL [${dbLabel}]`;
+            return `${storeLabel} - EraPOS`;
+        }
+
+        function syncWindowTitleUI() {
+            const appTitle = getAppWindowTitle();
+            document.title = appTitle;
             const winTitleEl = document.getElementById('topbar-window-title');
-            if (winTitleEl) winTitleEl.innerText = `Menu Utama - DONET CELL [${activeDatabaseName}]`;
+            if (winTitleEl) winTitleEl.innerText = appTitle;
+            const alertTitleEl = document.getElementById('ipos-alert-title');
+            if (alertTitleEl) alertTitleEl.textContent = appTitle;
+        }
+
+        function updateDatabaseIdentityUI() {
+            syncWindowTitleUI();
             const dbBadgeEl = document.getElementById('topbar-db-badge');
             if (dbBadgeEl) dbBadgeEl.innerText = activeDatabaseName;
             const footerBranchEl = document.getElementById('footer-branch-name');
@@ -15666,6 +15688,7 @@ END $$;</div>
             return {
                 settings: {
                     storeName: `DONET CELL [${dbLabel}]`,
+                    storeTagline: 'Pulsa • Data • Service • Transfer • Agen BRILink',
                     storeAddress: 'Jl. Raya Utama No. 88 - Agen Resmi BRILink & Grosir Voucher',
                     storePhone: '0812-3456-7890',
                     storeWebsite: 'www.donetcell.id',
@@ -16946,7 +16969,7 @@ END $$;</div>
             const okBtn = document.getElementById('ipos-alert-ok-btn');
             const yesBtn = document.getElementById('ipos-alert-yes-btn');
 
-            if (titleEl) titleEl.textContent = 'DONET CELL - Kasir';
+            if (titleEl) titleEl.textContent = typeof getAppWindowTitle === 'function' ? getAppWindowTitle() : 'DONET CELL - EraPOS';
 
             const badgeStyles = {
                 success: {
@@ -20246,22 +20269,35 @@ END $$;</div>
             if (typeof recomputeAllOrdersFulfillment === 'function') recomputeAllOrdersFulfillment();
 
             // Dashboard Info
+            if (typeof syncWindowTitleUI === 'function') syncWindowTitleUI();
             const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            const DEFAULT_STORE_TAGLINE = 'Pulsa • Data • Service • Transfer • Agen BRILink';
             const dashStoreName = (appState.settings.storeName || `DONET CELL [${activeDatabaseName}]`).trim();
-            const dashNameEl = document.getElementById('dash-company-name');
-            if (dashNameEl) {
-                const bracketMatch = dashStoreName.match(/^(.+?)\s*(\[[^\]]+\])$/);
+            const hasSavedTagline = Object.prototype.hasOwnProperty.call(appState.settings || {}, 'storeTagline');
+            const dashStoreTagline = hasSavedTagline
+                ? String(appState.settings.storeTagline || '').trim()
+                : DEFAULT_STORE_TAGLINE;
+            const formatAccentStoreNameHtml = (nameStr) => {
+                const bracketMatch = nameStr.match(/^(.+?)\s*(\[[^\]]+\])$/);
                 if (bracketMatch) {
-                    dashNameEl.innerHTML = `<span class="text-[#ffffff]">${esc(bracketMatch[1])}</span> <span class="text-[#fbbf24]">${esc(bracketMatch[2])}</span>`;
-                } else {
-                    const parts = dashStoreName.split(/\s+/);
-                    if (parts.length > 1) {
-                        const lastWord = parts.pop();
-                        dashNameEl.innerHTML = `<span class="text-[#ffffff]">${esc(parts.join(' '))}</span> <span class="text-[#fbbf24]">${esc(lastWord)}</span>`;
-                    } else {
-                        dashNameEl.innerHTML = `<span class="text-[#ffffff]">${esc(dashStoreName)}</span>`;
-                    }
+                    return `<span class="text-[#ffffff]">${esc(bracketMatch[1])}</span> <span class="text-[#fbbf24]">${esc(bracketMatch[2])}</span>`;
                 }
+                const parts = nameStr.split(/\s+/);
+                if (parts.length > 1) {
+                    const lastWord = parts.pop();
+                    return `<span class="text-[#ffffff]">${esc(parts.join(' '))}</span> <span class="text-[#fbbf24]">${esc(lastWord)}</span>`;
+                }
+                return `<span class="text-[#ffffff]">${esc(nameStr)}</span>`;
+            };
+            const dashNameHtml = formatAccentStoreNameHtml(dashStoreName);
+            const dashNameEl = document.getElementById('dash-company-name');
+            if (dashNameEl) dashNameEl.innerHTML = dashNameHtml;
+            const dashBannerNameEl = document.getElementById('dash-banner-store-name');
+            if (dashBannerNameEl) dashBannerNameEl.innerHTML = dashNameHtml;
+            const dashBannerTaglineEl = document.getElementById('dash-banner-tagline');
+            if (dashBannerTaglineEl) {
+                dashBannerTaglineEl.textContent = dashStoreTagline;
+                dashBannerTaglineEl.classList.toggle('hidden', !dashStoreTagline);
             }
             const dashSubtitleEl = document.getElementById('dash-company-subtitle');
             if (dashSubtitleEl) {
@@ -20276,6 +20312,7 @@ END $$;</div>
             const bannerPlaceholder = document.getElementById('dash-banner-placeholder');
             const customBanner = (appState.settings.bannerImage || '').trim();
             if (bannerImg) {
+                bannerImg.alt = dashStoreTagline ? `${dashStoreName} - ${dashStoreTagline}` : dashStoreName;
                 if (customBanner) {
                     bannerImg.src = customBanner;
                     bannerImg.classList.remove('hidden');
@@ -52474,7 +52511,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (tab === 'general') {
                 if (isNew) {
                     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+                    const hasTagline = Object.prototype.hasOwnProperty.call(appState.settings || {}, 'storeTagline');
                     setVal('set-store-name', appState.settings.storeName || '');
+                    setVal('set-store-tagline', hasTagline ? (appState.settings.storeTagline || '') : 'Pulsa • Data • Service • Transfer • Agen BRILink');
                     setVal('set-store-address', appState.settings.storeAddress || '');
                     setVal('set-store-phone', appState.settings.storePhone || '');
                     setVal('set-store-website', appState.settings.storeWebsite || '');
@@ -52636,6 +52675,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         async function saveStoreSettings(closeTabAfterSave = false) {
             if (!requirePermission('settings.general', 'Menyimpan Profil Toko')) return;
             appState.settings.storeName = document.getElementById('set-store-name').value.trim();
+            const taglineInputEl = document.getElementById('set-store-tagline');
+            if (taglineInputEl) appState.settings.storeTagline = taglineInputEl.value.trim();
             appState.settings.storeAddress = document.getElementById('set-store-address').value.trim();
             appState.settings.storePhone = document.getElementById('set-store-phone').value.trim();
             appState.settings.storeWebsite = document.getElementById('set-store-website').value.trim();
