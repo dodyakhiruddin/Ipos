@@ -1,16 +1,15 @@
 /**
  * KasTransaksi - Kas Masuk, Kas Keluar, dan Kas Transfer
- * Memindahkan dana antar dompet (1-1100 Kas Tunai Laci Toko, 1-1200 Rekening Agen BRILink, 1-1300 Deposit Server Pulsa & PPOB)
- * dengan sinkronisasi langsung ke modul Pulsa & Data / PPOB.
+ * Menggunakan seluruh akun Kas & Bank bertipe Detail di Daftar Perkiraan secara langsung.
  */
 (function (global) {
     'use strict';
 
     const state = {
         date: '',
-        kasAccountCode: '1-1100',
+        kasAccountCode: '',
         contraAccountCode: '3-1000',
-        transferToCode: '1-1300',
+        transferToCode: '',
         amount: '',
         note: ''
     };
@@ -18,7 +17,8 @@
     function getDefaultContra(mode) {
         if (mode === 'kas_masuk') return '3-1000';
         if (mode === 'kas_keluar') return '6-9000';
-        return '1-1300';
+        const cashList = global.AccountingStore?.getCashBankAccounts ? global.AccountingStore.getCashBankAccounts() : [];
+        return (cashList.find(a => a.code !== state.kasAccountCode) || cashList[0])?.code || '';
     }
 
     function render(mode = 'kas_masuk') {
@@ -26,15 +26,17 @@
         const esc = S.esc;
         const fmtRp = S.fmtRp;
         const coa = S.getCoaList().filter(a => !a.isHeader);
-        const walletAccounts = coa.filter(a => a.linkedWalletId || ['1-1100', '1-1200', '1-1300'].includes(a.code));
+        const walletAccounts = typeof S.getCashBankAccounts === 'function'
+            ? S.getCashBankAccounts()
+            : coa.filter(a => S.isCashBankCoaAccount?.(a));
         const kasDate = state.date || S.todayIso();
 
-        if (!state.kasAccountCode || !coa.some(a => a.code === state.kasAccountCode)) {
-            state.kasAccountCode = '1-1100';
+        if (!state.kasAccountCode || !walletAccounts.some(a => a.code === state.kasAccountCode)) {
+            state.kasAccountCode = walletAccounts[0]?.code || S.getFirstCashAccountCode?.() || '';
         }
         if (mode === 'kas_transfer') {
             if (!walletAccounts.some(a => a.code === state.transferToCode) || state.transferToCode === state.kasAccountCode) {
-                state.transferToCode = (walletAccounts.find(a => a.code !== state.kasAccountCode) || walletAccounts[0])?.code || '1-1300';
+                state.transferToCode = (walletAccounts.find(a => a.code !== state.kasAccountCode) || walletAccounts[0])?.code || '';
             }
         } else if (!coa.some(a => a.code === state.contraAccountCode)) {
             state.contraAccountCode = getDefaultContra(mode);
@@ -45,7 +47,7 @@
         const titleMap = {
             kas_masuk: 'Kas Masuk (Penerimaan Kas / Setoran Modal / Pendapatan Lain)',
             kas_keluar: 'Kas Keluar (Pengeluaran Biaya Operasional / Prive / Pengambilan)',
-            kas_transfer: 'Kas Transfer / Top-Up Antar Dompet (Laci Toko ↔ BRILink ↔ Server PPOB)'
+            kas_transfer: 'Kas Transfer / Pemindahan Saldo Antar Akun Kas & Bank'
         };
 
         const kasJournals = S.getAllJournals({ category: 'KAS' }).slice(0, 60);

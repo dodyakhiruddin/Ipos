@@ -14492,12 +14492,12 @@ END $$;</div>
             ];
         }
 
-        function getDefaultWalletListSeed() {
-            return [
-                { id: 'KAS_TOKO', name: 'Kas Tunai Laci Toko', type: 'TUNAI', color: 'emerald', desc: 'Sumber dana uang fisik tunai di laci kasir.' },
-                { id: 'SALDO_BRILINK', name: 'Rekening Agen BRILink', type: 'BANK', color: 'blue', desc: 'Sumber dana transfer bank, QRIS & tarik tunai.' },
-                { id: 'SALDO_PULSA', name: 'Deposit Server Pulsa & PPOB', type: 'SERVER', color: 'purple', desc: 'Sumber dana pengisian pulsa, kuota, token PLN & e-wallet.' }
-            ];
+        function getDefaultCashWalletId() {
+            const list = (typeof getSumberDanaWallets === 'function')
+                ? getSumberDanaWallets()
+                : (Array.isArray(appState?.walletList) ? appState.walletList : []);
+            const tunai = list.find(w => w && w.type === 'TUNAI');
+            return (tunai || list[0])?.id || '';
         }
 
         function getDefaultCategoriesSeed() {
@@ -14551,14 +14551,22 @@ END $$;</div>
         }
 
         function ensureWalletListIntegrity() {
-            if (!Array.isArray(appState.walletList) || appState.walletList.length === 0) {
-                appState.walletList = getDefaultWalletListSeed();
-            }
             if (!appState.wallets || typeof appState.wallets !== 'object') {
                 appState.wallets = {};
             }
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncCoaWallets === 'function') {
+                if (!Array.isArray(appState.accountingCoa) || appState.accountingCoa.length === 0) {
+                    AccountingStore.ensureAccountingState();
+                } else {
+                    AccountingStore.syncCoaWallets(appState);
+                }
+                return;
+            }
+            if (!Array.isArray(appState.walletList)) {
+                appState.walletList = [];
+            }
             appState.walletList.forEach(w => {
-                if (appState.wallets[w.id] === undefined) {
+                if (w && w.id && appState.wallets[w.id] === undefined) {
                     appState.wallets[w.id] = 0;
                 }
             });
@@ -16050,10 +16058,9 @@ END $$;</div>
                 accessRoles: getDefaultAccessRolesSeed(),
                 wallets: {
                     KAS_TOKO: 8500000,
-                    SALDO_BRILINK: 15250000,
-                    SALDO_PULSA: 4320000
+                    SALDO_BRILINK: 15250000
                 },
-                walletList: getDefaultWalletListSeed(),
+                walletList: [],
                 items: [
                     { code: 'VCR-ZERO-ALL', barcode: null, name: 'Voucher Zero / Kosong All Operator', category: 'Voucher Fisik', unit: 'PCS', stock: 100, cost: 1000, price: 2000, wholesalePrice: 1500 },
                     { code: 'VCR-TRI-10G2H', barcode: null, name: 'Voucher Three 10GB 2 Hari', category: 'Voucher Fisik', unit: 'PCS', stock: 20, cost: 19500, price: 23000, wholesalePrice: 21500 },
@@ -20792,6 +20799,9 @@ END $$;</div>
             if (typeof PersediaanModule !== 'undefined' && !document.getElementById('view-persediaan')?.classList.contains('hidden')) {
                 PersediaanModule.render(activeSubState.persediaan || 'item_masuk', false);
             }
+            if (typeof AkuntansiModule !== 'undefined' && typeof AkuntansiModule.render === 'function' && !document.getElementById('view-akuntansi')?.classList.contains('hidden')) {
+                AkuntansiModule.render();
+            }
             _lastFullUiVersion = appDataVersion;
         }
 
@@ -20858,19 +20868,19 @@ END $$;</div>
                 const accWalletCardsHtml = appState.walletList.map((w, idx) => {
                     const c = colorMap[w.color] || colorMap.teal;
                     const bal = Number(appState.wallets[w.id]) || 0;
-                    const accCode = 1101 + idx;
+                    const accCode = w.code || (1101 + idx);
                     return `
                         <div class="ipos-panel rounded-lg p-4 border-l-4 ${c.accBorder}">
                             <div class="text-xs font-bold text-slate-500 uppercase">${esc(accCode)} - ${esc(w.name)}</div>
                             <div class="text-2xl font-extrabold ${c.amount} mt-1 font-mono">${formatRp(bal)}</div>
-                            <div class="text-[11px] text-slate-500 mt-1">${esc(w.desc || 'Saldo aktif sumber dana')}</div>
+                            <div class="text-[11px] text-slate-500 mt-1">${esc(w.desc || 'Saldo aktif akun Kas & Bank')}</div>
                         </div>
                     `;
                 }).join('');
 
                 const accVoucherCardHtml = `
                     <div class="ipos-panel rounded-lg p-4 border-l-4 border-l-amber-500">
-                        <div class="text-xs font-bold text-slate-500 uppercase">${1101 + appState.walletList.length} - Persediaan & Nilai Stok Barang Fisik</div>
+                        <div class="text-xs font-bold text-slate-500 uppercase">1-1500 - Persediaan & Nilai Stok Barang Fisik</div>
                         <div class="text-2xl font-extrabold text-amber-700 mt-1 font-mono">${formatRp(totalPhysicalVal)}</div>
                         <div class="text-[11px] text-slate-500 mt-1">Akumulasi nilai HPP seluruh stok Voucher, Perdana, Aksesoris & Sparepart HP</div>
                     </div>
@@ -20880,7 +20890,7 @@ END $$;</div>
             }
 
             const walletOptionsHtml = appState.walletList.map(w =>
-                `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+                `<option value="${esc(w.id)}">${w.code ? `[${esc(w.code)}] ` : ''}${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
             ).join('');
 
             const syncSelect = (elId, extraPrefix = '<option value="">-- Pilih Akun --</option>', extraSuffix = '') => {
@@ -20908,7 +20918,7 @@ END $$;</div>
             if (posPayEl) {
                 const prevPos = posPayEl.value;
                 posPayEl.innerHTML = '<option value="">-- Pilih Metode Pembayaran --</option>' + appState.walletList.map(w =>
-                    `<option value="${esc(w.id)}">${w.type === 'TUNAI' ? 'TUNAI - ' : 'NON-TUNAI - '}${esc(w.name)}</option>`
+                    `<option value="${esc(w.id)}">${w.type === 'TUNAI' ? 'TUNAI - ' : 'NON-TUNAI - '}${w.code ? `[${esc(w.code)}] ` : ''}${esc(w.name)}</option>`
                 ).join('') + `<option value="PIUTANG_TEMPO">TEMPO / KASBON (MASUK PIUTANG)</option>`;
                 posPayEl.value = (prevPos && Array.from(posPayEl.options).some(o => o.value === prevPos)) ? prevPos : '';
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('pos-payment-method')?.();
@@ -20987,7 +20997,7 @@ END $$;</div>
             if (btn) btn.title = `Ganti Sumber Dana (Akun aktif: ${accName})`;
         }
         function payWalletOptions(list) {
-            return list.map(w => `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`).join('');
+            return list.map(w => `<option value="${esc(w.id)}">${w.code ? `[${esc(w.code)}] ` : ''}${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`).join('');
         }
         // Kembalikan dropdown ke daftar lengkap (semua dompet + opsi tempo) agar nilai lama bisa dipasang
         function payFullOptions(key) {
@@ -21078,7 +21088,7 @@ END $$;</div>
             e.preventDefault();
             if (!requirePermission('wallet.manage', 'Menyimpan Sumber Dana')) return;
             const editId = document.getElementById('edit-wallet-id').value;
-            const code = document.getElementById('wallet-code-input').value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+            const code = document.getElementById('wallet-code-input').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
             const type = document.getElementById('wallet-type-input').value;
             const name = document.getElementById('wallet-name-input').value.trim();
             const balance = Number(document.getElementById('wallet-balance-input').value) || 0;
@@ -21086,6 +21096,11 @@ END $$;</div>
             const desc = document.getElementById('wallet-desc-input').value.trim();
 
             if (!code || !name) return;
+
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.ensureAccountingState === 'function') {
+                AccountingStore.ensureAccountingState();
+            }
+            if (!Array.isArray(appState.accountingCoa)) appState.accountingCoa = [];
 
             if (editId) {
                 const w = appState.walletList.find(x => x.id === editId);
@@ -21095,14 +21110,42 @@ END $$;</div>
                     w.color = color;
                     w.desc = desc;
                 }
+                const coa = appState.accountingCoa.find(a => !a.isHeader && ((a.linkedWalletId && a.linkedWalletId === editId) || a.code === editId));
+                if (coa) {
+                    coa.name = name;
+                    coa.walletType = type;
+                }
                 appState.wallets[editId] = balance;
             } else {
-                if (appState.walletList.some(x => x.id === code)) {
+                if (appState.walletList.some(x => x.id === code) || appState.accountingCoa.some(a => String(a.code || '').toUpperCase() === code)) {
                     showToast('Kode akun sudah digunakan!', 'error');
                     return;
                 }
-                appState.walletList.push({ id: code, name, type, color, desc });
+                let coaCode = /^1-\d{3,}$/.test(code) ? code : '';
+                if (!coaCode) {
+                    const existingCodes = new Set(appState.accountingCoa.map(a => String(a.code || '').toUpperCase()));
+                    let num = type === 'TUNAI' ? 1110 : (type === 'SERVER' ? 1310 : 1210);
+                    while (existingCodes.has(`1-${num}`)) num += 10;
+                    coaCode = `1-${num}`;
+                }
+                appState.accountingCoa.push({
+                    code: coaCode,
+                    name,
+                    type: 'AKTIVA',
+                    level: 3,
+                    isHeader: false,
+                    normalBalance: 'DEBIT',
+                    openingBalance: balance,
+                    linkedWalletId: code,
+                    walletType: type
+                });
+                appState.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+                appState.walletList.push({ id: code, code: coaCode, name, type, color, desc, isCoaAccount: true });
                 appState.wallets[code] = balance;
+            }
+
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncCoaWallets === 'function') {
+                AccountingStore.syncCoaWallets(appState);
             }
 
             if (!editId) {
@@ -21115,7 +21158,7 @@ END $$;</div>
             }
             updateActiveFormTabTitle(`Edit Dompet: ${name}`);
             await saveAppState();
-            showToast('Sumber dana berhasil disimpan!', 'success');
+            showToast('Akun Kas & Bank berhasil disimpan ke Daftar Perkiraan!', 'success');
         }
 
         function resetWalletFormForNew() {
@@ -21181,7 +21224,26 @@ END $$;</div>
                 appState.walletDeletions.unshift(audit);
             }
             appState.walletList = appState.walletList.filter(x => x.id !== id);
+            if (Array.isArray(appState.accountingCoa)) {
+                const coa = appState.accountingCoa.find(a => !a.isHeader && ((a.linkedWalletId && a.linkedWalletId === id) || a.code === id));
+                if (coa) {
+                    const cleanCode = String(coa.code || '').toUpperCase();
+                    appState.accountingCoa = appState.accountingCoa.filter(a => String(a.code || '').toUpperCase() !== cleanCode);
+                    if (!Array.isArray(appState.accountingDeletedCoaCodes)) appState.accountingDeletedCoaCodes = [];
+                    if (!appState.accountingDeletedCoaCodes.includes(cleanCode)) appState.accountingDeletedCoaCodes.push(cleanCode);
+                    if (appState.accountingSettings) {
+                        if (String(appState.accountingSettings.depositPpob || '').toUpperCase() === cleanCode) appState.accountingSettings.depositPpob = '';
+                        if (String(appState.accountingSettings.rekBrilink || '').toUpperCase() === cleanCode) appState.accountingSettings.rekBrilink = '';
+                        if (String(appState.accountingSettings.kasUtama || '').toUpperCase() === cleanCode && typeof AccountingStore !== 'undefined') {
+                            appState.accountingSettings.kasUtama = AccountingStore.getFirstCashAccountCode(appState.accountingSettings);
+                        }
+                    }
+                }
+            }
             delete appState.wallets[id];
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncCoaWallets === 'function') {
+                AccountingStore.syncCoaWallets(appState);
+            }
             await saveAppState();
             showToast(audit ? 'Sumber dana dihapus (alasan tercatat).' : 'Sumber dana dihapus.', 'info');
         }
@@ -32027,7 +32089,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (typeof ensureSelectOption === 'function') ensureSelectOption('ret-form-supplier', r.supplier);
                 document.getElementById('ret-form-supplier').value = r.supplier;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('ret-form-supplier')?.();
-                initReturnPayModeFromValue('ret', r.wallet || 'KAS_TOKO');
+                initReturnPayModeFromValue('ret', r.wallet || getDefaultCashWalletId());
                 document.getElementById('ret-form-reason').value = r.reason || '';
                 retDraftItems = [{
                     code: r.itemCode,
@@ -36019,7 +36081,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ensureSelectOption('sret-form-customer', r.customer);
                 document.getElementById('sret-form-customer').value = r.customer;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sret-form-customer')?.();
-                initReturnPayModeFromValue('sret', r.wallet || 'KAS_TOKO');
+                initReturnPayModeFromValue('sret', r.wallet || getDefaultCashWalletId());
                 document.getElementById('sret-form-reason').value = r.reason || '';
                 sretDraftItems = [{
                     code: r.itemCode,
@@ -37846,7 +37908,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (prev && Array.from(sel.options).some(o => o.value === prev)) {
                 sel.value = prev;
             } else if (sel.options.length > 0) {
-                const kas = list.find(w => w.id === 'KAS_TOKO' || w.type === 'TUNAI');
+                const kas = list.find(w => w.type === 'TUNAI');
                 sel.value = kas ? kas.id : sel.options[0].value;
             }
         }
@@ -38797,7 +38859,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (prev && Array.from(sel.options).some(o => o.value === prev)) {
                 sel.value = prev;
             } else if (list.length) {
-                const kas = list.find(w => w.id === 'KAS_TOKO' || w.type === 'TUNAI');
+                const kas = list.find(w => w.type === 'TUNAI');
                 sel.value = kas ? kas.id : list[0].id;
             }
             toggleKwitansiDueDate();
@@ -39148,7 +39210,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     totalAmount: finalTotal,
                     paidAmount: paidAmt,
                     status: paidAmt >= finalTotal ? 'LUNAS' : 'BELUM_LUNAS',
-                    payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: t.dpWallet || 'KAS_TOKO', note: 'DP Tanda Terima Service' }] : []
+                    payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: t.dpWallet || getDefaultCashWalletId(), note: 'DP Tanda Terima Service' }] : []
                 });
             } else if (appState.wallets[dstWallet] !== undefined) {
                 appState.wallets[dstWallet] += remaining;
@@ -39593,7 +39655,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     totalAmount: sell,
                     paidAmount: paidAmt,
                     status: paidAmt >= sell ? 'LUNAS' : 'BELUM_LUNAS',
-                    payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: t.dpWallet || 'KAS_TOKO', note: 'DP Tanda Terima Service' }] : []
+                    payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: t.dpWallet || getDefaultCashWalletId(), note: 'DP Tanda Terima Service' }] : []
                 });
             } else if (appState.wallets[dstWallet] !== undefined) {
                 appState.wallets[dstWallet] += remaining;
@@ -39852,7 +39914,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         totalAmount: sell,
                         paidAmount: paidAmt,
                         status: paidAmt >= sell ? 'LUNAS' : 'BELUM_LUNAS',
-                        payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: newDpWallet || 'KAS_TOKO', note: 'DP Tanda Terima Service' }] : []
+                        payments: paidAmt > 0 ? [{ date: t.date || trxDate, amount: paidAmt, wallet: newDpWallet || getDefaultCashWalletId(), note: 'DP Tanda Terima Service' }] : []
                     });
                 } else if (dstWallet && appState.wallets[dstWallet] !== undefined) {
                     appState.wallets[dstWallet] += remaining;
@@ -42305,22 +42367,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function getSumberDanaWallets() {
             ensureWalletListIntegrity();
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getCashBankWalletList === 'function') {
+                return AccountingStore.getCashBankWalletList().filter(w => !isPhysicalAssetWalletEntry(w));
+            }
             return (appState.walletList || []).filter(w => !isPhysicalAssetWalletEntry(w));
         }
 
         function getSumberDanaBalance(walletId) {
-            if (!walletId || !appState.wallets) return 0;
+            if (!walletId) return 0;
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getAccountBalanceByWalletId === 'function') {
+                return AccountingStore.getAccountBalanceByWalletId(walletId);
+            }
+            if (!appState.wallets) return 0;
             return Number(appState.wallets[walletId]) || 0;
         }
 
         function applySumberDanaMutasiSaldo(fromId, toId, fromDeduct, toAdd) {
+            ensureWalletListIntegrity();
             const deduct = Number(fromDeduct) || 0;
             const add = Number(toAdd) || 0;
             if (deduct > 0 && !confirmIfInsufficient(fromId, deduct)) return false;
-            if (fromId && appState.wallets[fromId] !== undefined) {
+            if (fromId && appState.wallets) {
                 appState.wallets[fromId] = (Number(appState.wallets[fromId]) || 0) - deduct;
             }
-            if (toId && appState.wallets[toId] !== undefined) {
+            if (toId && appState.wallets) {
                 appState.wallets[toId] = (Number(appState.wallets[toId]) || 0) + add;
             }
             return true;

@@ -14,10 +14,12 @@
 
     function getDraftMap(coa) {
         if (!state.saDraft) {
+            const S = global.AccountingStore;
             state.saDraft = {};
             coa.filter(a => !a.isHeader).forEach(a => {
-                const initVal = a.linkedWalletId && global.appState?.wallets?.[a.linkedWalletId] !== undefined
-                    ? (Number(global.appState.wallets[a.linkedWalletId]) || 0)
+                const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
+                const initVal = wid && global.appState?.wallets?.[wid] !== undefined
+                    ? (Number(global.appState.wallets[wid]) || 0)
                     : (Number(a.openingBalance) || 0);
                 state.saDraft[a.code] = initVal;
             });
@@ -97,7 +99,7 @@
                 </div>
 
                 <div class="text-[10.5px] text-slate-700 bg-white border border-[#d1d5db] rounded-[2px] px-2.5 py-1">
-                    Mengubah saldo awal akun <b>1-1100 (Kas Tunai Laci Toko)</b>, <b>1-1200 (Rekening Agen BRILink)</b>, atau <b>1-1300 (Deposit Server Pulsa &amp; PPOB)</b> langsung memperbarui saldo dompet aktif di halaman <b>Pulsa &amp; Data / PPOB</b> dan membentuk jurnal <b>0001/SA/UTM</b>.
+                    Mengubah saldo awal akun <b>Kas &amp; Bank (Aktiva bertipe Detail)</b> langsung memperbarui saldo aktif di halaman <b>PPOB &amp; Transfer</b> serta <b>Pembelian/Penjualan</b> dan membentuk jurnal <b>0001/SA/UTM</b>.
                 </div>
 
                 <div class="ipos5-table-box">
@@ -108,7 +110,6 @@
                                 <th class="text-left">Nama Perkiraan</th>
                                 <th class="w-28 text-left">Kelompok</th>
                                 <th class="w-24 text-center">Normal</th>
-                                <th class="w-40 text-left">Tautan Modul PPOB/Kasir</th>
                                 <th class="w-44 text-right">Nominal Saldo Awal (Rp)</th>
                             </tr>
                         </thead>
@@ -119,7 +120,7 @@
                                     return `
                                         <tr class="ipos5-row-header">
                                             <td class="font-mono font-bold text-[#14532d]">${esc(a.code)}</td>
-                                            <td colspan="5" style="padding-left:${indent + 8}px" class="font-bold text-[#14532d]">${esc(a.name)}</td>
+                                            <td colspan="4" style="padding-left:${indent + 8}px" class="font-bold text-[#14532d]">${esc(a.name)}</td>
                                         </tr>
                                     `;
                                 }
@@ -130,7 +131,6 @@
                                         <td><div style="padding-left:${indent}px">${esc(a.name)}</div></td>
                                         <td>${esc(a.type)}</td>
                                         <td class="text-center">${esc(a.normalBalance)}</td>
-                                        <td class="text-[#166534] font-semibold">${a.linkedWalletId ? esc(a.linkedWalletId) : '-'}</td>
                                         <td class="text-right">
                                             <input type="text"
                                                 inputmode="numeric"
@@ -222,6 +222,7 @@
                             <div>
                                 <label class="ipos5-lbl">${esc(f.label)}</label>
                                 <select id="acc-set-${esc(f.key)}" class="ipos5-select w-full">
+                                    ${(f.key === 'rekBrilink' || f.key === 'depositPpob') ? `<option value="" ${!cfg[f.key] ? 'selected' : ''}>-- Tidak Dipilih --</option>` : ''}
                                     ${detailCoa.map(a => `<option value="${esc(a.code)}" ${cfg[f.key] === a.code ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('')}
                                 </select>
                             </div>
@@ -363,8 +364,9 @@
         const cfg = S.getAccountingSettings();
         const draft = {};
         coa.filter(a => !a.isHeader).forEach(a => {
-            if (a.linkedWalletId && global.appState?.wallets?.[a.linkedWalletId] !== undefined) {
-                draft[a.code] = Math.round(Number(global.appState.wallets[a.linkedWalletId]) || 0);
+            const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
+            if (wid && global.appState?.wallets?.[wid] !== undefined) {
+                draft[a.code] = Math.round(Number(global.appState.wallets[wid]) || 0);
             } else if (a.code === cfg.persediaan && typeof global.getTotalPhysicalStockAssetValue === 'function') {
                 draft[a.code] = Math.round(Number(global.getTotalPhysicalStockAssetValue()) || 0);
             } else {

@@ -16,8 +16,7 @@
             type: 'AKTIVA',
             level: 3,
             isHeader: false,
-            normalBalance: 'DEBIT',
-            linkedWalletId: ''
+            normalBalance: 'DEBIT'
         }
     };
 
@@ -27,11 +26,10 @@
         const fmtRp = S.fmtRp;
         const coa = S.getCoaList();
         const q = state.search.trim().toLowerCase();
-        const wallets = (global.appState && Array.isArray(global.appState.walletList)) ? global.appState.walletList : [];
 
         const filtered = coa.filter(a => {
             if (state.filterType !== 'SEMUA' && a.type !== state.filterType) return false;
-            if (q && !(`${a.code} ${a.name} ${a.type} ${a.linkedWalletId || ''}`).toLowerCase().includes(q)) return false;
+            if (q && !(`${a.code} ${a.name} ${a.type}`).toLowerCase().includes(q)) return false;
             return true;
         });
 
@@ -104,7 +102,6 @@
                                 <th class="w-28 text-left">Kelompok</th>
                                 <th class="w-24 text-center">Tipe</th>
                                 <th class="w-24 text-center">Saldo Normal</th>
-                                <th class="w-40 text-left">Sinkron Dompet</th>
                                 <th class="w-36 text-right">Saldo Saat Ini</th>
                                 <th class="w-24 text-center">Aksi</th>
                             </tr>
@@ -113,7 +110,6 @@
                             ${filtered.map(a => {
                                 const bal = a.isHeader ? S.getHeaderRollupBalance(a.code) : S.getAccountCurrentBalance(a.code);
                                 const indentPx = ((Number(a.level) || 1) - 1) * 16;
-                                const walletObj = a.linkedWalletId ? wallets.find(w => w.id === a.linkedWalletId) : null;
                                 return `
                                     <tr class="${a.isHeader ? 'ipos5-row-header' : ''}">
                                         <td class="font-mono font-bold text-[#14532d]">${esc(a.code)}</td>
@@ -126,7 +122,6 @@
                                         <td>${esc(a.type)}</td>
                                         <td class="text-center">${a.isHeader ? 'Header' : 'Detail'}</td>
                                         <td class="text-center">${esc(a.normalBalance)}</td>
-                                        <td>${walletObj ? `<span class="text-[#166534] font-semibold">${esc(walletObj.name)}</span>` : (a.linkedWalletId ? esc(a.linkedWalletId) : '-')}</td>
                                         <td class="text-right font-mono tabular-nums ${bal < 0 ? 'text-red-700' : (a.isHeader ? 'font-bold text-[#14532d]' : 'font-semibold')}">
                                             ${fmtRp(bal)}
                                         </td>
@@ -142,18 +137,18 @@
                                         </td>
                                     </tr>
                                 `;
-                            }).join('') || `<tr><td colspan="8" class="text-center py-4 text-slate-500">Tidak ada perkiraan yang cocok dengan filter.</td></tr>`}
+                            }).join('') || `<tr><td colspan="7" class="text-center py-4 text-slate-500">Tidak ada perkiraan yang cocok dengan filter.</td></tr>`}
                         </tbody>
                     </table>
                 </div>
 
-                ${state.modalOpen ? renderModal(wallets) : ''}
+                ${state.modalOpen ? renderModal() : ''}
                 ${state.deleteConfirmOpen ? renderDeleteConfirmModal() : ''}
             </div>
         `;
     }
 
-    function renderModal(wallets) {
+    function renderModal() {
         const esc = global.AccountingStore.esc;
         const f = state.form;
         return `
@@ -201,13 +196,6 @@
                                 <label class="ipos5-lbl">Level</label>
                                 <input type="number" id="coa-f-level" min="1" max="5" value="${Number(f.level) || 3}" class="ipos5-input w-full">
                             </div>
-                        </div>
-                        <div>
-                            <label class="ipos5-lbl">Tautkan ke Dompet Aktif (Opsional - PPOB / Kasir)</label>
-                            <select id="coa-f-wallet" class="ipos5-select w-full">
-                                <option value="">-- Tidak Ditautkan ke Dompet --</option>
-                                ${wallets.map(w => `<option value="${esc(w.id)}" ${f.linkedWalletId === w.id ? 'selected' : ''}>${esc(w.name)} (${esc(w.id)})</option>`).join('')}
-                            </select>
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
                             <div>
@@ -274,7 +262,7 @@
     function openCreate() {
         state.isEdit = false;
         state.deleteConfirmOpen = false;
-        state.form = { code: '', name: '', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', linkedWalletId: '' };
+        state.form = { code: '', name: '', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT' };
         state.modalOpen = true;
         global.AkuntansiModule.render();
     }
@@ -290,8 +278,7 @@
             type: acc.type,
             level: acc.level || 3,
             isHeader: Boolean(acc.isHeader),
-            normalBalance: acc.normalBalance || 'DEBIT',
-            linkedWalletId: acc.linkedWalletId || ''
+            normalBalance: acc.normalBalance || 'DEBIT'
         };
         state.modalOpen = true;
         global.AkuntansiModule.render();
@@ -338,8 +325,7 @@
             type: document.getElementById('coa-f-type')?.value || 'AKTIVA',
             isHeader: document.getElementById('coa-f-header')?.value === '1',
             normalBalance: document.getElementById('coa-f-normal')?.value || 'DEBIT',
-            level: Number(document.getElementById('coa-f-level')?.value) || 3,
-            linkedWalletId: document.getElementById('coa-f-wallet')?.value || ''
+            level: Number(document.getElementById('coa-f-level')?.value) || 3
         };
         const res = await global.AccountingStore.saveCoaAccount(payload);
         if (!res.ok) {

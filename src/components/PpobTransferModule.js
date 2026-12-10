@@ -84,6 +84,9 @@
     }
 
     function getWallets() {
+        if (global.AccountingStore && typeof global.AccountingStore.getCashBankWalletList === 'function') {
+            return global.AccountingStore.getCashBankWalletList().filter(w => !isPhysicalAssetWallet(w));
+        }
         if (typeof global.getSumberDanaWallets === 'function') {
             return global.getSumberDanaWallets().filter(w => !isPhysicalAssetWallet(w));
         }
@@ -93,11 +96,15 @@
     }
 
     function getWalletBalance(id) {
+        if (!id) return 0;
+        if (global.AccountingStore && typeof global.AccountingStore.getAccountBalanceByWalletId === 'function') {
+            return global.AccountingStore.getAccountBalanceByWalletId(id);
+        }
         if (typeof global.getSumberDanaBalance === 'function') {
             return global.getSumberDanaBalance(id);
         }
         const app = global.appState || {};
-        if (!id || !app.wallets) return 0;
+        if (!app.wallets) return 0;
         return Number(app.wallets[id]) || 0;
     }
 
@@ -107,11 +114,12 @@
     }
 
     function getWalletSubLabel(w) {
-        if (!w) return 'Wallet / Sumber Dana';
-        if (w.type === 'TUNAI') return 'Wallet/Kas-Tunai';
-        if (w.type === 'BANK') return 'Wallet/Bank';
-        if (w.type === 'SERVER') return 'Wallet/Server-PPOB';
-        return `Wallet/${w.type || 'Umum'}`;
+        if (!w) return 'Belum ada Akun Kas/Bank di Daftar Perkiraan';
+        const codeTag = w.code ? `COA ${w.code} • ` : '';
+        if (w.type === 'TUNAI') return `${codeTag}Aktiva / Kas Tunai`;
+        if (w.type === 'BANK') return `${codeTag}Aktiva / Bank`;
+        if (w.type === 'SERVER') return `${codeTag}Aktiva / Deposit PPOB`;
+        return `${codeTag}Aktiva / ${w.type || 'Kas & Bank'}`;
     }
 
     function findWalletByRole(role, excludeId = '') {
@@ -119,12 +127,12 @@
         if (!list.length) return '';
         let match = null;
         if (role === 'TUNAI') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'TUNAI' || w.id === 'KAS_TOKO' || /kas|laci|tunai/i.test(w.name)));
+            match = list.find(w => w.id !== excludeId && (w.type === 'TUNAI' || /\b(kas|laci|tunai|cash)\b/i.test(w.name)));
         } else if (role === 'BANK') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'BANK' || w.id === 'SALDO_BRILINK' || /bri|bank|rek/i.test(w.name)));
+            match = list.find(w => w.id !== excludeId && (w.type === 'BANK' || /\b(bri|bank|rek|rekening|bca|bni|mandiri|bsi|qris)\b/i.test(w.name)));
             if (!match) match = list.find(w => w.id !== excludeId && w.type !== 'TUNAI');
         } else if (role === 'SERVER') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'SERVER' || w.id === 'SALDO_PULSA' || /server|pulsa|ppob/i.test(w.name)));
+            match = list.find(w => w.id !== excludeId && (w.type === 'SERVER' || /\b(server|pulsa|ppob|deposit|dflash|save\s*plus)\b/i.test(w.name)));
             if (!match) match = list.find(w => w.id !== excludeId && w.type === 'BANK');
             if (!match) match = list.find(w => w.id !== excludeId && w.type !== 'TUNAI');
         }
@@ -201,9 +209,15 @@
         const toBal = getWalletBalance(state.toWalletId);
         const { nominal, admin, totalAkhir, laba } = getComputedValues();
 
-        const walletOpts = (selectedId) => wallets.map(w =>
-            `<option value="${escHtml(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${escHtml(w.name.toUpperCase())} (Rp ${fmtRp(getWalletBalance(w.id))})</option>`
-        ).join('');
+        const walletOpts = (selectedId) => {
+            if (!wallets.length) {
+                return '<option value="">-- Belum ada Akun Kas/Bank di Daftar Perkiraan --</option>';
+            }
+            return wallets.map(w => {
+                const codePrefix = w.code ? `[${escHtml(w.code)}] ` : '';
+                return `<option value="${escHtml(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${codePrefix}${escHtml(w.name.toUpperCase())} (Rp ${fmtRp(getWalletBalance(w.id))})</option>`;
+            }).join('');
+        };
 
         const tabMeta = getTabMeta(state.activeTab);
         const recentHtml = buildRecentRowsHtml();
@@ -454,12 +468,14 @@
 
                     <!-- Strip Saldo Horizontal Atas -->
                     <div class="flex gap-2 overflow-x-auto pb-1">
-                        ${wallets.map(w => `
+                        ${wallets.length ? wallets.map(w => `
                             <div class="min-w-[136px] shrink-0 bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg px-2.5 py-1.5 shadow-2xs">
-                                <div class="text-[10px] font-bold text-[#4A6355] truncate uppercase">${escHtml(w.name)}</div>
+                                <div class="text-[10px] font-bold text-[#4A6355] truncate uppercase">${w.code ? `[${escHtml(w.code)}] ` : ''}${escHtml(w.name)}</div>
                                 <div class="text-xs font-extrabold font-mono text-[#1E2923] mt-0.5">Rp ${fmtRp(getWalletBalance(w.id))}</div>
                             </div>
-                        `).join('')}
+                        `).join('') : `
+                            <div class="text-[11px] text-[#4A6355] italic px-2 py-1">Tambahkan akun Kas &amp; Bank di Daftar Perkiraan terlebih dahulu.</div>
+                        `}
                     </div>
 
                     <!-- 5 Tab Ringkas -->
@@ -975,12 +991,18 @@
             document.getElementById('ppob-desk-nominal')?.focus();
             return;
         }
-        if (!fromId || !toId || app.wallets[fromId] === undefined || app.wallets[toId] === undefined) {
-            if (typeof global.showToast === 'function') global.showToast('Pilih dompet DARI dan KE terlebih dahulu!', 'error');
+        if (global.AccountingStore && typeof global.AccountingStore.syncCoaWallets === 'function') {
+            global.AccountingStore.ensureAccountingState();
+        }
+        const wallets = getWallets();
+        if (!fromId || !toId || !wallets.some(w => w.id === fromId) || !wallets.some(w => w.id === toId)) {
+            if (typeof global.showToast === 'function') global.showToast('Pilih akun Kas/Bank DARI dan KE terlebih dahulu!', 'error');
             return;
         }
+        if (app.wallets[fromId] === undefined) app.wallets[fromId] = getWalletBalance(fromId);
+        if (app.wallets[toId] === undefined) app.wallets[toId] = getWalletBalance(toId);
         if (state.activeTab === 'mutasi' && fromId === toId) {
-            if (typeof global.showToast === 'function') global.showToast('Dompet DARI dan KE harus berbeda untuk Mutasi internal!', 'error');
+            if (typeof global.showToast === 'function') global.showToast('Akun DARI dan KE harus berbeda untuk Mutasi internal!', 'error');
             return;
         }
 

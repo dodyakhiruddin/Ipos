@@ -11,7 +11,6 @@
         { code: '1-1000', name: 'Aktiva Lancar', type: 'AKTIVA', level: 2, isHeader: true, normalBalance: 'DEBIT', openingBalance: 0 },
         { code: '1-1100', name: 'Kas Tunai Laci Toko', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0, linkedWalletId: 'KAS_TOKO' },
         { code: '1-1200', name: 'Rekening Agen BRILink', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0, linkedWalletId: 'SALDO_BRILINK' },
-        { code: '1-1300', name: 'Deposit Server Pulsa & PPOB', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0, linkedWalletId: 'SALDO_PULSA' },
         { code: '1-1400', name: 'Piutang Usaha / Pelanggan', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0 },
         { code: '1-1410', name: 'Piutang Lain-Lain (Non-Dagang)', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0 },
         { code: '1-1500', name: 'Persediaan Barang Dagang', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', openingBalance: 0 },
@@ -58,7 +57,7 @@
     const DEFAULT_ACC_SETTINGS = {
         kasUtama: '1-1100',
         rekBrilink: '1-1200',
-        depositPpob: '1-1300',
+        depositPpob: '',
         piutangUsaha: '1-1400',
         piutangNonDagang: '1-1410',
         persediaan: '1-1500',
@@ -84,10 +83,9 @@
         biayaLain: '6-9000'
     };
 
-    const WALLET_DEFAULT_COA = {
+    const LEGACY_WALLET_COA = {
         KAS_TOKO: '1-1100',
-        SALDO_BRILINK: '1-1200',
-        SALDO_PULSA: '1-1300'
+        SALDO_BRILINK: '1-1200'
     };
 
     function todayIso() {
@@ -116,6 +114,102 @@
         return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
+    function getWalletIdForCoa(acc) {
+        if (!acc) return '';
+        const linked = String(acc.linkedWalletId || '').trim();
+        if (linked) return linked;
+        return String(acc.code || '').trim();
+    }
+
+    function isCashBankCoaAccount(acc, cfgOverride) {
+        if (!acc || acc.isHeader) return false;
+        if (String(acc.type || '').toUpperCase() !== 'AKTIVA') return false;
+        if (String(acc.normalBalance || 'DEBIT').toUpperCase() === 'KREDIT') return false;
+        const code = String(acc.code || '').trim().toUpperCase();
+        if (!code) return false;
+        const name = String(acc.name || '').trim();
+        const cfg = cfgOverride || (global.appState && global.appState.accountingSettings) || DEFAULT_ACC_SETTINGS;
+        const nonCashCodes = new Set(
+            [cfg.piutangUsaha, cfg.piutangNonDagang, cfg.persediaan, cfg.depositSupplier]
+                .filter(Boolean)
+                .map(c => String(c).trim().toUpperCase())
+        );
+        if (nonCashCodes.has(code)) return false;
+        if (/^1-[2-9]/.test(code)) return false;
+        if (/piutang|persediaan|stok|inventory|barang dagang|deposit supplier|uang muka beli|peralatan|perlengkapan|penyusutan|akumulasi|aktiva tetap|tanah|gedung|bangunan|kendaraan|mesin|inventaris|dibayar dimuka|beban dibayar/i.test(name)) {
+            return false;
+        }
+        if (/^1-1[456]/.test(code) && !/\b(kas|tunai|bank|rek|brilink|bca|bri|bni|mandiri|bsi|qris|edc|dana|ovo|gopay|shopeepay|linkaja|seabank|jago|server|pulsa|ppob|dompet|wallet|save\s*plus|dflash)\b/i.test(name)) {
+            return false;
+        }
+        return true;
+    }
+
+    function inferCashAccountKind(acc, cfgOverride) {
+        if (!acc) return 'TUNAI';
+        const explicit = String(acc.walletType || '').trim().toUpperCase();
+        if (explicit === 'TUNAI' || explicit === 'BANK' || explicit === 'SERVER') return explicit;
+        const wid = getWalletIdForCoa(acc).toUpperCase();
+        const code = String(acc.code || '').trim().toUpperCase();
+        const name = String(acc.name || '').trim();
+        const cfg = cfgOverride || (global.appState && global.appState.accountingSettings) || DEFAULT_ACC_SETTINGS;
+        if (cfg.depositPpob && String(cfg.depositPpob).toUpperCase() === code) return 'SERVER';
+        if (cfg.rekBrilink && String(cfg.rekBrilink).toUpperCase() === code) return 'BANK';
+        if (wid === 'SALDO_BRILINK' || /^1-12/i.test(code) || /\b(bank|rek|rekening|brilink|bca|bri|bni|mandiri|bsi|cimb|btn|permata|danamon|seabank|jago|qris|edc)\b/i.test(name)) {
+            return 'BANK';
+        }
+        if (wid === 'SALDO_PULSA' || /^1-13/i.test(code) || /\b(server|pulsa|ppob|deposit\s*server|e-?wallet|dana|ovo|gopay|shopee|linkaja|dflash|save\s*plus|digipos|mitra|agen)\b/i.test(name)) {
+            return 'SERVER';
+        }
+        if (wid === 'KAS_TOKO' || (cfg.kasUtama && String(cfg.kasUtama).toUpperCase() === code) || /^1-11/i.test(code) || /\b(kas|tunai|laci|petty|cash)\b/i.test(name)) {
+            return 'TUNAI';
+        }
+        return 'BANK';
+    }
+
+    function inferCashAccountColor(type) {
+        if (type === 'TUNAI') return 'emerald';
+        if (type === 'SERVER') return 'purple';
+        return 'blue';
+    }
+
+    function syncCoaWallets(targetApp) {
+        const app = targetApp || global.appState;
+        if (!app || !Array.isArray(app.accountingCoa)) return [];
+        if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+        const prevMetaById = new Map(
+            (Array.isArray(app.walletList) ? app.walletList : [])
+                .filter(w => w && w.id)
+                .map(w => [String(w.id), w])
+        );
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        const cashAccounts = app.accountingCoa
+            .filter(a => isCashBankCoaAccount(a, cfg))
+            .slice()
+            .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+
+        const nextList = cashAccounts.map(acc => {
+            const wid = getWalletIdForCoa(acc);
+            if (app.wallets[wid] === undefined) {
+                app.wallets[wid] = Math.round(Number(acc.openingBalance) || 0);
+            }
+            const prev = prevMetaById.get(wid);
+            const inferredType = inferCashAccountKind(acc, cfg);
+            return {
+                id: wid,
+                code: acc.code,
+                name: acc.name || acc.code,
+                type: inferredType,
+                color: prev?.color || inferCashAccountColor(inferredType),
+                desc: prev?.desc || `Akun Kas & Bank (${acc.code}) di Daftar Perkiraan`,
+                isCoaAccount: true
+            };
+        });
+
+        app.walletList = nextList;
+        return nextList;
+    }
+
     function ensureAccountingState() {
         const app = global.appState;
         if (!app) return null;
@@ -124,7 +218,6 @@
         if (!Array.isArray(app.accountingCoa) || app.accountingCoa.length === 0) {
             app.accountingCoa = DEFAULT_COA_SEED.map(x => ({ ...x }));
         } else {
-            // Pastikan akun wajib PPOB & BRILink serta header dasar selalu tersedia (kecuali yang sengaja dihapus pengguna)
             const existingCodes = new Set(app.accountingCoa.map(a => a.code));
             const deletedSet = new Set(app.accountingDeletedCoaCodes.map(c => String(c || '').toUpperCase()));
             DEFAULT_COA_SEED.forEach(seed => {
@@ -135,37 +228,6 @@
             app.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
         }
 
-        // Pastikan dompet custom di walletList ikut punya COA detail jika belum tertaut
-        const walletList = Array.isArray(app.walletList) ? app.walletList : [];
-        let extraIdx = 1;
-        walletList.forEach(w => {
-            if (!w || !w.id) return;
-            const alreadyLinked = app.accountingCoa.find(a => a.linkedWalletId === w.id);
-            if (!alreadyLinked) {
-                const defaultCode = WALLET_DEFAULT_COA[w.id];
-                const targetByCode = defaultCode && app.accountingCoa.find(a => a.code === defaultCode);
-                if (targetByCode) {
-                    targetByCode.linkedWalletId = w.id;
-                } else {
-                    let candidate = `1-13${String(extraIdx++).padStart(2, '0')}`;
-                    while (app.accountingCoa.some(a => a.code === candidate)) {
-                        candidate = `1-13${String(extraIdx++).padStart(2, '0')}`;
-                    }
-                    app.accountingCoa.push({
-                        code: candidate,
-                        name: w.name || w.id,
-                        type: 'AKTIVA',
-                        level: 3,
-                        isHeader: false,
-                        normalBalance: 'DEBIT',
-                        openingBalance: 0,
-                        linkedWalletId: w.id
-                    });
-                }
-            }
-        });
-        app.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
-
         if (!Array.isArray(app.accountingJournals)) app.accountingJournals = [];
         if (!Array.isArray(app.customerDeposits)) app.customerDeposits = [];
         if (!Array.isArray(app.supplierDeposits)) app.supplierDeposits = [];
@@ -175,6 +237,16 @@
         } else {
             app.accountingSettings = { ...DEFAULT_ACC_SETTINGS, ...app.accountingSettings };
         }
+        // Bersihkan rujukan ke akun opsional yang sudah tidak ada di COA
+        const coaCodeSet = new Set(app.accountingCoa.map(a => String(a.code || '').toUpperCase()));
+        if (app.accountingSettings.depositPpob && !coaCodeSet.has(String(app.accountingSettings.depositPpob).toUpperCase())) {
+            app.accountingSettings.depositPpob = '';
+        }
+        if (app.accountingSettings.rekBrilink && !coaCodeSet.has(String(app.accountingSettings.rekBrilink).toUpperCase())) {
+            app.accountingSettings.rekBrilink = '';
+        }
+
+        syncCoaWallets(app);
         return app;
     }
 
@@ -182,6 +254,22 @@
         const app = ensureAccountingState();
         if (!app) return [];
         return app.accountingCoa;
+    }
+
+    function getCashBankAccounts() {
+        const app = ensureAccountingState();
+        if (!app) return [];
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        return app.accountingCoa
+            .filter(a => isCashBankCoaAccount(a, cfg))
+            .slice()
+            .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    }
+
+    function getCashBankWalletList() {
+        const app = ensureAccountingState();
+        if (!app) return [];
+        return syncCoaWallets(app);
     }
 
     function getAccountByCode(code) {
@@ -198,20 +286,38 @@
         return app ? app.accountingSettings : { ...DEFAULT_ACC_SETTINGS };
     }
 
+    function getFirstCashAccountCode(cfgOverride) {
+        const app = ensureAccountingState();
+        const cfg = cfgOverride || getAccountingSettings();
+        if (cfg.kasUtama && getAccountByCode(cfg.kasUtama)) return cfg.kasUtama;
+        const cashList = (app?.accountingCoa || []).filter(a => isCashBankCoaAccount(a, cfg));
+        return cashList[0]?.code || cfg.kasUtama || '1-1100';
+    }
+
+    function getAccountBalanceByWalletId(walletId) {
+        const app = ensureAccountingState();
+        if (!app || !walletId) return 0;
+        const key = String(walletId).trim();
+        const acc = app.accountingCoa.find(a => !a.isHeader && (getWalletIdForCoa(a) === key || a.code === key));
+        if (acc) return getAccountCurrentBalance(acc.code);
+        return Number(app.wallets?.[key]) || 0;
+    }
+
     function resolveAccountForWallet(walletId) {
         const app = ensureAccountingState();
         const cfg = getAccountingSettings();
-        if (!walletId) return cfg.kasUtama;
+        if (!walletId) return getFirstCashAccountCode(cfg);
         if (walletId === 'MODAL_LUAR' || walletId === 'MODAL_OWNER') return cfg.modalPemilik;
         if (walletId === 'PRIVE_OWNER') return cfg.privePemilik;
         if (walletId === 'PIUTANG_TEMPO') return cfg.piutangUsaha;
         if (walletId === 'UTANG_TEMPO') return cfg.hutangUsaha;
         if (walletId === 'POTONG_UTANG') return cfg.hutangUsaha;
         if (walletId === 'POTONG_PIUTANG') return cfg.piutangUsaha;
-        const linked = (app?.accountingCoa || []).find(a => a.linkedWalletId === walletId);
-        if (linked) return linked.code;
-        if (WALLET_DEFAULT_COA[walletId]) return WALLET_DEFAULT_COA[walletId];
-        return cfg.kasUtama;
+        const key = String(walletId).trim();
+        const matched = (app?.accountingCoa || []).find(a => !a.isHeader && (a.linkedWalletId === key || a.code === key));
+        if (matched) return matched.code;
+        if (LEGACY_WALLET_COA[key] && getAccountByCode(LEGACY_WALLET_COA[key])) return LEGACY_WALLET_COA[key];
+        return getFirstCashAccountCode(cfg);
     }
 
     function mapExpenseCategoryToCoa(cat) {
@@ -274,8 +380,9 @@
             const mod = String(t.module || 'POS').toUpperCase();
             const total = Math.max(0, Number(t.total) || 0);
             const modal = Math.max(0, Number(t.modal) || 0);
-            const destAcc = resolveAccountForWallet(t.paymentMethod || 'KAS_TOKO');
-            const srcAcc = resolveAccountForWallet(t.sourceWallet || (mod === 'BRILINK' ? 'SALDO_BRILINK' : 'SALDO_PULSA'));
+            const fallbackCash = getFirstCashAccountCode(cfg);
+            const destAcc = resolveAccountForWallet(t.paymentMethod || fallbackCash);
+            const srcAcc = resolveAccountForWallet(t.sourceWallet || (mod === 'BRILINK' ? (cfg.rekBrilink || fallbackCash) : (cfg.depositPpob || fallbackCash)));
 
             if (mod === 'PPOB' || mod === 'BRILINK' || mod === 'TRANSFER') {
                 const revAcc = mod === 'PPOB' ? cfg.pendapatanPpob : cfg.pendapatanBrilink;
@@ -320,7 +427,7 @@
             if (!r || !r.id) return;
             const tot = Math.max(0, Number(r.total) || 0);
             const hpp = Math.max(0, (Number(r.cost) || 0) * (Number(r.qty) || 0));
-            const payAcc = resolveAccountForWallet(r.wallet || 'KAS_TOKO');
+            const payAcc = resolveAccountForWallet(r.wallet || getFirstCashAccountCode(cfg));
             const lines = [];
             if (tot > 0) {
                 lines.push({ accountCode: cfg.returPenjualan, debit: tot, kredit: 0, memo: `Retur Jual ${r.itemName || ''}` });
@@ -338,7 +445,7 @@
             if (!r || !r.id) return;
             const tot = Math.max(0, Number(r.total) || 0);
             if (tot <= 0) return;
-            const creditAcc = r.isTempo ? cfg.hutangUsaha : resolveAccountForWallet(r.sourceWallet || 'KAS_TOKO');
+            const creditAcc = r.isTempo ? cfg.hutangUsaha : resolveAccountForWallet(r.sourceWallet || getFirstCashAccountCode(cfg));
             const lines = [
                 { accountCode: cfg.persediaan, debit: tot, kredit: 0, memo: `Persediaan Masuk (${r.qty || 0} item)` },
                 { accountCode: creditAcc, debit: 0, kredit: tot, memo: r.isTempo ? `Hutang ke ${r.supplier || '-'}` : `Bayar dari ${r.sourceWallet || '-'}` }
@@ -351,7 +458,7 @@
             if (!r || !r.id) return;
             const tot = Math.max(0, Number(r.total) || 0);
             if (tot <= 0) return;
-            const debAcc = resolveAccountForWallet(r.wallet || 'KAS_TOKO');
+            const debAcc = resolveAccountForWallet(r.wallet || getFirstCashAccountCode(cfg));
             pushJ(r.id, r.date, 'PEMBELIAN', `Retur Pembelian: ${r.itemName || r.supplier || '-'}`, r.user, [
                 { accountCode: debAcc, debit: tot, kredit: 0, memo: 'Pengembalian / Potong Hutang' },
                 { accountCode: cfg.persediaan, debit: 0, kredit: tot, memo: 'Pengurangan Stok Retur Beli' }
@@ -362,7 +469,7 @@
             if (!r || !r.id) return;
             const amt = Math.max(0, Number(r.amount) || 0);
             if (amt <= 0) return;
-            const debAcc = resolveAccountForWallet(r.wallet || 'KAS_TOKO');
+            const debAcc = resolveAccountForWallet(r.wallet || getFirstCashAccountCode(cfg));
             pushJ(r.id, r.date, 'PEMBELIAN', `Cashback Pembelian: ${r.supplier || '-'}`, r.user, [
                 { accountCode: debAcc, debit: amt, kredit: 0, memo: 'Penerimaan Cashback' },
                 { accountCode: cfg.pendapatanLain, debit: 0, kredit: amt, memo: 'Pendapatan Cashback Pembelian' }
@@ -375,7 +482,7 @@
             const totalModal = Math.max(0, Number(v.totalModal) || 0);
             const totalZero = Math.max(0, Number(v.totalZeroCost) || 0);
             const totalInject = Math.max(0, Number(v.totalInject) || 0);
-            const srcAcc = resolveAccountForWallet(v.sourceWallet || 'SALDO_PULSA');
+            const srcAcc = resolveAccountForWallet(v.sourceWallet || cfg.depositPpob || getFirstCashAccountCode(cfg));
             const lines = [];
             if (totalModal > 0) {
                 lines.push({ accountCode: cfg.persediaan, debit: totalModal, kredit: 0, memo: `Hasil Perakitan ${v.assemblyType || 'VOUCHER'} (${v.totalQty || 0} pcs)` });
@@ -384,7 +491,7 @@
                 lines.push({ accountCode: cfg.persediaan, debit: 0, kredit: totalZero, memo: `Pemakaian Bahan Baku (${v.zeroCode || '-'})` });
             }
             if (totalInject > 0) {
-                lines.push({ accountCode: srcAcc, debit: 0, kredit: totalInject, memo: `Potong Saldo Inject (${v.sourceWallet || 'SALDO_PULSA'})` });
+                lines.push({ accountCode: srcAcc, debit: 0, kredit: totalInject, memo: `Potong Saldo Inject (${v.sourceWallet || '-'})` });
             }
             if (lines.length >= 2) {
                 pushJ(v.id, v.date, 'PERAKITAN', `Perakitan ${v.assemblyType || 'VOUCHER'}: ${v.note || v.zeroName || '-'}`, v.user, lines, 'PERAKITAN');
@@ -438,10 +545,10 @@
             const amt = Math.max(0, Number(x.amount) || 0);
             if (amt <= 0) return;
             const expAcc = mapExpenseCategoryToCoa(x.category);
-            const walletAcc = resolveAccountForWallet(x.wallet || 'KAS_TOKO');
+            const walletAcc = resolveAccountForWallet(x.wallet || getFirstCashAccountCode(cfg));
             pushJ(x.id, x.date, 'KAS', `Biaya ${x.category || 'Operasional'}: ${x.desc || '-'}`, x.user, [
                 { accountCode: expAcc, debit: amt, kredit: 0, memo: x.desc || x.category },
-                { accountCode: walletAcc, debit: 0, kredit: amt, memo: `Pembayaran via ${x.wallet || 'KAS_TOKO'}` }
+                { accountCode: walletAcc, debit: 0, kredit: amt, memo: `Pembayaran via ${x.wallet || '-'}` }
             ], 'BIAYA');
         });
 
@@ -558,9 +665,13 @@
         const acc = getAccountByCode(code);
         if (!acc || acc.isHeader) return 0;
 
-        // Single Source of Truth: Akun kas/dompet membaca langsung dari appState.wallets (sinkron dengan PPOB/Kasir)
-        if (acc.linkedWalletId && app.wallets && app.wallets[acc.linkedWalletId] !== undefined) {
-            return Number(app.wallets[acc.linkedWalletId]) || 0;
+        // Single Source of Truth: Akun Kas & Bank membaca langsung dari appState.wallets
+        const cfg = getAccountingSettings();
+        if (isCashBankCoaAccount(acc, cfg) && app.wallets) {
+            const wid = getWalletIdForCoa(acc);
+            if (app.wallets[wid] !== undefined) {
+                return Number(app.wallets[wid]) || 0;
+            }
         }
 
         const journals = getAllJournals();
@@ -652,9 +763,10 @@
             });
         });
 
-        // Jika akun dompet aktif punya saldo awal riil sebelum jurnal tercatat, selaraskan tampilan saldo awal periode
-        if (acc.linkedWalletId && !startDate && !endDate) {
-            const liveWallet = Number(global.appState?.wallets?.[acc.linkedWalletId]) || 0;
+        // Jika akun Kas & Bank punya saldo langsung di wallets sebelum jurnal tercatat, selaraskan tampilan saldo awal periode
+        if (isCashBankCoaAccount(acc) && !startDate && !endDate) {
+            const wid = getWalletIdForCoa(acc);
+            const liveWallet = Number(global.appState?.wallets?.[wid]) || 0;
             if (rows.length === 0 && liveWallet !== running) {
                 openingAtStart = liveWallet;
                 running = liveWallet;
@@ -697,7 +809,8 @@
         const isHeader = Boolean(payload.isHeader);
         const normalBalance = payload.normalBalance === 'KREDIT' ? 'KREDIT' : 'DEBIT';
         const level = Number(payload.level) || (isHeader ? 2 : 3);
-        const linkedWalletId = payload.linkedWalletId ? String(payload.linkedWalletId).trim() : '';
+        const hasLinkedProp = Object.prototype.hasOwnProperty.call(payload, 'linkedWalletId');
+        const linkedWalletId = hasLinkedProp && payload.linkedWalletId ? String(payload.linkedWalletId).trim() : '';
 
         if (!code || !name) return { ok: false, error: 'Kode dan Nama Perkiraan wajib diisi.' };
 
@@ -709,8 +822,14 @@
             existing.isHeader = isHeader;
             existing.normalBalance = normalBalance;
             existing.level = level;
-            if (linkedWalletId) existing.linkedWalletId = linkedWalletId;
-            else delete existing.linkedWalletId;
+            if (hasLinkedProp) {
+                if (linkedWalletId) existing.linkedWalletId = linkedWalletId;
+                else delete existing.linkedWalletId;
+            }
+            if (isCashBankCoaAccount(existing)) {
+                const wid = getWalletIdForCoa(existing);
+                if (app.wallets[wid] === undefined) app.wallets[wid] = Math.round(Number(existing.openingBalance) || 0);
+            }
         } else {
             if (existing) return { ok: false, error: `Kode perkiraan ${code} sudah digunakan!` };
             const item = { code, name, type, level, isHeader, normalBalance, openingBalance: 0 };
@@ -719,8 +838,13 @@
             if (Array.isArray(app.accountingDeletedCoaCodes)) {
                 app.accountingDeletedCoaCodes = app.accountingDeletedCoaCodes.filter(c => String(c || '').toUpperCase() !== code);
             }
+            if (isCashBankCoaAccount(item)) {
+                const wid = getWalletIdForCoa(item);
+                if (app.wallets[wid] === undefined) app.wallets[wid] = 0;
+            }
         }
         app.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        syncCoaWallets(app);
         await persistAndSyncModules();
         return { ok: true };
     }
@@ -734,10 +858,6 @@
         const target = app.accountingCoa.find(a => String(a.code || '').toUpperCase() === cleanCode);
         if (!target) return { ok: false, error: 'Perkiraan tidak ditemukan.' };
 
-        if (target.linkedWalletId) {
-            return { ok: false, error: `Perkiraan ${cleanCode} tertaut ke dompet aktif (${target.linkedWalletId}) dan tidak dapat dihapus.` };
-        }
-
         if (target.isHeader) {
             const prefix = cleanCode.replace(/0+$/, '');
             const hasChild = app.accountingCoa.some(a => {
@@ -750,9 +870,22 @@
         }
 
         const cfg = getAccountingSettings();
-        const usedSetting = Object.entries(cfg).find(([, val]) => String(val || '').toUpperCase() === cleanCode);
+        const isCashTarget = isCashBankCoaAccount(target, cfg);
+        const optionalCashSettings = new Set(['kasUtama', 'rekBrilink', 'depositPpob']);
+        const usedSetting = Object.entries(cfg).find(([key, val]) =>
+            String(val || '').toUpperCase() === cleanCode && (!isCashTarget || !optionalCashSettings.has(key))
+        );
         if (usedSetting) {
             return { ok: false, error: `Perkiraan ${cleanCode} sedang digunakan pada Setting Perkiraan Otomatis (${usedSetting[0]}).` };
+        }
+
+        if (isCashTarget) {
+            const remainingCash = app.accountingCoa.filter(a =>
+                String(a.code || '').toUpperCase() !== cleanCode && isCashBankCoaAccount(a, cfg)
+            );
+            if (remainingCash.length === 0) {
+                return { ok: false, error: 'Minimal harus ada 1 akun Kas/Bank aktif di Daftar Perkiraan.' };
+            }
         }
 
         const usedInJournals = getAllJournals().some(j =>
@@ -769,13 +902,32 @@
             return { ok: false, error: `Perkiraan ${cleanCode} sedang digunakan pada transaksi persediaan.` };
         }
 
+        const targetWid = getWalletIdForCoa(target);
         app.accountingCoa = app.accountingCoa.filter(a => String(a.code || '').toUpperCase() !== cleanCode);
-        if (DEFAULT_COA_SEED.some(s => s.code.toUpperCase() === cleanCode)) {
+
+        if (isCashTarget && targetWid && app.wallets) {
+            delete app.wallets[targetWid];
+        }
+        if (app.accountingSettings) {
+            if (String(app.accountingSettings.depositPpob || '').toUpperCase() === cleanCode) {
+                app.accountingSettings.depositPpob = '';
+            }
+            if (String(app.accountingSettings.rekBrilink || '').toUpperCase() === cleanCode) {
+                app.accountingSettings.rekBrilink = '';
+            }
+            if (String(app.accountingSettings.kasUtama || '').toUpperCase() === cleanCode) {
+                const nextCash = app.accountingCoa.find(a => isCashBankCoaAccount(a, app.accountingSettings));
+                app.accountingSettings.kasUtama = nextCash ? nextCash.code : '';
+            }
+        }
+
+        if (DEFAULT_COA_SEED.some(s => s.code.toUpperCase() === cleanCode) || cleanCode === '1-1300') {
             if (!Array.isArray(app.accountingDeletedCoaCodes)) app.accountingDeletedCoaCodes = [];
             if (!app.accountingDeletedCoaCodes.includes(cleanCode)) {
                 app.accountingDeletedCoaCodes.push(cleanCode);
             }
         }
+        syncCoaWallets(app);
         await persistAndSyncModules();
         return { ok: true };
     }
@@ -785,6 +937,20 @@
         if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
             await global.FifoEngine.assertPeriodOpen(dateIso);
         }
+    }
+
+    function applyWalletDeltaForJournalLines(app, lines, sign = 1) {
+        if (!app || !app.wallets || !Array.isArray(lines)) return;
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        lines.forEach(l => {
+            const acc = getAccountByCode(l.accountCode);
+            if (!acc || !isCashBankCoaAccount(acc, cfg)) return;
+            const wid = getWalletIdForCoa(acc);
+            const delta = sign * ((Number(l.debit) || 0) - (Number(l.kredit) || 0));
+            if (delta !== 0) {
+                app.wallets[wid] = (Number(app.wallets[wid]) || 0) + delta;
+            }
+        });
     }
 
     async function saveManualJournal({ editId, noTransaksi, date, description, lines }) {
@@ -829,6 +995,7 @@
         if (editId) {
             const idx = app.accountingJournals.findIndex(j => j.id === editId && j.isManual);
             if (idx < 0) return { ok: false, error: 'Jurnal manual tidak ditemukan.' };
+            applyWalletDeltaForJournalLines(app, app.accountingJournals[idx].lines || [], -1);
             app.accountingJournals[idx] = {
                 ...app.accountingJournals[idx],
                 noTransaksi: docNo,
@@ -837,6 +1004,7 @@
                 lines: validLines,
                 updatedAt: new Date().toISOString()
             };
+            applyWalletDeltaForJournalLines(app, validLines, 1);
         } else {
             app.accountingJournals.unshift({
                 id: `MAN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -848,6 +1016,7 @@
                 isManual: true,
                 lines: validLines
             });
+            applyWalletDeltaForJournalLines(app, validLines, 1);
         }
 
         await persistAndSyncModules();
@@ -863,6 +1032,7 @@
         } catch (err) {
             return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
         }
+        applyWalletDeltaForJournalLines(app, target.lines || [], -1);
         app.accountingJournals = app.accountingJournals.filter(j => j.id !== id);
         await persistAndSyncModules();
         return { ok: true };
@@ -888,12 +1058,13 @@
             if (acc.isHeader) return;
             const val = Math.round(Number(balanceMap[acc.code]) || 0);
             acc.openingBalance = val;
-            if (val === 0) return;
 
-            // Sinkronkan saldo dompet PPOB / BRILink / Kas Laci Toko secara langsung
-            if (acc.linkedWalletId && app.wallets) {
-                app.wallets[acc.linkedWalletId] = val;
+            // Sinkronkan saldo akun Kas & Bank secara langsung ke app.wallets
+            if (isCashBankCoaAccount(acc, cfg) && app.wallets) {
+                app.wallets[getWalletIdForCoa(acc)] = val;
             }
+
+            if (val === 0) return;
 
             if (acc.type === 'AKTIVA') {
                 totalAktiva += acc.normalBalance === 'KREDIT' ? -val : val;
@@ -927,7 +1098,6 @@
         const totK = saLines.reduce((s, l) => s + l.kredit, 0);
         const diff = totD - totK;
         if (diff !== 0) {
-            // Masukkan selisih ke Ekuitas Saldo Awal (3-9000) agar jurnal 0001/SA/UTM tetap seimbang
             const existingEq = saLines.find(l => l.accountCode === cfg.ekuitasSaldoAwal);
             if (existingEq) {
                 if (diff > 0) existingEq.kredit += diff;
@@ -946,7 +1116,9 @@
         // Sinkronkan juga app.openingBalances.wallets agar fitur lama tetap akurat
         const obWallets = {};
         app.accountingCoa.forEach(acc => {
-            if (acc.linkedWalletId) obWallets[acc.linkedWalletId] = Number(acc.openingBalance) || 0;
+            if (isCashBankCoaAccount(acc, cfg)) {
+                obWallets[getWalletIdForCoa(acc)] = Number(acc.openingBalance) || 0;
+            }
         });
         app.openingBalances = { date: dateStr || todayIso(), wallets: obWallets };
 
@@ -972,6 +1144,7 @@
     async function saveKasTransaksi({ mode, date, kasAccountCode, contraAccountCode, amount, note, noTransaksi }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
+        const cfg = getAccountingSettings();
         const amt = Math.round(Number(amount) || 0);
         if (amt <= 0) return { ok: false, error: 'Nominal harus lebih dari 0.' };
 
@@ -979,13 +1152,15 @@
         const contraAcc = getAccountByCode(contraAccountCode);
         if (!kasAcc || !contraAcc) return { ok: false, error: 'Pilih perkiraan Kas dan Akun Lawan/Tujuan dengan benar.' };
         if (mode === 'kas_transfer' && kasAcc.code === contraAcc.code) {
-            return { ok: false, error: 'Dompet Asal dan Dompet Tujuan tidak boleh sama.' };
+            return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
         }
 
-        // Validasi saldo cukup untuk kas keluar / kas transfer jika akun tertaut ke dompet aktif
+        const kasWid = isCashBankCoaAccount(kasAcc, cfg) ? getWalletIdForCoa(kasAcc) : '';
+        const contraWid = isCashBankCoaAccount(contraAcc, cfg) ? getWalletIdForCoa(contraAcc) : '';
+
         if (mode === 'kas_keluar' || mode === 'kas_transfer') {
-            if (kasAcc.linkedWalletId && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(kasAcc.linkedWalletId, amt)) {
+            if (kasWid && typeof global.confirmIfInsufficient === 'function') {
+                if (!global.confirmIfInsufficient(kasWid, amt)) {
                     return { ok: false, error: 'Dibatalkan karena saldo tidak mencukupi.' };
                 }
             }
@@ -1001,29 +1176,34 @@
         const docNo = String(noTransaksi || '').trim() || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
         const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
 
-        // Update saldo dompet aktif (Single Source of Truth)
+        // Update saldo akun Kas & Bank secara langsung (Single Source of Truth)
         if (mode === 'kas_masuk') {
-            if (kasAcc.linkedWalletId && app.wallets) {
-                app.wallets[kasAcc.linkedWalletId] = (Number(app.wallets[kasAcc.linkedWalletId]) || 0) + amt;
+            if (kasWid && app.wallets) {
+                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) + amt;
+            }
+            if (contraWid && app.wallets) {
+                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) - amt;
             }
         } else if (mode === 'kas_keluar') {
-            if (kasAcc.linkedWalletId && app.wallets) {
-                app.wallets[kasAcc.linkedWalletId] = (Number(app.wallets[kasAcc.linkedWalletId]) || 0) - amt;
+            if (kasWid && app.wallets) {
+                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) - amt;
+            }
+            if (contraWid && app.wallets) {
+                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) + amt;
             }
         } else if (mode === 'kas_transfer') {
-            if (kasAcc.linkedWalletId && app.wallets) {
-                app.wallets[kasAcc.linkedWalletId] = (Number(app.wallets[kasAcc.linkedWalletId]) || 0) - amt;
+            if (kasWid && app.wallets) {
+                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) - amt;
             }
-            if (contraAcc.linkedWalletId && app.wallets) {
-                app.wallets[contraAcc.linkedWalletId] = (Number(app.wallets[contraAcc.linkedWalletId]) || 0) + amt;
+            if (contraWid && app.wallets) {
+                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) + amt;
             }
-            // Catat juga ke appState.fundTransfers agar riwayat Sumber Dana ikut sinkron
             if (!Array.isArray(app.fundTransfers)) app.fundTransfers = [];
             app.fundTransfers.unshift({
                 id: docNo,
                 date: isoDate,
-                fromId: kasAcc.linkedWalletId || kasAcc.code,
-                toId: contraAcc.linkedWalletId || contraAcc.code,
+                fromId: kasWid || kasAcc.code,
+                toId: contraWid || contraAcc.code,
                 from: kasAcc.name,
                 to: contraAcc.name,
                 amount: amt,
@@ -1084,20 +1264,23 @@
         if (kind === 'SALDO_PPOB_BRILINK') {
             const targetAcc = getAccountByCode(walletAccountCode);
             const srcAcc = getAccountByCode(sourceAccountCode);
-            if (!targetAcc || !srcAcc) return { ok: false, error: 'Pilih dompet tujuan dan sumber dana.' };
-            if (targetAcc.code === srcAcc.code) return { ok: false, error: 'Sumber dana dan dompet tujuan tidak boleh sama.' };
+            if (!targetAcc || !srcAcc) return { ok: false, error: 'Pilih akun tujuan dan sumber dana.' };
+            if (targetAcc.code === srcAcc.code) return { ok: false, error: 'Sumber dana dan akun tujuan tidak boleh sama.' };
 
-            if (srcAcc.linkedWalletId && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(srcAcc.linkedWalletId, amt)) {
+            const srcWid = isCashBankCoaAccount(srcAcc, cfg) ? getWalletIdForCoa(srcAcc) : '';
+            const dstWid = isCashBankCoaAccount(targetAcc, cfg) ? getWalletIdForCoa(targetAcc) : '';
+
+            if (srcWid && typeof global.confirmIfInsufficient === 'function') {
+                if (!global.confirmIfInsufficient(srcWid, amt)) {
                     return { ok: false, error: 'Dibatalkan karena saldo sumber tidak mencukupi.' };
                 }
             }
 
-            if (srcAcc.linkedWalletId && app.wallets) {
-                app.wallets[srcAcc.linkedWalletId] = (Number(app.wallets[srcAcc.linkedWalletId]) || 0) - amt;
+            if (srcWid && app.wallets) {
+                app.wallets[srcWid] = (Number(app.wallets[srcWid]) || 0) - amt;
             }
-            if (targetAcc.linkedWalletId && app.wallets) {
-                app.wallets[targetAcc.linkedWalletId] = (Number(app.wallets[targetAcc.linkedWalletId]) || 0) + amt;
+            if (dstWid && app.wallets) {
+                app.wallets[dstWid] = (Number(app.wallets[dstWid]) || 0) + amt;
             }
 
             const docNo = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('TOP') : `TOP-${Date.now()}`;
@@ -1105,8 +1288,8 @@
             app.fundTransfers.unshift({
                 id: docNo,
                 date: isoDate,
-                fromId: srcAcc.linkedWalletId || srcAcc.code,
-                toId: targetAcc.linkedWalletId || targetAcc.code,
+                fromId: srcWid || srcAcc.code,
+                toId: dstWid || targetAcc.code,
                 from: srcAcc.name,
                 to: targetAcc.name,
                 amount: amt,
@@ -1135,8 +1318,9 @@
             return { ok: true, noTransaksi: docNo };
         }
 
-        const wAcc = getAccountByCode(walletAccountCode || cfg.kasUtama);
-        if (!wAcc) return { ok: false, error: 'Pilih akun Kas/Dompet yang valid.' };
+        const wAcc = getAccountByCode(walletAccountCode || getFirstCashAccountCode(cfg));
+        if (!wAcc) return { ok: false, error: 'Pilih akun Kas/Bank yang valid.' };
+        const wWid = isCashBankCoaAccount(wAcc, cfg) ? getWalletIdForCoa(wAcc) : '';
         const party = String(partyName || '').trim();
         if (!party) return { ok: false, error: `Pilih nama ${kind === 'PELANGGAN' ? 'Pelanggan' : 'Supplier'}.` };
 
@@ -1146,12 +1330,11 @@
             : `${kind === 'PELANGGAN' ? 'DPL' : 'DSP'}-${Date.now()}`;
 
         if (kind === 'PELANGGAN') {
-            // Pelanggan setor uang muka -> Kas bertambah (+), Kewajiban Deposit Pelanggan bertambah (+)
-            if (!isAdd && wAcc.linkedWalletId && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(wAcc.linkedWalletId, amt)) return { ok: false, error: 'Saldo kas tidak mencukupi.' };
+            if (!isAdd && wWid && typeof global.confirmIfInsufficient === 'function') {
+                if (!global.confirmIfInsufficient(wWid, amt)) return { ok: false, error: 'Saldo kas tidak mencukupi.' };
             }
-            if (wAcc.linkedWalletId && app.wallets) {
-                app.wallets[wAcc.linkedWalletId] = (Number(app.wallets[wAcc.linkedWalletId]) || 0) + (isAdd ? amt : -amt);
+            if (wWid && app.wallets) {
+                app.wallets[wWid] = (Number(app.wallets[wWid]) || 0) + (isAdd ? amt : -amt);
             }
             app.customerDeposits.unshift({
                 id: docNo,
@@ -1184,12 +1367,11 @@
                     ]
             });
         } else {
-            // Deposit Supplier -> Setor uang muka ke supplier: Kas berkurang (-), Aset Deposit Supplier bertambah (+)
-            if (isAdd && wAcc.linkedWalletId && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(wAcc.linkedWalletId, amt)) return { ok: false, error: 'Saldo kas tidak mencukupi.' };
+            if (isAdd && wWid && typeof global.confirmIfInsufficient === 'function') {
+                if (!global.confirmIfInsufficient(wWid, amt)) return { ok: false, error: 'Saldo kas tidak mencukupi.' };
             }
-            if (wAcc.linkedWalletId && app.wallets) {
-                app.wallets[wAcc.linkedWalletId] = (Number(app.wallets[wAcc.linkedWalletId]) || 0) + (isAdd ? -amt : amt);
+            if (wWid && app.wallets) {
+                app.wallets[wWid] = (Number(app.wallets[wWid]) || 0) + (isAdd ? -amt : amt);
             }
             app.supplierDeposits.unshift({
                 id: docNo,
@@ -1229,13 +1411,20 @@
 
     function getDepositSummary() {
         const app = ensureAccountingState();
+        const cfg = getAccountingSettings();
         const calcNet = (arr) => (arr || []).reduce((s, r) => s + (r.type === 'KELUAR' ? -(Number(r.amount) || 0) : (Number(r.amount) || 0)), 0);
         const pelTotal = calcNet(app?.customerDeposits);
         const supTotal = calcNet(app?.supplierDeposits);
-        const kasLaci = Number(app?.wallets?.KAS_TOKO) || 0;
-        const brilink = Number(app?.wallets?.SALDO_BRILINK) || 0;
-        const ppob = Number(app?.wallets?.SALDO_PULSA) || 0;
-        return { pelTotal, supTotal, kasLaci, brilink, ppob };
+        const cashAccounts = getCashBankAccounts().map(a => ({
+            code: a.code,
+            name: a.name,
+            kind: inferCashAccountKind(a, cfg),
+            balance: getAccountCurrentBalance(a.code)
+        }));
+        const kasLaci = cashAccounts.filter(a => a.kind === 'TUNAI').reduce((s, a) => s + a.balance, 0);
+        const brilink = cashAccounts.filter(a => a.kind === 'BANK').reduce((s, a) => s + a.balance, 0);
+        const ppob = cashAccounts.filter(a => a.kind === 'SERVER').reduce((s, a) => s + a.balance, 0);
+        return { pelTotal, supTotal, kasLaci, brilink, ppob, cashAccounts };
     }
 
     async function saveAccountingSettings(nextSettings) {
@@ -1359,6 +1548,14 @@
         DEFAULT_COA_SEED,
         DEFAULT_ACC_SETTINGS,
         ensureAccountingState,
+        syncCoaWallets,
+        getWalletIdForCoa,
+        isCashBankCoaAccount,
+        inferCashAccountKind,
+        getCashBankAccounts,
+        getCashBankWalletList,
+        getAccountBalanceByWalletId,
+        getFirstCashAccountCode,
         getCoaList,
         getAccountByCode,
         getAccountName,

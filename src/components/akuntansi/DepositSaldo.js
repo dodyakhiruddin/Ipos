@@ -7,8 +7,8 @@
 
     const state = {
         topUpOpen: false,
-        topUpTarget: '1-1300',
-        topUpSource: '1-1100',
+        topUpTarget: '',
+        topUpSource: '',
         topUpAmount: '',
         topUpNote: ''
     };
@@ -20,7 +20,16 @@
         const app = global.appState || {};
         const summary = S.getDepositSummary();
         const coa = S.getCoaList().filter(a => !a.isHeader);
-        const walletAccounts = coa.filter(a => a.linkedWalletId || ['1-1100', '1-1200', '1-1300'].includes(a.code));
+        const walletAccounts = typeof S.getCashBankAccounts === 'function'
+            ? S.getCashBankAccounts()
+            : coa.filter(a => S.isCashBankCoaAccount?.(a));
+
+        if (!state.topUpSource || (!walletAccounts.some(w => w.code === state.topUpSource) && state.topUpSource !== '3-1000')) {
+            state.topUpSource = walletAccounts[0]?.code || '3-1000';
+        }
+        if (!state.topUpTarget || !walletAccounts.some(w => w.code === state.topUpTarget)) {
+            state.topUpTarget = (walletAccounts.find(w => w.code !== state.topUpSource) || walletAccounts[0])?.code || '';
+        }
 
         const customers = (app.customers || []).filter(c => c && c.name);
         const suppliers = (app.suppliers || []).filter(s => s && s.name);
@@ -44,22 +53,19 @@
                     <div class="ipos5-toolbar-right">
                         <button type="button" onclick="AkuntansiModule.setTab('deposit_pelanggan')" class="${isPel ? 'ipos5-btn-primary' : 'ipos5-btn'}">Deposit Pelanggan</button>
                         <button type="button" onclick="AkuntansiModule.setTab('deposit_supplier')" class="${isSup ? 'ipos5-btn-primary' : 'ipos5-btn'}">Deposit Supplier</button>
-                        <button type="button" onclick="AkuntansiModule.setTab('deposit_saldo')" class="${isSaldo ? 'ipos5-btn-primary' : 'ipos5-btn'}">Deposit Saldo (PPOB &amp; BRILink)</button>
+                        <button type="button" onclick="AkuntansiModule.setTab('deposit_saldo')" class="${isSaldo ? 'ipos5-btn-primary' : 'ipos5-btn'}">Top-Up Saldo Kas &amp; Bank</button>
                     </div>
                 </div>
 
-                <!-- Dashboard Ringkasan 3 Kartu -->
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                    <div class="ipos5-card p-2.5">
-                        <div class="text-[10px] text-slate-500">Deposit Server Pulsa &amp; PPOB (1-1300)</div>
-                        <div class="text-[14px] font-bold font-mono tabular-nums text-[#14532d] mt-0.5">Rp ${fmtRp(summary.ppob)}</div>
-                        <div class="text-[10px] text-slate-500 mt-0.5">Sinkron langsung modul Pulsa &amp; Data</div>
-                    </div>
-                    <div class="ipos5-card p-2.5">
-                        <div class="text-[10px] text-slate-500">Rekening Agen BRILink (1-1200)</div>
-                        <div class="text-[14px] font-bold font-mono tabular-nums text-[#1d4ed8] mt-0.5">Rp ${fmtRp(summary.brilink)}</div>
-                        <div class="text-[10px] text-slate-500 mt-0.5">Sinkron langsung modul Transfer BRILink</div>
-                    </div>
+                <!-- Dashboard Ringkasan Akun Kas/Bank & Deposit -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    ${walletAccounts.slice(0, 2).map(w => `
+                        <div class="ipos5-card p-2.5">
+                            <div class="text-[10px] text-slate-500 truncate">${esc(w.name)} (${esc(w.code)})</div>
+                            <div class="text-[14px] font-bold font-mono tabular-nums text-[#14532d] mt-0.5">Rp ${fmtRp(S.getAccountCurrentBalance(w.code))}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">Terhubung langsung ke Daftar Perkiraan</div>
+                        </div>
+                    `).join('')}
                     <div class="ipos5-card p-2.5">
                         <div class="text-[10px] text-slate-500">Deposit Pelanggan (2-1200)</div>
                         <div class="text-[14px] font-bold font-mono tabular-nums text-[#0f766e] mt-0.5">Rp ${fmtRp(summary.pelTotal)}</div>
@@ -148,16 +154,15 @@
             <div class="ipos5-card p-2.5 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                     <div>
-                        <div class="font-bold text-[#14532d]">Top-Up Deposit Saldo Server PPOB &amp; Rekening Agen BRILink</div>
-                        <div class="text-slate-600">Pemindahan dana atau top-up di sini langsung memperbarui saldo dompet di halaman Pulsa &amp; Data / PPOB serta mencatat jurnal otomatis.</div>
+                        <div class="font-bold text-[#14532d]">Top-Up Saldo Akun Kas &amp; Bank (Daftar Perkiraan)</div>
+                        <div class="text-slate-600">Pemindahan dana atau top-up di sini langsung memperbarui saldo perkiraan terkait, halaman PPOB &amp; Transfer, serta mencatat jurnal otomatis.</div>
                     </div>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="AkuntansiDepositSaldo.quickPreset('1-1300', '1-1100')" class="ipos5-btn-primary">
-                            <i class="fas fa-bolt mr-1"></i>Top-Up Saldo PPOB
-                        </button>
-                        <button type="button" onclick="AkuntansiDepositSaldo.quickPreset('1-1200', '1-1100')" class="ipos5-btn">
-                            <i class="fas fa-university mr-1"></i>Top-Up Rekening BRILink
-                        </button>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${walletAccounts.slice(1, 4).map(w => `
+                            <button type="button" onclick="AkuntansiDepositSaldo.quickPreset('${esc(w.code)}', '${esc(walletAccounts[0]?.code || '3-1000')}')" class="ipos5-btn">
+                                <i class="fas fa-bolt mr-1"></i>Top-Up ${esc(w.name)}
+                            </button>
+                        `).join('')}
                     </div>
                 </div>
 
@@ -255,9 +260,10 @@
     async function submitTopUp(e) {
         e.preventDefault();
         const S = global.AccountingStore;
+        const cashList = S.getCashBankAccounts ? S.getCashBankAccounts() : [];
         const date = document.getElementById('dep-topup-date')?.value || S.todayIso();
-        const sourceAccountCode = document.getElementById('dep-topup-src')?.value || '1-1100';
-        const walletAccountCode = document.getElementById('dep-topup-dst')?.value || '1-1300';
+        const sourceAccountCode = document.getElementById('dep-topup-src')?.value || cashList[0]?.code || '';
+        const walletAccountCode = document.getElementById('dep-topup-dst')?.value || cashList[1]?.code || cashList[0]?.code || '';
         const rawTopUp = document.getElementById('dep-topup-amt')?.value || '';
         const amount = Math.round(Number(String(rawTopUp).replace(/\./g, '').replace(',', '.')) || 0);
         const note = document.getElementById('dep-topup-note')?.value || '';
