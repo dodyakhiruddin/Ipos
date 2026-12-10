@@ -4853,7 +4853,6 @@
                                 <button type="button" onclick="switchMasterSubTab('items')" id="msub-items" class="ipos-tab active px-3 py-1 rounded-t font-bold">Daftar Barang & Harga</button>
                                 <button type="button" onclick="switchMasterSubTab('suppliers')" id="msub-suppliers" class="ipos-tab px-3 py-1 rounded-t font-bold">Supplier</button>
                                 <button type="button" onclick="switchMasterSubTab('customers')" id="msub-customers" class="ipos-tab px-3 py-1 rounded-t font-bold">Pelanggan</button>
-                                <button type="button" onclick="switchMasterSubTab('saldoawalitem')" id="msub-saldoawalitem" class="ipos-tab px-3 py-1 rounded-t font-bold">Saldo Awal Item</button>
                                 <button type="button" onclick="switchMasterSubTab('kartustok')" id="msub-kartustok" class="ipos-tab px-3 py-1 rounded-t font-bold">Kartu Stok</button>
                                 <button type="button" onclick="switchMasterSubTab('opnamecetak')" id="msub-opnamecetak" class="ipos-tab px-3 py-1 rounded-t font-bold">Cetak Opname Voucher</button>
                                 <button type="button" onclick="switchMasterSubTab('daftarharga')" id="msub-daftarharga" class="ipos-tab px-3 py-1 rounded-t font-bold">Daftar Harga</button>
@@ -4865,7 +4864,7 @@
                             <div id="mpane-items" class="space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <input type="text" id="master-search-input" onkeyup="renderMasterItemsTable()" placeholder="Cari kode, barcode, atau nama barang..." class="bg-white border border-slate-300 rounded px-3 py-1.5 w-64">
+                                        <input type="text" id="master-search-input" onkeyup="renderMasterItemsTable()" placeholder="Cari kode, barcode, nama, atau merk..." class="bg-white border border-slate-300 rounded px-3 py-1.5 w-64">
                                         <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1">
                                             <label for="master-cat-from" class="font-bold text-slate-700 whitespace-nowrap">Jenis :</label>
                                             <select id="master-cat-from" onchange="renderMasterItemsTable()" class="bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold"></select>
@@ -4892,6 +4891,7 @@
                                                 <th class="w-28 max-w-[125px] text-left">Barcode</th>
                                                 <th class="max-w-[200px] text-left">Nama Barang</th>
                                                 <th class="w-24 text-left">Kategori</th>
+                                                <th class="w-24 text-left">Merk</th>
                                                 <th class="w-12 text-center">Sat</th>
                                                 <th class="w-16 text-right">Stok</th>
                                                 <th class="w-24 text-right">HPP</th>
@@ -5865,6 +5865,7 @@
                                             <tr>
                                                 <th class="w-14 text-center">No</th>
                                                 <th class="w-40 min-w-[148px] text-left whitespace-nowrap">Tanggal dan Jam</th>
+                                                <th class="w-36 text-left whitespace-nowrap">No. Faktur</th>
                                                 <th class="text-left min-w-[150px]">Pelanggan</th>
                                                 <th class="w-24 text-right whitespace-nowrap">Jumlah Pesanan</th>
                                                 <th class="w-24 text-right whitespace-nowrap">Jumlah Terima</th>
@@ -9945,7 +9946,7 @@ END $$;</div>
                                     <button type="button" id="item-import-run-btn" disabled onclick="importItemsFromFile()" class="ipos-btn-success disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1 rounded text-[11px] font-bold"><i class="fas fa-file-import mr-1"></i> Import / Proses</button>
                                 </div>
                             </div>
-                            <div class="text-[10px] leading-relaxed text-emerald-900">Urutan kolom: <b>No, Kode, Barcode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir</b> (opsional: <b>Stok Awal</b> khusus barang baru). Kolom Barcode boleh dikosongkan (tersimpan NULL). Patokan update re-import tetap <b>Kode Barang</b> (atau Nama Item jika Kode kosong); jika sel Barcode kosong saat re-import, barcode lama tetap dipertahankan dan stok saat ini tetap utuh.</div>
+                            <div class="text-[10px] leading-relaxed text-emerald-900">Urutan kolom: <b>No, Kode, Barcode, Nama Item, Kategori, Merk, Satuan, HPP, Harga Eceran (Umum), Harga Grosir</b> (opsional: <b>Stok Awal</b> khusus barang baru). Kolom Barcode &amp; Merk boleh dikosongkan. Patokan update re-import tetap <b>Kode Barang</b> (atau Nama Item jika Kode kosong); jika sel Barcode kosong saat re-import, barcode lama tetap dipertahankan dan stok saat ini tetap utuh.</div>
                         </div>
 
                         <!-- Kotak Kanan: Input Barang Manual -->
@@ -10013,7 +10014,11 @@ END $$;</div>
                                     <!-- Rendered dynamically -->
                                 </div>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block font-bold mb-1">Merk</label>
+                                    <input type="text" id="item-brand" placeholder="Contoh: Samsung, Telkomsel, Anker" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
+                                </div>
                                 <div>
                                     <label class="block font-bold mb-1">Satuan</label>
                                     <input type="text" id="item-unit" value="PCS" required class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 uppercase">
@@ -15637,7 +15642,6 @@ END $$;</div>
             setVis('msub-items', hasPermission('master.view'));
             setVis('msub-suppliers', hasPermission('master.view'));
             setVis('msub-customers', hasPermission('master.view'));
-            setVis('msub-saldoawalitem', hasPermission('master.saldo_awal'));
             setVis('msub-kartustok', hasPermission('master.view'));
             setVis('msub-opnamecetak', hasAnyPermission(['master.view', 'master.opname']));
             setVis('msub-daftarharga', hasPermission('master.view'));
@@ -17397,7 +17401,7 @@ END $$;</div>
                     daftarharga: { id: 'daftar-harga', title: 'Daftar Harga' }
                 };
                 const m = map[sub] || map.items;
-                return { id: m.id, viewId: 'masterdata', subOpt: sub, title: m.title, ribbonTab: sub === 'opname' ? 'persediaan' : 'masterdata' };
+                return { id: m.id, viewId: 'masterdata', subOpt: sub, title: m.title, ribbonTab: (sub === 'opname' || sub === 'saldoawalitem') ? 'persediaan' : 'masterdata' };
             }
             if (viewId === 'pembelian') {
                 const sub = subOpt || activeSubState.pembelian || 'po';
@@ -18197,7 +18201,18 @@ END $$;</div>
                     activeTabId = null;
                     setActiveGlobalTab(prevClosableId);
                 } else {
-                    resetWorkspaceToCleanEmptyState();
+                    let dash = globalTabs.find(t => t.id === 'dashboard');
+                    if (!dash) {
+                        dash = { id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 };
+                        globalTabs.unshift(dash);
+                    } else {
+                        dash.closable = false;
+                        dash.title = 'Menu Utama';
+                    }
+                    tabHistory = ['dashboard'];
+                    openTabs = globalTabs.map(t => t.id);
+                    activeTabId = null;
+                    setActiveGlobalTab('dashboard');
                 }
             } else {
                 renderMdiTabs(activeTabId);
@@ -18298,12 +18313,13 @@ END $$;</div>
                 }
                 if (globalTabs.filter(t => t.closable !== false).length === 0) {
                     globalTabs = globalTabs.filter(t => t.closable === false);
-                    if (!globalTabs.length) {
-                        globalTabs = [{ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 }];
+                    if (!globalTabs.length || !globalTabs.some(t => t.id === 'dashboard')) {
+                        globalTabs.unshift({ id: 'dashboard', kind: 'view', viewId: 'dashboard', subOpt: null, title: 'Menu Utama', ribbonTab: null, closable: false, lastDataVersion: 0 });
                     }
-                    tabHistory = [];
+                    tabHistory = ['dashboard'];
                     openTabs = globalTabs.map(t => t.id);
-                    resetWorkspaceToCleanEmptyState();
+                    activeTabId = null;
+                    setActiveGlobalTab('dashboard');
                 }
             } finally {
                 _closingTabGuard = false;
@@ -19377,7 +19393,6 @@ END $$;</div>
                             g(C.indigo, 'fa-users', 'Daftar Pelanggan', () => switchMasterSubTab('customers'), subKey === 'customers', null, false, hasPermission('master.view'))
                         ]),
                         grp('Stok & Harga', [
-                            g(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchMasterSubTab('saldoawalitem'), subKey === 'saldoawalitem', null, false, hasPermission('master.saldo_awal')),
                             g(C.sky, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), subKey === 'kartustok', null, false, hasPermission('master.view')),
                             g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), subKey === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
                             g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), subKey === 'daftarharga', null, false, hasPermission('master.view'))
@@ -19655,7 +19670,6 @@ END $$;</div>
                         { key: 'items', label: 'Daftar Barang', fn: () => switchTab('masterdata', 'items'), allow: hasPermission('master.view') },
                         { key: 'suppliers', label: 'Supplier', fn: () => switchTab('masterdata', 'suppliers'), allow: hasPermission('master.view') },
                         { key: 'customers', label: 'Pelanggan', fn: () => switchTab('masterdata', 'customers'), allow: hasPermission('master.view') },
-                        { key: 'saldoawalitem', label: 'Saldo Awal Item', fn: () => switchTab('masterdata', 'saldoawalitem'), allow: hasPermission('master.saldo_awal') },
                         { key: 'kartustok', label: 'Kartu Stok', fn: () => switchTab('masterdata', 'kartustok'), allow: hasPermission('master.view') },
                         { key: 'opnamecetak', label: 'Cetak Opname Voucher', fn: () => switchTab('masterdata', 'opnamecetak'), allow: hasAnyPermission(['master.view', 'master.opname']) },
                         { key: 'daftarharga', label: 'Daftar Harga', fn: () => switchTab('masterdata', 'daftarharga'), allow: hasPermission('master.view') }
@@ -19932,7 +19946,6 @@ END $$;</div>
                     item(C.amber, 'fa-boxes', 'Master Item', () => switchTab('masterdata', 'items'), hasPermission('master.view')),
                     item(C.blue, 'fa-truck', 'Data Supplier', () => switchTab('masterdata', 'suppliers'), hasPermission('master.view')),
                     item(C.indigo, 'fa-users', 'Pelanggan & Grup', () => switchTab('masterdata', 'customers'), hasPermission('master.view')),
-                    item(C.orange, 'fa-layer-group', 'Saldo Awal Item', () => switchTab('masterdata', 'saldoawalitem'), hasPermission('master.saldo_awal')),
                     item(C.cobalt, 'fa-clipboard-list', 'Kartu Stok', () => switchTab('masterdata', 'kartustok'), hasPermission('master.view')),
                     item(C.slate, 'fa-barcode', 'Cetak Opname', () => switchTab('masterdata', 'opnamecetak'), hasAnyPermission(['master.view', 'master.opname'])),
                     item(C.teal, 'fa-tags', 'Daftar Harga', () => switchTab('masterdata', 'daftarharga'), hasPermission('master.view'))
@@ -20187,15 +20200,19 @@ END $$;</div>
                 const stateCls = isActive
                     ? 'active bg-[#F4F9F6] text-[#1E2923] font-bold border border-[#D1E2D8] border-t-2 border-t-[#1B4332] border-b-[#F4F9F6] relative z-10'
                     : 'bg-[#1e4d3b] text-emerald-100 font-medium border border-[#143a2b] border-x-white border-b-[#143a2b] hover:bg-[#27634c] hover:text-white';
+                const isPermanent = (t.id === 'dashboard' || t.closable === false);
+                const closeBtnHtml = isPermanent
+                    ? ''
+                    : `<span role="button" tabindex="-1" onclick="closeMdiTab(event, '${escJs(t.id)}')" title="Tutup Tab ${esc(t.title)}" aria-label="Tutup Tab ${esc(t.title)}" class="ipos-tab-close ml-1.5 px-0.5 leading-none opacity-75 hover:opacity-100 hover:text-rose-500 font-bold">&times;</span>`;
                 return `
                     <button type="button"
                         onclick="switchTab('${escJs(t.id)}')"
                         onauxclick="handleMdiTabAuxClick(event, '${escJs(t.id)}')"
                         oncontextmenu="openMdiTabContextMenu(event, '${escJs(t.id)}')"
                         id="tab-${esc(t.id)}"
-                        title="${esc(t.title)} (Klik kanan untuk opsi tab)"
+                        title="${esc(t.title)}${isPermanent ? ' (Tab Permanen)' : ' (Klik kanan untuk opsi tab)'}"
                         class="ipos-tab ${overlapCls} ${stateCls} px-2 py-1 m-0 rounded-none text-[11px] max-w-[145px] flex items-center shrink-0">
-                        <span class="ipos-tab-label">${esc(t.title)}</span>
+                        <span class="ipos-tab-label">${esc(t.title)}</span>${closeBtnHtml}
                     </button>
                 `;
             }).join('');
@@ -20923,13 +20940,14 @@ END $$;</div>
             const { list } = getFilteredMasterItems();
             const showCost = canViewCost();
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="11" class="text-center py-6 text-slate-400">Tidak ada barang yang cocok dengan filter pencarian / kategori.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="12" class="text-center py-6 text-slate-400">Tidak ada barang yang cocok dengan filter pencarian / kategori.</td></tr>`;
                 updateMasterBarcodeSelectionBadge();
                 return;
             }
             tbody.innerHTML = list.map((it) => {
                 const realIdx = appState.items.indexOf(it);
                 const bc = normalizeBarcodeValue(it.barcode);
+                const brandVal = String(it.brand || it.merek || '').trim();
                 const isChecked = masterSelectedBarcodeCodes.has(String(it.code || ''));
                 return `
                     <tr>
@@ -20940,6 +20958,7 @@ END $$;</div>
                         <td class="font-mono text-[11px] max-w-[125px] truncate ${bc ? 'text-emerald-900 font-semibold' : 'text-slate-400 text-center'}" title="${esc(bc || '-')}">${bc ? esc(bc) : '-'}</td>
                         <td class="font-semibold text-[11.5px] max-w-[200px] truncate" title="${esc(it.name)}">${esc(it.name)}</td>
                         <td class="max-w-[110px] truncate" title="${esc(it.category)}">${esc(it.category)}</td>
+                        <td class="max-w-[110px] truncate ${brandVal ? 'text-slate-700' : 'text-slate-400'}" title="${esc(brandVal || '-')}">${esc(brandVal || '-')}</td>
                         <td class="text-center whitespace-nowrap">${esc(it.unit)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap ${it.stock <= 5 ? 'text-red-600' : 'text-slate-800'}">${it.stock}</td>
                         <td class="text-right font-mono whitespace-nowrap">${showCost ? formatRp(it.cost) : '•••'}</td>
@@ -20995,6 +21014,7 @@ END $$;</div>
                         <td class="py-1 px-1.5 font-mono border-r border-slate-300">${esc(normalizeBarcodeValue(it.barcode) || '-')}</td>
                         <td class="py-1 px-1.5 border-r border-slate-300">${esc(it.name)}</td>
                         <td class="py-1 px-1.5 border-r border-slate-300">${esc(it.category || '-')}</td>
+                        <td class="py-1 px-1.5 border-r border-slate-300">${esc(String(it.brand || it.merek || '').trim() || '-')}</td>
                         <td class="py-1 px-1.5 text-center border-r border-slate-300">${esc(it.unit || 'PCS')}</td>
                         <td class="py-1 px-1.5 text-right font-mono font-bold border-r border-slate-300">${formatNum(it.stock)}</td>
                         <td class="py-1 px-1.5 text-right font-mono border-r border-slate-300">${showCost ? formatRp(it.cost) : '•••'}</td>
@@ -21002,7 +21022,7 @@ END $$;</div>
                         <td class="py-1 px-1.5 text-right font-mono">${formatRp(it.wholesalePrice || it.price)}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="10" class="py-6 text-center text-slate-400">Tidak ada barang sesuai filter aktif.</td></tr>`;
+                : `<tr><td colspan="11" class="py-6 text-center text-slate-400">Tidak ada barang sesuai filter aktif.</td></tr>`;
 
             const sheet = document.getElementById('doc-print-sheet');
             if (sheet) {
@@ -21030,6 +21050,7 @@ END $$;</div>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Barcode</th>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Nama Barang</th>
                                 <th class="py-1 px-1.5 text-left border-r border-slate-400">Jenis</th>
+                                <th class="py-1 px-1.5 text-left border-r border-slate-400">Merk</th>
                                 <th class="py-1 px-1.5 text-center border-r border-slate-400">Sat</th>
                                 <th class="py-1 px-1.5 text-right border-r border-slate-400">Stok</th>
                                 <th class="py-1 px-1.5 text-right border-r border-slate-400">HPP</th>
@@ -21889,6 +21910,8 @@ END $$;</div>
                 const bcEl = document.getElementById('item-barcode');
                 if (bcEl) bcEl.value = normalizeBarcodeValue(it.barcode) || '';
                 document.getElementById('item-category').value = it.category || '';
+                const brandEl = document.getElementById('item-brand');
+                if (brandEl) brandEl.value = String(it.brand || it.merek || '').trim();
                 document.getElementById('item-name').value = it.name;
                 document.getElementById('item-unit').value = it.unit;
                 document.getElementById('item-cost').value = allowCost ? it.cost : '';
@@ -21899,6 +21922,8 @@ END $$;</div>
                 document.getElementById('item-code').value = '';
                 const bcEl = document.getElementById('item-barcode');
                 if (bcEl) bcEl.value = '';
+                const brandEl = document.getElementById('item-brand');
+                if (brandEl) brandEl.value = '';
                 document.getElementById('item-name').value = '';
                 document.getElementById('item-unit').value = 'PCS';
                 document.getElementById('item-cost').value = allowCost ? 10000 : '';
@@ -21975,10 +22000,12 @@ END $$;</div>
             const resolvedCost = canViewCost()
                 ? (Number(document.getElementById('item-cost').value) || 0)
                 : (oldItem ? (Number(oldItem.cost) || 0) : 0);
+            const brandVal = (document.getElementById('item-brand')?.value || '').trim();
             const itemObj = {
                 code,
                 barcode,
                 category: document.getElementById('item-category').value,
+                brand: brandVal,
                 name: document.getElementById('item-name').value.trim(),
                 unit: document.getElementById('item-unit').value.trim().toUpperCase() || 'PCS',
                 stock: preservedStock,
@@ -22017,6 +22044,8 @@ END $$;</div>
             if (codeEl) { codeEl.value = ''; codeEl.focus(); }
             const bcEl = document.getElementById('item-barcode');
             if (bcEl) bcEl.value = '';
+            const brandEl = document.getElementById('item-brand');
+            if (brandEl) brandEl.value = '';
             const nameEl = document.getElementById('item-name');
             if (nameEl) nameEl.value = '';
             const unitEl = document.getElementById('item-unit');
@@ -22038,8 +22067,8 @@ END $$;</div>
         }
 
                 // ---------- EXPORT / IMPORT DATA BARANG (Excel & CSV) ----------
-        const ITEM_IO_HEADERS = ['No', 'Kode', 'Barcode', 'Nama Item', 'Kategori', 'Satuan', 'HPP', 'Harga Eceran (Umum)', 'Harga Grosir'];
-        const ITEM_IO_COLS = [{ wch: 6 }, { wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 20 }, { wch: 14 }];
+        const ITEM_IO_HEADERS = ['No', 'Kode', 'Barcode', 'Nama Item', 'Kategori', 'Merk', 'Satuan', 'HPP', 'Harga Eceran (Umum)', 'Harga Grosir'];
+        const ITEM_IO_COLS = [{ wch: 6 }, { wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 16 }, { wch: 14 }, { wch: 8 }, { wch: 12 }, { wch: 20 }, { wch: 14 }];
 
         function itemIoCheckLib() {
             if (typeof XLSX === 'undefined') {
@@ -22061,8 +22090,8 @@ END $$;</div>
             if (!itemIoCheckLib()) return;
             const rows = [
                 ITEM_IO_HEADERS,
-                [1, 'VCR-001', '8991234560012', 'Voucher Telkomsel 3GB / 5 Hari', 'Voucher', 'PCS', 10000, 13000, 12000],
-                [2, '', '', 'Kabel Data Type-C', 'Aksesoris', 'PCS', 15000, 25000, 20000]
+                [1, 'VCR-001', '8991234560012', 'Voucher Telkomsel 3GB / 5 Hari', 'Voucher', 'Telkomsel', 'PCS', 10000, 13000, 12000],
+                [2, '', '', 'Kabel Data Type-C', 'Aksesoris', 'Anker', 'PCS', 15000, 25000, 20000]
             ];
             const guide = [
                 ['Petunjuk Pengisian'],
@@ -22072,7 +22101,7 @@ END $$;</div>
                 ['4. Patokan re-import adalah Kode Barang (atau Nama Item jika Kode kosong). Jika Kode sudah ada di database, stok saat ini TIDAK diubah dan bila sel Barcode kosong, barcode lama tetap dipertahankan.'],
                 ['5. Kategori baru otomatis ditambahkan. Satuan kosong = PCS. Barang baru memiliki stok awal = 0 (kecuali jika ada kolom khusus "Stok Awal" yang diisi angka > 0).'],
                 ['6. HPP, Harga Eceran (Umum), Harga Grosir diisi angka tanpa titik/Rp.'],
-                ['7. Urutan kolom standar: No, Kode, Barcode, Nama Item, Kategori, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (+ opsional: Stok Awal).']
+                ['7. Urutan kolom standar: No, Kode, Barcode, Nama Item, Kategori, Merk, Satuan, HPP, Harga Eceran (Umum), Harga Grosir (+ opsional: Stok Awal).']
             ];
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -22091,7 +22120,7 @@ END $$;</div>
                 return;
             }
             const rows = [ITEM_IO_HEADERS].concat(items.map((it, i) => [
-                i + 1, it.code || '', normalizeBarcodeValue(it.barcode) || '', it.name || '', it.category || '', it.unit || 'PCS',
+                i + 1, it.code || '', normalizeBarcodeValue(it.barcode) || '', it.name || '', it.category || '', String(it.brand || it.merek || '').trim(), it.unit || 'PCS',
                 Number(it.cost) || 0, Number(it.price) || 0,
                 Number(it.wholesalePrice) || Number(it.price) || 0
             ]));
@@ -22123,6 +22152,7 @@ END $$;</div>
                 kode: 'code', kodeitem: 'code', kodebarang: 'code', kdbarang: 'code', kditem: 'code', code: 'code', sku: 'code', plu: 'code',
                 barcode: 'barcode', kodebarcode: 'barcode', nobarcode: 'barcode', ean: 'barcode', eanthirteen: 'barcode', upc: 'barcode',
                 kategori: 'category', jenis: 'category', category: 'category', kategoribarang: 'category',
+                merk: 'brand', merek: 'brand', brand: 'brand', merkbarang: 'brand', merekbarang: 'brand',
                 namabarang: 'name', nama: 'name', namaitem: 'name', namaproduk: 'name', barang: 'name', name: 'name', produk: 'name', uraian: 'name',
                 satuan: 'unit', sat: 'unit', unit: 'unit', uom: 'unit',
                 hpp: 'cost', hargapokok: 'cost', hargabeli: 'cost', hargamodal: 'cost', modal: 'cost', cost: 'cost',
@@ -22238,12 +22268,13 @@ END $$;</div>
 
             const headerKeys = (aoa[0] || []).map(h => itemIoKey(h));
             const hasRecognizedHeader = headerKeys.some(k => k === 'name' || k === 'code');
+            const default10Cols = [null, 'code', 'barcode', 'name', 'category', 'brand', 'unit', 'cost', 'price', 'wholesale'];
             const default9Cols = [null, 'code', 'barcode', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
             const legacy8Cols = [null, 'code', 'name', 'category', 'unit', 'cost', 'price', 'wholesale'];
             const maxColCount = aoa.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0);
             const colMap = hasRecognizedHeader
                 ? headerKeys
-                : (fallbackColMap || (maxColCount <= 8 ? legacy8Cols : default9Cols));
+                : (fallbackColMap || (maxColCount <= 8 ? legacy8Cols : (maxColCount === 9 ? default9Cols : default10Cols)));
 
             const startIdx = importHeader ? 0 : 1;
             const rows = [];
@@ -22353,6 +22384,7 @@ END $$;</div>
                     const barcode = normalizeBarcodeValue(r.barcode);
                     const hasBarcode = barcode !== null;
                     const hasCategory = 'category' in r && normalizeCategoryLabel(r.category) !== '';
+                    const hasBrand = 'brand' in r && String(r.brand ?? '').trim() !== '';
                     const hasUnit = 'unit' in r && String(r.unit ?? '').trim() !== '';
                     const hasCost = 'cost' in r && String(r.cost ?? '').trim() !== '';
                     const hasPrice = 'price' in r && String(r.price ?? '').trim() !== '';
@@ -22362,6 +22394,7 @@ END $$;</div>
                     const openingStock = (Number.isFinite(rawOpeningStock) && rawOpeningStock > 0) ? rawOpeningStock : 0;
 
                     const category = hasCategory ? normalizeCategoryLabel(r.category) : (appState.categories[0] || '');
+                    const brand = hasBrand ? String(r.brand ?? '').trim() : '';
                     const price = hasPrice ? Math.max(0, itemIoNum(r.price)) : 0;
                     const key = code ? `C:${code}` : `N:${itemIoNameKey(name)}`;
                     const prevSameKey = parsed.get(key);
@@ -22371,6 +22404,7 @@ END $$;</div>
                         hasBarcode: hasBarcode || Boolean(prevSameKey?.hasBarcode),
                         name,
                         category,
+                        brand,
                         unit: hasUnit ? String(r.unit).trim().toUpperCase() : 'PCS',
                         cost: hasCost ? Math.max(0, itemIoNum(r.cost)) : 0,
                         price,
@@ -22378,6 +22412,7 @@ END $$;</div>
                         openingStock,
                         hasName: !!name,
                         hasCategory,
+                        hasBrand,
                         hasUnit,
                         hasCost,
                         hasPrice,
@@ -22454,6 +22489,7 @@ END $$;</div>
                         code: obj.code,
                         barcode: obj.barcode || null, // Wajib NULL jika kosong, bukan string ""
                         category: obj.category,
+                        brand: obj.brand || '',
                         name: obj.name,
                         unit: obj.unit,
                         stock: obj.openingStock > 0 ? obj.openingStock : 0,
@@ -22480,7 +22516,7 @@ END $$;</div>
                     : '';
                 const msg = `Import dari "${itemImportState.fileName}" [${sheetInfo}]:\n` +
                     `• Barang baru: ${toAdd.length}${newStockSummary}\n` +
-                    `• Kode sudah ada → update Nama, Barcode (jika diisi), Kategori, Satuan, HPP & Harga (stok tetap utuh): ${toUpdate.length}` +
+                    `• Kode sudah ada → update Nama, Barcode (jika diisi), Kategori, Merk, Satuan, HPP & Harga (stok tetap utuh): ${toUpdate.length}` +
                     (updatedNameCount ? ` (${updatedNameCount} nama barang ikut berubah)` : '') + `\n` +
                     `• Dilewati (nama kosong): ${skippedEmpty}\n` +
                     `• Baris ganda dalam file digabung: ${mergedInFile}\n` +
@@ -22493,6 +22529,7 @@ END $$;</div>
                     if (obj.hasBarcode && obj.barcode !== null) existing.barcode = obj.barcode;
                     else existing.barcode = normalizeBarcodeValue(existing.barcode); // pertahankan barcode lama atau NULL
                     if (obj.hasCategory) existing.category = obj.category;
+                    if (obj.hasBrand) existing.brand = obj.brand;
                     if (obj.hasUnit) existing.unit = obj.unit;
                     if (obj.hasCost) existing.cost = obj.cost;
                     if (obj.hasPrice) existing.price = obj.price;
@@ -25799,8 +25836,8 @@ END $$;</div>
         // =========================================================================
         // INLINE EDITABLE GRID ENGINE (PO, BELI, RETUR, SO, JUAL) + NAVIGASI KEYBOARD
         // =========================================================================
-        const TX_GRID_COLS_IPOS = ['kode', 'ket', 'jenis', 'pesanan', 'qty', 'satuan', 'harga', 'pot', 'total'];
-        const TX_GRID_COLS_PLAIN = ['kode', 'ket', 'qty', 'harga', 'total'];
+        const TX_GRID_COLS_IPOS = ['kode', 'qty', 'satuan', 'harga', 'pot', 'total'];
+        const TX_GRID_COLS_PLAIN = ['kode', 'qty', 'harga', 'total'];
         const TX_GRID_COLS = TX_GRID_COLS_IPOS;
         function getTxGridCols(kind) {
             return (kind === 'buy' || kind === 'sale') ? TX_GRID_COLS_IPOS : TX_GRID_COLS_PLAIN;
@@ -26240,16 +26277,15 @@ END $$;</div>
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
                                 class="w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
-                        <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="ket"
-                            onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'ket')"
-                            onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'ket', this)"
-                            class="font-semibold text-slate-800 ipos-grid-cell-nav">
+                        <td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="ket"
+                            title="Nama Barang terisi otomatis dari Master Data (Read-Only)"
+                            class="font-semibold text-slate-800 cursor-default select-none">
                             <span>${esc(it.name)}</span>
                             ${isSaleOrderLocked ? `<span class="ml-1 text-[9.5px] font-mono text-amber-800 bg-amber-100 px-1 rounded">PESANAN</span>` : ''}
                             ${buyFifoLocked ? `<i class="fas fa-lock ml-1 text-[9px] text-amber-700" title="${esc(buyLockTitle)}"></i>` : ''}
                         </td>
-                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="jenis" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'jenis')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'jenis', this)" class="text-center text-slate-700 ipos-grid-cell-nav">${esc(buyMasterJenis(it.code))}</td>` : ''}
-                        ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pesanan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'pesanan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'pesanan', this)" class="text-center font-mono tabular-nums text-[11px] text-slate-600 ipos-grid-cell-nav">${txOrderedQty(kind, it)}</td>` : ''}
+                        ${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="jenis" class="text-center text-slate-700 cursor-default select-none">${esc(buyMasterJenis(it.code))}</td>` : ''}
+                        ${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pesanan" class="text-center font-mono tabular-nums text-[11px] text-slate-600 cursor-default select-none">${txOrderedQty(kind, it)}</td>` : ''}
                         <td class="text-center">
                             <input type="text" inputmode="numeric" autocomplete="off" value="${q}" ${qtyReadOnly ? `readonly title="${esc(buyLockTitle)}"` : (buyFifoLocked ? `title="Minimal qty ${formatNum(buyLock.minQty)} unit (sudah terpakai)"` : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
@@ -26312,7 +26348,7 @@ END $$;</div>
                             onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
                             class="w-full font-mono font-bold uppercase">
                     </td>
-                    <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="ket" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'ket')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'ket', this)" class="text-slate-400 italic text-[11px] ipos-grid-cell-nav">Ketik/scan kode atau nama barang lalu Enter...</td>${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="jenis" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'jenis')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'jenis', this)" class="ipos-grid-cell-nav"></td><td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pesanan" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'pesanan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'pesanan', this)" class="ipos-grid-cell-nav"></td>` : ''}
+                    <td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="ket" title="Nama Barang terisi otomatis dari Master Data (Read-Only)" class="text-slate-400 italic text-[11px] cursor-default select-none">Nama barang otomatis dari Master Data...</td>${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="jenis" class="cursor-default select-none"></td><td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pesanan" class="cursor-default select-none"></td>` : ''}
                     <td class="text-center">
                         <input type="text" inputmode="numeric" autocomplete="off" value="" placeholder="1"
                             data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="qty"
@@ -26532,6 +26568,21 @@ END $$;</div>
                 }
             }
             if (inputEl?._iclsOpen) return;
+            if (ev.key === 'Tab' && !ev.shiftKey && (inputEl?.readOnly || !inputEl?.dataset?.iclsAttached)) {
+                const list = TX_GRID_CFG[kind]?.getList() || [];
+                const isBlank = rowIdx >= list.length;
+                const raw = String(inputEl?.value || '').trim().toUpperCase();
+                if (!raw && isBlank) return;
+                ev.preventDefault();
+                if (inputEl?.readOnly) {
+                    txFocusGridCell(kind, rowIdx, 'qty');
+                    return;
+                }
+                if (resolveTxGridCode(kind, rowIdx, inputEl, true)) {
+                    txFocusGridCell(kind, rowIdx, 'qty');
+                }
+                return;
+            }
             if (ev.key === 'Enter' && (inputEl?.readOnly || !inputEl?.dataset?.iclsAttached)) {
                 ev.preventDefault();
                 if (inputEl?.readOnly) {
@@ -26549,7 +26600,8 @@ END $$;</div>
         function onTxGridCodeBlur(ev, kind, rowIdx, inputEl) {
             if (!inputEl || inputEl.readOnly || inputEl._iclsOpen || inputEl._iclsJustSelected || _iposDialogOpen) return;
             const nextCell = ev.relatedTarget?.closest?.(`[data-grid-kind="${kind}"][data-grid-row][data-grid-col]`);
-            const targetCoord = nextCell ? { r: Number(nextCell.dataset.gridRow), c: nextCell.dataset.gridCol } : null;
+            const rawTargetCol = nextCell?.dataset?.gridCol || '';
+            const targetCoord = nextCell ? { r: Number(nextCell.dataset.gridRow), c: (rawTargetCol === 'ket' || rawTargetCol === 'jenis' || rawTargetCol === 'pesanan') ? 'qty' : rawTargetCol } : null;
             const list = TX_GRID_CFG[kind].getList();
             const raw = String(inputEl.value || '').trim().toUpperCase();
             if (raw && (!list[rowIdx] || String(list[rowIdx].code || '').trim().toUpperCase() !== raw)) {
@@ -26698,6 +26750,37 @@ END $$;</div>
                     getPrice: (it) => getTxGridDefaultPrice(kind, it),
                     onExactEnter: (matched, ev, meta) => commitMatched(matched, meta || {}),
                     onSelect: (matched) => commitMatched(matched, {}),
+                    onEmptyEnter: () => {
+                        const list = cfg.getList();
+                        if (rIdx < list.length) txFocusGridCell(kind, rIdx, 'qty');
+                    },
+                    onTab: (ev, meta) => {
+                        if (ev.shiftKey) return;
+                        const list = cfg.getList();
+                        const wasBlank = rIdx >= list.length;
+                        const raw = String(kodeInp.value || '').trim().toUpperCase();
+                        if (!raw) {
+                            if (!wasBlank && list[rIdx]) {
+                                ev.preventDefault();
+                                kodeInp.value = list[rIdx].code;
+                                txFocusGridCell(kind, rIdx, 'qty');
+                            }
+                            return;
+                        }
+                        ev.preventDefault();
+                        if (!wasBlank && list[rIdx] && String(list[rIdx].code || '').trim().toUpperCase() === raw) {
+                            txFocusGridCell(kind, rIdx, 'qty');
+                            return;
+                        }
+                        const exactBarcode = findItemByExactBarcode(raw);
+                        const exactCode = !exactBarcode ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw) : null;
+                        const picked = exactBarcode || exactCode || meta?.activeMatch || null;
+                        if (picked) {
+                            commitMatched(picked, { matchedByBarcode: Boolean(exactBarcode) });
+                        } else {
+                            resolveTxGridCode(kind, rIdx, kodeInp, true);
+                        }
+                    },
                     onFallbackArrow: (ev) => handleTxGridArrowNav(ev, kind, rIdx, 'kode', kodeInp)
                 });
             });
@@ -27319,7 +27402,7 @@ END $$;</div>
         let poSelectedRowIdx = -1;
         let poSelectedColName = 'kode';
         let poQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', cost: 0, potPct: 0, taxPct: 0 };
-        const PO_EDITABLE_COLS = ['kode', 'ket', 'jenis', 'qty', 'satuan', 'harga', 'pot', 'total'];
+        const PO_EDITABLE_COLS = ['kode', 'qty', 'satuan', 'harga', 'pot', 'total'];
         const PO_JENIS_OPTIONS = ['Barang', 'Voucher', 'Aksesoris', 'Sparepart', 'Jasa'];
 
         function getDefaultPoTaxPct() {
@@ -27424,6 +27507,61 @@ END $$;</div>
             return true;
         }
 
+        function resolvePoGridCodeValue(rowIdx, inputEl, preferMatched = null) {
+            const isQa = rowIdx >= poDraftItems.length;
+            const raw = String(inputEl?.value || '').trim().toUpperCase();
+            if (!raw) {
+                if (!isQa && poDraftItems[rowIdx] && inputEl) inputEl.value = poDraftItems[rowIdx].code || '';
+                return !isQa && Boolean(poDraftItems[rowIdx]);
+            }
+            if (!isQa && poDraftItems[rowIdx] && String(poDraftItems[rowIdx].code || '').trim().toUpperCase() === raw) {
+                return true;
+            }
+            if (isQa && poQuickAddDraft.code && String(poQuickAddDraft.code).trim().toUpperCase() === raw && poQuickAddDraft.name) {
+                return true;
+            }
+            const exactBc = typeof findItemByExactBarcode === 'function' ? findItemByExactBarcode(raw) : null;
+            const exactCode = !exactBc ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw) : null;
+            const matched = exactBc || exactCode || preferMatched || null;
+            if (!matched) {
+                if (!isQa && poDraftItems[rowIdx] && inputEl) inputEl.value = poDraftItems[rowIdx].code || '';
+                return false;
+            }
+            if (isQa) {
+                poQuickAddDraft = {
+                    code: matched.code,
+                    name: matched.name,
+                    jenis: normalizePoItemJenis(matched.category),
+                    qty: Math.max(1, Number(poQuickAddDraft.qty) || 1),
+                    qtyTerproses: 0,
+                    unit: String(matched.unit || 'PCS').toUpperCase(),
+                    cost: Math.max(0, Number(matched.cost) || 0),
+                    potPct: Number(poQuickAddDraft.potPct) || 0,
+                    taxPct: getDefaultPoTaxPct()
+                };
+                syncPoQuickAddInputsFromDraft();
+                return true;
+            }
+            if (poDraftItems[rowIdx]) {
+                const prevQty = Math.max(1, Number(poDraftItems[rowIdx].qty) || 1);
+                const updated = {
+                    ...poDraftItems[rowIdx],
+                    code: matched.code,
+                    name: matched.name,
+                    jenis: normalizePoItemJenis(matched.category),
+                    unit: String(matched.unit || 'PCS').toUpperCase(),
+                    cost: Math.max(0, Number(matched.cost) || 0),
+                    qty: prevQty,
+                    sisaQty: prevQty
+                };
+                updated.subtotal = calcPoLineSubtotal(updated);
+                poDraftItems[rowIdx] = updated;
+                renderPoDraftItemsTable();
+                return true;
+            }
+            return false;
+        }
+
         function handlePoGridKeydown(ev, rowIdx, colName, inputEl) {
             if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
             const isQa = rowIdx >= poDraftItems.length;
@@ -27433,6 +27571,19 @@ END $$;</div>
                 removePoDraftItem(rowIdx);
                 const nextRow = poDraftItems.length > 0 ? Math.min(rowIdx, poDraftItems.length - 1) : 0;
                 focusPoGridCell(nextRow, 'kode');
+                return;
+            }
+            if (ev.key === 'Tab' && !ev.shiftKey && colName === 'kode' && (inputEl?.readOnly || !inputEl?.dataset?.iclsAttached)) {
+                const raw = String(inputEl?.value || '').trim().toUpperCase();
+                if (!raw && isQa && !poQuickAddDraft.code) return;
+                ev.preventDefault();
+                if (inputEl?.readOnly) {
+                    focusPoGridCell(rowIdx, 'qty');
+                    return;
+                }
+                if (resolvePoGridCodeValue(rowIdx, inputEl)) {
+                    focusPoGridCell(rowIdx, 'qty');
+                }
                 return;
             }
             if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
@@ -27446,29 +27597,8 @@ END $$;</div>
                     }
                     return;
                 }
-                if (!isQa && colName === 'kode' && inputEl && !inputEl.readOnly && poDraftItems[rowIdx]) {
-                    const raw = String(inputEl.value || '').trim().toUpperCase();
-                    if (raw && String(poDraftItems[rowIdx].code || '').trim().toUpperCase() !== raw) {
-                        const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
-                        if (matched) {
-                            const prevQty = Math.max(1, Number(poDraftItems[rowIdx].qty) || 1);
-                            const updated = {
-                                ...poDraftItems[rowIdx],
-                                code: matched.code,
-                                name: matched.name,
-                                jenis: normalizePoItemJenis(matched.category),
-                                unit: String(matched.unit || 'PCS').toUpperCase(),
-                                cost: Math.max(0, Number(matched.cost) || 0),
-                                qty: prevQty,
-                                sisaQty: prevQty
-                            };
-                            updated.subtotal = calcPoLineSubtotal(updated);
-                            poDraftItems[rowIdx] = updated;
-                            renderPoDraftItemsTable();
-                        } else {
-                            inputEl.value = poDraftItems[rowIdx].code || '';
-                        }
-                    }
+                if (colName === 'kode' && inputEl && !inputEl.readOnly) {
+                    resolvePoGridCodeValue(rowIdx, inputEl);
                 }
                 const colIdx = PO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
@@ -27493,7 +27623,13 @@ END $$;</div>
                 return;
             }
             if (ev.key === 'Enter') {
-                if (colName === 'kode') return; // Ditangani oleh attachItemCodeLiveSearch
+                if (colName === 'kode') {
+                    if (inputEl?.readOnly) {
+                        ev.preventDefault();
+                        focusPoGridCell(rowIdx, 'qty');
+                    }
+                    return; // Ditangani oleh attachItemCodeLiveSearch
+                }
                 ev.preventDefault();
                 if (colName === 'jenis') {
                     focusPoGridCell(rowIdx, 'qty');
@@ -27737,7 +27873,26 @@ END $$;</div>
                         if (isQa && poQuickAddDraft.code) {
                             commitPoQuickAddRow();
                         } else {
-                            focusPoGridCell(rIdx, 'ket');
+                            focusPoGridCell(rIdx, 'qty');
+                        }
+                    },
+                    onTab: (ev, meta) => {
+                        if (ev.shiftKey) return;
+                        const raw = String(kodeInp.value || '').trim().toUpperCase();
+                        if (!raw) {
+                            if (!isQa && poDraftItems[rIdx]) {
+                                ev.preventDefault();
+                                kodeInp.value = poDraftItems[rIdx].code || '';
+                                focusPoGridCell(rIdx, 'qty');
+                            }
+                            return;
+                        }
+                        ev.preventDefault();
+                        if (resolvePoGridCodeValue(rIdx, kodeInp, meta?.activeMatch || null)) {
+                            focusPoGridCell(rIdx, 'qty');
+                        } else {
+                            showToast(`Kode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
+                            try { kodeInp.select(); } catch (_) {}
                         }
                     },
                     onFallbackArrow: (ev) => handlePoGridKeydown(ev, rIdx, 'kode', kodeInp)
@@ -27959,21 +28114,13 @@ END $$;</div>
                                 class="po-cell-input font-mono font-bold uppercase ${locked ? 'bg-slate-100/70 text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
                         </td>
                         <td>
-                            <input type="text" autocomplete="off" value="${esc(it.name || '')}" ${locked ? 'readonly' : ''}
-                                title="${lockPoTitle}"
+                            <input type="text" autocomplete="off" value="${esc(it.name || '')}" readonly tabindex="-1"
+                                title="${locked ? lockPoTitle : 'Nama Barang terisi otomatis dari Master Data (Read-Only)'}"
                                 data-po-row="${idx}" data-po-col="ket"
-                                onmousedown="onGridInputMouseDown(this)"
-                                ondblclick="onGridInputDblClick(this)"
-                                oninput="onPoRowFieldInput(${idx}, 'ket', this)"
-                                onblur="commitPoRowEdit(${idx})"
-                                onkeydown="handlePoGridKeydown(event, ${idx}, 'ket', this)"
-                                onfocus="poSelectedColName='ket'; selectPoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input font-medium truncate ${locked ? 'bg-slate-100/70 text-slate-600 cursor-not-allowed' : 'text-slate-800'}">
+                                class="po-cell-input font-medium truncate bg-slate-50/60 text-slate-700 cursor-default">
                         </td>
-                        <td tabindex="0" data-po-row="${idx}" data-po-col="jenis"
-                            onfocus="poSelectedColName='jenis'; selectPoGridRow(${idx})"
-                            onkeydown="handlePoGridKeydown(event, ${idx}, 'jenis', this)"
-                            class="text-center text-slate-700 ipos-grid-cell-nav">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
+                        <td aria-readonly="true" data-po-row="${idx}" data-po-col="jenis"
+                            class="text-center text-slate-700 cursor-default select-none">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
                         <td class="text-right">
                             <input type="text" inputmode="numeric" autocomplete="off" value="${qty}"
                                 title="${locked ? `Minimal qty ${formatNum(proc)} (sudah ditarik ke Pembelian)` : ''}"
@@ -28048,19 +28195,13 @@ END $$;</div>
                             class="po-cell-input font-mono font-bold uppercase text-[#133b22]">
                     </td>
                     <td>
-                        <input type="text" id="po-qa-ket" autocomplete="off" value="${esc(poQuickAddDraft.name || '')}" placeholder="Keterangan barang..."
+                        <input type="text" id="po-qa-ket" autocomplete="off" value="${esc(poQuickAddDraft.name || '')}" readonly tabindex="-1" placeholder="Nama barang otomatis..."
+                            title="Nama Barang terisi otomatis dari Master Data (Read-Only)"
                             data-po-row="${qaIdx}" data-po-col="ket"
-                            onmousedown="onGridInputMouseDown(this)"
-                            ondblclick="onGridInputDblClick(this)"
-                            oninput="onPoQuickAddInput('ket', this)"
-                            onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'ket', this)"
-                            onfocus="poSelectedColName='ket'; selectPoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
-                            class="po-cell-input text-slate-700">
+                            class="po-cell-input bg-slate-50/60 text-slate-700 cursor-default">
                     </td>
-                    <td tabindex="0" data-po-row="${qaIdx}" data-po-col="jenis"
-                        onfocus="poSelectedColName='jenis'; selectPoGridRow(${qaIdx})"
-                        onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'jenis', this)"
-                        class="text-center text-slate-500 ipos-grid-cell-nav">${esc(poQuickAddDraft.code ? getPoItemJenisLabel(poQuickAddDraft.code, poQuickAddDraft.jenis) : '')}</td>
+                    <td aria-readonly="true" data-po-row="${qaIdx}" data-po-col="jenis"
+                        class="text-center text-slate-500 cursor-default select-none">${esc(poQuickAddDraft.code ? getPoItemJenisLabel(poQuickAddDraft.code, poQuickAddDraft.jenis) : '')}</td>
                     <td class="text-right">
                         <input type="text" id="po-qa-qty" inputmode="numeric" autocomplete="off" value="${poQuickAddDraft.qty || 1}"
                             data-po-row="${qaIdx}" data-po-col="qty"
@@ -32019,7 +32160,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setHistoryTotalCount('so', list.length);
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada data Pesanan Penjualan (SO) pada periode/filter ini.</td></tr>`;
                 selectedSoIndex = -1;
                 document.getElementById('selected-so-label').textContent = 'Belum ada yang dipilih';
                 syncSoDeleteBtnState();
@@ -32042,6 +32183,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             </label>
                         </td>
                         <td class="font-mono whitespace-nowrap">${esc(formatHistoryDateTime(p.date))}</td>
+                        <td class="font-mono font-bold text-amber-900 whitespace-nowrap">${esc(p.id)}</td>
                         <td class="truncate" title="${esc(p.customer)}">${esc(p.customer)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap">${formatNum(totalQty)}</td>
                         <td class="text-right font-mono font-bold whitespace-nowrap ${recvCls}" title="${esc(recvTitle)}">${formatNum(recv)}</td>
@@ -32066,7 +32208,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         let soSelectedRowIdx = -1;
         let soSelectedColName = 'kode';
         let soQuickAddDraft = { code: '', name: '', jenis: 'Barang', qty: 1, qtyTerproses: 0, unit: 'PCS', price: 0, potPct: 0, taxPct: 0, isManualPrice: false };
-        const SO_EDITABLE_COLS = ['kode', 'ket', 'jenis', 'qty', 'satuan', 'harga', 'pot', 'total'];
+        const SO_EDITABLE_COLS = ['kode', 'qty', 'satuan', 'harga', 'pot', 'total'];
 
         function getDefaultSoTaxPct() {
             const ppnMode = document.getElementById('so-form-ppn')?.value || 'Non PPN';
@@ -32215,6 +32357,65 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return true;
         }
 
+        function resolveSoGridCodeValue(rowIdx, inputEl, preferMatched = null) {
+            const isQa = rowIdx >= soDraftItems.length;
+            const raw = String(inputEl?.value || '').trim().toUpperCase();
+            if (!raw) {
+                if (!isQa && soDraftItems[rowIdx] && inputEl) inputEl.value = soDraftItems[rowIdx].code || '';
+                return !isQa && Boolean(soDraftItems[rowIdx]);
+            }
+            if (!isQa && soDraftItems[rowIdx] && String(soDraftItems[rowIdx].code || '').trim().toUpperCase() === raw) {
+                return true;
+            }
+            if (isQa && soQuickAddDraft.code && String(soQuickAddDraft.code).trim().toUpperCase() === raw && soQuickAddDraft.name) {
+                return true;
+            }
+            const exactBc = typeof findItemByExactBarcode === 'function' ? findItemByExactBarcode(raw) : null;
+            const exactCode = !exactBc ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw) : null;
+            const matched = exactBc || exactCode || preferMatched || null;
+            if (!matched) {
+                if (!isQa && soDraftItems[rowIdx] && inputEl) inputEl.value = soDraftItems[rowIdx].code || '';
+                return false;
+            }
+            const custName = getActiveFormEl('so-form-customer')?.value;
+            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
+            if (isQa) {
+                soQuickAddDraft = {
+                    code: matched.code,
+                    name: matched.name,
+                    jenis: normalizePoItemJenis(matched.category),
+                    qty: Math.max(1, Number(soQuickAddDraft.qty) || 1),
+                    qtyTerproses: 0,
+                    unit: String(matched.unit || 'PCS').toUpperCase(),
+                    price: defPrice,
+                    potPct: Number(soQuickAddDraft.potPct) || 0,
+                    taxPct: getDefaultSoTaxPct(),
+                    isManualPrice: false
+                };
+                syncSoQuickAddInputsFromDraft();
+                return true;
+            }
+            if (soDraftItems[rowIdx]) {
+                const prevQty = Math.max(1, Number(soDraftItems[rowIdx].qty) || 1);
+                const updated = {
+                    ...soDraftItems[rowIdx],
+                    code: matched.code,
+                    name: matched.name,
+                    jenis: normalizePoItemJenis(matched.category),
+                    unit: String(matched.unit || 'PCS').toUpperCase(),
+                    price: defPrice,
+                    qty: prevQty,
+                    sisaQty: prevQty,
+                    isManualPrice: false
+                };
+                updated.subtotal = calcSoLineSubtotal(updated);
+                soDraftItems[rowIdx] = updated;
+                renderSoDraftItemsTable();
+                return true;
+            }
+            return false;
+        }
+
         function handleSoGridKeydown(ev, rowIdx, colName, inputEl) {
             if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
             const isQa = rowIdx >= soDraftItems.length;
@@ -32224,6 +32425,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 removeSoDraftItem(rowIdx);
                 const nextRow = soDraftItems.length > 0 ? Math.min(rowIdx, soDraftItems.length - 1) : 0;
                 focusSoGridCell(nextRow, 'kode');
+                return;
+            }
+            if (ev.key === 'Tab' && !ev.shiftKey && colName === 'kode' && (inputEl?.readOnly || !inputEl?.dataset?.iclsAttached)) {
+                const raw = String(inputEl?.value || '').trim().toUpperCase();
+                if (!raw && isQa && !soQuickAddDraft.code) return;
+                ev.preventDefault();
+                if (inputEl?.readOnly) {
+                    focusSoGridCell(rowIdx, 'qty');
+                    return;
+                }
+                if (resolveSoGridCodeValue(rowIdx, inputEl)) {
+                    focusSoGridCell(rowIdx, 'qty');
+                }
                 return;
             }
             if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
@@ -32237,32 +32451,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     }
                     return;
                 }
-                if (!isQa && colName === 'kode' && inputEl && !inputEl.readOnly && soDraftItems[rowIdx]) {
-                    const raw = String(inputEl.value || '').trim().toUpperCase();
-                    if (raw && String(soDraftItems[rowIdx].code || '').trim().toUpperCase() !== raw) {
-                        const matched = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === raw);
-                        if (matched) {
-                            const prevQty = Math.max(1, Number(soDraftItems[rowIdx].qty) || 1);
-                            const custName = getActiveFormEl('so-form-customer')?.value;
-                            const defPrice = Math.max(0, Number(getItemPriceForCustomer(matched, custName)) || 0);
-                            const updated = {
-                                ...soDraftItems[rowIdx],
-                                code: matched.code,
-                                name: matched.name,
-                                jenis: normalizePoItemJenis(matched.category),
-                                unit: String(matched.unit || 'PCS').toUpperCase(),
-                                price: defPrice,
-                                qty: prevQty,
-                                sisaQty: prevQty,
-                                isManualPrice: false
-                            };
-                            updated.subtotal = calcSoLineSubtotal(updated);
-                            soDraftItems[rowIdx] = updated;
-                            renderSoDraftItemsTable();
-                        } else {
-                            inputEl.value = soDraftItems[rowIdx].code || '';
-                        }
-                    }
+                if (colName === 'kode' && inputEl && !inputEl.readOnly) {
+                    resolveSoGridCodeValue(rowIdx, inputEl);
                 }
                 const colIdx = SO_EDITABLE_COLS.indexOf(colName);
                 let nextRow = rowIdx;
@@ -32287,7 +32477,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             if (ev.key === 'Enter') {
-                if (colName === 'kode') return; // Ditangani oleh attachItemCodeLiveSearch
+                if (colName === 'kode') {
+                    if (inputEl?.readOnly) {
+                        ev.preventDefault();
+                        focusSoGridCell(rowIdx, 'qty');
+                    }
+                    return; // Ditangani oleh attachItemCodeLiveSearch
+                }
                 ev.preventDefault();
                 if (colName === 'jenis') {
                     focusSoGridCell(rowIdx, 'qty');
@@ -32555,7 +32751,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         if (isQa && soQuickAddDraft.code) {
                             commitSoQuickAddRow();
                         } else {
-                            focusSoGridCell(rIdx, 'ket');
+                            focusSoGridCell(rIdx, 'qty');
+                        }
+                    },
+                    onTab: (ev, meta) => {
+                        if (ev.shiftKey) return;
+                        const raw = String(kodeInp.value || '').trim().toUpperCase();
+                        if (!raw) {
+                            if (!isQa && soDraftItems[rIdx]) {
+                                ev.preventDefault();
+                                kodeInp.value = soDraftItems[rIdx].code || '';
+                                focusSoGridCell(rIdx, 'qty');
+                            }
+                            return;
+                        }
+                        ev.preventDefault();
+                        if (resolveSoGridCodeValue(rIdx, kodeInp, meta?.activeMatch || null)) {
+                            focusSoGridCell(rIdx, 'qty');
+                        } else {
+                            showToast(`Kode barang "${raw}" tidak ditemukan di Master Data.`, 'error');
+                            try { kodeInp.select(); } catch (_) {}
                         }
                     },
                     onFallbackArrow: (ev) => handleSoGridKeydown(ev, rIdx, 'kode', kodeInp)
@@ -32756,20 +32971,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 class="po-cell-input font-mono font-bold uppercase ${locked ? 'text-slate-500 cursor-not-allowed' : 'text-[#133b22]'}">
                         </td>
                         <td>
-                            <input type="text" autocomplete="off" value="${esc(it.name || '')}"
+                            <input type="text" autocomplete="off" value="${esc(it.name || '')}" readonly tabindex="-1"
+                                title="Nama Barang terisi otomatis dari Master Data (Read-Only)"
                                 data-so-row="${idx}" data-so-col="ket"
-                                onmousedown="onGridInputMouseDown(this)"
-                                ondblclick="onGridInputDblClick(this)"
-                                oninput="onSoRowFieldInput(${idx}, 'ket', this)"
-                                onblur="commitSoRowEdit(${idx})"
-                                onkeydown="handleSoGridKeydown(event, ${idx}, 'ket', this)"
-                                onfocus="soSelectedColName='ket'; selectSoGridRow(${idx}); enterGridCellSelectionMode(this)"
-                                class="po-cell-input font-medium text-slate-800 truncate">
+                                class="po-cell-input font-medium bg-slate-50/60 text-slate-700 truncate cursor-default">
                         </td>
-                        <td tabindex="0" data-so-row="${idx}" data-so-col="jenis"
-                            onfocus="soSelectedColName='jenis'; selectSoGridRow(${idx})"
-                            onkeydown="handleSoGridKeydown(event, ${idx}, 'jenis', this)"
-                            class="text-center text-slate-700 ipos-grid-cell-nav">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
+                        <td aria-readonly="true" data-so-row="${idx}" data-so-col="jenis"
+                            class="text-center text-slate-700 cursor-default select-none">${esc(getPoItemJenisLabel(it.code, jenis))}</td>
                         <td class="text-right">
                             <input type="text" inputmode="numeric" value="${qty}"
                                 data-so-row="${idx}" data-so-col="qty"
@@ -32840,19 +33048,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             class="po-cell-input font-mono font-bold uppercase text-[#133b22]">
                     </td>
                     <td>
-                        <input type="text" id="so-qa-ket" autocomplete="off" value="${esc(soQuickAddDraft.name || '')}" placeholder="Keterangan barang..."
+                        <input type="text" id="so-qa-ket" autocomplete="off" value="${esc(soQuickAddDraft.name || '')}" readonly tabindex="-1" placeholder="Nama barang otomatis..."
+                            title="Nama Barang terisi otomatis dari Master Data (Read-Only)"
                             data-so-row="${qaIdx}" data-so-col="ket"
-                            onmousedown="onGridInputMouseDown(this)"
-                            ondblclick="onGridInputDblClick(this)"
-                            oninput="onSoQuickAddInput('ket', this)"
-                            onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'ket', this)"
-                            onfocus="soSelectedColName='ket'; selectSoGridRow(${qaIdx}); enterGridCellSelectionMode(this)"
-                            class="po-cell-input text-slate-700">
+                            class="po-cell-input bg-slate-50/60 text-slate-700 cursor-default">
                     </td>
-                    <td tabindex="0" data-so-row="${qaIdx}" data-so-col="jenis"
-                        onfocus="soSelectedColName='jenis'; selectSoGridRow(${qaIdx})"
-                        onkeydown="handleSoGridKeydown(event, ${qaIdx}, 'jenis', this)"
-                        class="text-center text-slate-500 ipos-grid-cell-nav">${esc(soQuickAddDraft.code ? getPoItemJenisLabel(soQuickAddDraft.code, soQuickAddDraft.jenis) : '')}</td>
+                    <td aria-readonly="true" data-so-row="${qaIdx}" data-so-col="jenis"
+                        class="text-center text-slate-500 cursor-default select-none">${esc(soQuickAddDraft.code ? getPoItemJenisLabel(soQuickAddDraft.code, soQuickAddDraft.jenis) : '')}</td>
                     <td class="text-right">
                         <input type="text" id="so-qa-qty" inputmode="numeric" value="${soQuickAddDraft.qty || 1}"
                             data-so-row="${qaIdx}" data-so-col="qty"
@@ -55056,7 +55258,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function matchItemMultiWord(item, query) {
             const tokens = Array.isArray(query) ? query : tokenizeItemQuery(query);
             if (!tokens.length) return true;
-            const hay = `${item?.code || ''} ${item?.barcode || ''} ${item?.name || ''}`.toLowerCase();
+            const hay = `${item?.code || ''} ${item?.barcode || ''} ${item?.name || ''} ${item?.brand || item?.merek || ''}`.toLowerCase();
             return tokens.every(t => hay.includes(t));
         }
 
@@ -55336,7 +55538,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     return;
                 }
                 if (ev.key === 'Tab') {
+                    const activeMatch = (isOpen && activeIdx >= 0 && matches[activeIdx]) ? matches[activeIdx] : null;
                     closeDropdown();
+                    if (typeof cfg.onTab === 'function') {
+                        cfg.onTab(ev, { isOpen, activeMatch });
+                    }
                     return;
                 }
                 if (ev.key === 'Enter') {
