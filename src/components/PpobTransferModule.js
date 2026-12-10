@@ -1,7 +1,11 @@
 /**
  * PpobTransferModule - Modul PPOB Ringkas (2 Sub-Menu)
- * 1. Jasa Transfer & PPOB (Tabel 5 kolom gaya Excel + Aksi, navigasi Enter, sinkron Akuntansi & Laba Rugi)
- * 2. Stock Opname Saldo (Membungkus fitur Opname Sumber Dana yang sudah ada)
+ * 1. Jasa Transfer & PPOB
+ *    - Desktop (>= 640px): Tabel 5 kolom gaya Excel + Aksi, navigasi Enter, sinkron Akuntansi & Laba Rugi
+ *    - Mobile (< 640px): Mobile-First header #113f22, KPI cards, Card View transaksi, Floating CTA + Bottom Sheet Modal
+ * 2. Stock Opname Saldo
+ *    - Desktop (>= 640px): Membungkus fitur AkuntansiOpnameDana yang sudah ada
+ *    - Mobile (< 640px): Tampilan kartu responsif dengan pemisah koma ribuan otomatis & sinkron ke AccountingStore
  */
 (function (global) {
     'use strict';
@@ -15,6 +19,39 @@
         'BPJS / PDAM / Angsuran',
         'Jasa Lainnya'
     ];
+
+    const MOBILE_SERVICE_CHIPS = [
+        'Transfer Bank',
+        'Tarik Tunai',
+        'Topup E-Wallet'
+    ];
+
+    const QUICK_NOMINALS = [
+        { label: '+50rb', amount: 50000 },
+        { label: '+100rb', amount: 100000 },
+        { label: '+500rb', amount: 500000 },
+        { label: '+1jt', amount: 1000000 }
+    ];
+
+    const QUICK_JASA = [
+        { label: 'Rp 3,000', amount: 3000 },
+        { label: 'Rp 5,000', amount: 5000 },
+        { label: 'Rp 7,000', amount: 7000 },
+        { label: 'Rp 10,000', amount: 10000 }
+    ];
+
+    const OPNAME_CATEGORIES = [
+        { id: 'SEMUA', label: 'Semua' },
+        { id: 'TUNAI', label: 'Kas Tunai' },
+        { id: 'BANK', label: 'Bank' },
+        { id: 'SERVER', label: 'Server PPOB' }
+    ];
+
+    const OPNAME_CATEGORY_LABELS = {
+        TUNAI: 'Kas Tunai',
+        BANK: 'Bank / M-Banking',
+        SERVER: 'Server Pulsa & PPOB'
+    };
 
     function toLocalIsoDay(val) {
         if (!val) {
@@ -36,7 +73,32 @@
         editCache: {}, // { [trxId]: { bankWalletId, serviceLabel, nominal, jasa } }
         pendingFocus: null, // { rowKey, col: 'bank'|'ket'|'nominal'|'jasa', selectAll?: boolean }
         deleteConfirmId: '',
-        initialized: false
+        initialized: false,
+        modal: {
+            open: false,
+            mode: 'add', // 'add' | 'edit'
+            editingId: '',
+            bankWalletId: '',
+            category: 'Transfer Bank',
+            targetNote: '',
+            nominal: 0,
+            jasa: 0,
+            saving: false
+        },
+        mobileOpname: {
+            subTab: 'lembar', // 'lembar' | 'riwayat'
+            dateTime: '',
+            refNo: '',
+            refManuallyEdited: false,
+            categoryFilter: 'SEMUA',
+            search: '',
+            historySearch: '',
+            drafts: {}, // { [accountCode]: { actualRaw, note } }
+            confirmOpen: false,
+            confirmPayload: null,
+            detailRecordId: '',
+            busy: false
+        }
     };
 
     let draftSeq = 1;
@@ -53,6 +115,12 @@
         return num < 0 ? `-${absStr}` : absStr;
     }
 
+    function fmtComma(n) {
+        const num = Math.round(Number(n) || 0);
+        const absStr = String(Math.abs(num)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return num < 0 ? `-${absStr}` : absStr;
+    }
+
     function parseNum(val) {
         if (typeof val === 'number') return isFinite(val) ? Math.max(0, Math.round(val)) : 0;
         const digits = String(val ?? '').replace(/[^0-9]/g, '');
@@ -61,11 +129,32 @@
         return isFinite(n) ? Math.max(0, Math.round(n)) : 0;
     }
 
+    function parseSignedInt(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s || s === '-') return null;
+        const isNeg = s.startsWith('-');
+        const digits = s.replace(/[^0-9]/g, '');
+        if (!digits) return null;
+        const n = parseInt(digits, 10);
+        if (!Number.isFinite(n)) return null;
+        return isNeg ? -n : n;
+    }
+
     function fmtLiveDigits(val) {
         const digits = String(val ?? '').replace(/[^0-9]/g, '');
         if (!digits) return '';
         const cleaned = digits.replace(/^0+(?=\d)/, '');
         return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function fmtLiveComma(val, allowNegative = false) {
+        const s = String(val ?? '');
+        const isNeg = allowNegative && s.trim().startsWith('-');
+        const digits = s.replace(/[^0-9]/g, '');
+        if (!digits) return isNeg ? '-' : '';
+        const cleaned = digits.replace(/^0+(?=\d)/, '');
+        const grouped = cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (isNeg ? '-' : '') + grouped;
     }
 
     function normalizeTabId(mode) {
@@ -101,6 +190,18 @@
         return bankAndServer.length ? bankAndServer : all;
     }
 
+    function getDefaultBrilinkWallet() {
+        const all = getAllCashBankWallets();
+        const byCode = all.find(w => String(w.code || '').trim() === '1-1200');
+        if (byCode) return byCode;
+        const byId = all.find(w => String(w.id || '').trim().toUpperCase() === 'SALDO_BRILINK');
+        if (byId) return byId;
+        const byName = all.find(w => /rekening\s*agen\s*brilink|brilink/i.test(String(w.name || '')));
+        if (byName) return byName;
+        const opts = getBankEwalletOptions();
+        return opts[0] || { id: 'SALDO_BRILINK', code: '1-1200', name: 'Rekening Agen BRILink' };
+    }
+
     function getDefaultBankWalletId() {
         const opts = getBankEwalletOptions();
         return opts[0]?.id || '';
@@ -111,6 +212,30 @@
         const all = getAllCashBankWallets();
         const w = all.find(x => x.id === walletId || x.code === walletId);
         return w ? w.name : walletId;
+    }
+
+    function getWalletDisplayWithCode(walletId, fallbackName = '') {
+        if (!walletId) return fallbackName || '1-1200 - Rekening Agen BRILink';
+        const all = getAllCashBankWallets();
+        const w = all.find(x => x.id === walletId || x.code === walletId);
+        if (w) {
+            return w.code ? `${w.code} - ${w.name}` : w.name;
+        }
+        if (String(walletId).toUpperCase() === 'SALDO_BRILINK') {
+            return `1-1200 - ${fallbackName || 'Rekening Agen BRILink'}`;
+        }
+        return fallbackName || walletId;
+    }
+
+    function getStoreBadgeName() {
+        const cfgStore = String(global.appState?.settings?.storeName || '').trim();
+        if (cfgStore && cfgStore.toUpperCase() !== 'NAMA TOKO ANDA') {
+            return cfgStore;
+        }
+        const domBadge = typeof document !== 'undefined'
+            ? String(document.getElementById('topbar-db-badge-text')?.textContent || '').trim()
+            : '';
+        return domBadge || String(global.activeDatabaseName || '').trim() || 'GROSIRDONET';
     }
 
     function getDefaultKasContext() {
@@ -160,6 +285,28 @@
         if (day === toLocalIsoDay(now)) return now.toISOString();
         const d = new Date(`${day}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`);
         return isNaN(d.getTime()) ? now.toISOString() : d.toISOString();
+    }
+
+    function formatDisplayDateId(isoDay) {
+        const d = new Date(`${toLocalIsoDay(isoDay)}T12:00:00`);
+        if (isNaN(d.getTime())) return isoDay;
+        return d.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatTimeHHMM(isoDate) {
+        if (!isoDate) return '--:--';
+        const d = new Date(isoDate);
+        if (isNaN(d.getTime())) return '--:--';
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function formatDateTimeDisplay(isoOrLocal) {
+        if (!isoOrLocal) return '-';
+        const d = new Date(isoOrLocal);
+        if (Number.isNaN(d.getTime())) return String(isoOrLocal);
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function getSavedRowsForDate(day) {
@@ -229,6 +376,10 @@
             ref: d.ref || ''
         }));
         return [...savedModels, ...draftModels];
+    }
+
+    function getSavedDisplayRows() {
+        return getSavedRowsForDate(state.filterDate).map(buildRowModel);
     }
 
     function computeTotals(rows) {
@@ -536,7 +687,6 @@
         if (!rowEl) return;
         const related = ev.relatedTarget;
         if (related && rowEl.contains(related)) return;
-        // Jangan commit saat membuka modal hapus atau mengklik tombol Aksi (Cetak/Hapus menangani sendiri)
         if (related && related.closest && related.closest('[data-ppob-action]')) return;
 
         setTimeout(() => {
@@ -596,7 +746,6 @@
         if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Menambah baris Jasa Transfer & PPOB')) {
             return;
         }
-        // Jika ada draft terakhir yang sudah terisi tapi belum ter-commit, simpan dulu
         const lastDraft = state.draftRows[state.draftRows.length - 1];
         if (lastDraft && (lastDraft.nominal > 0 || lastDraft.jasa > 0)) {
             await commitRow(lastDraft.key, { appendRowAfter: true });
@@ -703,6 +852,479 @@
         }
     }
 
+    // ==================== MOBILE BOTTOM SHEET MODAL (ADD & EDIT) ====================
+
+    function splitServiceLabelForModal(rawLabel) {
+        const full = String(rawLabel || '').trim();
+        if (!full) {
+            return { category: MOBILE_SERVICE_CHIPS[0], targetNote: '' };
+        }
+        for (const chip of MOBILE_SERVICE_CHIPS) {
+            if (full === chip) {
+                return { category: chip, targetNote: '' };
+            }
+            const prefix = `${chip} - `;
+            if (full.startsWith(prefix)) {
+                return { category: chip, targetNote: full.slice(prefix.length).trim() };
+            }
+        }
+        const lower = full.toLowerCase();
+        if (lower.includes('tarik')) return { category: 'Tarik Tunai', targetNote: full };
+        if (lower.includes('wallet') || lower.includes('dana') || lower.includes('ovo') || lower.includes('gopay') || lower.includes('shopee')) {
+            return { category: 'Topup E-Wallet', targetNote: full };
+        }
+        return { category: 'Transfer Bank', targetNote: full };
+    }
+
+    function openAddModal() {
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+        const brilink = getDefaultBrilinkWallet();
+        state.modal = {
+            open: true,
+            mode: 'add',
+            editingId: '',
+            bankWalletId: brilink.id || 'SALDO_BRILINK',
+            category: MOBILE_SERVICE_CHIPS[0],
+            targetNote: '',
+            nominal: 0,
+            jasa: 0,
+            saving: false
+        };
+        render();
+    }
+
+    function openEditModal(trxId) {
+        const trx = (global.appState?.transactions || []).find(t => t && t.id === trxId);
+        if (!trx) return;
+        if (!trx.ppob?.isGridPpob) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Riwayat lama hanya dapat dicetak atau dihapus.', 'info');
+            }
+            return;
+        }
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+        const p = trx.ppob || {};
+        const brilink = getDefaultBrilinkWallet();
+        const parsed = splitServiceLabelForModal(p.serviceLabel || p.provider || '');
+        state.modal = {
+            open: true,
+            mode: 'edit',
+            editingId: trx.id,
+            bankWalletId: p.bankWalletId || trx.sourceWallet || brilink.id || 'SALDO_BRILINK',
+            category: parsed.category,
+            targetNote: parsed.targetNote,
+            nominal: Math.max(0, Math.round(Number(p.nominal) || 0)),
+            jasa: Math.max(0, Math.round(Number(p.jasa ?? trx.total) || 0)),
+            saving: false
+        };
+        render();
+    }
+
+    function closeModal() {
+        if (state.modal.saving) return;
+        state.modal.open = false;
+        render();
+    }
+
+    function setModalCategory(cat) {
+        if (!MOBILE_SERVICE_CHIPS.includes(cat)) return;
+        state.modal.category = cat;
+        render();
+    }
+
+    function onModalTargetInput(val) {
+        state.modal.targetNote = String(val ?? '');
+        const prev = document.getElementById('ppob-mob-combined-preview');
+        if (prev) {
+            const t = state.modal.targetNote.trim();
+            prev.textContent = t ? `${state.modal.category} - ${t}` : state.modal.category;
+        }
+    }
+
+    function updateModalSummaryDom() {
+        const totalEl = document.getElementById('ppob-mob-total-bayar');
+        if (totalEl) {
+            totalEl.textContent = `Rp ${fmtComma((Number(state.modal.nominal) || 0) + (Number(state.modal.jasa) || 0))}`;
+        }
+        document.querySelectorAll('[data-ppob-jasa-chip]').forEach(btn => {
+            const val = Number(btn.getAttribute('data-ppob-jasa-chip')) || 0;
+            const active = val === state.modal.jasa;
+            btn.className = active
+                ? 'min-h-[40px] rounded-xl text-xs font-bold px-2 border bg-[#113f22] text-amber-300 border-[#113f22] shadow-sm transition tabular-nums'
+                : 'min-h-[40px] rounded-xl text-xs font-semibold px-2 border bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 transition tabular-nums';
+        });
+    }
+
+    function onModalMoneyInput(el, field) {
+        const caretFromRight = el.value.length - (el.selectionStart ?? el.value.length);
+        const formatted = fmtLiveComma(el.value);
+        if (el.value !== formatted) {
+            el.value = formatted;
+            const nextPos = Math.max(0, formatted.length - caretFromRight);
+            try { el.setSelectionRange(nextPos, nextPos); } catch (_) {}
+        }
+        const num = parseNum(formatted);
+        if (field === 'nominal') state.modal.nominal = num;
+        else if (field === 'jasa') state.modal.jasa = num;
+        updateModalSummaryDom();
+    }
+
+    function addModalNominal(delta) {
+        state.modal.nominal = Math.max(0, (Number(state.modal.nominal) || 0) + Math.round(Number(delta) || 0));
+        const inp = document.getElementById('ppob-mob-nominal');
+        if (inp) inp.value = state.modal.nominal > 0 ? fmtComma(state.modal.nominal) : '';
+        updateModalSummaryDom();
+    }
+
+    function clearModalField(field) {
+        if (field === 'nominal') {
+            state.modal.nominal = 0;
+            const inp = document.getElementById('ppob-mob-nominal');
+            if (inp) { inp.value = ''; inp.focus(); }
+        } else if (field === 'jasa') {
+            state.modal.jasa = 0;
+            const inp = document.getElementById('ppob-mob-jasa');
+            if (inp) { inp.value = ''; inp.focus(); }
+        }
+        updateModalSummaryDom();
+    }
+
+    function setModalJasa(amount) {
+        state.modal.jasa = Math.max(0, Math.round(Number(amount) || 0));
+        const inp = document.getElementById('ppob-mob-jasa');
+        if (inp) inp.value = state.modal.jasa > 0 ? fmtComma(state.modal.jasa) : '';
+        updateModalSummaryDom();
+    }
+
+    async function submitModalTransaction() {
+        if (state.modal.saving) return;
+        const m = state.modal;
+        const app = global.appState;
+        if (!app) return;
+
+        const nominal = Math.max(0, Math.round(Number(m.nominal) || 0));
+        const jasa = Math.max(0, Math.round(Number(m.jasa) || 0));
+        if (nominal === 0 && jasa === 0) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Isi Nominal Transaksi atau Biaya Jasa terlebih dahulu.', 'warning');
+            }
+            return;
+        }
+
+        const brilink = getDefaultBrilinkWallet();
+        const bankWalletId = m.bankWalletId || brilink.id || 'SALDO_BRILINK';
+        const bankName = getWalletLabel(bankWalletId) || brilink.name || 'Rekening Agen BRILink';
+        const category = MOBILE_SERVICE_CHIPS.includes(m.category) ? m.category : MOBILE_SERVICE_CHIPS[0];
+        const targetClean = String(m.targetNote || '').trim();
+        const serviceLabel = targetClean ? `${category} - ${targetClean}` : category;
+
+        if (m.mode === 'edit' && m.editingId) {
+            if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
+                return;
+            }
+            const trx = (app.transactions || []).find(t => t && t.id === m.editingId);
+            if (!trx) {
+                state.modal.open = false;
+                render();
+                return;
+            }
+            try {
+                assertPeriodOpenForDate(trx.date);
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+                return;
+            }
+
+            state.modal.saving = true;
+            try {
+                const { kasWalletId } = getDefaultKasContext();
+                const oldKasId = trx.paymentMethod || kasWalletId;
+                const oldJasa = Math.round(Number(trx.ppob?.jasa ?? trx.total) || 0);
+                if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+                if (app.wallets[oldKasId] === undefined) app.wallets[oldKasId] = 0;
+                if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
+
+                app.wallets[oldKasId] = (Number(app.wallets[oldKasId]) || 0) - oldJasa;
+                app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + jasa;
+
+                trx.description = `${serviceLabel} - ${bankName}`;
+                trx.customer = bankName;
+                trx.modal = 0;
+                trx.total = jasa;
+                trx.profit = jasa;
+                trx.paymentMethod = kasWalletId;
+                trx.sourceWallet = bankWalletId;
+                trx.ppob = {
+                    ...(trx.ppob || {}),
+                    isNewPpob: true,
+                    isGridPpob: true,
+                    mode: 'jasa',
+                    tabLabel: 'JASA TRANSFER & PPOB',
+                    bankWalletId,
+                    bankName,
+                    serviceLabel,
+                    provider: serviceLabel,
+                    target: targetClean || bankName,
+                    nominal,
+                    jasa,
+                    totalAkhir: nominal + jasa
+                };
+                trx.items = [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }];
+
+                delete state.editCache[trx.id];
+                state.modal.open = false;
+                state.modal.saving = false;
+
+                if (typeof global.saveAppState === 'function') {
+                    await global.saveAppState();
+                } else {
+                    render();
+                }
+                if (typeof global.showToast === 'function') {
+                    global.showToast(`Transaksi ${trx.id} diperbarui & jurnal akuntansi disinkronkan.`, 'success');
+                }
+            } finally {
+                state.modal.saving = false;
+            }
+            return;
+        }
+
+        // Mode Tambah Baru
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+        const dateIso = buildIsoForFilterDate(state.filterDate);
+        try {
+            assertPeriodOpenForDate(dateIso);
+        } catch (err) {
+            if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+            return;
+        }
+
+        state.modal.saving = true;
+        try {
+            const { kasWalletId } = getDefaultKasContext();
+            if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+            if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
+
+            const trxId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('PPB') : `PPB-${Date.now()}`;
+            const activeUser = global.currentSessionUser?.username || 'ADMIN';
+            const trx = {
+                id: trxId,
+                date: dateIso,
+                module: 'PPOB',
+                description: `${serviceLabel} - ${bankName}`,
+                customer: bankName,
+                modal: 0,
+                total: jasa,
+                profit: jasa,
+                paymentMethod: kasWalletId,
+                sourceWallet: bankWalletId,
+                cashier: activeUser,
+                ppob: {
+                    isNewPpob: true,
+                    isGridPpob: true,
+                    mode: 'jasa',
+                    tabLabel: 'JASA TRANSFER & PPOB',
+                    bankWalletId,
+                    bankName,
+                    serviceLabel,
+                    provider: serviceLabel,
+                    target: targetClean || bankName,
+                    ref: '',
+                    nominal,
+                    jasa,
+                    totalAkhir: nominal + jasa
+                },
+                items: [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }]
+            };
+
+            app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + jasa;
+            if (!Array.isArray(app.transactions)) app.transactions = [];
+            app.transactions.unshift(trx);
+
+            state.modal.open = false;
+            state.modal.saving = false;
+
+            if (typeof global.saveAppState === 'function') {
+                await global.saveAppState();
+            } else {
+                render();
+            }
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Transaksi ${trxId} disimpan & masuk jurnal Kas.`, 'success');
+            }
+        } finally {
+            state.modal.saving = false;
+        }
+    }
+
+    function renderMobileBottomSheetModal() {
+        if (!state.modal.open) return '';
+        const m = state.modal;
+        const isEdit = m.mode === 'edit';
+        const brilinkLabel = getWalletDisplayWithCode(m.bankWalletId, 'Rekening Agen BRILink');
+        const targetClean = String(m.targetNote || '').trim();
+        const combinedPreview = targetClean ? `${m.category} - ${targetClean}` : m.category;
+        const nomVal = m.nominal > 0 ? fmtComma(m.nominal) : '';
+        const jasaVal = m.jasa > 0 ? fmtComma(m.jasa) : '';
+        const totalBayar = (Number(m.nominal) || 0) + (Number(m.jasa) || 0);
+
+        return `
+            <div id="ppob-mob-modal" class="sm:hidden fixed inset-0 z-[9990] bg-black/55 backdrop-blur-[1px] flex items-end justify-center"
+                onclick="if(event.target===this) PpobTransferModule.closeModal()">
+                <div class="w-full bg-white rounded-t-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl border-t border-slate-200">
+                    <!-- Grab Handle -->
+                    <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+                        <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
+                    </div>
+
+                    <!-- Sheet Header -->
+                    <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+                        <div class="min-w-0">
+                            <h3 class="text-[15px] font-bold text-[#113f22] leading-tight">
+                                ${isEdit ? 'Edit Transaksi PPOB' : 'Tambah Transaksi PPOB'}
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                                ${isEdit ? `Kode Transaksi: ${escHtml(m.editingId)}` : `Tanggal: ${escHtml(formatDisplayDateId(state.filterDate))}`}
+                            </p>
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.closeModal()" aria-label="Tutup"
+                            class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-lg font-bold shrink-0">
+                            &times;
+                        </button>
+                    </div>
+
+                    <!-- Scrollable Form Body -->
+                    <div class="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+                        <!-- Sumber Dana Default (Terkunci) -->
+                        <div class="bg-[#f2f8f4] border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-semibold text-emerald-800/80">Sumber Dana Default</div>
+                                <div class="text-[13px] font-bold text-[#113f22] truncate">${escHtml(brilinkLabel)}</div>
+                            </div>
+                            <span class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#113f22] text-amber-300 text-[10.5px] font-bold">
+                                <i class="fas fa-lock text-[10px]"></i>
+                                <span>Terkunci</span>
+                            </span>
+                        </div>
+
+                        <!-- 3 Pilihan Kategori Layanan (Chips) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-2">Kategori Layanan</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                ${MOBILE_SERVICE_CHIPS.map(chip => {
+                                    const active = m.category === chip;
+                                    return `
+                                        <button type="button" onclick="PpobTransferModule.setModalCategory('${escHtml(chip)}')"
+                                            class="min-h-[44px] px-2 py-2 rounded-xl text-[11.5px] font-bold border text-center leading-tight transition ${active
+                                                ? 'bg-[#113f22] text-white border-[#113f22] shadow-sm'
+                                                : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                                            ${escHtml(chip)}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Keterangan / Tujuan -->
+                        <div>
+                            <label for="ppob-mob-target" class="block text-xs font-bold text-slate-700 mb-1.5">Keterangan / Tujuan</label>
+                            <input type="text" id="ppob-mob-target" autocomplete="off"
+                                value="${escHtml(m.targetNote)}"
+                                placeholder="Tulis tujuan: BRI, BCA, OVO, DANA..."
+                                oninput="PpobTransferModule.onModalTargetInput(this.value)"
+                                class="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm font-medium placeholder:text-slate-400 focus:border-[#113f22] outline-none">
+                            <div class="mt-1 text-[11px] text-slate-500">
+                                Format tersimpan: <b id="ppob-mob-combined-preview" class="text-[#113f22]">${escHtml(combinedPreview)}</b>
+                            </div>
+                        </div>
+
+                        <!-- Nominal Transaksi -->
+                        <div>
+                            <label for="ppob-mob-nominal" class="block text-xs font-bold text-slate-700 mb-1.5">Nominal Transaksi</label>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3.5 text-sm font-bold text-slate-400 pointer-events-none">Rp</span>
+                                <input type="text" inputmode="numeric" id="ppob-mob-nominal" autocomplete="off"
+                                    value="${escHtml(nomVal)}"
+                                    placeholder="0"
+                                    oninput="PpobTransferModule.onModalMoneyInput(this, 'nominal')"
+                                    class="w-full min-h-[48px] pl-10 pr-11 py-2.5 rounded-xl border border-slate-300 bg-white text-right font-mono tabular-nums text-base font-bold text-slate-900 focus:border-[#113f22] outline-none">
+                                <button type="button" onclick="PpobTransferModule.clearModalField('nominal')" aria-label="Kosongkan nominal"
+                                    class="absolute right-1.5 min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5 mt-2">
+                                ${QUICK_NOMINALS.map(q => `
+                                    <button type="button" onclick="PpobTransferModule.addModalNominal(${q.amount})"
+                                        class="min-h-[40px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-emerald-50 hover:border-[#113f22] active:scale-[0.98] text-[12px] font-bold text-slate-800 transition">
+                                        ${escHtml(q.label)}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Biaya Jasa / Profit -->
+                        <div>
+                            <label for="ppob-mob-jasa" class="block text-xs font-bold text-slate-700 mb-1.5">Biaya Jasa (Profit)</label>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3.5 text-sm font-bold text-emerald-700 pointer-events-none">Rp</span>
+                                <input type="text" inputmode="numeric" id="ppob-mob-jasa" autocomplete="off"
+                                    value="${escHtml(jasaVal)}"
+                                    placeholder="0"
+                                    oninput="PpobTransferModule.onModalMoneyInput(this, 'jasa')"
+                                    class="w-full min-h-[48px] pl-10 pr-11 py-2.5 rounded-xl border border-slate-300 bg-white text-right font-mono tabular-nums text-base font-bold text-[#113f22] focus:border-[#113f22] outline-none">
+                                <button type="button" onclick="PpobTransferModule.clearModalField('jasa')" aria-label="Kosongkan biaya jasa"
+                                    class="absolute right-1.5 min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5 mt-2">
+                                ${QUICK_JASA.map(q => {
+                                    const active = m.jasa === q.amount;
+                                    return `
+                                        <button type="button" data-ppob-jasa-chip="${q.amount}" onclick="PpobTransferModule.setModalJasa(${q.amount})"
+                                            class="${active
+                                                ? 'min-h-[40px] rounded-xl text-[11.5px] font-bold px-1 border bg-[#113f22] text-amber-300 border-[#113f22] shadow-sm transition tabular-nums'
+                                                : 'min-h-[40px] rounded-xl text-[11.5px] font-semibold px-1 border bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 transition tabular-nums'}">
+                                            ${escHtml(q.label)}
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sticky Modal Footer -->
+                    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 shrink-0 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-600">Total Bayar Pelanggan</span>
+                            <span id="ppob-mob-total-bayar" class="font-mono tabular-nums text-sm font-extrabold text-[#113f22]">
+                                Rp ${fmtComma(totalBayar)}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="PpobTransferModule.closeModal()"
+                                class="min-h-[46px] rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs">
+                                Batal
+                            </button>
+                            <button type="button" onclick="PpobTransferModule.submitModalTransaction()"
+                                class="col-span-2 min-h-[46px] rounded-xl bg-[#113f22] hover:bg-[#0d311a] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2">
+                                <i class="fas ${isEdit ? 'fa-check-circle text-amber-300' : 'fa-save text-amber-300'}"></i>
+                                <span>${isEdit ? 'Update Perubahan' : 'Simpan Transaksi'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderDeleteModal() {
         if (!state.deleteConfirmId) return '';
         const trx = (global.appState?.transactions || []).find(t => t && t.id === state.deleteConfirmId);
@@ -715,22 +1337,22 @@
 
         return `
             <div class="fixed inset-0 z-[9995] bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this) PpobTransferModule.cancelDeleteRow()">
-                <div class="bg-white border border-slate-300 rounded shadow-2xl w-full max-w-md overflow-hidden text-xs">
-                    <div class="bg-[#18492b] text-white px-3.5 py-2.5 flex items-center justify-between">
-                        <span class="font-bold flex items-center gap-2"><i class="fas fa-trash-alt text-amber-300"></i>Hapus Baris Transaksi PPOB</span>
-                        <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="text-white/80 hover:text-white font-bold text-base leading-none">&times;</button>
+                <div class="bg-white border border-slate-300 rounded-xl shadow-2xl w-full max-w-md overflow-hidden text-xs">
+                    <div class="bg-[#113f22] text-white px-4 py-3 flex items-center justify-between">
+                        <span class="font-bold flex items-center gap-2 text-sm"><i class="fas fa-trash-alt text-amber-300"></i>Hapus Transaksi PPOB</span>
+                        <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="text-white/80 hover:text-white font-bold text-lg leading-none min-w-[32px] min-h-[32px] flex items-center justify-center">&times;</button>
                     </div>
-                    <div class="p-4 space-y-2.5 text-slate-700">
-                        <p>Hapus transaksi <b>${escHtml(trx.id)}</b>? Jurnal akuntansi dan saldo Kas pada Laporan Laba Rugi &amp; Neraca akan otomatis dihapus/disesuaikan.</p>
-                        <div class="bg-slate-50 border border-slate-200 rounded p-2.5 space-y-1 text-[11px]">
-                            <div class="flex justify-between"><span>Bank / E-Wallet:</span><b>${escHtml(bankName)}</b></div>
-                            <div class="flex justify-between"><span>Keterangan:</span><b>${escHtml(ket)}</b></div>
-                            <div class="flex justify-between"><span>Nominal:</span><span class="font-mono">Rp ${fmtRp(nom)}</span></div>
-                            <div class="flex justify-between"><span>Jasa:</span><b class="font-mono text-emerald-700">Rp ${fmtRp(jasa)}</b></div>
+                    <div class="p-4 space-y-3 text-slate-700">
+                        <p class="text-[12.5px] leading-relaxed">Hapus transaksi <b>${escHtml(trx.id)}</b>? Jurnal akuntansi dan saldo Kas pada Laporan Laba Rugi &amp; Neraca akan otomatis dihapus/disesuaikan.</p>
+                        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5 text-[12px]">
+                            <div class="flex justify-between gap-2"><span class="text-slate-500">Sumber Dana:</span><b class="text-right">${escHtml(bankName)}</b></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-500">Layanan:</span><b class="text-right">${escHtml(ket)}</b></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-500">Nominal:</span><span class="font-mono tabular-nums">Rp ${fmtComma(nom)}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-500">Jasa:</span><b class="font-mono tabular-nums text-[#113f22]">Rp ${fmtComma(jasa)}</b></div>
                         </div>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="ipos-btn px-3 py-1.5 rounded font-semibold text-slate-700">Batal</button>
-                            <button type="button" onclick="PpobTransferModule.confirmDeleteRow()" class="px-3.5 py-1.5 rounded font-bold bg-red-600 hover:bg-red-700 text-white">Ya, Hapus</button>
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700">Batal</button>
+                            <button type="button" onclick="PpobTransferModule.confirmDeleteRow()" class="min-h-[42px] px-4 py-2 rounded-lg font-bold bg-red-600 hover:bg-red-700 text-white">Ya, Hapus</button>
                         </div>
                     </div>
                 </div>
@@ -738,23 +1360,1010 @@
         `;
     }
 
-    function renderMobileSwitcher() {
+    // ==================== MOBILE HEADER + TABS (< 640px) ====================
+
+    function renderMobileHeaderAndTabs() {
         const isJasa = state.activeTab === 'jasa';
+        const kasCtx = getDefaultKasContext();
+        const storeName = getStoreBadgeName();
+
         return `
-            <div class="sm:hidden grid grid-cols-2 gap-1.5 mb-2 bg-[#18492b] p-1.5 rounded border border-[#133b22]">
-                <button type="button" onclick="PpobTransferModule.setTab('jasa')"
-                    class="px-2 py-2 rounded text-[11px] font-bold flex items-center justify-center gap-1.5 transition ${isJasa ? 'bg-[#dcfce7] text-[#14532d]' : 'text-white/90 hover:bg-white/10'}">
-                    <i class="fas fa-exchange-alt"></i>
-                    <span>Jasa Transfer &amp; PPOB</span>
-                </button>
-                <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
-                    class="px-2 py-2 rounded text-[11px] font-bold flex items-center justify-center gap-1.5 transition ${!isJasa ? 'bg-[#dcfce7] text-[#14532d]' : 'text-white/90 hover:bg-white/10'}">
-                    <i class="fas fa-clipboard-check"></i>
-                    <span>Stock Opname Saldo</span>
-                </button>
+            <div class="sm:hidden -mx-2 -mt-2 mb-3 bg-[#113f22] text-white px-3.5 pt-3.5 pb-3 rounded-b-2xl shadow-md">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <h1 class="text-[15px] font-bold tracking-tight text-white leading-snug">
+                            Jasa Transfer &amp; PPOB
+                        </h1>
+                        <p class="text-[11px] text-emerald-100/90 leading-snug mt-1">
+                            Jurnal otomatis: Debit <b class="font-mono text-amber-300">${escHtml(kasCtx.kasCode)}</b> (${escHtml(kasCtx.kasName)}) &rarr; Kredit <b class="font-mono text-amber-300">${escHtml(kasCtx.revCode)}</b> (${escHtml(kasCtx.revName)})
+                        </p>
+                    </div>
+                    <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-md bg-amber-400/20 border border-amber-300/40 text-amber-300 text-[10.5px] font-bold tracking-wide whitespace-nowrap">
+                        ${escHtml(storeName)}
+                    </span>
+                </div>
+
+                <!-- 2 Tab Navigasi Utama Ramah Jempol -->
+                <div class="grid grid-cols-2 gap-2 mt-3 bg-black/20 p-1 rounded-xl">
+                    <button type="button" onclick="PpobTransferModule.setTab('jasa')"
+                        class="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${isJasa
+                            ? 'bg-white text-[#113f22] shadow-sm'
+                            : 'text-emerald-100/90 hover:bg-white/10'}">
+                        <i class="fas fa-exchange-alt"></i>
+                        <span>Input Transaksi</span>
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
+                        class="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${!isJasa
+                            ? 'bg-white text-[#113f22] shadow-sm'
+                            : 'text-emerald-100/90 hover:bg-white/10'}">
+                        <i class="fas fa-clipboard-check"></i>
+                        <span>Stock Opname Saldo</span>
+                    </button>
+                </div>
             </div>
         `;
     }
+
+    // ==================== MOBILE JASA PAGE (< 640px) ====================
+
+    function renderMobileJasaView() {
+        const savedRows = getSavedDisplayRows();
+        const totals = computeTotals(savedRows);
+        const kasCtx = getDefaultKasContext();
+        const todayIso = toLocalIsoDay('');
+        const isToday = state.filterDate === todayIso;
+
+        const cardsHtml = savedRows.length ? savedRows.map((r, idx) => {
+            const no = idx + 1;
+            const safeKey = escHtml(r.rowKey);
+            const timeStr = formatTimeHHMM(r.trx?.date);
+            const walletText = getWalletDisplayWithCode(r.bankWalletId, r.trx?.ppob?.bankName);
+
+            return `
+                <article class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+                        <div class="flex items-center gap-1.5 font-medium">
+                            <span class="font-mono font-bold text-[#113f22]">#${no}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span class="font-mono tabular-nums">${escHtml(timeStr)}</span>
+                            ${r.isLegacy ? '<span aria-hidden="true">&middot;</span><span class="text-amber-700 font-semibold">Riwayat Lama</span>' : ''}
+                        </div>
+                        <span class="font-mono text-[11px] text-slate-400 truncate max-w-[140px]">${escHtml(r.rowKey)}</span>
+                    </div>
+
+                    <div>
+                        <h3 class="text-[14px] font-bold text-slate-900 leading-snug break-words">
+                            ${escHtml(r.serviceLabel)}
+                        </h3>
+                        <p class="text-[12px] text-slate-600 mt-0.5 truncate">
+                            ${escHtml(walletText)}
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100">
+                        <div>
+                            <div class="text-[11px] text-slate-500">Nominal</div>
+                            <div class="font-mono tabular-nums text-[13.5px] font-bold text-slate-800 mt-0.5">
+                                Rp ${fmtComma(r.nominal)}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] text-slate-500">Jasa (Profit)</div>
+                            <div class="font-mono tabular-nums text-[13.5px] font-extrabold text-[#113f22] mt-0.5">
+                                Rp ${fmtComma(r.jasa)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <button type="button"
+                            ${r.isLegacy ? 'disabled title="Riwayat lama tidak dapat diedit"' : `onclick="PpobTransferModule.openEditModal('${safeKey}')"`}
+                            class="min-h-[42px] px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${r.isLegacy
+                                ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 active:scale-[0.98]'}">
+                            <i class="fas fa-pen text-[11px]"></i>
+                            <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
+                            class="min-h-[42px] px-2 rounded-xl border border-emerald-700/25 bg-emerald-50 hover:bg-emerald-100 text-[#113f22] text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-print text-[11px]"></i>
+                            <span>Struk</span>
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
+                            class="min-h-[42px] px-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-trash-alt text-[11px]"></i>
+                            <span>Hapus</span>
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join('') : `
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-2 shadow-sm">
+                <div class="w-11 h-11 rounded-full bg-emerald-50 text-[#113f22] flex items-center justify-center mx-auto text-lg">
+                    <i class="fas fa-receipt"></i>
+                </div>
+                <div class="text-sm font-bold text-slate-800">Belum ada transaksi PPOB</div>
+                <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                    Tekan tombol <b>+ Tambah Transaksi PPOB</b> di bawah untuk mencatat transaksi baru pada tanggal ini.
+                </p>
+            </div>
+        `;
+
+        const showFab = !state.modal.open && !state.deleteConfirmId;
+
+        return `
+            <div class="sm:hidden space-y-3 pb-24">
+                <!-- Pemilih Tanggal Transaksi -->
+                <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold text-slate-500">Tanggal Transaksi</div>
+                        <div class="text-xs font-bold text-slate-800 mt-0.5 truncate">${escHtml(formatDisplayDateId(state.filterDate))}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${!isToday ? `
+                            <button type="button" onclick="PpobTransferModule.setFilterDate('${todayIso}')"
+                                class="min-h-[40px] px-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#113f22] text-xs font-bold">
+                                Hari Ini
+                            </button>
+                        ` : ''}
+                        <input type="date" id="ppob-mob-filter-date" value="${escHtml(state.filterDate)}"
+                            onchange="PpobTransferModule.setFilterDate(this.value)"
+                            class="min-h-[40px] border border-slate-300 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 outline-none focus:border-[#113f22]">
+                    </div>
+                </div>
+
+                <!-- 2 Kartu Ringkasan KPI Real-Time -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                        <div class="text-[11px] font-semibold text-slate-500">Total Nominal</div>
+                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-slate-900 mt-1 break-all leading-tight">
+                            Rp ${fmtComma(totals.nominal)}
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-1.5">
+                            ${savedRows.length} transaksi hari ini
+                        </div>
+                    </div>
+
+                    <div class="bg-[#113f22] border border-[#0b2a16] rounded-2xl p-3.5 shadow-sm">
+                        <div class="text-[11px] font-semibold text-emerald-100/90">Total Jasa / Profit</div>
+                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-[#fbbf24] mt-1 break-all leading-tight">
+                            Rp ${fmtComma(totals.jasa)}
+                        </div>
+                        <div class="text-[11px] text-emerald-200/80 mt-1.5 truncate">
+                            Masuk Kas ${escHtml(kasCtx.kasCode)}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Header Daftar Transaksi -->
+                <div class="flex items-center justify-between px-1 pt-0.5">
+                    <h2 class="text-xs font-bold text-slate-700">Daftar Transaksi</h2>
+                    <span class="text-[11px] font-medium text-slate-500">${savedRows.length} transaksi</span>
+                </div>
+
+                <!-- Card View Transaksi -->
+                <div class="space-y-2.5">
+                    ${cardsHtml}
+                </div>
+            </div>
+
+            ${showFab ? `
+                <div class="sm:hidden fixed bottom-3 left-3 right-3 z-40 pointer-events-none">
+                    <button type="button" onclick="PpobTransferModule.openAddModal()"
+                        class="pointer-events-auto w-full min-h-[48px] px-4 rounded-xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-950/30 border border-amber-300/40 flex items-center justify-center gap-2 transition">
+                        <span class="text-[#fbbf24] font-extrabold text-base leading-none">+</span>
+                        <span>Tambah Transaksi PPOB</span>
+                    </button>
+                </div>
+            ` : ''}
+        `;
+    }
+
+    // ==================== MOBILE STOCK OPNAME SALDO (< 640px) ====================
+
+    function getLocalDateTimeValue(dateObj = new Date()) {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function ensureMobileOpnameSession(forceReset = false) {
+        const S = global.AccountingStore;
+        const m = state.mobileOpname;
+        if (forceReset || !m.dateTime) {
+            m.dateTime = getLocalDateTimeValue();
+        }
+        if ((forceReset || !m.refNo) && S && typeof S.generateNextFundOpnameRef === 'function') {
+            m.refNo = S.generateNextFundOpnameRef(m.dateTime);
+            m.refManuallyEdited = false;
+        }
+    }
+
+    function getMobileOpnameDraft(code) {
+        const key = String(code || '').toUpperCase();
+        if (!state.mobileOpname.drafts[key]) {
+            state.mobileOpname.drafts[key] = { actualRaw: '', note: '' };
+        }
+        return state.mobileOpname.drafts[key];
+    }
+
+    function getMobileOpnameAccounts() {
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') return [];
+        const all = S.getFundOpnameAccounts();
+        const q = String(state.mobileOpname.search || '').trim().toLowerCase();
+        return all.filter(acc => {
+            if (state.mobileOpname.categoryFilter !== 'SEMUA' && acc.category !== state.mobileOpname.categoryFilter) return false;
+            if (q) {
+                const hay = `${acc.code} ${acc.name} ${OPNAME_CATEGORY_LABELS[acc.category] || acc.category}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }
+
+    function computeMobileOpnameStatus(acc) {
+        const d = getMobileOpnameDraft(acc.code);
+        const parsed = parseSignedInt(d.actualRaw);
+        const hasInput = parsed !== null;
+        const diff = hasInput ? (parsed - acc.balance) : 0;
+        return { hasInput, actualValue: hasInput ? parsed : null, diff, note: d.note || '' };
+    }
+
+    function computeMobileOpnameTotals(accountsList) {
+        let totalSystemAll = 0;
+        let totalSystemChecked = 0;
+        let totalActualChecked = 0;
+        let checkedCount = 0;
+        let adjustedCount = 0;
+        let missingNoteCount = 0;
+
+        accountsList.forEach(acc => {
+            totalSystemAll += acc.balance;
+            const st = computeMobileOpnameStatus(acc);
+            if (st.hasInput) {
+                checkedCount++;
+                totalSystemChecked += acc.balance;
+                totalActualChecked += st.actualValue;
+                if (st.diff !== 0) {
+                    adjustedCount++;
+                    if (!st.note.trim()) missingNoteCount++;
+                }
+            }
+        });
+
+        return {
+            totalSystemAll,
+            totalSystemChecked,
+            totalActualChecked,
+            netDifference: totalActualChecked - totalSystemChecked,
+            checkedCount,
+            adjustedCount,
+            missingNoteCount
+        };
+    }
+
+    function buildMobileOpnameDiffHtml(st) {
+        if (!st.hasInput) {
+            return `<span class="text-slate-400 font-normal">Belum diisi</span>`;
+        }
+        if (st.diff < 0) {
+            return `<span class="text-red-700 font-bold">-Rp ${fmtComma(Math.abs(st.diff))}</span> <span class="text-[11px] text-red-700 font-semibold">(Tekor)</span>`;
+        }
+        if (st.diff > 0) {
+            return `<span class="text-emerald-700 font-bold">+Rp ${fmtComma(st.diff)}</span> <span class="text-[11px] text-emerald-700 font-semibold">(Lebih)</span>`;
+        }
+        return `<span class="text-[#113f22] font-bold">Rp 0</span> <span class="text-[11px] text-slate-500">(Sesuai)</span>`;
+    }
+
+    function updateMobileOpnameSummaryDom() {
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
+        const allAccounts = S.getFundOpnameAccounts();
+        const visibleAccounts = getMobileOpnameAccounts();
+        const allTotals = computeMobileOpnameTotals(allAccounts);
+        const visTotals = computeMobileOpnameTotals(visibleAccounts);
+
+        const elSys = document.getElementById('ppob-mob-opd-sys');
+        const elAct = document.getElementById('ppob-mob-opd-act');
+        const elDiff = document.getElementById('ppob-mob-opd-diff');
+        const elMeta = document.getElementById('ppob-mob-opd-meta');
+
+        if (elSys) elSys.textContent = `Rp ${fmtComma(visTotals.totalSystemAll)}`;
+        if (elAct) elAct.textContent = allTotals.checkedCount > 0 ? `Rp ${fmtComma(visTotals.totalActualChecked)}` : 'Rp 0';
+        if (elDiff) {
+            const nd = allTotals.netDifference;
+            if (allTotals.checkedCount === 0) {
+                elDiff.className = 'font-mono tabular-nums font-bold text-sm text-slate-500';
+                elDiff.textContent = 'Rp 0';
+            } else if (nd < 0) {
+                elDiff.className = 'font-mono tabular-nums font-bold text-sm text-red-700';
+                elDiff.textContent = `-Rp ${fmtComma(Math.abs(nd))} (Tekor)`;
+            } else if (nd > 0) {
+                elDiff.className = 'font-mono tabular-nums font-bold text-sm text-emerald-700';
+                elDiff.textContent = `+Rp ${fmtComma(nd)} (Lebih)`;
+            } else {
+                elDiff.className = 'font-mono tabular-nums font-bold text-sm text-[#113f22]';
+                elDiff.textContent = 'Rp 0 (Sesuai)';
+            }
+        }
+        if (elMeta) {
+            elMeta.textContent = `${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih`
+                + (allTotals.missingNoteCount > 0 ? ` · ${allTotals.missingNoteCount} catatan wajib belum diisi` : '');
+        }
+    }
+
+    function updateMobileOpnameRowDom(accountCode) {
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
+        const acc = S.getFundOpnameAccounts().find(a => String(a.code).toUpperCase() === String(accountCode).toUpperCase());
+        if (!acc) return;
+        const st = computeMobileOpnameStatus(acc);
+
+        const diffEl = document.querySelector(`[data-ppob-opd-diff="${CSS.escape(acc.code)}"]`);
+        if (diffEl) diffEl.innerHTML = buildMobileOpnameDiffHtml(st);
+
+        const noteInp = document.querySelector(`input[data-ppob-opd-note="${CSS.escape(acc.code)}"]`);
+        if (noteInp) {
+            const needNote = st.hasInput && st.diff !== 0;
+            const missing = needNote && !st.note.trim();
+            noteInp.placeholder = needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)';
+            noteInp.classList.toggle('border-red-500', missing);
+            noteInp.classList.toggle('bg-red-50/60', missing);
+        }
+
+        const cardEl = document.querySelector(`[data-ppob-opd-card="${CSS.escape(acc.code)}"]`);
+        if (cardEl) {
+            cardEl.classList.toggle('border-red-300', st.hasInput && st.diff < 0);
+            cardEl.classList.toggle('border-emerald-300', st.hasInput && st.diff > 0);
+        }
+
+        updateMobileOpnameSummaryDom();
+    }
+
+    function onMobileOpnameActualInput(inp) {
+        const code = inp.dataset.ppobOpdActual;
+        if (!code) return;
+        const caretFromRight = inp.value.length - (inp.selectionStart ?? inp.value.length);
+        const formatted = fmtLiveComma(inp.value, true);
+        if (inp.value !== formatted) {
+            inp.value = formatted;
+            const nextPos = Math.max(0, formatted.length - caretFromRight);
+            try { inp.setSelectionRange(nextPos, nextPos); } catch (_) {}
+        }
+        const d = getMobileOpnameDraft(code);
+        d.actualRaw = formatted;
+        updateMobileOpnameRowDom(code);
+    }
+
+    function onMobileOpnameNoteInput(inp) {
+        const code = inp.dataset.ppobOpdNote;
+        if (!code) return;
+        const d = getMobileOpnameDraft(code);
+        d.note = inp.value;
+        updateMobileOpnameRowDom(code);
+    }
+
+    function matchMobileOpnameSystem(code) {
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
+        const acc = S.getFundOpnameAccounts().find(a => String(a.code).toUpperCase() === String(code).toUpperCase());
+        if (!acc) return;
+        const formatted = fmtComma(acc.balance);
+        const d = getMobileOpnameDraft(code);
+        d.actualRaw = formatted;
+        const inp = document.querySelector(`input[data-ppob-opd-actual="${CSS.escape(acc.code)}"]`);
+        if (inp) inp.value = formatted;
+        updateMobileOpnameRowDom(acc.code);
+    }
+
+    function setMobileOpnameSubTab(subTab) {
+        state.mobileOpname.subTab = subTab === 'riwayat' ? 'riwayat' : 'lembar';
+        render();
+    }
+
+    function setMobileOpnameCategory(catId) {
+        state.mobileOpname.categoryFilter = catId || 'SEMUA';
+        render();
+    }
+
+    function setMobileOpnameSearch(val) {
+        state.mobileOpname.search = String(val ?? '');
+        const listEl = document.getElementById('ppob-mob-opd-cards');
+        if (listEl) {
+            listEl.innerHTML = renderMobileOpnameCardsHtml();
+            updateMobileOpnameSummaryDom();
+        } else {
+            render();
+        }
+    }
+
+    function setMobileOpnameHistorySearch(val) {
+        state.mobileOpname.historySearch = String(val ?? '');
+        render();
+    }
+
+    function setMobileOpnameDateTime(val) {
+        state.mobileOpname.dateTime = val || getLocalDateTimeValue();
+        if (!state.mobileOpname.refManuallyEdited && global.AccountingStore?.generateNextFundOpnameRef) {
+            state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+        }
+        render();
+    }
+
+    function setMobileOpnameRef(val) {
+        state.mobileOpname.refNo = String(val ?? '');
+        state.mobileOpname.refManuallyEdited = Boolean(state.mobileOpname.refNo.trim());
+    }
+
+    function refreshMobileOpnameBalances() {
+        if (global.AccountingStore?.ensureAccountingState) {
+            global.AccountingStore.ensureAccountingState();
+        }
+        render();
+        if (typeof global.showToast === 'function') {
+            global.showToast('Saldo sistem terbaru berhasil dimuat ulang.', 'info');
+        }
+    }
+
+    function clearMobileOpnameDrafts() {
+        state.mobileOpname.drafts = {};
+        ensureMobileOpnameSession(true);
+        render();
+        if (typeof global.showToast === 'function') {
+            global.showToast('Seluruh input opname dikosongkan.', 'info');
+        }
+    }
+
+    function canExecuteOpnameAdjustment() {
+        if (typeof global.hasPermission !== 'function') return true;
+        return global.hasPermission('wallet.manage') || (global.currentUser && String(global.currentUser.role || '').toUpperCase() === 'ADMIN');
+    }
+
+    function requestMobileOpnameSave() {
+        if (!canExecuteOpnameAdjustment()) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Akses ditolak: butuh izin Kelola Dompet untuk menyesuaikan saldo.', 'error');
+            }
+            return;
+        }
+        ensureMobileOpnameSession(false);
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
+        const allAccounts = S.getFundOpnameAccounts();
+        const entries = [];
+        const adjusted = [];
+        let missingNoteCode = '';
+
+        allAccounts.forEach(acc => {
+            const d = getMobileOpnameDraft(acc.code);
+            const parsed = parseSignedInt(d.actualRaw);
+            if (parsed === null) return;
+            const diff = parsed - acc.balance;
+            const note = String(d.note || '').trim();
+            entries.push({
+                accountCode: acc.code,
+                accountName: acc.name,
+                category: acc.category,
+                actualRaw: d.actualRaw,
+                actualBalance: parsed,
+                systemBalance: acc.balance,
+                difference: diff,
+                note
+            });
+            if (diff !== 0) {
+                if (!note && !missingNoteCode) missingNoteCode = acc.code;
+                adjusted.push({
+                    accountCode: acc.code,
+                    accountName: acc.name,
+                    category: acc.category,
+                    systemBalance: acc.balance,
+                    actualBalance: parsed,
+                    difference: diff,
+                    note
+                });
+            }
+        });
+
+        if (adjusted.length === 0) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Belum ada akun dengan selisih. Isi Saldo Aktual pada akun yang berselisih.', 'error');
+            }
+            return;
+        }
+        if (missingNoteCode) {
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Keterangan wajib diisi untuk akun ${missingNoteCode} karena terdapat selisih!`, 'error');
+            }
+            const inp = document.querySelector(`input[data-ppob-opd-note="${CSS.escape(missingNoteCode)}"]`);
+            if (inp) {
+                inp.focus();
+                inp.classList.add('border-red-500', 'bg-red-50/60');
+            }
+            return;
+        }
+
+        state.mobileOpname.confirmPayload = {
+            dateTime: state.mobileOpname.dateTime,
+            refNo: String(state.mobileOpname.refNo || '').trim() || S.generateNextFundOpnameRef(state.mobileOpname.dateTime),
+            categoryFilterSnapshot: state.mobileOpname.categoryFilter,
+            entries,
+            adjusted
+        };
+        state.mobileOpname.confirmOpen = true;
+        render();
+    }
+
+    function closeMobileOpnameConfirm() {
+        if (state.mobileOpname.busy) return;
+        state.mobileOpname.confirmOpen = false;
+        state.mobileOpname.confirmPayload = null;
+        render();
+    }
+
+    async function executeMobileOpnameSave() {
+        const m = state.mobileOpname;
+        if (!m.confirmPayload || m.busy) return;
+        m.busy = true;
+        const payload = m.confirmPayload;
+        try {
+            const res = await global.AccountingStore.saveFundOpname({
+                dateTime: payload.dateTime,
+                refNo: payload.refNo,
+                categoryFilterSnapshot: payload.categoryFilterSnapshot,
+                entries: payload.entries
+            });
+            if (!res.ok) {
+                if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menyimpan opname saldo.', 'error');
+                m.busy = false;
+                m.confirmOpen = false;
+                render();
+                return;
+            }
+            m.confirmOpen = false;
+            m.confirmPayload = null;
+            m.drafts = {};
+            m.busy = false;
+            ensureMobileOpnameSession(true);
+            m.detailRecordId = res.record.id;
+            m.subTab = 'riwayat';
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Opname ${res.record.refNo} berhasil disimpan! Jurnal ${res.journalNo} dibuat.`, 'success');
+            }
+            render();
+        } catch (err) {
+            m.busy = false;
+            if (typeof global.showToast === 'function') {
+                global.showToast(err?.message || 'Terjadi kesalahan saat menyimpan opname saldo.', 'error');
+            }
+            render();
+        }
+    }
+
+    function openMobileOpnameDetail(id) {
+        state.mobileOpname.detailRecordId = id || '';
+        render();
+    }
+
+    function closeMobileOpnameDetail() {
+        state.mobileOpname.detailRecordId = '';
+        render();
+    }
+
+    function renderMobileOpnameCardsHtml() {
+        const accounts = getMobileOpnameAccounts();
+        if (!accounts.length) {
+            return `
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 text-center text-xs text-slate-500">
+                    Tidak ada akun sumber dana yang cocok dengan filter atau pencarian.
+                </div>
+            `;
+        }
+        return accounts.map(acc => {
+            const d = getMobileOpnameDraft(acc.code);
+            const st = computeMobileOpnameStatus(acc);
+            const needNote = st.hasInput && st.diff !== 0;
+            const missingNote = needNote && !st.note.trim();
+            const catLabel = OPNAME_CATEGORY_LABELS[acc.category] || acc.category;
+            const borderCls = st.hasInput && st.diff < 0
+                ? 'border-red-300'
+                : (st.hasInput && st.diff > 0 ? 'border-emerald-300' : 'border-slate-200');
+
+            return `
+                <div data-ppob-opd-card="${escHtml(acc.code)}" class="bg-white border ${borderCls} rounded-2xl p-3.5 shadow-sm space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[11px] text-slate-500 font-medium">
+                                <span class="font-mono font-bold text-[#113f22]">${escHtml(acc.code)}</span>
+                                <span aria-hidden="true">&middot;</span>
+                                <span>${escHtml(catLabel)}</span>
+                            </div>
+                            <h3 class="text-[13.5px] font-bold text-slate-900 leading-snug mt-0.5">${escHtml(acc.name)}</h3>
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.matchMobileOpnameSystem('${escHtml(acc.code)}')"
+                            class="shrink-0 min-h-[34px] px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#113f22] text-[11px] font-bold">
+                            = Sistem
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                        <span class="text-slate-500">Saldo Sistem</span>
+                        <span class="font-mono tabular-nums font-bold text-slate-800">Rp ${fmtComma(acc.balance)}</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Saldo Aktual (Rp)</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-xs font-bold text-slate-400 pointer-events-none">Rp</span>
+                            <input type="text" inputmode="numeric" autocomplete="off"
+                                data-ppob-opd-actual="${escHtml(acc.code)}"
+                                value="${escHtml(d.actualRaw)}"
+                                placeholder="Kosongkan jika belum cek"
+                                oninput="PpobTransferModule.onMobileOpnameActualInput(this)"
+                                class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-right font-mono tabular-nums text-sm font-bold text-[#113f22] focus:border-[#113f22] outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs pt-0.5">
+                        <span class="text-slate-500">Selisih</span>
+                        <span data-ppob-opd-diff="${escHtml(acc.code)}" class="font-mono tabular-nums">
+                            ${buildMobileOpnameDiffHtml(st)}
+                        </span>
+                    </div>
+
+                    <div>
+                        <input type="text"
+                            data-ppob-opd-note="${escHtml(acc.code)}"
+                            value="${escHtml(d.note)}"
+                            placeholder="${needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)'}"
+                            oninput="PpobTransferModule.onMobileOpnameNoteInput(this)"
+                            class="w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs outline-none ${missingNote
+                                ? 'border-red-500 bg-red-50/60'
+                                : 'border-slate-300 bg-white focus:border-[#113f22]'}">
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderMobileOpnameConfirmModal() {
+        const p = state.mobileOpname.confirmPayload;
+        if (!state.mobileOpname.confirmOpen || !p) return '';
+        const totSys = p.adjusted.reduce((s, r) => s + r.systemBalance, 0);
+        const totAct = p.adjusted.reduce((s, r) => s + r.actualBalance, 0);
+        const net = totAct - totSys;
+
+        return `
+            <div class="sm:hidden fixed inset-0 z-[9992] bg-black/55 flex items-end justify-center"
+                onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameConfirm()">
+                <div class="w-full bg-white rounded-t-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+                        <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
+                    </div>
+                    <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#113f22]">Konfirmasi Sesuaikan Saldo</h3>
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameConfirm()"
+                            class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 text-slate-600 font-bold text-lg">&times;</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-slate-700 leading-relaxed">
+                            Sistem akan menyesuaikan saldo <b>${p.adjusted.length} akun</b> dan membuat Jurnal Penyesuaian otomatis (<b>JRN-${escHtml(p.refNo)}</b>).
+                        </div>
+                        <div class="space-y-2">
+                            ${p.adjusted.map(r => `
+                                <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1">
+                                    <div class="font-bold text-slate-900">${escHtml(r.accountCode)} - ${escHtml(r.accountName)}</div>
+                                    <div class="flex justify-between text-[11px]">
+                                        <span>Sistem: <b class="font-mono tabular-nums">Rp ${fmtComma(r.systemBalance)}</b></span>
+                                        <span>Aktual: <b class="font-mono tabular-nums">Rp ${fmtComma(r.actualBalance)}</b></span>
+                                    </div>
+                                    <div class="flex justify-between text-[11px]">
+                                        <span class="text-slate-500">Ket: ${escHtml(r.note)}</span>
+                                        <b class="font-mono tabular-nums ${r.difference < 0 ? 'text-red-700' : 'text-emerald-700'}">
+                                            ${r.difference < 0 ? `-Rp ${fmtComma(Math.abs(r.difference))}` : `+Rp ${fmtComma(r.difference)}`}
+                                        </b>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span>Total Selisih Bersih</span>
+                            <span class="font-mono tabular-nums ${net < 0 ? 'text-red-700' : (net > 0 ? 'text-emerald-700' : 'text-[#113f22]')}">
+                                ${net < 0 ? `-Rp ${fmtComma(Math.abs(net))}` : (net > 0 ? `+Rp ${fmtComma(net)}` : 'Rp 0')}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="PpobTransferModule.closeMobileOpnameConfirm()" ${state.mobileOpname.busy ? 'disabled' : ''}
+                                class="min-h-[44px] rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">Batal</button>
+                            <button type="button" onclick="PpobTransferModule.executeMobileOpnameSave()" ${state.mobileOpname.busy ? 'disabled' : ''}
+                                class="col-span-2 min-h-[44px] rounded-xl bg-[#113f22] text-white font-bold text-xs">
+                                ${state.mobileOpname.busy ? 'Memproses...' : 'Ya, Proses & Simpan Saldo'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMobileOpnameDetailModal() {
+        const id = state.mobileOpname.detailRecordId;
+        if (!id || !global.AccountingStore?.getFundOpnameHistory) return '';
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === id);
+        if (!rec) return '';
+        const lines = Array.isArray(rec.lines) ? rec.lines : [];
+        const sum = rec.summary || {};
+        const net = Number(sum.netDifference) || 0;
+
+        return `
+            <div class="sm:hidden fixed inset-0 z-[9993] bg-black/55 flex items-end justify-center"
+                onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameDetail()">
+                <div class="w-full bg-white rounded-t-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+                        <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
+                    </div>
+                    <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#113f22]">Detail Opname Dana</h3>
+                            <p class="text-[11px] font-mono text-slate-500">${escHtml(rec.refNo || rec.id)}</p>
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameDetail()"
+                            class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 text-slate-600 font-bold text-lg">&times;</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                            <div class="flex justify-between"><span class="text-slate-500">Tanggal:</span><b>${escHtml(formatDateTimeDisplay(rec.dateTime || rec.date))}</b></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Petugas:</span><b>${escHtml(rec.user || '-')}</b></div>
+                            <div class="flex justify-between"><span class="text-slate-500">No. Jurnal:</span><b class="font-mono">${escHtml(rec.journalRef || '-')}</b></div>
+                        </div>
+                        ${lines.map(r => {
+                            const d = Number(r.difference) || 0;
+                            return `
+                                <div class="border border-slate-200 rounded-xl p-2.5 space-y-1">
+                                    <div class="font-bold text-slate-900">${escHtml(r.accountCode)} - ${escHtml(r.accountName)}</div>
+                                    <div class="flex justify-between text-[11px]">
+                                        <span>Sistem: <b class="font-mono tabular-nums">Rp ${fmtComma(r.systemBalance)}</b></span>
+                                        <span>Aktual: <b class="font-mono tabular-nums">Rp ${fmtComma(r.actualBalance)}</b></span>
+                                    </div>
+                                    <div class="flex justify-between text-[11px]">
+                                        <span class="text-slate-500">${escHtml(r.note || '-')}</span>
+                                        <b class="font-mono tabular-nums ${d < 0 ? 'text-red-700' : (d > 0 ? 'text-emerald-700' : '')}">
+                                            ${d < 0 ? `-Rp ${fmtComma(Math.abs(d))}` : (d > 0 ? `+Rp ${fmtComma(d)}` : 'Rp 0')}
+                                        </b>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex justify-between font-bold text-[#113f22]">
+                            <span>Total Selisih</span>
+                            <span class="font-mono tabular-nums">${net < 0 ? `-Rp ${fmtComma(Math.abs(net))}` : (net > 0 ? `+Rp ${fmtComma(net)}` : 'Rp 0')}</span>
+                        </div>
+                    </div>
+                    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 grid grid-cols-3 gap-2">
+                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.printRecordPdf('${escHtml(rec.id)}')"
+                            class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
+                            <i class="fas fa-print mr-1"></i>Cetak
+                        </button>
+                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.downloadRecordPdf('${escHtml(rec.id)}')"
+                            class="min-h-[42px] rounded-xl bg-[#113f22] font-bold text-xs text-white">
+                            <i class="fas fa-file-pdf mr-1"></i>PDF
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameDetail()"
+                            class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMobileOpnameView() {
+        const S = global.AccountingStore;
+        if (!S || typeof S.getFundOpnameAccounts !== 'function') {
+            return `<div class="sm:hidden bg-white border border-slate-200 rounded-2xl p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
+        }
+        ensureMobileOpnameSession(false);
+        const m = state.mobileOpname;
+        const histList = S.getFundOpnameHistory ? S.getFundOpnameHistory() : [];
+        const canSave = canExecuteOpnameAdjustment();
+
+        if (m.subTab === 'riwayat') {
+            const q = String(m.historySearch || '').trim().toLowerCase();
+            const filtered = histList.filter(rec => {
+                if (!q) return true;
+                const head = `${rec.refNo || rec.id} ${rec.journalRef || ''} ${rec.user || ''} ${rec.date || ''}`.toLowerCase();
+                if (head.includes(q)) return true;
+                return (rec.lines || []).some(l => `${l.accountCode} ${l.accountName} ${l.note || ''}`.toLowerCase().includes(q));
+            });
+
+            return `
+                <div class="sm:hidden space-y-3 pb-6">
+                    <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
+                        <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
+                            class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
+                            Lembar Kerja
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('riwayat')"
+                            class="min-h-[40px] rounded-lg text-xs font-bold bg-[#113f22] text-white">
+                            Riwayat (${histList.length})
+                        </button>
+                    </div>
+
+                    <input type="text" value="${escHtml(m.historySearch)}"
+                        oninput="PpobTransferModule.setMobileOpnameHistorySearch(this.value)"
+                        placeholder="Cari No. OPD / Akun / Petugas..."
+                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-[#113f22]">
+
+                    <div class="space-y-2.5">
+                        ${filtered.length ? filtered.map(rec => {
+                            const sum = rec.summary || {};
+                            const net = Number(sum.netDifference) || 0;
+                            const netCls = net < 0 ? 'text-red-700' : (net > 0 ? 'text-emerald-700' : 'text-[#113f22]');
+                            const netStr = net < 0 ? `-Rp ${fmtComma(Math.abs(net))}` : (net > 0 ? `+Rp ${fmtComma(net)}` : 'Rp 0');
+                            return `
+                                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-mono font-bold text-xs text-[#113f22]">${escHtml(rec.refNo || rec.id)}</span>
+                                        <span class="text-[11px] text-slate-500 font-mono">${escHtml(formatDateTimeDisplay(rec.dateTime || rec.date))}</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs text-slate-600">
+                                        <span>Petugas: <b>${escHtml(rec.user || '-')}</b></span>
+                                        <span>Akun: <b>${Number(sum.adjustedCount) || (rec.lines || []).length}</b></span>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                                        <div>
+                                            <div class="text-[11px] text-slate-500">Total Aktual</div>
+                                            <div class="font-mono tabular-nums font-bold text-slate-800">Rp ${fmtComma(sum.totalActualBalance || 0)}</div>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-[11px] text-slate-500">Selisih Bersih</div>
+                                            <div class="font-mono tabular-nums font-bold ${netCls}">${netStr}</div>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-2 pt-1">
+                                        <button type="button" onclick="PpobTransferModule.openMobileOpnameDetail('${escHtml(rec.id)}')"
+                                            class="min-h-[40px] rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800">Detail</button>
+                                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.printRecordPdf('${escHtml(rec.id)}')"
+                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-[#113f22]">Cetak</button>
+                                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.downloadRecordPdf('${escHtml(rec.id)}')"
+                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-[#113f22]">PDF</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('') : `
+                            <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
+                                Belum ada riwayat Opname Sumber Dana.
+                            </div>
+                        `}
+                    </div>
+                </div>
+                ${renderMobileOpnameDetailModal()}
+            `;
+        }
+
+        const visibleAccounts = getMobileOpnameAccounts();
+        const allAccounts = S.getFundOpnameAccounts();
+        const visTotals = computeMobileOpnameTotals(visibleAccounts);
+        const allTotals = computeMobileOpnameTotals(allAccounts);
+        const net = allTotals.netDifference;
+        const netClass = allTotals.checkedCount === 0
+            ? 'text-slate-500'
+            : (net < 0 ? 'text-red-700' : (net > 0 ? 'text-emerald-700' : 'text-[#113f22]'));
+        const netLabel = allTotals.checkedCount === 0
+            ? 'Rp 0'
+            : (net < 0 ? `-Rp ${fmtComma(Math.abs(net))} (Tekor)` : (net > 0 ? `+Rp ${fmtComma(net)} (Lebih)` : 'Rp 0 (Sesuai)'));
+
+        return `
+            <div class="sm:hidden space-y-3 pb-6">
+                <!-- Sub-tab Lembar Kerja / Riwayat -->
+                <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
+                    <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
+                        class="min-h-[40px] rounded-lg text-xs font-bold bg-[#113f22] text-white">
+                        Lembar Kerja
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('riwayat')"
+                        class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
+                        Riwayat (${histList.length})
+                    </button>
+                </div>
+
+                <!-- Sesi & Pencarian -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal &amp; Jam</label>
+                            <input type="datetime-local" value="${escHtml(m.dateTime)}"
+                                onchange="PpobTransferModule.setMobileOpnameDateTime(this.value)"
+                                class="w-full min-h-[40px] px-2 rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-mono outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">No. Referensi</label>
+                            <input type="text" value="${escHtml(m.refNo)}"
+                                oninput="PpobTransferModule.setMobileOpnameRef(this.value)"
+                                class="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono font-bold text-[#113f22] outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" value="${escHtml(m.search)}"
+                            oninput="PpobTransferModule.setMobileOpnameSearch(this.value)"
+                            placeholder="Cari akun (Kas, BRI, BCA, Server...)"
+                            class="flex-1 min-h-[42px] px-3 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-[#113f22]">
+                        <button type="button" onclick="PpobTransferModule.refreshMobileOpnameBalances()" title="Muat ulang saldo sistem"
+                            class="min-w-[42px] min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-700 flex items-center justify-center">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.clearMobileOpnameDrafts()" title="Reset input"
+                            class="min-w-[42px] min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-700 flex items-center justify-center">
+                            <i class="fas fa-eraser"></i>
+                        </button>
+                    </div>
+
+                    <!-- Filter Kategori -->
+                    <div class="grid grid-cols-4 gap-1.5 pt-1">
+                        ${OPNAME_CATEGORIES.map(cat => {
+                            const active = m.categoryFilter === cat.id;
+                            return `
+                                <button type="button" onclick="PpobTransferModule.setMobileOpnameCategory('${cat.id}')"
+                                    class="min-h-[38px] px-1.5 rounded-xl text-[11px] font-bold border transition ${active
+                                        ? 'bg-[#113f22] text-white border-[#113f22]'
+                                        : 'bg-slate-50 text-slate-700 border-slate-200'}">
+                                    ${escHtml(cat.label)}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <!-- Ringkasan Opname -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <div class="text-[11px] text-slate-500">Total Saldo Sistem</div>
+                            <div id="ppob-mob-opd-sys" class="font-mono tabular-nums font-bold text-sm text-[#113f22] mt-0.5">
+                                Rp ${fmtComma(visTotals.totalSystemAll)}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] text-slate-500">Total Saldo Aktual</div>
+                            <div id="ppob-mob-opd-act" class="font-mono tabular-nums font-bold text-sm text-slate-900 mt-0.5">
+                                ${allTotals.checkedCount > 0 ? `Rp ${fmtComma(visTotals.totalActualChecked)}` : 'Rp 0'}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                        <span class="text-slate-600 font-semibold">Selisih Bersih</span>
+                        <span id="ppob-mob-opd-diff" class="font-mono tabular-nums font-bold text-sm ${netClass}">${netLabel}</span>
+                    </div>
+                    <div id="ppob-mob-opd-meta" class="text-[11px] text-slate-500">
+                        ${allTotals.checkedCount} akun diisi &middot; ${allTotals.adjustedCount} akun berselisih${allTotals.missingNoteCount > 0 ? ` &middot; ${allTotals.missingNoteCount} catatan wajib belum diisi` : ''}
+                    </div>
+                </div>
+
+                <!-- Daftar Kartu Akun Opname -->
+                <div id="ppob-mob-opd-cards" class="space-y-2.5">
+                    ${renderMobileOpnameCardsHtml()}
+                </div>
+
+                <!-- Tombol Simpan & Sesuaikan Saldo -->
+                <button type="button" onclick="PpobTransferModule.requestMobileOpnameSave()"
+                    ${canSave ? '' : 'disabled'}
+                    class="w-full min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm ${canSave
+                        ? 'bg-[#113f22] text-white'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                    <i class="fas fa-save text-amber-300"></i>
+                    <span>Simpan &amp; Sesuaikan Saldo</span>
+                </button>
+            </div>
+            ${renderMobileOpnameConfirmModal()}
+            ${renderMobileOpnameDetailModal()}
+        `;
+    }
+
+    // ==================== DESKTOP EXCEL TABLE (>= 640px) - DIPERTAHANKAN ====================
 
     function renderJasaPage() {
         const wallets = getBankEwalletOptions();
@@ -789,7 +2398,6 @@
                 `;
             }
 
-            // Pastikan opsi Bank/E-Wallet mencakup nilai tersimpan walau akun pernah diganti tipe
             const rowWallets = wallets.slice();
             if (r.bankWalletId && !rowWallets.some(w => w.id === r.bankWalletId)) {
                 const extra = allWallets.find(w => w.id === r.bankWalletId);
@@ -874,7 +2482,7 @@
         }).join('');
 
         return `
-            <div class="bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
+            <div class="hidden sm:block bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
                 <!-- Toolbar Header -->
                 <div class="bg-[#18492b] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -947,11 +2555,10 @@
                     <span>Nominal hanya untuk catatan/struk; kontrol saldo fisik Bank/E-Wallet dikelola di <b>Stock Opname Saldo</b>.</span>
                 </div>
             </div>
-            ${renderDeleteModal()}
         `;
     }
 
-    function renderOpnameSaldoPage() {
+    function renderOpnameSaldoDesktopPage() {
         if (global.AkuntansiModule && typeof global.AkuntansiModule.injectStyles === 'function') {
             global.AkuntansiModule.injectStyles();
         }
@@ -959,9 +2566,9 @@
             global.AccountingStore.ensureAccountingState();
         }
         if (global.AkuntansiOpnameDana && typeof global.AkuntansiOpnameDana.render === 'function') {
-            return `<div class="ipos5-acc-root rounded border border-slate-300 overflow-hidden">${global.AkuntansiOpnameDana.render()}</div>`;
+            return `<div class="hidden sm:block ipos5-acc-root rounded border border-slate-300 overflow-hidden">${global.AkuntansiOpnameDana.render()}</div>`;
         }
-        return `<div class="bg-white border border-slate-300 rounded p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
+        return `<div class="hidden sm:block bg-white border border-slate-300 rounded p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
     }
 
     function render() {
@@ -970,11 +2577,15 @@
         state.initialized = true;
 
         if (state.activeTab === 'opname_saldo') {
-            root.innerHTML = renderMobileSwitcher() + renderOpnameSaldoPage();
+            root.innerHTML = renderMobileHeaderAndTabs() + renderMobileOpnameView() + renderOpnameSaldoDesktopPage();
             return;
         }
 
-        root.innerHTML = renderMobileSwitcher() + renderJasaPage();
+        root.innerHTML = renderMobileHeaderAndTabs()
+            + renderMobileJasaView()
+            + renderJasaPage()
+            + renderMobileBottomSheetModal()
+            + renderDeleteModal();
 
         if (state.pendingFocus && state.pendingFocus.rowKey) {
             const pf = state.pendingFocus;
@@ -984,20 +2595,52 @@
     }
 
     function refresh() {
-        if (state.activeTab === 'opname_saldo') {
-            render();
-            return;
-        }
         const root = document.getElementById('view-ppob');
         const activeEl = document.activeElement;
+        if (state.activeTab === 'opname_saldo') {
+            let activeOpdId = '';
+            let activeOpdAttr = '';
+            let opdSelStart = null;
+            let opdSelEnd = null;
+            if (root && activeEl && root.contains(activeEl)) {
+                if (activeEl.dataset?.ppobOpdActual) activeOpdAttr = `input[data-ppob-opd-actual="${CSS.escape(activeEl.dataset.ppobOpdActual)}"]`;
+                else if (activeEl.dataset?.ppobOpdNote) activeOpdAttr = `input[data-ppob-opd-note="${CSS.escape(activeEl.dataset.ppobOpdNote)}"]`;
+                else if (activeEl.id) activeOpdId = activeEl.id;
+                try {
+                    if (typeof activeEl.selectionStart === 'number') {
+                        opdSelStart = activeEl.selectionStart;
+                        opdSelEnd = activeEl.selectionEnd;
+                    }
+                } catch (_) {}
+            }
+            render();
+            const restored = activeOpdAttr
+                ? document.querySelector(activeOpdAttr)
+                : (activeOpdId ? document.getElementById(activeOpdId) : null);
+            if (restored) {
+                try {
+                    restored.focus();
+                    if (opdSelStart !== null && typeof restored.setSelectionRange === 'function') {
+                        restored.setSelectionRange(opdSelStart, opdSelEnd ?? opdSelStart);
+                    }
+                } catch (_) {}
+            }
+            return;
+        }
+
         let activeRowKey = '';
         let activeCol = '';
+        let activeModalElId = '';
         let selStart = null;
         let selEnd = null;
         if (!state.pendingFocus && root && activeEl && root.contains(activeEl)) {
-            const tr = activeEl.closest('tr[data-ppob-row]');
-            if (tr) activeRowKey = tr.getAttribute('data-ppob-row') || '';
-            activeCol = activeEl.getAttribute('data-ppob-col') || '';
+            if (state.modal.open && activeEl.id && activeEl.closest('#ppob-mob-modal')) {
+                activeModalElId = activeEl.id;
+            } else {
+                const tr = activeEl.closest('tr[data-ppob-row]');
+                if (tr) activeRowKey = tr.getAttribute('data-ppob-row') || '';
+                activeCol = activeEl.getAttribute('data-ppob-col') || '';
+            }
             try {
                 if (typeof activeEl.selectionStart === 'number') {
                     selStart = activeEl.selectionStart;
@@ -1006,7 +2649,17 @@
             } catch (_) {}
         }
         render();
-        if (activeRowKey && activeCol) {
+        if (activeModalElId) {
+            const restoredModalEl = document.getElementById(activeModalElId);
+            if (restoredModalEl) {
+                try {
+                    restoredModalEl.focus();
+                    if (selStart !== null && typeof restoredModalEl.setSelectionRange === 'function') {
+                        restoredModalEl.setSelectionRange(selStart, selEnd ?? selStart);
+                    }
+                } catch (_) {}
+            }
+        } else if (activeRowKey && activeCol) {
             const restored = document.querySelector(`[data-ppob-row="${CSS.escape(activeRowKey)}"] [data-ppob-col="${activeCol}"]`);
             if (restored) {
                 try {
@@ -1182,6 +2835,25 @@
 
     function applyOcr({ target, desc, provider, ref, amount, margin }) {
         state.activeTab = 'jasa';
+        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+        if (isMobile) {
+            const brilink = getDefaultBrilinkWallet();
+            const mapped = mapOcrServiceLabel(provider, desc);
+            const category = MOBILE_SERVICE_CHIPS.includes(mapped) ? mapped : MOBILE_SERVICE_CHIPS[0];
+            state.modal = {
+                open: true,
+                mode: 'add',
+                editingId: '',
+                bankWalletId: brilink.id || 'SALDO_BRILINK',
+                category,
+                targetNote: [provider, target, ref].filter(Boolean).join(' ').trim(),
+                nominal: Math.max(0, Math.round(Number(amount) || 0)),
+                jasa: Math.max(0, Math.round(Number(margin) || 0)),
+                saving: false
+            };
+            render();
+            return;
+        }
         ensureAtLeastOneDraft();
         let draft = state.draftRows.find(d => d.nominal === 0 && d.jasa === 0);
         if (!draft) {
@@ -1219,6 +2891,7 @@
 
     global.PpobTransferModule = {
         SERVICE_OPTIONS,
+        MOBILE_SERVICE_CHIPS,
         render,
         refresh,
         setTab,
@@ -1232,6 +2905,32 @@
         requestDeleteRow,
         cancelDeleteRow,
         confirmDeleteRow,
+        openAddModal,
+        openEditModal,
+        closeModal,
+        setModalCategory,
+        onModalTargetInput,
+        onModalMoneyInput,
+        addModalNominal,
+        clearModalField,
+        setModalJasa,
+        submitModalTransaction,
+        setMobileOpnameSubTab,
+        setMobileOpnameCategory,
+        setMobileOpnameSearch,
+        setMobileOpnameHistorySearch,
+        setMobileOpnameDateTime,
+        setMobileOpnameRef,
+        refreshMobileOpnameBalances,
+        clearMobileOpnameDrafts,
+        onMobileOpnameActualInput,
+        onMobileOpnameNoteInput,
+        matchMobileOpnameSystem,
+        requestMobileOpnameSave,
+        closeMobileOpnameConfirm,
+        executeMobileOpnameSave,
+        openMobileOpnameDetail,
+        closeMobileOpnameDetail,
         applyOcr,
         getStateSnapshot,
         restoreStateSnapshot,
