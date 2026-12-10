@@ -388,10 +388,23 @@
             if (mod === 'PPOB' || mod === 'BRILINK' || mod === 'TRANSFER') {
                 const revAcc = mod === 'PPOB' ? cfg.pendapatanPpob : cfg.pendapatanBrilink;
                 const costAcc = mod === 'PPOB' ? cfg.modalPpob : cfg.modalBrilink;
+                const isGrid = Boolean(t.ppob && t.ppob.isGridPpob);
+                const bankLabel = t.ppob?.bankName || t.ppob?.fromName || '';
+                const ketLabel = t.ppob?.serviceLabel || t.ppob?.provider || 'Jasa PPOB';
                 const lines = [];
                 if (total > 0) {
-                    lines.push({ accountCode: destAcc, debit: total, kredit: 0, memo: `Penerimaan ${mod}` });
-                    lines.push({ accountCode: revAcc, debit: 0, kredit: total, memo: `Pendapatan ${mod}` });
+                    lines.push({
+                        accountCode: destAcc,
+                        debit: total,
+                        kredit: 0,
+                        memo: isGrid ? `Penerimaan Jasa ${ketLabel}${bankLabel ? ' (' + bankLabel + ')' : ''}` : `Penerimaan ${mod}`
+                    });
+                    lines.push({
+                        accountCode: revAcc,
+                        debit: 0,
+                        kredit: total,
+                        memo: isGrid ? `Pendapatan Jasa ${ketLabel}${bankLabel ? ' (' + bankLabel + ')' : ''}` : `Pendapatan ${mod}`
+                    });
                 }
                 if (modal > 0) {
                     lines.push({ accountCode: costAcc, debit: modal, kredit: 0, memo: `Modal ${mod}` });

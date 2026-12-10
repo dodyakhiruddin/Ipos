@@ -6372,8 +6372,8 @@
                     </div>
                 </section>
 
-                <!-- ==================== MENU 5: TRANSAKSI PPOB & AGEN BRILINK ==================== -->
-                <section id="view-ppob" class="hidden p-2 sm:p-2.5 max-w-6xl mx-auto"></section>
+                <!-- ==================== MENU 5: JASA TRANSFER & PPOB ==================== -->
+                <section id="view-ppob" class="hidden p-2 sm:p-2.5 max-w-7xl mx-auto"></section>
 
                 <!-- ==================== MENU 6: SERVICE (DAFTAR SERVICE & PENYELESAIAN BIAYA) ==================== -->
                 <section id="view-servicehp" class="hidden ipos-fullheight-section p-0 bg-slate-50">
@@ -14458,8 +14458,10 @@ END $$;</div>
             }
 
             if (trx.module === 'PPOB' || trx.module === 'BRILINK') {
-                if (walletExists(trx.sourceWallet)) appState.wallets[trx.sourceWallet] += Number(trx.modal) || 0;
-                else notes.push('dompet sumber transaksi lama tidak tercatat, cek saldo manual');
+                if ((Number(trx.modal) || 0) !== 0) {
+                    if (walletExists(trx.sourceWallet)) appState.wallets[trx.sourceWallet] += Number(trx.modal) || 0;
+                    else notes.push('dompet sumber transaksi lama tidak tercatat, cek saldo manual');
+                }
             }
 
             if (trx.module === 'SERVICE') {
@@ -16223,7 +16225,7 @@ END $$;</div>
             pembelian: 'po',
             kasir: 'so',
             persediaan: 'item_masuk',
-            ppob: 'pulsa',
+            ppob: 'jasa',
             servicehp: 'daftar',
             cetakvoucher: 'daftar',
             sumberdana: 'daftar',
@@ -17806,16 +17808,13 @@ END $$;</div>
                 return { id: m.id, viewId: 'kasir', subOpt: sub, title: m.title, ribbonTab: 'kasir' };
             }
             if (viewId === 'ppob') {
-                const rawSub = subOpt || activeSubState.ppob || 'transfer';
-                const sub = rawSub === 'ewallet' ? 'pln' : rawSub;
+                const rawSub = String(subOpt || activeSubState.ppob || 'jasa').trim();
+                const sub = (rawSub === 'opname_saldo' || rawSub === 'opname_dana') ? 'opname_saldo' : 'jasa';
                 const map = {
-                    transfer: { id: 'ppob-transfer', title: 'Transfer BRILink' },
-                    tarik: { id: 'ppob-tarik', title: 'Tarik Tunai' },
-                    pulsa: { id: 'ppob-pulsa', title: 'Pulsa & Data' },
-                    pln: { id: 'ppob-pln', title: 'PLN (Token & Tagihan)' },
-                    mutasi: { id: 'ppob-mutasi', title: 'Mutasi Saldo' }
+                    jasa: { id: 'ppob-jasa', title: 'Jasa Transfer & PPOB' },
+                    opname_saldo: { id: 'ppob-opname-saldo', title: 'Stock Opname Saldo' }
                 };
-                const m = map[sub] || map.transfer;
+                const m = map[sub] || map.jasa;
                 return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob' };
             }
             if (viewId === 'persediaan') {
@@ -18191,7 +18190,13 @@ END $$;</div>
                 if (sub === 'bg_cek') return { any: ['sales.faktur', 'debt.manage'], label: 'Status Lunas BG/Cek' };
                 return { any: ['sales.faktur'], label: 'Pesanan & Faktur Penjualan' };
             }
-            if (viewId === 'ppob') return { any: ['ppob.transact'], label: 'Transaksi PPOB & BRILink' };
+            if (viewId === 'ppob') {
+                const sub = String(subOpt || activeSubState.ppob || 'jasa').trim();
+                if (sub === 'opname_saldo' || sub === 'opname_dana') {
+                    return { any: ['ppob.transact', 'acc.view', 'wallet.manage'], label: 'Stock Opname Saldo PPOB' };
+                }
+                return { any: ['ppob.transact'], label: 'Jasa Transfer & PPOB' };
+            }
             if (viewId === 'servicehp') return { any: ['service.manage'], label: 'Service' };
             if (viewId === 'cetakvoucher') return { any: ['voucher.assemble'], label: 'Perakitan Voucher' };
             if (viewId === 'persediaan') return { any: ['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal'], label: 'Modul Persediaan' };
@@ -19838,18 +19843,13 @@ END $$;</div>
                 case 'ppob': {
                     const isPpobActive = (k) => {
                         const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-                        return Boolean(cur && cur.viewId === 'ppob' && (activeSubState.ppob || 'transfer') === k);
+                        const normActive = (activeSubState.ppob === 'opname_saldo' || activeSubState.ppob === 'opname_dana') ? 'opname_saldo' : 'jasa';
+                        return Boolean(cur && cur.viewId === 'ppob' && normActive === k);
                     };
                     return pack([
-                        grp('Transaksi PPOB & BRILink', [
-                            g(C.blue, 'fa-exchange-alt', 'Transfer', () => setPpobMode('transfer'), isPpobActive('transfer'), null, false, hasPermission('ppob.transact')),
-                            g(C.teal, 'fa-hand-holding-usd', 'Tarik Tunai', () => setPpobMode('tarik'), isPpobActive('tarik'), null, false, hasPermission('ppob.transact')),
-                            g(C.indigo, 'fa-mobile-alt', 'Pulsa & Data', () => setPpobMode('pulsa'), isPpobActive('pulsa'), null, false, hasPermission('ppob.transact')),
-                            g(C.amber, 'fa-bolt', 'PLN', () => setPpobMode('pln'), isPpobActive('pln'), null, false, hasPermission('ppob.transact')),
-                            g(C.sky, 'fa-wallet', 'Mutasi Saldo', () => setPpobMode('mutasi'), isPpobActive('mutasi'), null, false, hasPermission('ppob.transact'))
-                        ]),
-                        grp('Rekonsiliasi Saldo', [
-                            g(C.emerald, 'fa-clipboard-check', 'Opname Saldo', () => switchAccSubTab('opname_dana'), false, null, false, hasAnyPermission(['acc.view', 'wallet.manage']))
+                        grp('Menu PPOB', [
+                            g(C.blue, 'fa-exchange-alt', 'Jasa Transfer\n& PPOB', () => setPpobMode('jasa'), isPpobActive('jasa'), null, false, hasPermission('ppob.transact')),
+                            g(C.emerald, 'fa-clipboard-check', 'Stock Opname\nSaldo', () => setPpobMode('opname_saldo'), isPpobActive('opname_saldo'), null, false, hasAnyPermission(['ppob.transact', 'acc.view', 'wallet.manage']))
                         ])
                     ]);
                 }
@@ -20118,12 +20118,8 @@ END $$;</div>
                 }
                 case 'ppob':
                     return list([
-                        { key: 'transfer', label: 'Transfer', fn: () => setPpobMode('transfer'), allow: hasPermission('ppob.transact') },
-                        { key: 'tarik', label: 'Tarik Tunai', fn: () => setPpobMode('tarik'), allow: hasPermission('ppob.transact') },
-                        { key: 'pulsa', label: 'Pulsa & Data', fn: () => setPpobMode('pulsa'), allow: hasPermission('ppob.transact') },
-                        { key: 'pln', label: 'PLN (Token & Tagihan)', fn: () => setPpobMode('pln'), allow: hasPermission('ppob.transact') },
-                        { key: 'mutasi', label: 'Mutasi Saldo', fn: () => setPpobMode('mutasi'), allow: hasPermission('ppob.transact') },
-                        { key: 'opname_saldo', label: 'Opname Saldo', fn: () => switchTab('akuntansi', 'opname_dana'), allow: hasAnyPermission(['acc.view', 'wallet.manage']) }
+                        { key: 'jasa', label: 'Jasa Transfer & PPOB', fn: () => setPpobMode('jasa'), allow: hasPermission('ppob.transact') },
+                        { key: 'opname_saldo', label: 'Stock Opname Saldo', fn: () => setPpobMode('opname_saldo'), allow: hasAnyPermission(['ppob.transact', 'acc.view', 'wallet.manage']) }
                     ]);
                 case 'servicehp':
                     return hasPermission('service.manage') ? [
@@ -20429,8 +20425,9 @@ END $$;</div>
                     item(C.blue, 'fa-sim-card', 'Perakitan Voucher Baru', () => startNewVoucherAssembly('VOUCHER'), hasPermission('voucher.assemble')),
                     item(C.teal, 'fa-plus-circle', 'Perakitan Perdana Baru', () => startNewVoucherAssembly('PERDANA'), hasPermission('voucher.assemble'))
                 ]),
-                sec('PPOB & BRILink', [
-                    item(C.amber, 'fa-bolt', 'Transaksi PPOB', () => switchTab('ppob'), hasPermission('ppob.transact'))
+                sec('PPOB', [
+                    item(C.blue, 'fa-exchange-alt', 'Jasa Transfer & PPOB', () => switchTab('ppob', 'jasa'), hasPermission('ppob.transact')),
+                    item(C.emerald, 'fa-clipboard-check', 'Stock Opname Saldo', () => switchTab('ppob', 'opname_saldo'), hasAnyPermission(['ppob.transact', 'acc.view', 'wallet.manage']))
                 ]),
                 sec('Service', [
                     item(C.rose, 'fa-list-alt', 'Daftar Service', () => switchTab('servicehp'), hasPermission('service.manage')),
@@ -37942,11 +37939,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         };
 
         function setPpobMode(mode) {
-            openGlobalViewTab('ppob', mode === 'ewallet' ? 'pln' : mode);
+            const norm = (mode === 'opname_saldo' || mode === 'opname_dana') ? 'opname_saldo' : 'jasa';
+            openGlobalViewTab('ppob', norm);
         }
 
         function applyPpobSubMode(mode, targetTab = null) {
-            const norm = mode === 'ewallet' ? 'pln' : mode;
+            const norm = (mode === 'opname_saldo' || mode === 'opname_dana') ? 'opname_saldo' : 'jasa';
             activeSubState.ppob = norm;
             if (typeof PpobTransferModule !== 'undefined') {
                 if (targetTab && restorePpobTabViewState(targetTab)) {
@@ -53149,6 +53147,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             L.push(`*${st.storeName}*`);
             if (st.storeAddress) L.push(st.storeAddress);
             if (st.storePhone) L.push(`Telp/WA: ${st.storePhone}`);
+            if (trx.ppob?.isGridPpob) {
+                const p = trx.ppob;
+                L.push(
+                    '------------------------------',
+                    `No: ${trx.id}`,
+                    `Tgl: ${new Date(trx.date).toLocaleString('id-ID')}`,
+                    `Layanan: ${p.serviceLabel || trx.description || '-'}`,
+                    `Bank/E-Wallet: ${p.bankName || '-'}`
+                );
+                if (p.ref) L.push(`Ref/SN: ${p.ref}`);
+                L.push(
+                    '------------------------------',
+                    `Nominal: Rp ${formatRp(p.nominal || 0)}`,
+                    `Jasa: Rp ${formatRp(p.jasa ?? trx.total ?? 0)}`,
+                    '------------------------------',
+                    `*TOTAL BAYAR: Rp ${formatRp((Number(p.nominal) || 0) + (Number(p.jasa ?? trx.total) || 0))}*`
+                );
+                if (st.storeFooter) L.push('', st.storeFooter);
+                return L.join('\n');
+            }
             L.push('------------------------------', `No: ${trx.id}`, `Tgl: ${new Date(trx.date).toLocaleString('id-ID')}`, `Pelanggan: ${trx.customer}`);
             if (trx.ppob?.ref) L.push(`Ref/SN/Token: ${trx.ppob.ref}`);
             else if (trx.transferProof?.ref) L.push(`Ref Transfer: ${trx.transferProof.ref}`);
@@ -53821,13 +53839,29 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             trx.paymentMethod = newDstWallet;
             if (isLoket) {
                 trx.sourceWallet = newSrcWallet;
-                trx.ppob = {
-                    mode: trx.ppob?.mode || (trx.module === 'BRILINK' ? 'transfer' : 'pulsa'),
-                    provider,
-                    target,
-                    prodDesc,
-                    ref
-                };
+                if (trx.ppob?.isGridPpob) {
+                    const bankLabel = typeof getWalletNameById === 'function' ? getWalletNameById(newSrcWallet) : newSrcWallet;
+                    trx.ppob = {
+                        ...trx.ppob,
+                        bankWalletId: newSrcWallet,
+                        bankName: bankLabel,
+                        serviceLabel: provider || trx.ppob.serviceLabel || 'Jasa Lainnya',
+                        provider: provider || trx.ppob.provider || 'Jasa Lainnya',
+                        target: bankLabel,
+                        prodDesc,
+                        ref,
+                        jasa: newTotal,
+                        totalAkhir: (Number(trx.ppob.nominal) || 0) + newTotal
+                    };
+                } else {
+                    trx.ppob = {
+                        mode: trx.ppob?.mode || (trx.module === 'BRILINK' ? 'transfer' : 'pulsa'),
+                        provider,
+                        target,
+                        prodDesc,
+                        ref
+                    };
+                }
             }
             if (trx.module !== 'POS' && Array.isArray(trx.items) && trx.items.length === 1) {
                 if (isLoket) {
@@ -56335,7 +56369,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const M = { 'msub-items': 'fa-boxes', 'msub-suppliers': 'fa-truck', 'msub-customers': 'fa-users', 'msub-kartustok': 'fa-clipboard-list',
                 'psub-po': 'fa-clipboard-list', 'psub-pembelian': 'fa-file-invoice', 'psub-retur': 'fa-undo-alt',
                 'ssub-so': 'fa-clipboard-list', 'ssub-jual': 'fa-file-invoice-dollar', 'ssub-retur': 'fa-undo-alt', 'ssub-bayar_piutang': 'fa-hand-holding-usd', 'ssub-bg_cek': 'fa-money-check-alt', 'ssub-kasir': 'fa-cash-register',
-                'ppob-tab-pulsa': 'fa-mobile-alt', 'ppob-tab-transfer': 'fa-exchange-alt', 'ppob-tab-tarik': 'fa-money-bill-wave', 'ppob-tab-ewallet': 'fa-bolt',
                 'upsub-piutang': 'fa-hand-holding-usd', 'upsub-utang': 'fa-file-invoice-dollar' };
             Object.entries(M).forEach(([id, ic]) => {
                 const b = document.getElementById(id);
@@ -57276,7 +57309,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             try { initAllHistoryFilterDefaults(); } catch (e) { console.error('Init filter periode gagal:', e); }
             await step('identity', updateDatabaseIdentityUI);
-            await step('ppob', () => applyPpobSubMode('pulsa'));
+            await step('ppob', () => applyPpobSubMode('jasa'));
             await step('refresh', refreshAllUI);
             await step('dblist', renderDbList);
             if (isExplicitlyLoggedOut) {

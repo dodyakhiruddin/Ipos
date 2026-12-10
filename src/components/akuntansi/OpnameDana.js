@@ -1226,6 +1226,10 @@
         if (global.AkuntansiModule && typeof global.AkuntansiModule.render === 'function') {
             global.AkuntansiModule.render();
         }
+        const ppobSec = document.getElementById('view-ppob');
+        if (ppobSec && !ppobSec.classList.contains('hidden') && global.PpobTransferModule && typeof global.PpobTransferModule.refresh === 'function') {
+            global.PpobTransferModule.refresh();
+        }
     }
 
     global.AkuntansiOpnameDana = {

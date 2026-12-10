@@ -632,6 +632,7 @@
         getSubMeta,
         getActiveTab,
         setTab,
-        render
+        render,
+        injectStyles
     };
 })(window);

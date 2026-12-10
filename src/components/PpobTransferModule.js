@@ -1,40 +1,46 @@
 /**
- * PpobTransferModule - Modul Transaksi PPOB & Transfer (Gaya Desktop iPOS 5 Hijau Tua + Navy & Responsif HP)
- * Mendukung 5 tab: Transfer, Tarik Tunai, Pulsa, PLN (Token & Tagihan), Mutasi
- * Serta cetak Struk Thermal 58mm.
+ * PpobTransferModule - Modul PPOB Ringkas (2 Sub-Menu)
+ * 1. Jasa Transfer & PPOB (Tabel 5 kolom gaya Excel + Aksi, navigasi Enter, sinkron Akuntansi & Laba Rugi)
+ * 2. Stock Opname Saldo (Membungkus fitur Opname Sumber Dana yang sudah ada)
  */
 (function (global) {
     'use strict';
 
-    const TABS = [
-        { id: 'transfer', label: 'Transfer', shortLabel: 'Transfer', receiptTitle: 'TRANSFER' },
-        { id: 'tarik', label: 'Tarik Tunai', shortLabel: 'Tarik', receiptTitle: 'TARIK TUNAI' },
-        { id: 'pulsa', label: 'Pulsa', shortLabel: 'Pulsa', receiptTitle: 'PULSA' },
-        { id: 'pln', label: 'PLN (Token & Tagihan)', shortLabel: 'PLN', receiptTitle: 'PLN (TOKEN & TAGIHAN)' },
-        { id: 'mutasi', label: 'Mutasi', shortLabel: 'Mutasi', receiptTitle: 'MUTASI SALDO' }
+    const SERVICE_OPTIONS = [
+        'Transfer Bank',
+        'Tarik Tunai',
+        'Topup E-Wallet',
+        'Pulsa & Paket Data',
+        'PLN (Token / Tagihan)',
+        'BPJS / PDAM / Angsuran',
+        'Jasa Lainnya'
     ];
 
-    const QUICK_NOMINALS = [
-        { label: '50rb', value: 50000 },
-        { label: '100rb', value: 100000 },
-        { label: '200rb', value: 200000 },
-        { label: '500rb', value: 500000 },
-        { label: '1jt', value: 1000000 }
-    ];
+    function toLocalIsoDay(val) {
+        if (!val) {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) return val.trim();
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return toLocalIsoDay('');
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
 
     const state = {
-        activeTab: 'transfer',
-        fromWalletId: '',
-        toWalletId: '',
-        targetText: '',
-        nominalRaw: '',
-        adminRaw: '0',
-        totalRaw: '',
-        searchOpen: false,
-        searchQuery: '',
-        recentFilter: 'ALL',
+        activeTab: 'jasa', // 'jasa' | 'opname_saldo'
+        filterDate: toLocalIsoDay(''),
+        draftRows: [], // [{ key, bankWalletId, serviceLabel, nominal, jasa, ref }]
+        editCache: {}, // { [trxId]: { bankWalletId, serviceLabel, nominal, jasa } }
+        pendingFocus: null, // { rowKey, col: 'bank'|'ket'|'nominal'|'jasa', selectAll?: boolean }
+        deleteConfirmId: '',
         initialized: false
     };
+
+    let draftSeq = 1;
+    let isCommitting = false;
 
     function escHtml(v) {
         if (typeof global.esc === 'function') return global.esc(v);
@@ -47,30 +53,25 @@
         return num < 0 ? `-${absStr}` : absStr;
     }
 
-    function parseSignedNumber(val) {
-        if (typeof val === 'number') return isFinite(val) ? val : 0;
-        let s = String(val ?? '').trim();
-        if (!s || s === '-' || s === '+') return 0;
-        const isNeg = s.startsWith('-');
-        s = s.replace(/[^0-9,]/g, '').replace(',', '.');
-        const n = Number(s);
-        if (!isFinite(n)) return 0;
-        return isNeg ? -Math.abs(n) : n;
+    function parseNum(val) {
+        if (typeof val === 'number') return isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+        const digits = String(val ?? '').replace(/[^0-9]/g, '');
+        if (!digits) return 0;
+        const n = Number(digits);
+        return isFinite(n) ? Math.max(0, Math.round(n)) : 0;
     }
 
-    function formatSignedLive(raw, allowNegative) {
-        let s = String(raw ?? '');
-        const hasMinus = allowNegative && s.trim().startsWith('-');
-        const digits = s.replace(/[^0-9]/g, '');
-        if (!digits) return hasMinus ? '-' : '';
+    function fmtLiveDigits(val) {
+        const digits = String(val ?? '').replace(/[^0-9]/g, '');
+        if (!digits) return '';
         const cleaned = digits.replace(/^0+(?=\d)/, '');
-        const grouped = cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        return (hasMinus ? '-' : '') + grouped;
+        return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function normalizeTabId(mode) {
-        if (mode === 'ewallet') return 'pln';
-        return TABS.some(t => t.id === mode) ? mode : 'transfer';
+        const s = String(mode || '').trim();
+        if (s === 'opname_saldo' || s === 'opname_dana') return 'opname_saldo';
+        return 'jasa';
     }
 
     function isPhysicalAssetWallet(w) {
@@ -83,7 +84,7 @@
             || name.includes('NILAI STOK BARANG FISIK');
     }
 
-    function getWallets() {
+    function getAllCashBankWallets() {
         if (global.AccountingStore && typeof global.AccountingStore.getCashBankWalletList === 'function') {
             return global.AccountingStore.getCashBankWalletList().filter(w => !isPhysicalAssetWallet(w));
         }
@@ -91,1098 +92,977 @@
             return global.getSumberDanaWallets().filter(w => !isPhysicalAssetWallet(w));
         }
         const app = global.appState || {};
-        const list = Array.isArray(app.walletList) ? app.walletList : [];
-        return list.filter(w => !isPhysicalAssetWallet(w));
+        return (Array.isArray(app.walletList) ? app.walletList : []).filter(w => !isPhysicalAssetWallet(w));
     }
 
-    function getWalletBalance(id) {
-        if (!id) return 0;
-        if (global.AccountingStore && typeof global.AccountingStore.getAccountBalanceByWalletId === 'function') {
-            return global.AccountingStore.getAccountBalanceByWalletId(id);
-        }
-        if (typeof global.getSumberDanaBalance === 'function') {
-            return global.getSumberDanaBalance(id);
-        }
+    function getBankEwalletOptions() {
+        const all = getAllCashBankWallets();
+        const bankAndServer = all.filter(w => w.type === 'BANK' || w.type === 'SERVER');
+        return bankAndServer.length ? bankAndServer : all;
+    }
+
+    function getDefaultBankWalletId() {
+        const opts = getBankEwalletOptions();
+        return opts[0]?.id || '';
+    }
+
+    function getWalletLabel(walletId) {
+        if (!walletId) return '-';
+        const all = getAllCashBankWallets();
+        const w = all.find(x => x.id === walletId || x.code === walletId);
+        return w ? w.name : walletId;
+    }
+
+    function getDefaultKasContext() {
+        const S = global.AccountingStore;
         const app = global.appState || {};
-        if (!app.wallets) return 0;
-        return Number(app.wallets[id]) || 0;
-    }
-
-    function getWalletMeta(id) {
-        const list = getWallets();
-        return list.find(w => w.id === id) || null;
-    }
-
-    function getWalletSubLabel(w) {
-        if (!w) return 'Belum ada Akun Kas/Bank di Daftar Perkiraan';
-        const codeTag = w.code ? `COA ${w.code} • ` : '';
-        if (w.type === 'TUNAI') return `${codeTag}Aktiva / Kas Tunai`;
-        if (w.type === 'BANK') return `${codeTag}Aktiva / Bank`;
-        if (w.type === 'SERVER') return `${codeTag}Aktiva / Deposit PPOB`;
-        return `${codeTag}Aktiva / ${w.type || 'Kas & Bank'}`;
-    }
-
-    function findWalletByRole(role, excludeId = '') {
-        const list = getWallets();
-        if (!list.length) return '';
-        let match = null;
-        if (role === 'TUNAI') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'TUNAI' || /\b(kas|laci|tunai|cash)\b/i.test(w.name)));
-        } else if (role === 'BANK') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'BANK' || /\b(bri|bank|rek|rekening|bca|bni|mandiri|bsi|qris)\b/i.test(w.name)));
-            if (!match) match = list.find(w => w.id !== excludeId && w.type !== 'TUNAI');
-        } else if (role === 'SERVER') {
-            match = list.find(w => w.id !== excludeId && (w.type === 'SERVER' || /\b(server|pulsa|ppob|deposit|dflash|save\s*plus)\b/i.test(w.name)));
-            if (!match) match = list.find(w => w.id !== excludeId && w.type === 'BANK');
-            if (!match) match = list.find(w => w.id !== excludeId && w.type !== 'TUNAI');
+        if (S && typeof S.ensureAccountingState === 'function') S.ensureAccountingState();
+        const cfg = S ? S.getAccountingSettings() : (app.accountingSettings || {});
+        const kasCode = cfg.kasUtama || (S ? S.getFirstCashAccountCode(cfg) : '1-1100');
+        const kasAcc = S ? S.getAccountByCode(kasCode) : null;
+        let kasWalletId = '';
+        if (kasAcc && S && typeof S.getWalletIdForCoa === 'function') {
+            kasWalletId = S.getWalletIdForCoa(kasAcc);
+        } else if (kasAcc?.linkedWalletId) {
+            kasWalletId = kasAcc.linkedWalletId;
+        } else {
+            const tunai = getAllCashBankWallets().find(w => w.type === 'TUNAI');
+            kasWalletId = tunai?.id || 'KAS_TOKO';
         }
-        return (match || list.find(w => w.id !== excludeId) || list[0]).id;
+        const revCode = cfg.pendapatanPpob || '4-2000';
+        const revName = S ? S.getAccountName(revCode) : 'Pendapatan / Laba Jasa PPOB';
+        const kasName = kasAcc ? kasAcc.name : 'Kas Tunai Laci Toko';
+        return { kasCode, kasName, kasWalletId, revCode, revName };
     }
 
-    function applyDefaultWalletsForTab(tabId) {
-        const list = getWallets();
-        if (!list.length) {
-            state.fromWalletId = '';
-            state.toWalletId = '';
+    function createBlankDraft(seed) {
+        return {
+            key: `draft-${draftSeq++}`,
+            bankWalletId: (seed && seed.bankWalletId) || getDefaultBankWalletId(),
+            serviceLabel: (seed && seed.serviceLabel) || SERVICE_OPTIONS[0],
+            nominal: Number(seed?.nominal) || 0,
+            jasa: Number(seed?.jasa) || 0,
+            ref: String(seed?.ref || '')
+        };
+    }
+
+    function ensureAtLeastOneDraft() {
+        if (!Array.isArray(state.draftRows)) state.draftRows = [];
+        if (state.draftRows.length === 0) {
+            state.draftRows.push(createBlankDraft());
+        }
+    }
+
+    function buildIsoForFilterDate(dateStr) {
+        const day = toLocalIsoDay(dateStr);
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        if (day === toLocalIsoDay(now)) return now.toISOString();
+        const d = new Date(`${day}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`);
+        return isNaN(d.getTime()) ? now.toISOString() : d.toISOString();
+    }
+
+    function getSavedRowsForDate(day) {
+        const app = global.appState || {};
+        const list = Array.isArray(app.transactions) ? app.transactions : [];
+        const matched = list.filter(t => {
+            if (!t || !t.id) return false;
+            if (t.module !== 'PPOB' && t.module !== 'BRILINK') return false;
+            if (toLocalIsoDay(t.date) !== day) return false;
+            return true;
+        });
+        // Urutkan kronologis naik per tanggal agar nomor urut 1, 2, 3... stabil dari atas ke bawah
+        return matched.slice().sort((a, b) => {
+            const ta = Date.parse(a.date) || 0;
+            const tb = Date.parse(b.date) || 0;
+            if (ta !== tb) return ta - tb;
+            return String(a.id).localeCompare(String(b.id));
+        });
+    }
+
+    function buildRowModel(trx) {
+        const isGrid = Boolean(trx.ppob && trx.ppob.isGridPpob);
+        const cached = state.editCache[trx.id];
+        if (isGrid) {
+            const p = trx.ppob || {};
+            const base = {
+                rowKey: trx.id,
+                isSaved: true,
+                isLegacy: false,
+                trx,
+                bankWalletId: p.bankWalletId || trx.sourceWallet || getDefaultBankWalletId(),
+                serviceLabel: p.serviceLabel || p.provider || SERVICE_OPTIONS[0],
+                nominal: Math.max(0, Math.round(Number(p.nominal) || 0)),
+                jasa: Math.max(0, Math.round(Number(p.jasa ?? trx.total) || 0)),
+                ref: p.ref || ''
+            };
+            return cached ? { ...base, ...cached } : base;
+        }
+        const legNom = Math.max(0, Math.round(Number(trx.ppob?.nominal ?? trx.modal) || 0));
+        const legJasa = Math.max(0, Math.round(Number(trx.profit ?? ((Number(trx.total) || 0) - (Number(trx.modal) || 0))) || 0));
+        return {
+            rowKey: trx.id,
+            isSaved: true,
+            isLegacy: true,
+            trx,
+            bankWalletId: trx.sourceWallet || trx.paymentMethod || '',
+            serviceLabel: trx.ppob?.tabLabel || trx.ppob?.provider || trx.description || trx.module,
+            nominal: legNom,
+            jasa: legJasa,
+            ref: trx.ppob?.ref || ''
+        };
+    }
+
+    function getAllDisplayRows() {
+        ensureAtLeastOneDraft();
+        const savedTrxs = getSavedRowsForDate(state.filterDate);
+        const savedModels = savedTrxs.map(buildRowModel);
+        const draftModels = state.draftRows.map(d => ({
+            rowKey: d.key,
+            isSaved: false,
+            isLegacy: false,
+            draft: d,
+            bankWalletId: d.bankWalletId || getDefaultBankWalletId(),
+            serviceLabel: d.serviceLabel || SERVICE_OPTIONS[0],
+            nominal: Math.max(0, Math.round(Number(d.nominal) || 0)),
+            jasa: Math.max(0, Math.round(Number(d.jasa) || 0)),
+            ref: d.ref || ''
+        }));
+        return [...savedModels, ...draftModels];
+    }
+
+    function computeTotals(rows) {
+        return rows.reduce((acc, r) => {
+            acc.nominal += Math.max(0, Math.round(Number(r.nominal) || 0));
+            acc.jasa += Math.max(0, Math.round(Number(r.jasa) || 0));
+            return acc;
+        }, { nominal: 0, jasa: 0 });
+    }
+
+    function updateFooterTotalsDom() {
+        const rows = getAllDisplayRows();
+        const totals = computeTotals(rows);
+        const nomEl = document.getElementById('ppob-foot-nominal');
+        const jasaEl = document.getElementById('ppob-foot-jasa');
+        if (nomEl) nomEl.textContent = `Rp ${fmtRp(totals.nominal)}`;
+        if (jasaEl) jasaEl.textContent = `Rp ${fmtRp(totals.jasa)}`;
+    }
+
+    function setTab(mode, opts = {}) {
+        const norm = normalizeTabId(mode);
+        const prev = state.activeTab;
+        state.activeTab = norm;
+        state.initialized = true;
+        if (!opts.skipGlobalSync && typeof global.openGlobalViewTab === 'function' && global.activeSubState?.ppob !== norm) {
+            global.openGlobalViewTab('ppob', norm);
             return;
         }
-        if (tabId === 'tarik') {
-            state.fromWalletId = findWalletByRole('TUNAI');
-            state.toWalletId = findWalletByRole('BANK', state.fromWalletId);
-        } else if (tabId === 'transfer') {
-            state.fromWalletId = findWalletByRole('BANK');
-            state.toWalletId = findWalletByRole('TUNAI', state.fromWalletId);
-        } else if (tabId === 'pulsa' || tabId === 'pln') {
-            state.fromWalletId = findWalletByRole('SERVER');
-            state.toWalletId = findWalletByRole('TUNAI', state.fromWalletId);
-        } else if (tabId === 'mutasi') {
-            const existsFrom = list.some(w => w.id === state.fromWalletId);
-            const existsTo = list.some(w => w.id === state.toWalletId);
-            if (!existsFrom) state.fromWalletId = list[0].id;
-            if (!existsTo || state.toWalletId === state.fromWalletId) {
-                state.toWalletId = (list.find(w => w.id !== state.fromWalletId) || list[0]).id;
+        if (typeof global.activeSubState === 'object' && global.activeSubState) {
+            global.activeSubState.ppob = norm;
+        }
+        if (prev !== norm && typeof global.renderDesktopRibbon === 'function') {
+            global.renderDesktopRibbon();
+        }
+        render();
+    }
+
+    function setFilterDate(dateVal) {
+        state.filterDate = toLocalIsoDay(dateVal);
+        state.editCache = {};
+        state.draftRows = [createBlankDraft()];
+        render();
+    }
+
+    function getRowModelByKey(rowKey) {
+        return getAllDisplayRows().find(r => r.rowKey === rowKey) || null;
+    }
+
+    function updateRowFieldLocal(rowKey, field, rawVal) {
+        const draft = state.draftRows.find(d => d.key === rowKey);
+        if (draft) {
+            if (field === 'bank') draft.bankWalletId = String(rawVal || '');
+            else if (field === 'ket') draft.serviceLabel = String(rawVal || SERVICE_OPTIONS[0]);
+            else if (field === 'nominal') draft.nominal = parseNum(rawVal);
+            else if (field === 'jasa') draft.jasa = parseNum(rawVal);
+            updateFooterTotalsDom();
+            return;
+        }
+        const saved = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
+        if (!saved || !saved.ppob?.isGridPpob) return;
+        const p = saved.ppob || {};
+        if (!state.editCache[rowKey]) {
+            state.editCache[rowKey] = {
+                bankWalletId: p.bankWalletId || saved.sourceWallet || getDefaultBankWalletId(),
+                serviceLabel: p.serviceLabel || SERVICE_OPTIONS[0],
+                nominal: Math.round(Number(p.nominal) || 0),
+                jasa: Math.round(Number(p.jasa ?? saved.total) || 0)
+            };
+        }
+        const c = state.editCache[rowKey];
+        if (field === 'bank') c.bankWalletId = String(rawVal || '');
+        else if (field === 'ket') c.serviceLabel = String(rawVal || SERVICE_OPTIONS[0]);
+        else if (field === 'nominal') c.nominal = parseNum(rawVal);
+        else if (field === 'jasa') c.jasa = parseNum(rawVal);
+        updateFooterTotalsDom();
+    }
+
+    function onMoneyInput(el, rowKey, field) {
+        const formatted = fmtLiveDigits(el.value);
+        if (el.value !== formatted) {
+            el.value = formatted;
+        }
+        updateRowFieldLocal(rowKey, field, formatted);
+    }
+
+    function onSelectChange(rowKey, field, value) {
+        updateRowFieldLocal(rowKey, field, value);
+        const saved = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
+        if (saved && saved.ppob?.isGridPpob) {
+            state.pendingFocus = { rowKey, col: field };
+            commitRow(rowKey);
+        }
+    }
+
+    function assertPeriodOpenForDate(isoDate) {
+        if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
+            global.FifoEngine.assertPeriodOpen(isoDate, 'Transaksi Jasa PPOB');
+        }
+    }
+
+    async function commitRow(rowKey, opts = {}) {
+        if (isCommitting) return null;
+        const model = getRowModelByKey(rowKey);
+        if (!model || model.isLegacy) return null;
+
+        const bankWalletId = model.bankWalletId || getDefaultBankWalletId();
+        const bankName = getWalletLabel(bankWalletId);
+        const serviceLabel = model.serviceLabel || SERVICE_OPTIONS[0];
+        const nominal = Math.max(0, Math.round(Number(model.nominal) || 0));
+        const jasa = Math.max(0, Math.round(Number(model.jasa) || 0));
+        const app = global.appState;
+        if (!app) return null;
+
+        // Untuk baris draft baru
+        if (!model.isSaved) {
+            if (nominal === 0 && jasa === 0) {
+                if (opts.appendRowAfter) {
+                    const nextDraft = createBlankDraft({ bankWalletId });
+                    state.draftRows.push(nextDraft);
+                    state.pendingFocus = { rowKey: nextDraft.key, col: 'bank' };
+                    render();
+                }
+                return null;
+            }
+            if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
+                return null;
+            }
+            if (!bankWalletId) {
+                if (typeof global.showToast === 'function') global.showToast('Tambahkan akun Bank / E-Wallet terlebih dahulu di Daftar Perkiraan.', 'error');
+                return null;
+            }
+            const dateIso = buildIsoForFilterDate(state.filterDate);
+            try {
+                assertPeriodOpenForDate(dateIso);
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+                return null;
+            }
+
+            isCommitting = true;
+            try {
+                const { kasWalletId } = getDefaultKasContext();
+                if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+                if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
+
+                const trxId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('PPB') : `PPB-${Date.now()}`;
+                const activeUser = global.currentSessionUser?.username || 'ADMIN';
+                const trx = {
+                    id: trxId,
+                    date: dateIso,
+                    module: 'PPOB',
+                    description: `${serviceLabel} - ${bankName}`,
+                    customer: bankName,
+                    modal: 0, // Nominal TIDAK memotong persediaan (1-1500), FIFO, maupun saldo fisik Bank/E-Wallet
+                    total: jasa, // Nilai akuntansi & Laba Rugi berdasarkan Jasa (Rp)
+                    profit: jasa,
+                    paymentMethod: kasWalletId, // Debit Kas Tunai Laci Toko (1-1100)
+                    sourceWallet: bankWalletId, // Catatan Bank/E-Wallet sumber layanan saja
+                    cashier: activeUser,
+                    ppob: {
+                        isNewPpob: true,
+                        isGridPpob: true,
+                        mode: 'jasa',
+                        tabLabel: 'JASA TRANSFER & PPOB',
+                        bankWalletId,
+                        bankName,
+                        serviceLabel,
+                        provider: serviceLabel,
+                        target: bankName,
+                        ref: model.ref || '',
+                        nominal,
+                        jasa,
+                        totalAkhir: nominal + jasa
+                    },
+                    items: [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }]
+                };
+
+                app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + jasa;
+                if (!Array.isArray(app.transactions)) app.transactions = [];
+                app.transactions.unshift(trx);
+
+                // Hapus draft yang baru tersimpan; sisakan/tambahkan baris kosong baru jika diminta
+                const dIdx = state.draftRows.findIndex(d => d.key === rowKey);
+                if (dIdx >= 0) state.draftRows.splice(dIdx, 1);
+
+                if (opts.appendRowAfter) {
+                    const newDraft = createBlankDraft({ bankWalletId });
+                    state.draftRows.push(newDraft);
+                    state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+                } else if (state.draftRows.length === 0) {
+                    const newDraft = createBlankDraft({ bankWalletId });
+                    state.draftRows.push(newDraft);
+                }
+
+                if (typeof global.saveAppState === 'function') {
+                    await global.saveAppState();
+                } else {
+                    render();
+                }
+                return trx;
+            } finally {
+                isCommitting = false;
             }
         }
-    }
 
-    function getComputedValues() {
-        const nominal = Math.max(0, parseSignedNumber(state.nominalRaw));
-        const admin = parseSignedNumber(state.adminRaw);
-        const totalAkhir = nominal + admin;
-        let laba = admin;
-        if (state.activeTab === 'tarik') laba = Math.abs(admin);
-        else if (state.activeTab === 'mutasi') laba = 0;
-        return { nominal, admin, totalAkhir, laba };
-    }
+        // Untuk baris yang sudah tersimpan (edit inline)
+        const trx = model.trx;
+        const p = trx.ppob || {};
+        const oldBankId = p.bankWalletId || trx.sourceWallet || '';
+        const oldService = p.serviceLabel || p.provider || '';
+        const oldNominal = Math.round(Number(p.nominal) || 0);
+        const oldJasa = Math.round(Number(p.jasa ?? trx.total) || 0);
+        const changed = (bankWalletId !== oldBankId) || (serviceLabel !== oldService) || (nominal !== oldNominal) || (jasa !== oldJasa);
 
-    function syncTotalFromNominalAdmin() {
-        const hasNom = String(state.nominalRaw || '').replace(/[^0-9]/g, '').length > 0;
-        const adm = parseSignedNumber(state.adminRaw);
-        if (!hasNom && adm === 0) {
-            state.totalRaw = '';
-        } else {
-            const nom = Math.max(0, parseSignedNumber(state.nominalRaw));
-            state.totalRaw = formatSignedLive(String(Math.round(nom + adm)), true);
+        if (!changed) {
+            delete state.editCache[rowKey];
+            if (opts.appendRowAfter) {
+                const newDraft = createBlankDraft({ bankWalletId });
+                state.draftRows.push(newDraft);
+                state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+                render();
+            } else if (opts.nextRowKey) {
+                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'bank' };
+                render();
+            }
+            return trx;
+        }
+
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
+            delete state.editCache[rowKey];
+            render();
+            return null;
+        }
+
+        try {
+            assertPeriodOpenForDate(trx.date);
+        } catch (err) {
+            if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+            delete state.editCache[rowKey];
+            render();
+            return null;
+        }
+
+        isCommitting = true;
+        try {
+            const { kasWalletId } = getDefaultKasContext();
+            const oldKasId = trx.paymentMethod || kasWalletId;
+            if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+            if (app.wallets[oldKasId] === undefined) app.wallets[oldKasId] = 0;
+            if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
+
+            // Rollback jasa lama -> terapkan jasa baru ke Kas Tunai Laci Toko
+            app.wallets[oldKasId] = (Number(app.wallets[oldKasId]) || 0) - oldJasa;
+            app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + jasa;
+
+            trx.description = `${serviceLabel} - ${bankName}`;
+            trx.customer = bankName;
+            trx.modal = 0;
+            trx.total = jasa;
+            trx.profit = jasa;
+            trx.paymentMethod = kasWalletId;
+            trx.sourceWallet = bankWalletId;
+            trx.ppob = {
+                ...(trx.ppob || {}),
+                isNewPpob: true,
+                isGridPpob: true,
+                mode: 'jasa',
+                tabLabel: 'JASA TRANSFER & PPOB',
+                bankWalletId,
+                bankName,
+                serviceLabel,
+                provider: serviceLabel,
+                target: bankName,
+                nominal,
+                jasa,
+                totalAkhir: nominal + jasa
+            };
+            trx.items = [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }];
+
+            delete state.editCache[rowKey];
+            if (opts.appendRowAfter) {
+                const newDraft = createBlankDraft({ bankWalletId });
+                state.draftRows.push(newDraft);
+                state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+            } else if (opts.nextRowKey) {
+                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'bank' };
+            }
+
+            if (typeof global.saveAppState === 'function') {
+                await global.saveAppState();
+            } else {
+                render();
+            }
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Baris ${trx.id} diperbarui & jurnal akuntansi disinkronkan.`, 'success');
+            }
+            return trx;
+        } finally {
+            isCommitting = false;
         }
     }
 
-    function getTabMeta(tabId) {
-        return TABS.find(t => t.id === tabId) || TABS[0];
+    function onRowFocusOut(ev, rowKey) {
+        const rowEl = ev.currentTarget;
+        if (!rowEl) return;
+        const related = ev.relatedTarget;
+        if (related && rowEl.contains(related)) return;
+        // Jangan commit saat membuka modal hapus atau mengklik tombol Aksi (Cetak/Hapus menangani sendiri)
+        if (related && related.closest && related.closest('[data-ppob-action]')) return;
+
+        setTimeout(() => {
+            if (isCommitting || state.deleteConfirmId) return;
+            const active = document.activeElement;
+            const stillRow = document.querySelector(`tr[data-ppob-row="${CSS.escape(rowKey)}"]`);
+            if (stillRow && active && stillRow.contains(active)) return;
+            const model = getRowModelByKey(rowKey);
+            if (!model || model.isLegacy) return;
+            if (!model.isSaved && model.nominal === 0 && model.jasa === 0) return;
+            if (model.isSaved && !state.editCache[rowKey]) return;
+            commitRow(rowKey);
+        }, 20);
+    }
+
+    function focusCell(rowKey, col, selectAll = false) {
+        const selector = `[data-ppob-row="${CSS.escape(rowKey)}"] [data-ppob-col="${col}"]`;
+        const el = document.querySelector(selector);
+        if (!el) return false;
+        try {
+            el.focus();
+            if (selectAll && typeof el.select === 'function') el.select();
+        } catch (_) {}
+        return true;
+    }
+
+    function handleCellKeyDown(ev, rowKey, col) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        if (col === 'bank') {
+            focusCell(rowKey, 'ket');
+            return;
+        }
+        if (col === 'ket') {
+            focusCell(rowKey, 'nominal', true);
+            return;
+        }
+        if (col === 'nominal') {
+            focusCell(rowKey, 'jasa', true);
+            return;
+        }
+        if (col === 'jasa') {
+            const rows = getAllDisplayRows().filter(r => !r.isLegacy);
+            const idx = rows.findIndex(r => r.rowKey === rowKey);
+            const isLast = idx === rows.length - 1;
+            const nextRow = !isLast && idx >= 0 ? rows[idx + 1] : null;
+            commitRow(rowKey, {
+                appendRowAfter: isLast,
+                nextRowKey: nextRow ? nextRow.rowKey : ''
+            });
+        }
+    }
+
+    async function addRow() {
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Menambah baris Jasa Transfer & PPOB')) {
+            return;
+        }
+        // Jika ada draft terakhir yang sudah terisi tapi belum ter-commit, simpan dulu
+        const lastDraft = state.draftRows[state.draftRows.length - 1];
+        if (lastDraft && (lastDraft.nominal > 0 || lastDraft.jasa > 0)) {
+            await commitRow(lastDraft.key, { appendRowAfter: true });
+            return;
+        }
+        const newDraft = createBlankDraft({ bankWalletId: lastDraft?.bankWalletId });
+        state.draftRows.push(newDraft);
+        state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+        render();
+    }
+
+    async function printRowReceipt(rowKey) {
+        const model = getRowModelByKey(rowKey);
+        if (!model) return;
+        let trx = model.trx || null;
+        if (!model.isSaved) {
+            if (model.nominal === 0 && model.jasa === 0) {
+                if (typeof global.showToast === 'function') {
+                    global.showToast('Isi Nominal atau Jasa terlebih dahulu sebelum mencetak struk.', 'warning');
+                }
+                focusCell(rowKey, 'nominal', true);
+                return;
+            }
+            trx = await commitRow(rowKey);
+        } else if (state.editCache[rowKey]) {
+            trx = await commitRow(rowKey);
+        }
+        if (trx && typeof global.showReceiptModal === 'function') {
+            global.showReceiptModal(trx);
+        }
+    }
+
+    function requestDeleteRow(rowKey) {
+        const draftIdx = state.draftRows.findIndex(d => d.key === rowKey);
+        if (draftIdx >= 0) {
+            if (state.draftRows.length > 1) {
+                state.draftRows.splice(draftIdx, 1);
+            } else {
+                state.draftRows[0] = createBlankDraft({ bankWalletId: state.draftRows[0].bankWalletId });
+            }
+            render();
+            return;
+        }
+        const trx = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
+        if (!trx) return;
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Menghapus transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+        state.deleteConfirmId = rowKey;
+        render();
+    }
+
+    function cancelDeleteRow() {
+        state.deleteConfirmId = '';
+        render();
+    }
+
+    async function confirmDeleteRow() {
+        const id = state.deleteConfirmId;
+        state.deleteConfirmId = '';
+        if (!id) { render(); return; }
+
+        const app = global.appState;
+        if (!app || !Array.isArray(app.transactions)) { render(); return; }
+        const idx = app.transactions.findIndex(t => t && t.id === id);
+        if (idx < 0) { render(); return; }
+        const trx = app.transactions[idx];
+
+        try {
+            assertPeriodOpenForDate(trx.date);
+        } catch (err) {
+            if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+            render();
+            return;
+        }
+
+        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Menghapus transaksi Jasa Transfer & PPOB')) {
+            render();
+            return;
+        }
+
+        app.transactions.splice(idx, 1);
+        delete state.editCache[id];
+
+        if (typeof global.reverseTransactionEffects === 'function') {
+            global.reverseTransactionEffects(trx);
+        } else {
+            const kasId = trx.paymentMethod || getDefaultKasContext().kasWalletId;
+            if (app.wallets && kasId) {
+                app.wallets[kasId] = (Number(app.wallets[kasId]) || 0) - (Number(trx.total) || 0);
+            }
+            if ((Number(trx.modal) || 0) !== 0 && trx.sourceWallet && app.wallets) {
+                app.wallets[trx.sourceWallet] = (Number(app.wallets[trx.sourceWallet]) || 0) + (Number(trx.modal) || 0);
+            }
+        }
+
+        if (typeof global.saveAppState === 'function') {
+            await global.saveAppState();
+        } else {
+            render();
+        }
+        if (typeof global.showToast === 'function') {
+            global.showToast(`Transaksi ${id} dihapus; jurnal & saldo kas otomatis disesuaikan.`, 'info');
+        }
+    }
+
+    function renderDeleteModal() {
+        if (!state.deleteConfirmId) return '';
+        const trx = (global.appState?.transactions || []).find(t => t && t.id === state.deleteConfirmId);
+        if (!trx) return '';
+        const p = trx.ppob || {};
+        const bankName = p.bankName || getWalletLabel(trx.sourceWallet);
+        const ket = p.serviceLabel || trx.description || '-';
+        const nom = p.nominal !== undefined ? Number(p.nominal) : (Number(trx.modal) || 0);
+        const jasa = p.jasa !== undefined ? Number(p.jasa) : (Number(trx.total) || 0);
+
+        return `
+            <div class="fixed inset-0 z-[9995] bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this) PpobTransferModule.cancelDeleteRow()">
+                <div class="bg-white border border-slate-300 rounded shadow-2xl w-full max-w-md overflow-hidden text-xs">
+                    <div class="bg-[#18492b] text-white px-3.5 py-2.5 flex items-center justify-between">
+                        <span class="font-bold flex items-center gap-2"><i class="fas fa-trash-alt text-amber-300"></i>Hapus Baris Transaksi PPOB</span>
+                        <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="text-white/80 hover:text-white font-bold text-base leading-none">&times;</button>
+                    </div>
+                    <div class="p-4 space-y-2.5 text-slate-700">
+                        <p>Hapus transaksi <b>${escHtml(trx.id)}</b>? Jurnal akuntansi dan saldo Kas pada Laporan Laba Rugi &amp; Neraca akan otomatis dihapus/disesuaikan.</p>
+                        <div class="bg-slate-50 border border-slate-200 rounded p-2.5 space-y-1 text-[11px]">
+                            <div class="flex justify-between"><span>Bank / E-Wallet:</span><b>${escHtml(bankName)}</b></div>
+                            <div class="flex justify-between"><span>Keterangan:</span><b>${escHtml(ket)}</b></div>
+                            <div class="flex justify-between"><span>Nominal:</span><span class="font-mono">Rp ${fmtRp(nom)}</span></div>
+                            <div class="flex justify-between"><span>Jasa:</span><b class="font-mono text-emerald-700">Rp ${fmtRp(jasa)}</b></div>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" onclick="PpobTransferModule.cancelDeleteRow()" class="ipos-btn px-3 py-1.5 rounded font-semibold text-slate-700">Batal</button>
+                            <button type="button" onclick="PpobTransferModule.confirmDeleteRow()" class="px-3.5 py-1.5 rounded font-bold bg-red-600 hover:bg-red-700 text-white">Ya, Hapus</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMobileSwitcher() {
+        const isJasa = state.activeTab === 'jasa';
+        return `
+            <div class="sm:hidden grid grid-cols-2 gap-1.5 mb-2 bg-[#18492b] p-1.5 rounded border border-[#133b22]">
+                <button type="button" onclick="PpobTransferModule.setTab('jasa')"
+                    class="px-2 py-2 rounded text-[11px] font-bold flex items-center justify-center gap-1.5 transition ${isJasa ? 'bg-[#dcfce7] text-[#14532d]' : 'text-white/90 hover:bg-white/10'}">
+                    <i class="fas fa-exchange-alt"></i>
+                    <span>Jasa Transfer &amp; PPOB</span>
+                </button>
+                <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
+                    class="px-2 py-2 rounded text-[11px] font-bold flex items-center justify-center gap-1.5 transition ${!isJasa ? 'bg-[#dcfce7] text-[#14532d]' : 'text-white/90 hover:bg-white/10'}">
+                    <i class="fas fa-clipboard-check"></i>
+                    <span>Stock Opname Saldo</span>
+                </button>
+            </div>
+        `;
+    }
+
+    function renderJasaPage() {
+        const wallets = getBankEwalletOptions();
+        const allWallets = getAllCashBankWallets();
+        const rows = getAllDisplayRows();
+        const totals = computeTotals(rows);
+        const kasCtx = getDefaultKasContext();
+        const todayIso = toLocalIsoDay('');
+        const isToday = state.filterDate === todayIso;
+
+        const bodyHtml = rows.map((r, idx) => {
+            const no = idx + 1;
+            const safeKey = escHtml(r.rowKey);
+
+            if (r.isLegacy) {
+                return `
+                    <tr data-ppob-row="${safeKey}" class="bg-amber-50/50 hover:bg-amber-50 text-[11.5px] border-b border-slate-200">
+                        <td class="px-2 py-1.5 text-center font-mono text-slate-500 border-r border-slate-200">${no}</td>
+                        <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200">${escHtml(getWalletLabel(r.bankWalletId))} <span class="text-[10px] text-amber-700 font-semibold">(Riwayat Lama)</span></td>
+                        <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200">${escHtml(r.serviceLabel)}</td>
+                        <td class="px-2 py-1.5 text-right font-mono tabular-nums text-slate-700 border-r border-slate-200">${fmtRp(r.nominal)}</td>
+                        <td class="px-2 py-1.5 text-right font-mono tabular-nums font-bold text-emerald-700 border-r border-slate-200">${fmtRp(r.jasa)}</td>
+                        <td class="px-1.5 py-1 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" data-ppob-action="print" onclick="PpobTransferModule.printRowReceipt('${safeKey}')" title="Cetak Struk"
+                                    class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]"><i class="fas fa-print"></i></button>
+                                <button type="button" data-ppob-action="delete" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')" title="Hapus Baris"
+                                    class="px-2 py-1 rounded border border-red-200 bg-white hover:bg-red-50 text-red-600"><i class="fas fa-trash-alt"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            // Pastikan opsi Bank/E-Wallet mencakup nilai tersimpan walau akun pernah diganti tipe
+            const rowWallets = wallets.slice();
+            if (r.bankWalletId && !rowWallets.some(w => w.id === r.bankWalletId)) {
+                const extra = allWallets.find(w => w.id === r.bankWalletId);
+                if (extra) rowWallets.push(extra);
+                else rowWallets.push({ id: r.bankWalletId, code: '', name: r.trx?.ppob?.bankName || r.bankWalletId });
+            }
+
+            const bankOptionsHtml = rowWallets.length
+                ? rowWallets.map(w => {
+                    const label = w.code ? `${w.code} - ${w.name}` : w.name;
+                    return `<option value="${escHtml(w.id)}" ${w.id === r.bankWalletId ? 'selected' : ''}>${escHtml(label)}</option>`;
+                }).join('')
+                : `<option value="">-- Belum ada akun Bank / E-Wallet --</option>`;
+
+            const ketOptions = SERVICE_OPTIONS.includes(r.serviceLabel)
+                ? SERVICE_OPTIONS
+                : [r.serviceLabel, ...SERVICE_OPTIONS];
+            const ketOptionsHtml = ketOptions.map(opt =>
+                `<option value="${escHtml(opt)}" ${opt === r.serviceLabel ? 'selected' : ''}>${escHtml(opt)}</option>`
+            ).join('');
+
+            const nomText = r.nominal > 0 ? fmtLiveDigits(String(r.nominal)) : '';
+            const jasaText = r.jasa > 0 ? fmtLiveDigits(String(r.jasa)) : '';
+            const rowBg = r.isSaved ? 'bg-white hover:bg-emerald-50/40' : 'bg-sky-50/40 hover:bg-sky-50/70';
+
+            return `
+                <tr data-ppob-row="${safeKey}" onfocusout="PpobTransferModule.onRowFocusOut(event, '${safeKey}')"
+                    class="${rowBg} border-b border-slate-200 transition-colors">
+                    <td class="px-2 py-1 text-center font-mono text-[11px] font-semibold text-slate-600 border-r border-slate-200 select-none">
+                        ${no}
+                    </td>
+                    <td class="p-0.5 border-r border-slate-200">
+                        <select data-ppob-col="bank"
+                            onchange="PpobTransferModule.onSelectChange('${safeKey}', 'bank', this.value)"
+                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'bank')"
+                            class="w-full h-8 px-2 text-[11.5px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
+                            ${bankOptionsHtml}
+                        </select>
+                    </td>
+                    <td class="p-0.5 border-r border-slate-200">
+                        <select data-ppob-col="ket"
+                            onchange="PpobTransferModule.onSelectChange('${safeKey}', 'ket', this.value)"
+                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'ket')"
+                            class="w-full h-8 px-2 text-[11.5px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
+                            ${ketOptionsHtml}
+                        </select>
+                    </td>
+                    <td class="p-0.5 border-r border-slate-200">
+                        <input type="text" inputmode="numeric" data-ppob-col="nominal"
+                            value="${escHtml(nomText)}" placeholder="0"
+                            oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'nominal')"
+                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'nominal')"
+                            onfocus="this.select()"
+                            class="w-full h-8 px-2.5 text-right font-mono tabular-nums text-[12px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
+                    </td>
+                    <td class="p-0.5 border-r border-slate-200">
+                        <input type="text" inputmode="numeric" data-ppob-col="jasa"
+                            value="${escHtml(jasaText)}" placeholder="0"
+                            oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'jasa')"
+                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'jasa')"
+                            onfocus="this.select()"
+                            class="w-full h-8 px-2.5 text-right font-mono tabular-nums text-[12px] font-bold bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-[#14532d]">
+                    </td>
+                    <td class="px-1.5 py-1 text-center whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1">
+                            <button type="button" data-ppob-action="print"
+                                onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
+                                title="Cetak Struk 58mm"
+                                class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b] text-[11px]">
+                                <i class="fas fa-print"></i>
+                            </button>
+                            <button type="button" data-ppob-action="delete"
+                                onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
+                                title="Hapus Baris"
+                                class="px-2 py-1 rounded border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[11px]">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        return `
+            <div class="bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
+                <!-- Toolbar Header -->
+                <div class="bg-[#18492b] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-table text-amber-300"></i>
+                        <div>
+                            <h2 class="font-bold text-[13px] leading-tight">Jasa Transfer &amp; PPOB</h2>
+                            <p class="text-[10.5px] text-emerald-100/90">
+                                Jurnal Otomatis Jasa: Debit <b class="font-mono text-amber-200">${escHtml(kasCtx.kasCode)}</b> (${escHtml(kasCtx.kasName)}) &rarr; Kredit <b class="font-mono text-amber-200">${escHtml(kasCtx.revCode)}</b> (${escHtml(kasCtx.revName)})
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-[11.5px]">
+                        <label class="flex items-center gap-1.5 bg-[#133b22] border border-emerald-700/60 rounded px-2 py-1">
+                            <span class="text-emerald-100 font-semibold">Tanggal:</span>
+                            <input type="date" id="ppob-filter-date" value="${escHtml(state.filterDate)}"
+                                onchange="PpobTransferModule.setFilterDate(this.value)"
+                                class="bg-white text-slate-900 rounded px-1.5 py-0.5 text-[11px] font-semibold outline-none">
+                        </label>
+                        ${!isToday ? `
+                            <button type="button" onclick="PpobTransferModule.setFilterDate('${todayIso}')"
+                                class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20">
+                                Hari Ini
+                            </button>
+                        ` : ''}
+                        <button type="button" onclick="PpobTransferModule.addRow()"
+                            class="px-3 py-1.5 rounded bg-[#fbbf24] hover:bg-[#f59e0b] text-[#14532d] font-bold flex items-center gap-1.5 shadow-sm">
+                            <i class="fas fa-plus"></i>
+                            <span>Tambah Baris</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabel 5 Kolom Input + Aksi Gaya Excel -->
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse min-w-[720px] text-left">
+                        <thead>
+                            <tr class="bg-[#e8f0eb] text-[#14532d] border-b border-slate-300 text-[11.5px] font-bold">
+                                <th class="px-2 py-2 text-center w-12 border-r border-slate-300">No</th>
+                                <th class="px-2.5 py-2 min-w-[200px] border-r border-slate-300">Bank / E-Wallet</th>
+                                <th class="px-2.5 py-2 min-w-[180px] border-r border-slate-300">Keterangan</th>
+                                <th class="px-2.5 py-2 text-right w-40 border-r border-slate-300">Nominal (Rp)</th>
+                                <th class="px-2.5 py-2 text-right w-36 border-r border-slate-300">Jasa (Rp)</th>
+                                <th class="px-2 py-2 text-center w-24">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${bodyHtml}
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-[#f1f5f9] border-t-2 border-slate-300 font-bold text-[12px] text-slate-900">
+                                <td colspan="3" class="px-3 py-2 text-right border-r border-slate-300 uppercase tracking-wide text-[11px] text-slate-600">
+                                    Total Transaksi (${escHtml(state.filterDate)})
+                                </td>
+                                <td id="ppob-foot-nominal" class="px-2.5 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-slate-800">
+                                    Rp ${fmtRp(totals.nominal)}
+                                </td>
+                                <td id="ppob-foot-jasa" class="px-2.5 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-[#14532d]">
+                                    Rp ${fmtRp(totals.jasa)}
+                                </td>
+                                <td class="px-2 py-2 text-center text-[10.5px] text-slate-500 font-normal">
+                                    <span title="Tekan Enter untuk berpindah kolom">Enter &rarr;</span>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="bg-slate-50 border-t border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600">
+                    <span><i class="fas fa-keyboard mr-1 text-[#18492b]"></i>Navigasi cepat: tekan <b>Enter</b> (Bank / E-Wallet &rarr; Keterangan &rarr; Nominal &rarr; Jasa &rarr; tambah baris baru otomatis).</span>
+                    <span>Nominal hanya untuk catatan/struk; kontrol saldo fisik Bank/E-Wallet dikelola di <b>Stock Opname Saldo</b>.</span>
+                </div>
+            </div>
+            ${renderDeleteModal()}
+        `;
+    }
+
+    function renderOpnameSaldoPage() {
+        if (global.AkuntansiModule && typeof global.AkuntansiModule.injectStyles === 'function') {
+            global.AkuntansiModule.injectStyles();
+        }
+        if (global.AccountingStore && typeof global.AccountingStore.ensureAccountingState === 'function') {
+            global.AccountingStore.ensureAccountingState();
+        }
+        if (global.AkuntansiOpnameDana && typeof global.AkuntansiOpnameDana.render === 'function') {
+            return `<div class="ipos5-acc-root rounded border border-slate-300 overflow-hidden">${global.AkuntansiOpnameDana.render()}</div>`;
+        }
+        return `<div class="bg-white border border-slate-300 rounded p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
     }
 
     function render() {
         const root = document.getElementById('view-ppob');
         if (!root) return;
-
-        const wallets = getWallets();
-        if (!wallets.length) {
-            state.fromWalletId = '';
-            state.toWalletId = '';
-        } else if (!state.initialized || !wallets.some(w => w.id === state.fromWalletId) || !wallets.some(w => w.id === state.toWalletId)) {
-            applyDefaultWalletsForTab(state.activeTab);
-            state.initialized = true;
-        }
-
-        const fromW = getWalletMeta(state.fromWalletId);
-        const toW = getWalletMeta(state.toWalletId);
-        const fromBal = getWalletBalance(state.fromWalletId);
-        const toBal = getWalletBalance(state.toWalletId);
-        const { nominal, admin, totalAkhir, laba } = getComputedValues();
-
-        const walletOpts = (selectedId) => {
-            if (!wallets.length) {
-                return '<option value="">-- Belum ada Akun Kas/Bank di Daftar Perkiraan --</option>';
-            }
-            return wallets.map(w => {
-                const codePrefix = w.code ? `[${escHtml(w.code)}] ` : '';
-                return `<option value="${escHtml(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${codePrefix}${escHtml(w.name.toUpperCase())} (Rp ${fmtRp(getWalletBalance(w.id))})</option>`;
-            }).join('');
-        };
-
-        const tabMeta = getTabMeta(state.activeTab);
-        const recentHtml = buildRecentRowsHtml();
-
-        root.innerHTML = `
-            <div class="w-full">
-                <!-- ==================== DESKTOP VIEW (SOFT SAGE GREEN + DARK FOREST HEADER) ==================== -->
-                <div class="hidden md:block bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg shadow-sm overflow-hidden">
-                    <!-- 1. Header Modul -->
-                    <div class="bg-[#1B4332] text-white px-4 py-1.5 flex items-center justify-between">
-                        <h2 class="font-bold text-sm tracking-tight text-white">PPOB &amp; Transfer</h2>
-                        <span class="text-[11px] font-medium text-emerald-50">BRILink / Transfer / Topup E-Wallet / Mutasi</span>
-                    </div>
-
-                    <!-- 2. 5 Tab Mode Segmented (Full-Width Bar) -->
-                    <div class="px-3 pt-2 pb-1.5 bg-[#DCECE3] border-b border-[#D1E2D8]">
-                        <div class="grid grid-cols-5 gap-1.5">
-                            ${TABS.map(t => {
-                                const isActive = state.activeTab === t.id;
-                                return `
-                                    <button type="button"
-                                        data-ppob-tab="${t.id}"
-                                        onclick="PpobTransferModule.setTab('${t.id}')"
-                                        class="px-2.5 py-1.5 rounded-md text-xs transition text-center truncate ${
-                                            isActive
-                                                ? 'bg-[#1B4332] text-white font-bold shadow-xs'
-                                                : 'bg-[#FAFCFB] text-[#1E2923] border border-[#C2D9CC] hover:bg-[#CBE6D6] font-semibold'
-                                        }">
-                                        ${escHtml(t.label)}
-                                    </button>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-
-                    <!-- Workspace Body -->
-                    <div class="px-4 py-2.5 bg-[#F4F9F6] space-y-2.5">
-                        <!-- 3. Kartu Perpindahan Saldo (Center-Aligned) -->
-                        <div class="max-w-3xl mx-auto flex items-stretch justify-center gap-3">
-                            <!-- Kartu Kiri: DARI -->
-                            <div class="flex-1 min-w-0 bg-[#E6F2EB] border border-[#C2D9CC] rounded-xl shadow-sm overflow-hidden flex flex-col">
-                                <div class="bg-[#1B4332] text-white text-center text-[10.5px] font-bold tracking-wider py-1 uppercase">
-                                    DARI
-                                </div>
-                                <div class="px-3.5 py-2.5 flex-1 flex flex-col justify-between gap-1.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0 flex-1">
-                                            <div class="relative inline-flex items-center max-w-full">
-                                                <select id="ppob-desk-from"
-                                                    onchange="PpobTransferModule.setWallet('from', this.value)"
-                                                    class="appearance-none bg-transparent pr-5 text-[13px] font-extrabold text-[#1E2923] uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
-                                                    ${walletOpts(state.fromWalletId)}
-                                                </select>
-                                                <i class="fas fa-chevron-down text-[10px] text-[#4A6355] pointer-events-none -ml-4"></i>
-                                            </div>
-                                            <div class="text-[10.5px] text-[#4A6355] truncate">${escHtml(getWalletSubLabel(fromW))}</div>
-                                        </div>
-                                        <i class="fas fa-wallet text-[#1B4332] text-base shrink-0 mt-0.5"></i>
-                                    </div>
-                                    <div class="flex items-end justify-between gap-2">
-                                        <div>
-                                            <div class="text-[10px] text-[#4A6355] font-medium leading-none">Balance</div>
-                                            <div id="ppob-desk-from-bal" class="text-xl font-extrabold font-mono text-[#1E2923] tracking-tight leading-tight mt-0.5">
-                                                Rp ${fmtRp(fromBal)}
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center -space-x-1.5 shrink-0 pb-0.5" aria-hidden="true">
-                                            <span class="w-3.5 h-3.5 rounded-full bg-[#EB001B]/90 inline-block"></span>
-                                            <span class="w-3.5 h-3.5 rounded-full bg-[#F79E1B]/90 inline-block"></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Panah Hijau Tua Tengah -->
-                            <div class="flex items-center justify-center shrink-0">
-                                <button type="button" onclick="PpobTransferModule.swapWallets()" title="Tukar Dompet Dari ↔ Ke"
-                                    class="w-8 h-8 rounded-full bg-[#FAFCFB] border border-[#C2D9CC] hover:bg-[#CBE6D6] flex items-center justify-center text-[#1B4332] text-lg transition">
-                                    <i class="fas fa-arrow-right"></i>
-                                </button>
-                            </div>
-
-                            <!-- Kartu Kanan: KE -->
-                            <div class="flex-1 min-w-0 bg-[#FAFCFB] border border-[#C2D9CC] rounded-xl shadow-sm overflow-hidden flex flex-col">
-                                <div class="bg-[#1B4332] text-white text-center text-[10.5px] font-bold tracking-wider py-1 uppercase">
-                                    KE
-                                </div>
-                                <div class="px-3.5 py-2.5 flex-1 flex flex-col justify-between gap-1.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0 flex-1">
-                                            <div class="relative inline-flex items-center max-w-full">
-                                                <select id="ppob-desk-to"
-                                                    onchange="PpobTransferModule.setWallet('to', this.value)"
-                                                    class="appearance-none bg-transparent pr-5 text-[13px] font-extrabold text-[#1E2923] uppercase tracking-tight focus:outline-none cursor-pointer truncate max-w-full">
-                                                    ${walletOpts(state.toWalletId)}
-                                                </select>
-                                                <i class="fas fa-chevron-down text-[10px] text-[#4A6355] pointer-events-none -ml-4"></i>
-                                            </div>
-                                            <div class="text-[10.5px] text-[#4A6355] truncate">${escHtml(getWalletSubLabel(toW))}</div>
-                                        </div>
-                                        <i class="far fa-credit-card text-[#1B4332] text-base shrink-0 mt-0.5"></i>
-                                    </div>
-                                    <div class="flex items-end justify-between gap-2">
-                                        <div>
-                                            <div class="text-[10px] text-[#4A6355] font-medium leading-none">Balance</div>
-                                            <div id="ppob-desk-to-bal" class="text-xl font-extrabold font-mono text-[#1E2923] tracking-tight leading-tight mt-0.5">
-                                                Rp ${fmtRp(toBal)}
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center -space-x-1.5 shrink-0 pb-0.5" aria-hidden="true">
-                                            <span class="w-3.5 h-3.5 rounded-full bg-[#EB001B]/90 inline-block"></span>
-                                            <span class="w-3.5 h-3.5 rounded-full bg-[#F79E1B]/90 inline-block"></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 4. Panel Kotak Input Statis (Sama di Semua 5 Tab) -->
-                        <div class="max-w-3xl mx-auto bg-[#FAFCFB] border border-[#C2D9CC] rounded-xl px-3.5 py-2.5 shadow-sm space-y-2 relative">
-                            <!-- Baris Atas: Nomor Tujuan / Keterangan + Tombol Cari -->
-                            <div class="flex items-center gap-2">
-                                <input type="text"
-                                    id="ppob-desk-target"
-                                    value="${escHtml(state.targetText)}"
-                                    oninput="PpobTransferModule.onTargetInput(this.value, 'desk')"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ppob-desk-nominal')?.focus();}"
-                                    placeholder="Nomor Tujuan / Keterangan"
-                                    autocomplete="off"
-                                    class="flex-1 bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg px-3 py-1.5 text-sm text-[#1E2923] placeholder:text-[#4A6355]/70 focus:outline-none focus:border-[#1B4332] focus:ring-2 focus:ring-[#1B4332]/20">
-                                <button type="button"
-                                    onclick="PpobTransferModule.toggleSearch()"
-                                    class="bg-[#1B4332] hover:bg-[#143a2b] text-white font-bold px-5 py-1.5 rounded-lg text-sm shadow-xs transition shrink-0">
-                                    Cari
-                                </button>
-                            </div>
-
-                            ${state.searchOpen ? buildLookupPanelHtml() : ''}
-
-                            <!-- Baris Bawah: 3 Kolom Sejajar (Nominal Transaksi, Biaya Admin, Total Akhir) -->
-                            <div class="grid grid-cols-3 gap-3 items-end">
-                                <div>
-                                    <label for="ppob-desk-nominal" class="block text-[11px] font-semibold text-[#1E2923] mb-0.5">Nominal Transaksi</label>
-                                    <div class="flex items-center border border-[#C2D9CC] rounded-lg bg-[#FAFCFB] px-2.5 py-1.5 focus-within:border-[#1B4332] focus-within:ring-2 focus-within:ring-[#1B4332]/20">
-                                        <span class="text-xs font-semibold text-[#4A6355] mr-1.5 select-none">Rp</span>
-                                        <input type="text"
-                                            inputmode="numeric"
-                                            id="ppob-desk-nominal"
-                                            value="${escHtml(state.nominalRaw)}"
-                                            oninput="PpobTransferModule.onNominalInput(this, 'desk')"
-                                            onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ppob-desk-admin')?.focus();}"
-                                            placeholder="0"
-                                            autocomplete="off"
-                                            class="w-full text-sm font-mono font-bold text-[#1E2923] bg-transparent focus:outline-none">
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label for="ppob-desk-admin" class="block text-[11px] font-semibold text-[#1E2923] mb-0.5">Biaya Admin (+ / -)</label>
-                                    <div class="flex items-center border border-[#C2D9CC] rounded-lg bg-[#FAFCFB] pl-2.5 pr-1.5 py-1.5 focus-within:border-[#1B4332] focus-within:ring-2 focus-within:ring-[#1B4332]/20">
-                                        <span class="text-xs font-semibold text-[#4A6355] mr-1.5 select-none">Rp</span>
-                                        <input type="text"
-                                            inputmode="text"
-                                            id="ppob-desk-admin"
-                                            value="${escHtml(state.adminRaw)}"
-                                            oninput="PpobTransferModule.onAdminInput(this, 'desk')"
-                                            onkeydown="if(event.key==='Enter'){event.preventDefault();PpobTransferModule.submit(true);}"
-                                            placeholder="0"
-                                            autocomplete="off"
-                                            class="w-full text-sm font-mono font-bold ${admin < 0 ? 'text-red-600' : 'text-[#1E2923]'} bg-transparent focus:outline-none">
-                                        <button type="button"
-                                            onclick="PpobTransferModule.flipAdminSign()"
-                                            title="Ubah tanda + / -"
-                                            class="ml-1 px-1.5 py-0.5 rounded bg-[#E6F2EB] hover:bg-[#CBE6D6] text-[10px] font-bold text-[#1E2923] border border-[#C2D9CC] shrink-0">
-                                            +/&minus;
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label for="ppob-desk-total" class="block text-[11px] font-semibold text-[#1E2923] mb-0.5">Total Akhir</label>
-                                    <div class="flex items-center border border-[#C2D9CC] rounded-lg bg-[#FAFCFB] px-2.5 py-1.5 focus-within:border-[#1B4332] focus-within:ring-2 focus-within:ring-[#1B4332]/20">
-                                        <span class="text-xs font-semibold text-[#4A6355] mr-1.5 select-none">Rp</span>
-                                        <input type="text"
-                                            inputmode="text"
-                                            id="ppob-desk-total"
-                                            value="${escHtml(state.totalRaw)}"
-                                            oninput="PpobTransferModule.onTotalInput(this, 'desk')"
-                                            onkeydown="if(event.key==='Enter'){event.preventDefault();PpobTransferModule.submit(true);}"
-                                            placeholder="0"
-                                            autocomplete="off"
-                                            class="w-full text-sm font-mono font-extrabold ${totalAkhir < 0 ? 'text-red-600' : 'text-[#1E2923]'} bg-transparent focus:outline-none">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 5. Bar Tombol Aksi Kanan Bawah -->
-                        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                            <div id="ppob-desk-hint" class="text-[11px] text-[#4A6355]">
-                                ${buildAccountingHintHtml(nominal, admin, laba)}
-                            </div>
-                            <div class="flex items-center gap-2 ml-auto">
-                                <button type="button"
-                                    onclick="PpobTransferModule.submit(true)"
-                                    class="bg-[#1B4332] hover:bg-[#143a2b] text-white font-bold px-4 py-1.5 rounded-lg text-xs sm:text-sm shadow-sm transition">
-                                    Simpan &amp; Cetak Struk (F12)
-                                </button>
-                                <button type="button"
-                                    onclick="PpobTransferModule.submit(false)"
-                                    class="bg-[#FAFCFB] hover:bg-[#E6F2EB] border border-[#C2D9CC] text-[#1E2923] font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition">
-                                    Catat Saja
-                                </button>
-                                <button type="button"
-                                    onclick="PpobTransferModule.resetForm()"
-                                    class="bg-[#FAFCFB] hover:bg-[#E6F2EB] border border-[#C2D9CC] text-[#1E2923] font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition">
-                                    Batal (Esc)
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Riwayat Transaksi Loket Terakhir (Ringkas) -->
-                        <div class="max-w-3xl mx-auto pt-1">
-                            <div class="bg-[#FAFCFB] border border-[#C2D9CC] rounded-xl overflow-hidden shadow-2xs">
-                                <div class="px-3.5 py-1.5 bg-[#DCECE3] border-b border-[#D1E2D8] flex items-center justify-between">
-                                    <span class="text-xs font-bold text-[#1E2923]"><i class="fas fa-history mr-1.5 text-[#1B4332]"></i>Riwayat PPOB, Transfer &amp; Mutasi Terakhir</span>
-                                    <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] font-bold text-[#1B4332] hover:underline">
-                                        <i class="fas fa-camera mr-1"></i>Scan Bukti (F4)
-                                    </button>
-                                </div>
-                                <div id="ppob-recent-list" class="divide-y divide-[#D1E2D8] max-h-44 overflow-y-auto text-xs bg-[#F4F9F6]">
-                                    ${recentHtml}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================== MOBILE VIEW (md:hidden) ==================== -->
-                <div class="md:hidden flex flex-col gap-2.5 pb-20">
-                    <!-- Header Ringkas Hijau Tua -->
-                    <div class="bg-[#1B4332] text-white px-3.5 py-2 rounded-lg flex items-center justify-between shadow-xs">
-                        <span class="font-bold text-sm text-white">PPOB &amp; Transfer</span>
-                        <button type="button" onclick="if(typeof openOcrScannerModal==='function') openOcrScannerModal('ppob')" class="text-[11px] bg-white/20 px-2 py-0.5 rounded font-semibold text-white">
-                            <i class="fas fa-camera mr-1"></i>Scan
-                        </button>
-                    </div>
-
-                    <!-- Strip Saldo Horizontal Atas -->
-                    <div class="flex gap-2 overflow-x-auto pb-1">
-                        ${wallets.length ? wallets.map(w => `
-                            <div class="min-w-[136px] shrink-0 bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg px-2.5 py-1.5 shadow-2xs">
-                                <div class="text-[10px] font-bold text-[#4A6355] truncate uppercase">${w.code ? `[${escHtml(w.code)}] ` : ''}${escHtml(w.name)}</div>
-                                <div class="text-xs font-extrabold font-mono text-[#1E2923] mt-0.5">Rp ${fmtRp(getWalletBalance(w.id))}</div>
-                            </div>
-                        `).join('') : `
-                            <div class="text-[11px] text-[#4A6355] italic px-2 py-1">Tambahkan akun Kas &amp; Bank di Daftar Perkiraan terlebih dahulu.</div>
-                        `}
-                    </div>
-
-                    <!-- 5 Tab Ringkas -->
-                    <div class="grid grid-cols-5 gap-1 bg-[#DCECE3] border border-[#D1E2D8] rounded-lg p-1 shadow-2xs">
-                        ${TABS.map(t => {
-                            const isActive = state.activeTab === t.id;
-                            return `
-                                <button type="button"
-                                    onclick="PpobTransferModule.setTab('${t.id}')"
-                                    class="py-1.5 px-1 rounded text-[11px] text-center truncate transition ${
-                                        isActive
-                                            ? 'bg-[#1B4332] text-white font-bold'
-                                            : 'bg-[#FAFCFB] text-[#1E2923] font-semibold hover:bg-[#CBE6D6]'
-                                    }">
-                                    ${escHtml(t.shortLabel)}
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
-
-                    <!-- Kartu Dari -> Ke Kompak -->
-                    <div class="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1.5">
-                        <div class="bg-[#E6F2EB] border border-[#C2D9CC] rounded-lg overflow-hidden flex flex-col">
-                            <div class="bg-[#1B4332] text-white text-[10px] font-bold text-center py-0.5">DARI</div>
-                            <div class="p-2 space-y-1">
-                                <select id="ppob-mob-from"
-                                    onchange="PpobTransferModule.setWallet('from', this.value)"
-                                    class="w-full bg-[#FAFCFB] border border-[#C2D9CC] rounded px-1.5 py-1 text-[11px] font-bold text-[#1E2923] truncate">
-                                    ${walletOpts(state.fromWalletId)}
-                                </select>
-                                <div id="ppob-mob-from-bal" class="text-[11px] font-mono font-extrabold text-[#1E2923]">Rp ${fmtRp(fromBal)}</div>
-                            </div>
-                        </div>
-
-                        <button type="button" onclick="PpobTransferModule.swapWallets()" class="self-center text-[#1B4332] px-1 text-sm" title="Tukar">
-                            <i class="fas fa-arrow-right"></i>
-                        </button>
-
-                        <div class="bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg overflow-hidden flex flex-col">
-                            <div class="bg-[#1B4332] text-white text-[10px] font-bold text-center py-0.5">KE</div>
-                            <div class="p-2 space-y-1">
-                                <select id="ppob-mob-to"
-                                    onchange="PpobTransferModule.setWallet('to', this.value)"
-                                    class="w-full bg-[#FAFCFB] border border-[#C2D9CC] rounded px-1.5 py-1 text-[11px] font-bold text-[#1E2923] truncate">
-                                    ${walletOpts(state.toWalletId)}
-                                </select>
-                                <div id="ppob-mob-to-bal" class="text-[11px] font-mono font-extrabold text-[#1E2923]">Rp ${fmtRp(toBal)}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Chip Nominal Cepat -->
-                    <div class="flex flex-wrap gap-1.5">
-                        ${QUICK_NOMINALS.map(c => `
-                            <button type="button"
-                                onclick="PpobTransferModule.setQuickNominal(${c.value})"
-                                class="flex-1 min-w-[54px] py-1.5 px-2 rounded-full border text-[11px] font-bold transition ${
-                                    nominal === c.value
-                                        ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                                        : 'bg-[#FAFCFB] border-[#C2D9CC] text-[#1E2923] hover:border-[#1B4332] hover:bg-[#E6F2EB]'
-                                }">
-                                ${escHtml(c.label)}
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <!-- Input Statis Mobile -->
-                    <div class="bg-[#FAFCFB] border border-[#C2D9CC] rounded-xl p-3 space-y-2.5 shadow-2xs">
-                        <div class="flex items-center gap-1.5">
-                            <input type="text"
-                                id="ppob-mob-target"
-                                value="${escHtml(state.targetText)}"
-                                oninput="PpobTransferModule.onTargetInput(this.value, 'mob')"
-                                placeholder="Nomor Tujuan / Keterangan"
-                                autocomplete="off"
-                                class="flex-1 bg-[#FAFCFB] border border-[#C2D9CC] rounded-lg px-2.5 py-2 text-xs text-[#1E2923] focus:outline-none focus:border-[#1B4332]">
-                            <button type="button"
-                                onclick="PpobTransferModule.toggleSearch()"
-                                class="bg-[#1B4332] hover:bg-[#143a2b] text-white font-bold px-3.5 py-2 rounded-lg text-xs shrink-0">
-                                Cari
-                            </button>
-                        </div>
-
-                        ${state.searchOpen ? buildLookupPanelHtml() : ''}
-
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label for="ppob-mob-nominal" class="block text-[11px] font-semibold text-[#1E2923] mb-1">Nominal Transaksi</label>
-                                <div class="flex items-center border border-[#C2D9CC] rounded-lg px-2 py-1.5 bg-[#FAFCFB] focus-within:border-[#1B4332]">
-                                    <span class="text-xs font-semibold text-[#4A6355] mr-1">Rp</span>
-                                    <input type="text"
-                                        inputmode="numeric"
-                                        id="ppob-mob-nominal"
-                                        value="${escHtml(state.nominalRaw)}"
-                                        oninput="PpobTransferModule.onNominalInput(this, 'mob')"
-                                        placeholder="0"
-                                        autocomplete="off"
-                                        class="w-full text-xs font-mono font-bold text-[#1E2923] bg-transparent focus:outline-none">
-                                </div>
-                            </div>
-
-                            <div>
-                                <label for="ppob-mob-admin" class="block text-[11px] font-semibold text-[#1E2923] mb-1">Biaya Admin (+/-)</label>
-                                <div class="flex items-center border border-[#C2D9CC] rounded-lg pl-2 pr-1 py-1.5 bg-[#FAFCFB] focus-within:border-[#1B4332]">
-                                    <span class="text-xs font-semibold text-[#4A6355] mr-1">Rp</span>
-                                    <input type="text"
-                                        inputmode="text"
-                                        id="ppob-mob-admin"
-                                        value="${escHtml(state.adminRaw)}"
-                                        oninput="PpobTransferModule.onAdminInput(this, 'mob')"
-                                        placeholder="0"
-                                        autocomplete="off"
-                                        class="w-full text-xs font-mono font-bold ${admin < 0 ? 'text-red-600' : 'text-[#1E2923]'} bg-transparent focus:outline-none">
-                                    <button type="button" onclick="PpobTransferModule.flipAdminSign()" class="px-1.5 py-0.5 rounded bg-[#E6F2EB] text-[10px] font-bold text-[#1E2923] border border-[#C2D9CC] shrink-0">+/-</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label for="ppob-mob-total" class="block text-[11px] font-semibold text-[#1E2923] mb-1">Total Akhir</label>
-                            <div class="flex items-center border border-[#C2D9CC] rounded-lg px-2 py-1.5 bg-[#FAFCFB] focus-within:border-[#1B4332]">
-                                <span class="text-xs font-semibold text-[#4A6355] mr-1">Rp</span>
-                                <input type="text"
-                                    inputmode="text"
-                                    id="ppob-mob-total"
-                                    value="${escHtml(state.totalRaw)}"
-                                    oninput="PpobTransferModule.onTotalInput(this, 'mob')"
-                                    placeholder="0"
-                                    autocomplete="off"
-                                    class="w-full text-xs font-mono font-extrabold ${totalAkhir < 0 ? 'text-red-600' : 'text-[#1E2923]'} bg-transparent focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div id="ppob-mob-hint" class="text-[10.5px] text-[#4A6355]">
-                            ${buildAccountingHintHtml(nominal, admin, laba)}
-                        </div>
-                    </div>
-
-                    <!-- Riwayat Singkat Mobile -->
-                    <div class="bg-[#FAFCFB] border border-[#C2D9CC] rounded-xl overflow-hidden">
-                        <div class="px-3 py-1.5 bg-[#DCECE3] border-b border-[#D1E2D8] text-[11px] font-bold text-[#1E2923]">
-                            Transaksi Terakhir (${escHtml(tabMeta.shortLabel)})
-                        </div>
-                        <div class="divide-y divide-[#D1E2D8] max-h-44 overflow-y-auto text-[11px] bg-[#F4F9F6]">
-                            ${recentHtml}
-                        </div>
-                    </div>
-
-                    <!-- Sticky Bottom Bar Mobile -->
-                    <div class="sticky bottom-0 z-30 -mx-2 px-3 py-2.5 bg-[#FAFCFB] border-t border-[#D1E2D8] shadow-[0_-4px_12px_rgba(27,67,50,0.08)] flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="text-[10px] font-semibold text-[#4A6355]">Total Akhir</div>
-                            <div id="ppob-mob-total-display" class="text-base font-extrabold font-mono text-[#1E2923] truncate">Rp ${fmtRp(totalAkhir)}</div>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button"
-                                onclick="PpobTransferModule.submit(false)"
-                                class="bg-[#FAFCFB] border border-[#C2D9CC] text-[#1E2923] font-bold px-3.5 py-2 rounded-lg text-xs">
-                                Catat
-                            </button>
-                            <button type="button"
-                                onclick="PpobTransferModule.submit(true)"
-                                class="bg-[#1B4332] hover:bg-[#143a2b] text-white font-bold px-4 py-2 rounded-lg text-xs shadow-sm">
-                                Struk
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-
-    function buildAccountingHintHtml(nominal, admin, laba) {
-        const fromName = getWalletMeta(state.fromWalletId)?.name || '-';
-        const toName = getWalletMeta(state.toWalletId)?.name || '-';
-        if (state.activeTab === 'tarik') {
-            return `<i class="fas fa-info-circle text-[#1B4332] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + admin)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)} &bull; Laba: <b>Rp ${fmtRp(laba)}</b>`;
-        }
-        if (state.activeTab === 'mutasi') {
-            const fee = Math.max(0, admin);
-            return `<i class="fas fa-exchange-alt text-[#1B4332] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal + fee)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal)}${fee > 0 ? ` &bull; Biaya Internal: Rp ${fmtRp(fee)}` : ''} &bull; Laba: Rp 0`;
-        }
-        return `<i class="fas fa-info-circle text-[#1B4332] mr-1"></i><b>${escHtml(fromName)}</b> -Rp ${fmtRp(nominal)} &rarr; <b>${escHtml(toName)}</b> +Rp ${fmtRp(nominal + admin)} &bull; Laba: <b class="${laba < 0 ? 'text-red-600' : 'text-[#1B4332]'}">Rp ${fmtRp(laba)}</b>`;
-    }
-
-    function buildLookupResultsHtml() {
-        const app = global.appState || {};
-        const q = state.searchQuery.trim().toLowerCase();
-        const recent = (app.transactions || [])
-            .filter(t => t && (t.module === 'PPOB' || t.module === 'BRILINK'))
-            .filter(t => !q || String(t.ppob?.target || t.description || '').toLowerCase().includes(q) || String(t.customer || '').toLowerCase().includes(q))
-            .slice(0, 6);
-        const custs = (app.customers || [])
-            .filter(c => c && c.phone && c.phone !== '-')
-            .filter(c => !q || String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').toLowerCase().includes(q))
-            .slice(0, 4);
-
-        return `
-            ${recent.map(t => `
-                <button type="button" onclick="PpobTransferModule.pickLookupTrx('${escHtml(t.id)}')"
-                    class="text-left bg-[#FAFCFB] hover:bg-[#CBE6D6] border border-[#C2D9CC] rounded px-2.5 py-1.5 transition">
-                    <div class="font-bold text-[#1E2923] truncate">${escHtml(t.ppob?.target || t.description)}</div>
-                    <div class="text-[10px] text-[#4A6355] font-mono">Rp ${fmtRp(t.ppob?.nominal || t.modal || t.total)} &bull; ${escHtml(t.ppob?.tabLabel || t.module)}</div>
-                </button>
-            `).join('')}
-            ${custs.map(c => `
-                <button type="button" onclick="PpobTransferModule.pickLookupText('${escHtml(c.phone + ' - ' + c.name)}')"
-                    class="text-left bg-[#FAFCFB] hover:bg-[#CBE6D6] border border-[#C2D9CC] rounded px-2.5 py-1.5 transition">
-                    <div class="font-bold text-[#1E2923] truncate">${escHtml(c.name)}</div>
-                    <div class="text-[10px] text-[#4A6355] font-mono">${escHtml(c.phone)}</div>
-                </button>
-            `).join('')}
-            ${!recent.length && !custs.length ? '<div class="col-span-2 text-[#4A6355] italic py-1">Tidak ada data cocok. Ketik langsung nomor tujuan atau gunakan Scan OCR.</div>' : ''}
-        `;
-    }
-
-    function buildLookupPanelHtml() {
-        return `
-            <div class="border border-[#C2D9CC] bg-[#E6F2EB] rounded-lg p-3 space-y-2 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <input type="text"
-                        value="${escHtml(state.searchQuery)}"
-                        oninput="PpobTransferModule.onSearchFilter(this.value)"
-                        placeholder="Filter no. HP, rekening, ID PLN, atau nama pelanggan..."
-                        autocomplete="off"
-                        class="flex-1 bg-[#FAFCFB] border border-[#C2D9CC] rounded px-2.5 py-1 text-xs text-[#1E2923] focus:outline-none focus:border-[#1B4332]">
-                    <button type="button" onclick="if(typeof openOcrScannerModal==='function'){PpobTransferModule.toggleSearch(false);openOcrScannerModal('ppob');}"
-                        class="bg-[#1B4332] hover:bg-[#143a2b] text-white px-2.5 py-1 rounded font-semibold text-[11px] shrink-0">
-                        <i class="fas fa-camera mr-1"></i>Scan OCR
-                    </button>
-                    <button type="button" onclick="PpobTransferModule.toggleSearch(false)" class="text-[#4A6355] hover:text-red-600 px-1.5 font-bold">&times;</button>
-                </div>
-                <div data-ppob-lookup-results class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
-                    ${buildLookupResultsHtml()}
-                </div>
-            </div>
-        `;
-    }
-
-    function buildRecentRowsHtml() {
-        const app = global.appState || {};
-        const trxList = (app.transactions || [])
-            .filter(t => t && (t.module === 'PPOB' || t.module === 'BRILINK'))
-            .slice(0, 15)
-            .map(t => ({
-                kind: 'trx',
-                id: t.id,
-                date: t.date,
-                title: t.ppob?.target || t.description || '-',
-                badge: t.ppob?.tabLabel || t.module,
-                total: t.ppob?.totalAkhir !== undefined ? t.ppob.totalAkhir : t.total,
-                laba: t.profit
-            }));
-        const mutList = (app.fundTransfers || [])
-            .filter(f => f && f.isPpobMutasi)
-            .slice(0, 8)
-            .map(f => ({
-                kind: 'mutasi',
-                id: f.id || '',
-                date: f.date,
-                title: `${f.from} -> ${f.to}${f.note ? ' (' + f.note + ')' : ''}`,
-                badge: 'MUTASI',
-                total: (Number(f.amount) || 0) + (Number(f.adminFee) || 0),
-                laba: 0,
-                raw: f
-            }));
-        const merged = [...trxList, ...mutList]
-            .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-            .slice(0, 15);
-
-        if (!merged.length) {
-            return '<div class="p-3 text-[#4A6355] italic text-center">Belum ada riwayat transaksi PPOB/Mutasi.</div>';
-        }
-        return merged.map((item, idx) => `
-            <div class="px-3 py-2 flex items-center justify-between gap-2 ${idx % 2 === 0 ? 'bg-[#F4F9F6]' : 'bg-[#E6F2EB]'} hover:bg-[#CBE6D6] transition-colors">
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5">
-                        <span class="px-1.5 py-0.5 rounded bg-[#DCECE3] border border-[#C2D9CC] text-[#1E2923] font-bold text-[9.5px] uppercase shrink-0">${escHtml(item.badge)}</span>
-                        <span class="font-semibold text-[#1E2923] truncate">${escHtml(item.title)}</span>
-                    </div>
-                    <div class="text-[10px] text-[#4A6355] font-mono mt-0.5">${escHtml(item.id || '-')} &bull; ${new Date(item.date).toLocaleString('id-ID')}</div>
-                </div>
-                <div class="text-right shrink-0">
-                    <div class="font-mono font-bold text-[#1E2923]">Rp ${fmtRp(item.total)}</div>
-                    <div class="text-[10px] font-mono ${item.laba < 0 ? 'text-red-600' : 'text-[#1B4332]'}">Laba: Rp ${fmtRp(item.laba)}</div>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    ${item.kind === 'trx' ? `
-                        <button type="button" onclick="reprintTransactionById('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#1B4332]"></i></button>
-                        <button type="button" onclick="openDeleteTransactionModal('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Hapus"><i class="fas fa-trash text-red-600"></i></button>
-                    ` : `
-                        <button type="button" onclick="PpobTransferModule.reprintMutasi('${escHtml(item.id)}')" class="ipos-btn px-2 py-1 rounded" title="Cetak Struk 58mm"><i class="fas fa-print text-[#1B4332]"></i></button>
-                    `}
-                </div>
-            </div>
-        `).join('');
-    }
-
-    function updateLiveOutputsOnly(source, activeField) {
-        const { nominal, admin, totalAkhir, laba } = getComputedValues();
-        const mTotDisp = document.getElementById('ppob-mob-total-display');
-        if (mTotDisp) mTotDisp.textContent = `Rp ${fmtRp(totalAkhir)}`;
-
-        const hintHtml = buildAccountingHintHtml(nominal, admin, laba);
-        const dHint = document.getElementById('ppob-desk-hint');
-        const mHint = document.getElementById('ppob-mob-hint');
-        if (dHint) dHint.innerHTML = hintHtml;
-        if (mHint) mHint.innerHTML = hintHtml;
-
-        const dAdm = document.getElementById('ppob-desk-admin');
-        const mAdm = document.getElementById('ppob-mob-admin');
-        [dAdm, mAdm].forEach(el => {
-            if (!el) return;
-            el.classList.toggle('text-red-600', admin < 0);
-            el.classList.toggle('text-[#1E2923]', admin >= 0);
-        });
-
-        const dTot = document.getElementById('ppob-desk-total');
-        const mTot = document.getElementById('ppob-mob-total');
-        [dTot, mTot].forEach(el => {
-            if (!el) return;
-            const isEditingThis = (activeField === 'total') && ((el === dTot && source === 'desk') || (el === mTot && source === 'mob'));
-            if (!isEditingThis && el.value !== state.totalRaw) el.value = state.totalRaw;
-            el.classList.toggle('text-red-600', totalAkhir < 0);
-            el.classList.toggle('text-[#1E2923]', totalAkhir >= 0);
-        });
-    }
-
-    function syncPeerInputs(source, activeField) {
-        const setVal = (id, val, skip) => {
-            if (skip) return;
-            const el = document.getElementById(id);
-            if (el && el.value !== val) el.value = val;
-        };
-        setVal('ppob-desk-target', state.targetText, source === 'desk' && activeField === 'target');
-        setVal('ppob-mob-target', state.targetText, source === 'mob' && activeField === 'target');
-        setVal('ppob-desk-nominal', state.nominalRaw, source === 'desk' && activeField === 'nominal');
-        setVal('ppob-mob-nominal', state.nominalRaw, source === 'mob' && activeField === 'nominal');
-        setVal('ppob-desk-admin', state.adminRaw, source === 'desk' && activeField === 'admin');
-        setVal('ppob-mob-admin', state.adminRaw, source === 'mob' && activeField === 'admin');
-        setVal('ppob-desk-total', state.totalRaw, source === 'desk' && activeField === 'total');
-        setVal('ppob-mob-total', state.totalRaw, source === 'mob' && activeField === 'total');
-        updateLiveOutputsOnly(source, activeField);
-    }
-
-    function setTab(mode, options = {}) {
-        const nextTab = normalizeTabId(mode);
-        state.activeTab = nextTab;
         state.initialized = true;
-        if (typeof global.activeSubState === 'object' && global.activeSubState) {
-            global.activeSubState.ppob = nextTab;
-        }
-        if (!options.preserveWallets) {
-            applyDefaultWalletsForTab(nextTab);
-        }
-        state.searchOpen = false;
-        render();
 
-        if (!options.skipGlobalSync) {
-            const cur = typeof global.getActiveGlobalTab === 'function' ? global.getActiveGlobalTab() : null;
-            if (cur && cur.viewId === 'ppob') {
-                cur.subOpt = nextTab;
-                if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
-            } else if (typeof global.openGlobalViewTab === 'function') {
-                global.openGlobalViewTab('ppob', nextTab);
-            }
-        }
-    }
-
-    function setWallet(side, walletId) {
-        if (side === 'from') state.fromWalletId = walletId;
-        else state.toWalletId = walletId;
-        const bal = getWalletBalance(walletId);
-        const balText = `Rp ${fmtRp(bal)}`;
-        if (side === 'from') {
-            const dEl = document.getElementById('ppob-desk-from-bal');
-            const mEl = document.getElementById('ppob-mob-from-bal');
-            const dSel = document.getElementById('ppob-desk-from');
-            const mSel = document.getElementById('ppob-mob-from');
-            if (dEl) dEl.textContent = balText;
-            if (mEl) mEl.textContent = balText;
-            if (dSel && dSel.value !== walletId) dSel.value = walletId;
-            if (mSel && mSel.value !== walletId) mSel.value = walletId;
-        } else {
-            const dEl = document.getElementById('ppob-desk-to-bal');
-            const mEl = document.getElementById('ppob-mob-to-bal');
-            const dSel = document.getElementById('ppob-desk-to');
-            const mSel = document.getElementById('ppob-mob-to');
-            if (dEl) dEl.textContent = balText;
-            if (mEl) mEl.textContent = balText;
-            if (dSel && dSel.value !== walletId) dSel.value = walletId;
-            if (mSel && mSel.value !== walletId) mSel.value = walletId;
-        }
-        updateLiveOutputsOnly();
-    }
-
-    function swapWallets() {
-        const tmp = state.fromWalletId;
-        state.fromWalletId = state.toWalletId;
-        state.toWalletId = tmp;
-        render();
-    }
-
-    function onTargetInput(val, source) {
-        state.targetText = val;
-        syncPeerInputs(source, 'target');
-    }
-
-    function onNominalInput(el, source) {
-        const formatted = formatSignedLive(el.value, false);
-        if (el.value !== formatted) el.value = formatted;
-        state.nominalRaw = formatted;
-        syncTotalFromNominalAdmin();
-        syncPeerInputs(source, 'nominal');
-    }
-
-    function onAdminInput(el, source) {
-        const formatted = formatSignedLive(el.value, true);
-        if (el.value !== formatted) el.value = formatted;
-        state.adminRaw = formatted;
-        syncTotalFromNominalAdmin();
-        syncPeerInputs(source, 'admin');
-    }
-
-    function onTotalInput(el, source) {
-        const formatted = formatSignedLive(el.value, true);
-        if (el.value !== formatted) el.value = formatted;
-        state.totalRaw = formatted;
-        const totalVal = parseSignedNumber(formatted);
-        const nominal = Math.max(0, parseSignedNumber(state.nominalRaw));
-        const nextAdmin = Math.round(totalVal - nominal);
-        state.adminRaw = nextAdmin === 0 ? '0' : formatSignedLive(String(nextAdmin), true);
-        syncPeerInputs(source, 'total');
-    }
-
-    function flipAdminSign() {
-        const current = parseSignedNumber(state.adminRaw);
-        if (current === 0) {
-            state.adminRaw = state.adminRaw.startsWith('-') ? '0' : '-';
-        } else {
-            state.adminRaw = formatSignedLive(String(-current), true);
-        }
-        syncTotalFromNominalAdmin();
-        syncPeerInputs('none', 'flip');
-    }
-
-    function setQuickNominal(val) {
-        state.nominalRaw = formatSignedLive(String(val), false);
-        syncTotalFromNominalAdmin();
-        render();
-    }
-
-    function toggleSearch(force) {
-        state.searchOpen = typeof force === 'boolean' ? force : !state.searchOpen;
-        render();
-    }
-
-    function onSearchFilter(q) {
-        state.searchQuery = q;
-        const html = buildLookupResultsHtml();
-        document.querySelectorAll('[data-ppob-lookup-results]').forEach(el => {
-            el.innerHTML = html;
-        });
-    }
-
-    function pickLookupText(text) {
-        state.targetText = text;
-        state.searchOpen = false;
-        render();
-    }
-
-    function pickLookupTrx(trxId) {
-        const app = global.appState || {};
-        const trx = (app.transactions || []).find(t => t && t.id === trxId);
-        if (trx) {
-            state.targetText = trx.ppob?.target || trx.description || '';
-            const nom = trx.ppob?.nominal ?? trx.modal ?? trx.total ?? 0;
-            const adm = trx.ppob?.admin ?? (Number(trx.total || 0) - Number(trx.modal || 0));
-            if (nom > 0) state.nominalRaw = formatSignedLive(String(Math.round(nom)), false);
-            state.adminRaw = formatSignedLive(String(Math.round(adm)), true);
-            syncTotalFromNominalAdmin();
-        }
-        state.searchOpen = false;
-        render();
-    }
-
-    function resetForm() {
-        state.targetText = '';
-        state.nominalRaw = '';
-        state.adminRaw = '0';
-        state.totalRaw = '';
-        state.searchOpen = false;
-        applyDefaultWalletsForTab(state.activeTab);
-        render();
-        if (typeof global.showToast === 'function') {
-            global.showToast('Form PPOB & Transfer direset.', 'info');
-        }
-    }
-
-    async function submit(shouldPrint) {
-        if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Transaksi PPOB & BRILink')) return;
-        const app = global.appState;
-        if (!app || !app.wallets) return;
-
-        const { nominal, admin, totalAkhir } = getComputedValues();
-        const fromId = state.fromWalletId;
-        const toId = state.toWalletId;
-        const target = state.targetText.trim() || '-';
-        const tabMeta = getTabMeta(state.activeTab);
-
-        if (nominal <= 0) {
-            if (typeof global.showToast === 'function') global.showToast('Nominal Transaksi harus lebih dari 0!', 'error');
-            document.getElementById('ppob-desk-nominal')?.focus();
-            return;
-        }
-        if (global.AccountingStore && typeof global.AccountingStore.syncCoaWallets === 'function') {
-            global.AccountingStore.ensureAccountingState();
-        }
-        const wallets = getWallets();
-        if (!fromId || !toId || !wallets.some(w => w.id === fromId) || !wallets.some(w => w.id === toId)) {
-            if (typeof global.showToast === 'function') global.showToast('Pilih akun Kas/Bank DARI dan KE terlebih dahulu!', 'error');
-            return;
-        }
-        if (app.wallets[fromId] === undefined) app.wallets[fromId] = getWalletBalance(fromId);
-        if (app.wallets[toId] === undefined) app.wallets[toId] = getWalletBalance(toId);
-        if (state.activeTab === 'mutasi' && fromId === toId) {
-            if (typeof global.showToast === 'function') global.showToast('Akun DARI dan KE harus berbeda untuk Mutasi internal!', 'error');
+        if (state.activeTab === 'opname_saldo') {
+            root.innerHTML = renderMobileSwitcher() + renderOpnameSaldoPage();
             return;
         }
 
-        let fromDeduct = 0;
-        let toAdd = 0;
-        let laba = 0;
+        root.innerHTML = renderMobileSwitcher() + renderJasaPage();
 
-        if (state.activeTab === 'tarik') {
-            // Tarik Tunai: Dompet DARI berkurang (Nominal + Admin), Dompet KE bertambah (Nominal), Laba = Math.abs(Admin)
-            fromDeduct = nominal + admin;
-            toAdd = nominal;
-            laba = Math.abs(admin);
-        } else if (state.activeTab === 'mutasi') {
-            // Mutasi: Dompet DARI berkurang (Nominal + Math.max(0, Admin)), Dompet KE bertambah (Nominal), Laba = 0
-            const transferFee = Math.max(0, admin);
-            fromDeduct = nominal + transferFee;
-            toAdd = nominal;
-            laba = 0;
-        } else {
-            // Transfer / Pulsa / PLN: Dompet DARI berkurang (Nominal), Dompet KE bertambah (Nominal + Admin), Laba = Admin
-            fromDeduct = nominal;
-            toAdd = nominal + admin;
-            laba = admin;
+        if (state.pendingFocus && state.pendingFocus.rowKey) {
+            const pf = state.pendingFocus;
+            state.pendingFocus = null;
+            focusCell(pf.rowKey, pf.col || 'bank', pf.col === 'nominal' || pf.col === 'jasa');
         }
+    }
 
-        if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
+    function refresh() {
+        if (state.activeTab === 'opname_saldo') {
+            render();
+            return;
+        }
+        const root = document.getElementById('view-ppob');
+        const activeEl = document.activeElement;
+        let activeRowKey = '';
+        let activeCol = '';
+        let selStart = null;
+        let selEnd = null;
+        if (!state.pendingFocus && root && activeEl && root.contains(activeEl)) {
+            const tr = activeEl.closest('tr[data-ppob-row]');
+            if (tr) activeRowKey = tr.getAttribute('data-ppob-row') || '';
+            activeCol = activeEl.getAttribute('data-ppob-col') || '';
             try {
-                await global.FifoEngine.assertPeriodOpen(new Date().toISOString());
-            } catch (err) {
-                if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi sudah Tutup Buku.', 'error');
-                return;
-            }
-        }
-
-        if (typeof global.applySumberDanaMutasiSaldo === 'function') {
-            if (!global.applySumberDanaMutasiSaldo(fromId, toId, fromDeduct, toAdd)) return;
-        } else {
-            if (fromDeduct > 0 && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(fromId, fromDeduct)) return;
-            }
-            app.wallets[fromId] = (Number(app.wallets[fromId]) || 0) - fromDeduct;
-            app.wallets[toId] = (Number(app.wallets[toId]) || 0) + toAdd;
-        }
-
-        const nowIso = new Date().toISOString();
-        const fromName = getWalletMeta(fromId)?.name || fromId;
-        const toName = getWalletMeta(toId)?.name || toId;
-        let receiptTrx = null;
-
-        if (state.activeTab === 'mutasi') {
-            const mutId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('MTS') : `MTS-${Date.now()}`;
-            const transferFee = Math.max(0, admin);
-            if (!Array.isArray(app.fundTransfers)) app.fundTransfers = [];
-            app.fundTransfers.unshift({
-                id: mutId,
-                date: nowIso,
-                fromId,
-                toId,
-                from: fromName,
-                to: toName,
-                amount: nominal,
-                adminFee: transferFee,
-                note: target === '-' ? 'Mutasi Saldo Internal' : target,
-                isPpobMutasi: true
-            });
-            if (transferFee > 0) {
-                if (!Array.isArray(app.expenses)) app.expenses = [];
-                app.expenses.unshift({
-                    id: `${mutId}-FEE`,
-                    date: nowIso,
-                    category: 'Biaya Transfer Internal',
-                    desc: `Biaya transfer mutasi ${fromName} -> ${toName}${target !== '-' ? ' (' + target + ')' : ''}`,
-                    amount: transferFee,
-                    wallet: fromId
-                });
-            }
-            receiptTrx = {
-                id: mutId,
-                date: nowIso,
-                module: 'MUTASI',
-                description: `Mutasi ${fromName} -> ${toName} (${target})`,
-                customer: target,
-                modal: fromDeduct,
-                total: totalAkhir,
-                profit: 0,
-                sourceWallet: fromId,
-                paymentMethod: toId,
-                ppob: {
-                    isNewPpob: true,
-                    mode: 'mutasi',
-                    tabLabel: tabMeta.receiptTitle,
-                    target,
-                    nominal,
-                    admin: transferFee,
-                    totalAkhir: nominal + transferFee,
-                    fromName,
-                    toName
-                },
-                items: [{ name: `Mutasi (${fromName} -> ${toName})`, qty: 1, price: nominal }]
-            };
-        } else {
-            const prefix = (state.activeTab === 'transfer' || state.activeTab === 'tarik') ? 'BRI' : 'PPB';
-            const trxId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`;
-            const trx = {
-                id: trxId,
-                date: nowIso,
-                module: (state.activeTab === 'transfer' || state.activeTab === 'tarik') ? 'BRILINK' : 'PPOB',
-                description: `${tabMeta.label} - ${target}`,
-                customer: target !== '-' ? target : 'Pelanggan Umum',
-                modal: fromDeduct,
-                total: toAdd,
-                profit: laba,
-                paymentMethod: toId,
-                sourceWallet: fromId,
-                ppob: {
-                    isNewPpob: true,
-                    mode: state.activeTab,
-                    tabLabel: tabMeta.receiptTitle,
-                    provider: tabMeta.label,
-                    target,
-                    prodDesc: tabMeta.label,
-                    nominal,
-                    admin,
-                    totalAkhir,
-                    fromName,
-                    toName
-                },
-                items: [{ name: `${tabMeta.label} (${target})`, qty: 1, price: totalAkhir }]
-            };
-            if (!Array.isArray(app.transactions)) app.transactions = [];
-            app.transactions.unshift(trx);
-            receiptTrx = trx;
-        }
-
-        state.targetText = '';
-        state.nominalRaw = '';
-        state.adminRaw = '0';
-        state.totalRaw = '';
-        state.searchOpen = false;
-
-        if (typeof global.saveAppState === 'function') {
-            await global.saveAppState();
+                if (typeof activeEl.selectionStart === 'number') {
+                    selStart = activeEl.selectionStart;
+                    selEnd = activeEl.selectionEnd;
+                }
+            } catch (_) {}
         }
         render();
-
-        if (shouldPrint && receiptTrx && typeof global.showReceiptModal === 'function') {
-            global.showReceiptModal(receiptTrx);
-        }
-        if (typeof global.showToast === 'function') {
-            global.showToast(`${tabMeta.label} (${receiptTrx.id}) berhasil disimpan!`, 'success');
-        }
-    }
-
-    function reprintMutasi(mutId) {
-        const app = global.appState || {};
-        const f = (app.fundTransfers || []).find(x => x && x.id === mutId);
-        if (!f || typeof global.showReceiptModal !== 'function') return;
-        const nom = Number(f.amount) || 0;
-        const adm = Number(f.adminFee) || 0;
-        global.showReceiptModal({
-            id: f.id,
-            date: f.date,
-            module: 'MUTASI',
-            customer: f.note || '-',
-            total: nom + adm,
-            ppob: {
-                isNewPpob: true,
-                mode: 'mutasi',
-                tabLabel: 'MUTASI SALDO',
-                target: `${f.from} -> ${f.to}${f.note ? ' (' + f.note + ')' : ''}`,
-                nominal: nom,
-                admin: adm,
-                totalAkhir: nom + adm
+        if (activeRowKey && activeCol) {
+            const restored = document.querySelector(`[data-ppob-row="${CSS.escape(activeRowKey)}"] [data-ppob-col="${activeCol}"]`);
+            if (restored) {
+                try {
+                    restored.focus();
+                    if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+                        restored.setSelectionRange(selStart, selEnd ?? selStart);
+                    }
+                } catch (_) {}
             }
-        });
+        }
     }
 
     function buildThermalReceiptHtml(trx) {
         const st = global.appState?.settings || {};
         const p = trx.ppob || {};
+        if (p.isGridPpob) {
+            const serviceLabel = p.serviceLabel || trx.description || 'JASA TRANSFER & PPOB';
+            const bankName = p.bankName || getWalletLabel(trx.sourceWallet);
+            const nominal = Math.max(0, Number(p.nominal) || 0);
+            const jasa = Math.max(0, Number(p.jasa ?? trx.total) || 0);
+            const totalAkhir = nominal + jasa;
+            return `
+                <div style="width:58mm;max-width:100%;margin:0 auto;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.35;color:#000;">
+                    <div class="text-center border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
+                        <div class="font-bold text-xs uppercase">${escHtml(st.storeName || 'ERAPOS')}</div>
+                        ${st.storeAddress ? `<div class="text-[10px]">${escHtml(st.storeAddress)}</div>` : ''}
+                        ${st.storePhone ? `<div class="text-[10px]">Telp: ${escHtml(st.storePhone)}</div>` : ''}
+                    </div>
+                    <div class="text-center font-bold text-[11px] tracking-wide border-b border-dashed border-slate-500 pb-1 mb-1.5 uppercase">
+                        ${escHtml(serviceLabel)}
+                    </div>
+                    <div class="text-[10px] space-y-0.5 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
+                        <div class="flex justify-between gap-2"><span>No</span><span class="font-bold">${escHtml(trx.id)}</span></div>
+                        <div class="flex justify-between gap-2"><span>Tgl</span><span>${new Date(trx.date).toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between gap-2"><span>Sumber</span><span class="font-bold text-right">${escHtml(bankName)}</span></div>
+                        ${p.ref ? `<div class="flex justify-between gap-2"><span>Ref/SN</span><span class="font-bold">${escHtml(p.ref)}</span></div>` : ''}
+                    </div>
+                    <div class="text-[11px] space-y-1 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
+                        <div class="flex justify-between gap-2">
+                            <span>Nominal</span>
+                            <span class="font-bold">Rp ${fmtRp(nominal)}</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span>Biaya Jasa</span>
+                            <span>Rp ${fmtRp(jasa)}</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between gap-2 font-bold text-xs border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
+                        <span>TOTAL BAYAR</span>
+                        <span>Rp ${fmtRp(totalAkhir)}</span>
+                    </div>
+                    ${st.storeFooter ? `<div class="text-center text-[10px] text-slate-700">${escHtml(st.storeFooter)}</div>` : ''}
+                </div>
+            `;
+        }
+
         const tabName = p.tabLabel || (trx.module === 'BRILINK' ? 'BRILINK' : 'PPOB');
         const target = p.target || trx.description || '-';
         const nominal = p.nominal !== undefined ? Number(p.nominal) : (Number(trx.modal) || Number(trx.total) || 0);
@@ -1192,7 +1072,7 @@
         return `
             <div style="width:58mm;max-width:100%;margin:0 auto;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.35;color:#000;">
                 <div class="text-center border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
-                    <div class="font-bold text-xs uppercase">${escHtml(st.storeName || 'DONET CELL')}</div>
+                    <div class="font-bold text-xs uppercase">${escHtml(st.storeName || 'ERAPOS')}</div>
                     ${st.storeAddress ? `<div class="text-[10px]">${escHtml(st.storeAddress)}</div>` : ''}
                     ${st.storePhone ? `<div class="text-[10px]">Telp: ${escHtml(st.storePhone)}</div>` : ''}
                 </div>
@@ -1230,18 +1110,46 @@
     function buildThermalReceiptLines(trx, cols = 32) {
         const st = global.appState?.settings || {};
         const p = trx.ppob || {};
-        const tabName = p.tabLabel || (trx.module === 'BRILINK' ? 'BRILINK' : 'PPOB');
-        const target = p.target || trx.description || '-';
-        const nominal = p.nominal !== undefined ? Number(p.nominal) : (Number(trx.modal) || Number(trx.total) || 0);
-        const admin = p.admin !== undefined ? Number(p.admin) : ((Number(trx.total) || 0) - nominal);
-        const totalAkhir = p.totalAkhir !== undefined ? Number(p.totalAkhir) : (nominal + admin);
         const L = [];
         const dash = { t: '-'.repeat(cols) };
         const wrap = typeof global.btWrap === 'function' ? global.btWrap : (txt) => [String(txt || '')];
         const twoCol = typeof global.btTwoCol === 'function' ? global.btTwoCol : (l, r) => [`${l} ${r}`];
         const push = (txt, o = {}) => wrap(txt, cols).forEach(t => L.push({ t, ...o }));
 
-        push(st.storeName || 'DONET CELL', { a: 'c', b: true });
+        if (p.isGridPpob) {
+            const serviceLabel = p.serviceLabel || trx.description || 'JASA TRANSFER & PPOB';
+            const bankName = p.bankName || getWalletLabel(trx.sourceWallet);
+            const nominal = Math.max(0, Number(p.nominal) || 0);
+            const jasa = Math.max(0, Number(p.jasa ?? trx.total) || 0);
+            const totalAkhir = nominal + jasa;
+
+            push(st.storeName || 'ERAPOS', { a: 'c', b: true });
+            if (st.storeAddress) push(st.storeAddress, { a: 'c' });
+            if (st.storePhone) push('Telp: ' + st.storePhone, { a: 'c' });
+            L.push(dash);
+            push(String(serviceLabel).toUpperCase(), { a: 'c', b: true });
+            L.push(dash);
+            push('No    : ' + trx.id);
+            push('Tgl   : ' + new Date(trx.date).toLocaleString('id-ID'));
+            push('Sumber: ' + bankName);
+            if (p.ref) push('Ref/SN: ' + p.ref);
+            L.push(dash);
+            twoCol('Nominal', 'Rp ' + fmtRp(nominal), cols).forEach(t => L.push({ t }));
+            twoCol('Biaya Jasa', 'Rp ' + fmtRp(jasa), cols).forEach(t => L.push({ t }));
+            L.push(dash);
+            twoCol('TOTAL BAYAR', 'Rp ' + fmtRp(totalAkhir), cols).forEach(t => L.push({ t, b: true }));
+            L.push(dash);
+            if (st.storeFooter) push(st.storeFooter, { a: 'c' });
+            return L;
+        }
+
+        const tabName = p.tabLabel || (trx.module === 'BRILINK' ? 'BRILINK' : 'PPOB');
+        const target = p.target || trx.description || '-';
+        const nominal = p.nominal !== undefined ? Number(p.nominal) : (Number(trx.modal) || Number(trx.total) || 0);
+        const admin = p.admin !== undefined ? Number(p.admin) : ((Number(trx.total) || 0) - nominal);
+        const totalAkhir = p.totalAkhir !== undefined ? Number(p.totalAkhir) : (nominal + admin);
+
+        push(st.storeName || 'ERAPOS', { a: 'c', b: true });
         if (st.storeAddress) push(st.storeAddress, { a: 'c' });
         if (st.storePhone) push('Telp: ' + st.storePhone, { a: 'c' });
         L.push(dash);
@@ -1261,12 +1169,30 @@
         return L;
     }
 
+    function mapOcrServiceLabel(provider, desc) {
+        const s = `${provider || ''} ${desc || ''}`.toLowerCase();
+        if (s.includes('pln') || s.includes('token') || s.includes('listrik')) return 'PLN (Token / Tagihan)';
+        if (s.includes('tarik')) return 'Tarik Tunai';
+        if (s.includes('dana') || s.includes('ovo') || s.includes('gopay') || s.includes('shopee') || s.includes('linkaja') || s.includes('e-wallet')) return 'Topup E-Wallet';
+        if (s.includes('bpjs') || s.includes('pdam') || s.includes('angsuran') || s.includes('cicilan')) return 'BPJS / PDAM / Angsuran';
+        if (s.includes('pulsa') || s.includes('kuota') || s.includes('data') || s.includes('telkomsel') || s.includes('indosat') || s.includes('xl') || s.includes('axis') || s.includes('tri') || s.includes('smartfren')) return 'Pulsa & Paket Data';
+        if (s.includes('transfer') || s.includes('bri') || s.includes('bca') || s.includes('bni') || s.includes('mandiri')) return 'Transfer Bank';
+        return 'Jasa Lainnya';
+    }
+
     function applyOcr({ target, desc, provider, ref, amount, margin }) {
-        const txtParts = [provider, target, desc, ref ? `Ref:${ref}` : ''].filter(Boolean);
-        state.targetText = txtParts.join(' - ');
-        if (Number(amount) > 0) state.nominalRaw = formatSignedLive(String(Math.round(Number(amount))), false);
-        if (margin !== undefined && margin !== null) state.adminRaw = formatSignedLive(String(Math.round(Number(margin))), true);
-        syncTotalFromNominalAdmin();
+        state.activeTab = 'jasa';
+        ensureAtLeastOneDraft();
+        let draft = state.draftRows.find(d => d.nominal === 0 && d.jasa === 0);
+        if (!draft) {
+            draft = createBlankDraft();
+            state.draftRows.push(draft);
+        }
+        draft.serviceLabel = mapOcrServiceLabel(provider, desc);
+        draft.nominal = Math.max(0, Math.round(Number(amount) || 0));
+        draft.jasa = Math.max(0, Math.round(Number(margin) || 0));
+        draft.ref = [ref, target].filter(Boolean).join(' - ');
+        state.pendingFocus = { rowKey: draft.key, col: 'jasa', selectAll: true };
         render();
     }
 
@@ -1274,104 +1200,38 @@
         return {
             initialized: true,
             activeTab: state.activeTab,
-            fromWalletId: state.fromWalletId,
-            toWalletId: state.toWalletId,
-            targetText: state.targetText,
-            nominalRaw: state.nominalRaw,
-            adminRaw: state.adminRaw,
-            totalRaw: state.totalRaw
+            filterDate: state.filterDate,
+            draftRows: state.draftRows.map(d => ({ ...d }))
         };
     }
 
     function restoreStateSnapshot(snap) {
         if (!snap || !snap.initialized) return false;
         state.activeTab = normalizeTabId(snap.activeTab);
-        state.fromWalletId = snap.fromWalletId || state.fromWalletId;
-        state.toWalletId = snap.toWalletId || state.toWalletId;
-        state.targetText = snap.targetText || '';
-        state.nominalRaw = snap.nominalRaw || '';
-        state.adminRaw = snap.adminRaw ?? '0';
-        if (snap.totalRaw !== undefined) {
-            state.totalRaw = snap.totalRaw;
-        } else {
-            syncTotalFromNominalAdmin();
-        }
+        state.filterDate = snap.filterDate ? toLocalIsoDay(snap.filterDate) : toLocalIsoDay('');
+        state.draftRows = Array.isArray(snap.draftRows) && snap.draftRows.length
+            ? snap.draftRows.map(d => ({ ...d }))
+            : [createBlankDraft()];
         state.initialized = true;
         render();
         return true;
     }
 
-    function isPpobViewActive() {
-        const sec = document.getElementById('view-ppob');
-        if (!sec || sec.classList.contains('hidden')) return false;
-        const anyOpenModal = document.querySelector('#receipt-modal:not(.hidden), #print-choice-modal:not(.hidden), #ocr-scanner-modal:not(.hidden), #ipos-dialog-overlay:not(.hidden)');
-        return !anyOpenModal;
-    }
-
-    document.addEventListener('keydown', (e) => {
-        if (!global.isLoggedIn || !isPpobViewActive()) return;
-        if (e.key === 'F12') {
-            e.preventDefault();
-            submit(true);
-        } else if (e.key === 'Escape') {
-            if (state.searchOpen) {
-                e.preventDefault();
-                toggleSearch(false);
-            } else {
-                e.preventDefault();
-                resetForm();
-            }
-        }
-    });
-
-    function refresh() {
-        const root = document.getElementById('view-ppob');
-        const activeEl = document.activeElement;
-        let focusId = '';
-        let selStart = null;
-        let selEnd = null;
-        if (root && activeEl && root.contains(activeEl) && activeEl.id) {
-            focusId = activeEl.id;
-            try {
-                if (typeof activeEl.selectionStart === 'number') {
-                    selStart = activeEl.selectionStart;
-                    selEnd = activeEl.selectionEnd;
-                }
-            } catch (_) {}
-        }
-        render();
-        if (focusId) {
-            const restored = document.getElementById(focusId);
-            if (restored) {
-                try {
-                    restored.focus();
-                    if (selStart !== null && typeof restored.setSelectionRange === 'function') {
-                        restored.setSelectionRange(selStart, selEnd ?? selStart);
-                    }
-                } catch (_) {}
-            }
-        }
-    }
-
     global.PpobTransferModule = {
+        SERVICE_OPTIONS,
         render,
         refresh,
         setTab,
-        setWallet,
-        swapWallets,
-        onTargetInput,
-        onNominalInput,
-        onAdminInput,
-        onTotalInput,
-        flipAdminSign,
-        setQuickNominal,
-        toggleSearch,
-        onSearchFilter,
-        pickLookupText,
-        pickLookupTrx,
-        resetForm,
-        submit,
-        reprintMutasi,
+        setFilterDate,
+        onMoneyInput,
+        onSelectChange,
+        onRowFocusOut,
+        handleCellKeyDown,
+        addRow,
+        printRowReceipt,
+        requestDeleteRow,
+        cancelDeleteRow,
+        confirmDeleteRow,
         applyOcr,
         getStateSnapshot,
         restoreStateSnapshot,
