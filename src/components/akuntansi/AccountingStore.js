@@ -232,6 +232,7 @@
         if (!Array.isArray(app.customerDeposits)) app.customerDeposits = [];
         if (!Array.isArray(app.supplierDeposits)) app.supplierDeposits = [];
         if (!Array.isArray(app.yearClosings)) app.yearClosings = [];
+        if (!Array.isArray(app.fundOpnames)) app.fundOpnames = [];
         if (!app.accountingSettings || typeof app.accountingSettings !== 'object') {
             app.accountingSettings = { ...DEFAULT_ACC_SETTINGS };
         } else {
@@ -1544,10 +1545,279 @@
         return { ok: true, docNo, labaBersih: preview.labaBersih };
     }
 
+    function ensureOpnameDifferenceAccounts(targetApp) {
+        const app = targetApp || ensureAccountingState();
+        if (!app || !Array.isArray(app.accountingCoa)) return;
+        let changed = false;
+        const requiredAccounts = [
+            {
+                code: '4-900',
+                name: 'Pendapatan Selisih Kas & Bank',
+                type: 'PENDAPATAN',
+                level: 2,
+                isHeader: false,
+                normalBalance: 'KREDIT',
+                openingBalance: 0
+            },
+            {
+                code: '5-900',
+                name: 'Beban Selisih Kas & Bank',
+                type: 'BIAYA',
+                level: 2,
+                isHeader: false,
+                normalBalance: 'DEBIT',
+                openingBalance: 0
+            }
+        ];
+        requiredAccounts.forEach(def => {
+            const exists = app.accountingCoa.some(a => String(a.code || '').trim().toUpperCase() === def.code);
+            if (!exists) {
+                app.accountingCoa.push({ ...def });
+                changed = true;
+            }
+            if (Array.isArray(app.accountingDeletedCoaCodes)) {
+                app.accountingDeletedCoaCodes = app.accountingDeletedCoaCodes.filter(c => String(c || '').toUpperCase() !== def.code);
+            }
+        });
+        if (changed) {
+            app.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        }
+    }
+
+    function getFundOpnameAccounts() {
+        const app = ensureAccountingState();
+        if (!app) return [];
+        const cfg = getAccountingSettings();
+        return getCashBankAccounts().map(acc => ({
+            code: acc.code,
+            name: acc.name || acc.code,
+            walletId: getWalletIdForCoa(acc),
+            category: inferCashAccountKind(acc, cfg), // 'TUNAI' | 'BANK' | 'SERVER'
+            balance: Math.round(Number(getAccountCurrentBalance(acc.code)) || 0)
+        }));
+    }
+
+    function generateNextFundOpnameRef(dateInput = '') {
+        const app = ensureAccountingState();
+        const isoDay = toIsoDay(dateInput || todayIso()).replace(/[^0-9]/g, '').slice(0, 8) || todayIso().replace(/-/g, '');
+        const prefix = `OPD-${isoDay}-`;
+        const existing = (app?.fundOpnames || []).filter(o => String(o?.refNo || o?.id || '').startsWith(prefix));
+        let maxSeq = 0;
+        existing.forEach(o => {
+            const tail = String(o.refNo || o.id || '').slice(prefix.length);
+            const num = parseInt(tail, 10);
+            if (Number.isFinite(num) && num > maxSeq) maxSeq = num;
+        });
+        return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+    }
+
+    function getFundOpnameHistory() {
+        const app = ensureAccountingState();
+        if (!app || !Array.isArray(app.fundOpnames)) return [];
+        return app.fundOpnames.slice().sort((a, b) => {
+            const ta = Date.parse(b.dateTime || b.createdAt || b.date) || 0;
+            const tb = Date.parse(a.dateTime || a.createdAt || a.date) || 0;
+            if (ta !== tb) return ta - tb;
+            return String(b.refNo || b.id || '').localeCompare(String(a.refNo || a.id || ''));
+        });
+    }
+
+    function getCashOpnameVarianceTotals(inDateRangeFn = null) {
+        const app = ensureAccountingState();
+        if (!app) return { income4900: 0, expense5900: 0, netVariance: 0, docCount: 0 };
+        const matchDate = typeof inDateRangeFn === 'function' ? inDateRangeFn : () => true;
+        let income4900 = 0;
+        let expense5900 = 0;
+        let docCount = 0;
+        (app.accountingJournals || []).forEach(j => {
+            if (!j || !matchDate(j.date)) return;
+            let touched = false;
+            (j.lines || []).forEach(l => {
+                const code = String(l.accountCode || '').trim().toUpperCase();
+                const d = Number(l.debit) || 0;
+                const k = Number(l.kredit) || 0;
+                if (code === '4-900') {
+                    income4900 += (k - d);
+                    touched = true;
+                } else if (code === '5-900') {
+                    expense5900 += (d - k);
+                    touched = true;
+                }
+            });
+            if (touched) docCount++;
+        });
+        return {
+            income4900: Math.round(income4900),
+            expense5900: Math.round(expense5900),
+            netVariance: Math.round(income4900 - expense5900),
+            docCount
+        };
+    }
+
+    async function saveFundOpname({ dateTime, refNo, categoryFilterSnapshot = 'SEMUA', entries = [] }) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak siap.' };
+
+        const cleanRef = String(refNo || '').trim() || generateNextFundOpnameRef(dateTime);
+        if ((app.fundOpnames || []).some(o => String(o.refNo || o.id).toUpperCase() === cleanRef.toUpperCase())) {
+            return { ok: false, error: `Nomor referensi ${cleanRef} sudah pernah digunakan.` };
+        }
+
+        const dtObj = dateTime ? new Date(dateTime) : new Date();
+        const isoDateTime = Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+        const isoDay = toIsoDay(isoDateTime);
+
+        try {
+            await assertAccountingPeriodOpen(isoDateTime);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi untuk tanggal tersebut sudah Tutup Buku.' };
+        }
+
+        const liveAccounts = getFundOpnameAccounts();
+        const liveByCode = new Map(liveAccounts.map(a => [String(a.code).toUpperCase(), a]));
+
+        const checkedRows = [];
+        const adjustedRows = [];
+
+        for (const raw of (entries || [])) {
+            const codeKey = String(raw.accountCode || '').trim().toUpperCase();
+            const acc = liveByCode.get(codeKey);
+            if (!acc) continue;
+            if (raw.actualRaw === '' || raw.actualRaw === null || raw.actualRaw === undefined) continue;
+            const actualBal = Math.round(Number(raw.actualBalance) || 0);
+            const sysBal = Math.round(Number(acc.balance) || 0);
+            const diff = actualBal - sysBal;
+            const note = String(raw.note || '').trim();
+            const rowObj = {
+                accountCode: acc.code,
+                accountName: acc.name,
+                walletId: acc.walletId,
+                category: acc.category,
+                systemBalance: sysBal,
+                actualBalance: actualBal,
+                difference: diff,
+                note
+            };
+            checkedRows.push(rowObj);
+            if (diff !== 0) {
+                if (!note) {
+                    return {
+                        ok: false,
+                        missingNoteCode: acc.code,
+                        error: `Keterangan wajib diisi untuk akun ${acc.code} (${acc.name}) karena terdapat selisih.`
+                    };
+                }
+                adjustedRows.push(rowObj);
+            }
+        }
+
+        if (adjustedRows.length === 0) {
+            return { ok: false, error: 'Tidak ada baris sumber dana yang memiliki selisih untuk disesuaikan.' };
+        }
+
+        // Pastikan akun 4-900 dan 5-900 tersedia di Daftar Perkiraan sebelum posting jurnal
+        ensureOpnameDifferenceAccounts(app);
+
+        const journalLines = [];
+        adjustedRows.forEach(r => {
+            const absDiff = Math.abs(r.difference);
+            if (r.difference < 0) {
+                // Tekor: Debet 5-900 Beban Selisih Kas & Bank, Kredit Akun Sumber Dana
+                journalLines.push({
+                    accountCode: '5-900',
+                    accountName: getAccountName('5-900'),
+                    debit: absDiff,
+                    kredit: 0,
+                    memo: `${r.accountName} (${r.note})`
+                });
+                journalLines.push({
+                    accountCode: r.accountCode,
+                    accountName: r.accountName,
+                    debit: 0,
+                    kredit: absDiff,
+                    memo: `Opname ${cleanRef}: ${r.note}`
+                });
+            } else {
+                // Lebih: Debet Akun Sumber Dana, Kredit 4-900 Pendapatan Selisih Kas & Bank
+                journalLines.push({
+                    accountCode: r.accountCode,
+                    accountName: r.accountName,
+                    debit: absDiff,
+                    kredit: 0,
+                    memo: `Opname ${cleanRef}: ${r.note}`
+                });
+                journalLines.push({
+                    accountCode: '4-900',
+                    accountName: getAccountName('4-900'),
+                    debit: 0,
+                    kredit: absDiff,
+                    memo: `${r.accountName} (${r.note})`
+                });
+            }
+        });
+
+        const totD = journalLines.reduce((s, l) => s + l.debit, 0);
+        const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
+        if (totD !== totK || totD <= 0) {
+            return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+        }
+
+        // Perbarui saldo akhir sumber dana menjadi sama persis dengan Saldo Aktual
+        if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+        adjustedRows.forEach(r => {
+            app.wallets[r.walletId] = r.actualBalance;
+        });
+
+        const journalNo = `JRN-${cleanRef}`;
+        app.accountingJournals.unshift({
+            id: `OPD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            noTransaksi: journalNo,
+            sourceRef: cleanRef,
+            date: isoDateTime,
+            category: 'PENYESUAIAN',
+            subType: 'OPNAME_SUMBER_DANA',
+            description: `Penyesuaian Opname Sumber Dana (${cleanRef}) - ${adjustedRows.length} akun`,
+            user: getActiveUser(),
+            isManual: false,
+            isOpnameAdjustment: true,
+            lines: journalLines
+        });
+
+        const totalSystemBalance = checkedRows.reduce((s, r) => s + r.systemBalance, 0);
+        const totalActualBalance = checkedRows.reduce((s, r) => s + r.actualBalance, 0);
+        const netDifference = totalActualBalance - totalSystemBalance;
+
+        const record = {
+            id: cleanRef,
+            refNo: cleanRef,
+            dateTime: isoDateTime,
+            date: isoDay,
+            user: getActiveUser(),
+            categoryFilterSnapshot: String(categoryFilterSnapshot || 'SEMUA'),
+            summary: {
+                checkedCount: checkedRows.length,
+                adjustedCount: adjustedRows.length,
+                totalSystemBalance,
+                totalActualBalance,
+                netDifference
+            },
+            journalRef: journalNo,
+            lines: adjustedRows,
+            checkedLines: checkedRows,
+            locked: true,
+            createdAt: new Date().toISOString()
+        };
+
+        app.fundOpnames.unshift(record);
+        await persistAndSyncModules();
+        return { ok: true, record, journalNo };
+    }
+
     global.AccountingStore = {
         DEFAULT_COA_SEED,
         DEFAULT_ACC_SETTINGS,
         ensureAccountingState,
+        ensureOpnameDifferenceAccounts,
         syncCoaWallets,
         getWalletIdForCoa,
         isCashBankCoaAccount,
@@ -1565,6 +1835,11 @@
         getAccountCurrentBalance,
         getHeaderRollupBalance,
         getLedgerForAccount,
+        getFundOpnameAccounts,
+        generateNextFundOpnameRef,
+        getFundOpnameHistory,
+        getCashOpnameVarianceTotals,
+        saveFundOpname,
         saveCoaAccount,
         deleteCoaAccount,
         saveManualJournal,

@@ -191,6 +191,19 @@
                 <path d="M11.5 15v-4.2a6.5 6.5 0 0 1 13 0V15" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
                 <circle cx="18" cy="22.2" r="2.1" fill="#fbbf24"/>
                 <path d="M18 24.2v3.2" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+            </svg>`,
+
+        opname_dana: `
+            <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                <rect x="6" y="5" width="21" height="27" rx="2" fill="rgba(251,191,36,0.14)" stroke="#fbbf24" stroke-width="1.6"/>
+                <rect x="11.5" y="2.5" width="10" height="4.5" rx="1.2" fill="#fbbf24"/>
+                <g stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round">
+                    <line x1="10" y1="12.5" x2="18.5" y2="12.5"/>
+                    <line x1="10" y1="17.5" x2="17" y2="17.5"/>
+                    <line x1="10" y1="22.5" x2="16" y2="22.5"/>
+                </g>
+                <circle cx="25.5" cy="24.5" r="7" fill="#18492b" stroke="#fbbf24" stroke-width="1.6"/>
+                <path d="M22.3 24.6l2.1 2.2 4.3-4.6" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>`
     };
 
@@ -226,6 +239,7 @@
             items: [
                 { id: 'daftar_jurnal', label: 'Daftar\nJurnal', iconKey: 'daftar_jurnal', title: 'Daftar Jurnal' },
                 { id: 'buku_besar', label: 'Buku Besar', iconKey: 'buku_besar', title: 'Buku Besar' },
+                { id: 'opname_dana', label: 'Opname\nDana', iconKey: 'opname_dana', title: 'Opname Sumber Dana (Kas, Bank & PPOB)' },
                 { id: 'labarugi', label: 'Laba Rugi', iconKey: 'labarugi', title: 'Laporan Laba Rugi', small: true },
                 { id: 'neraca', label: 'Neraca', iconKey: 'neraca', title: 'Neraca Keuangan', small: true }
             ]

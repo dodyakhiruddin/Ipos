@@ -16,6 +16,7 @@
         deposit_saldo: { id: 'akuntansi-deposit-saldo', title: 'Deposit Saldo PPOB' },
         daftar_jurnal: { id: 'akuntansi-daftar-jurnal', title: 'Daftar Jurnal' },
         buku_besar: { id: 'akuntansi-buku-besar', title: 'Buku Besar' },
+        opname_dana: { id: 'akuntansi-opname-dana', title: 'Opname Sumber Dana' },
         labarugi: { id: 'akuntansi-labarugi', title: 'Laba Rugi' },
         neraca: { id: 'akuntansi-neraca', title: 'Neraca' },
         saldo_awal_perkiraan: { id: 'akuntansi-sa-perkiraan', title: 'Saldo Awal Perkiraan' },
@@ -30,6 +31,8 @@
         ringkasan: 'daftar_perkiraan',
         kas: 'kas_transfer',
         biaya: 'kas_keluar',
+        opname: 'opname_dana',
+        opname_saldo: 'opname_dana',
         saldoawal: 'saldo_awal_perkiraan',
         saldoawal_hp: 'saldo_awal_hutang',
         tutup_buku: 'tutup_buku_bulanan'
@@ -486,6 +489,8 @@
                             ${row('LABA KOTOR', fmtRp(pl.kotor), 'bg-[#ecfdf5] text-[#14532d]', true)}
                             ${Object.entries(pl.byCat || {}).map(([c, v]) => row('Biaya ' + S.esc(c), `(${fmtRp(v)})`, 'text-red-700')).join('') || row('Biaya Operasional', '(0)', 'text-red-700')}
                             ${row('Selisih Stok Opname', fmtRp(pl.opn), pl.opn < 0 ? 'text-red-700' : 'text-[#166534]')}
+                            ${(pl.cashOpnameIncome || 0) !== 0 ? row('Pendapatan Selisih Kas &amp; Bank (4-900)', fmtRp(pl.cashOpnameIncome), 'text-[#166534]') : ''}
+                            ${(pl.cashOpnameExpense || 0) !== 0 ? row('Beban Selisih Kas &amp; Bank (5-900)', `(${fmtRp(pl.cashOpnameExpense)})`, 'text-red-700') : ''}
                             ${row(pl.bersih >= 0 ? 'LABA BERSIH USAHA' : 'RUGI BERSIH USAHA', fmtRp(pl.bersih), `bg-[#dcfce7] ${pl.bersih >= 0 ? 'text-[#14532d]' : 'text-red-700'}`, true)}
                         </tbody>
                     </table>
@@ -601,6 +606,7 @@
             pageHtml = global.AkuntansiDepositSaldo.render(activeTab);
         } else if (activeTab === 'daftar_jurnal') pageHtml = global.AkuntansiDaftarJurnal.render();
         else if (activeTab === 'buku_besar') pageHtml = global.AkuntansiBukuBesar.render();
+        else if (activeTab === 'opname_dana') pageHtml = global.AkuntansiOpnameDana.render();
         else if (activeTab === 'labarugi') pageHtml = renderLabaRugi();
         else if (activeTab === 'neraca') pageHtml = renderNeraca();
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();

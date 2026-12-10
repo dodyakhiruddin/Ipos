@@ -16131,6 +16131,7 @@ END $$;</div>
                 customerDeposits: [],
                 supplierDeposits: [],
                 yearClosings: [],
+                fundOpnames: [],
                 accountingSettings: null,
                 fifo: {
                     nextLayerId: 1,
@@ -16332,7 +16333,7 @@ END $$;</div>
             }) || null;
         }
 
-        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings'];
+        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
@@ -18197,6 +18198,7 @@ END $$;</div>
             if (viewId === 'sumberdana') return { any: ['wallet.view'], label: 'Sumber Dana' };
             if (viewId === 'akuntansi') {
                 const sub = (typeof AkuntansiModule !== 'undefined' ? AkuntansiModule.normalizeSub(subOpt || activeSubState.akuntansi || 'daftar_perkiraan') : (subOpt || activeSubState.akuntansi || 'daftar_perkiraan'));
+                if (sub === 'opname_dana') return { any: ['acc.view', 'wallet.manage'], label: 'Opname Sumber Dana' };
                 if (sub === 'kas_keluar' || sub === 'biaya') return { any: ['acc.biaya', 'acc.view'], label: 'Kas Keluar & Biaya Operasional' };
                 if (sub === 'saldo_awal_perkiraan' || sub === 'saldo_awal_hutang' || sub === 'saldo_awal_piutang' || sub === 'saldoawal' || sub === 'saldoawal_hp') {
                     return { any: ['acc.saldo_awal', 'acc.view'], label: 'Saldo Awal Akuntansi' };
@@ -18217,6 +18219,7 @@ END $$;</div>
             if (subOpt) return subOpt;
             if (viewId === 'kasir' && !hasPermission('sales.faktur') && hasPermission('sales.kasir')) return 'kasir';
             if (viewId === 'akuntansi' && !hasPermission('acc.view')) {
+                if (hasPermission('wallet.manage')) return 'opname_dana';
                 if (hasPermission('acc.biaya')) return 'kas_keluar';
                 if (hasPermission('acc.saldo_awal')) return 'saldo_awal_perkiraan';
             }
@@ -19832,8 +19835,24 @@ END $$;</div>
                         ])
                     ]);
                 }
-                case 'ppob':
-                    return [];
+                case 'ppob': {
+                    const isPpobActive = (k) => {
+                        const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                        return Boolean(cur && cur.viewId === 'ppob' && (activeSubState.ppob || 'transfer') === k);
+                    };
+                    return pack([
+                        grp('Transaksi PPOB & BRILink', [
+                            g(C.blue, 'fa-exchange-alt', 'Transfer', () => setPpobMode('transfer'), isPpobActive('transfer'), null, false, hasPermission('ppob.transact')),
+                            g(C.teal, 'fa-hand-holding-usd', 'Tarik Tunai', () => setPpobMode('tarik'), isPpobActive('tarik'), null, false, hasPermission('ppob.transact')),
+                            g(C.indigo, 'fa-mobile-alt', 'Pulsa & Data', () => setPpobMode('pulsa'), isPpobActive('pulsa'), null, false, hasPermission('ppob.transact')),
+                            g(C.amber, 'fa-bolt', 'PLN', () => setPpobMode('pln'), isPpobActive('pln'), null, false, hasPermission('ppob.transact')),
+                            g(C.sky, 'fa-wallet', 'Mutasi Saldo', () => setPpobMode('mutasi'), isPpobActive('mutasi'), null, false, hasPermission('ppob.transact'))
+                        ]),
+                        grp('Rekonsiliasi Saldo', [
+                            g(C.emerald, 'fa-clipboard-check', 'Opname Saldo', () => switchAccSubTab('opname_dana'), false, null, false, hasAnyPermission(['acc.view', 'wallet.manage']))
+                        ])
+                    ]);
+                }
                 case 'servicehp':
                     return pack([
                         grp('Service', [
@@ -19886,6 +19905,7 @@ END $$;</div>
                         grp('Akuntansi', [
                             g(C.emerald, 'acc:daftar_jurnal', 'Daftar\nJurnal', () => switchAccSubTab('daftar_jurnal'), isAccActive('daftar_jurnal'), null, false, hasPermission('acc.view')),
                             g(C.rose, 'acc:buku_besar', 'Buku Besar', () => switchAccSubTab('buku_besar'), isAccActive('buku_besar'), null, false, hasPermission('acc.view')),
+                            g(C.emerald, 'acc:opname_dana', 'Opname\nDana', () => switchAccSubTab('opname_dana'), isAccActive('opname_dana'), null, false, hasAnyPermission(['acc.view', 'wallet.manage'])),
                             g(C.sky, 'acc:labarugi', 'Laba Rugi', () => switchAccSubTab('labarugi'), isAccActive('labarugi'), null, true, hasPermission('acc.view')),
                             g(C.indigo, 'acc:neraca', 'Neraca', () => switchAccSubTab('neraca'), isAccActive('neraca'), null, true, hasPermission('acc.view'))
                         ]),
@@ -20097,7 +20117,14 @@ END $$;</div>
                     ]);
                 }
                 case 'ppob':
-                    return [];
+                    return list([
+                        { key: 'transfer', label: 'Transfer', fn: () => setPpobMode('transfer'), allow: hasPermission('ppob.transact') },
+                        { key: 'tarik', label: 'Tarik Tunai', fn: () => setPpobMode('tarik'), allow: hasPermission('ppob.transact') },
+                        { key: 'pulsa', label: 'Pulsa & Data', fn: () => setPpobMode('pulsa'), allow: hasPermission('ppob.transact') },
+                        { key: 'pln', label: 'PLN (Token & Tagihan)', fn: () => setPpobMode('pln'), allow: hasPermission('ppob.transact') },
+                        { key: 'mutasi', label: 'Mutasi Saldo', fn: () => setPpobMode('mutasi'), allow: hasPermission('ppob.transact') },
+                        { key: 'opname_saldo', label: 'Opname Saldo', fn: () => switchTab('akuntansi', 'opname_dana'), allow: hasAnyPermission(['acc.view', 'wallet.manage']) }
+                    ]);
                 case 'servicehp':
                     return hasPermission('service.manage') ? [
                         { key: 'daftar', label: 'Daftar Service', fn: () => switchTab('servicehp') },
@@ -20122,6 +20149,7 @@ END $$;</div>
                         { key: 'deposit_saldo', label: 'Deposit Saldo PPOB & BRILink', fn: () => switchTab('akuntansi', 'deposit_saldo'), allow: hasPermission('acc.view') },
                         { key: 'daftar_jurnal', label: 'Daftar Jurnal', fn: () => switchTab('akuntansi', 'daftar_jurnal'), allow: hasPermission('acc.view') },
                         { key: 'buku_besar', label: 'Buku Besar', fn: () => switchTab('akuntansi', 'buku_besar'), allow: hasPermission('acc.view') },
+                        { key: 'opname_dana', label: 'Opname Dana', fn: () => switchTab('akuntansi', 'opname_dana'), allow: hasAnyPermission(['acc.view', 'wallet.manage']) },
                         { key: 'labarugi', label: 'Laba Rugi', fn: () => switchTab('akuntansi', 'labarugi'), allow: hasPermission('acc.view') },
                         { key: 'neraca', label: 'Neraca', fn: () => switchTab('akuntansi', 'neraca'), allow: hasPermission('acc.view') },
                         { key: 'saldo_awal_perkiraan', label: 'Saldo Awal Perkiraan', fn: () => switchTab('akuntansi', 'saldo_awal_perkiraan'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
@@ -20426,6 +20454,7 @@ END $$;</div>
                     item(C.teal, 'fa-wallet', 'Deposit PPOB', () => switchTab('akuntansi', 'deposit_saldo'), hasPermission('acc.view')),
                     item(C.indigo, 'fa-book-open', 'Daftar Jurnal', () => switchTab('akuntansi', 'daftar_jurnal'), hasPermission('acc.view')),
                     item(C.purple, 'fa-file-invoice-dollar', 'Buku Besar', () => switchTab('akuntansi', 'buku_besar'), hasPermission('acc.view')),
+                    item(C.emerald, 'fa-clipboard-check', 'Opname Dana', () => switchTab('akuntansi', 'opname_dana'), hasAnyPermission(['acc.view', 'wallet.manage'])),
                     item(C.amber, 'fa-balance-scale', 'Laba Rugi', () => switchTab('akuntansi', 'labarugi'), hasPermission('acc.view')),
                     item(C.orange, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldo_awal_perkiraan'), hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
                     item(C.rose, 'fa-lock', 'Tutup Buku Bulanan', () => switchTab('akuntansi', 'tutup_buku_bulanan'), hasPermission('acc.view'))
@@ -43265,7 +43294,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const biaya = exps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
             const pendapatan = pos + ppob + bri + svc;
             const opn = (appState.stockOpnames || []).filter(o => accInRange(o.date)).reduce((a, o) => a + (Number(o.totalValue) || 0), 0);
-            return { pos, ppob, bri, svc, pendapatan, cogs, kotor: pendapatan - cogs, byCat, biaya, opn, bersih: pendapatan - cogs - biaya + opn, exps };
+            const cashVar = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getCashOpnameVarianceTotals === 'function')
+                ? AccountingStore.getCashOpnameVarianceTotals(accInRange)
+                : { income4900: 0, expense5900: 0, netVariance: 0, docCount: 0 };
+            return {
+                pos, ppob, bri, svc, pendapatan, cogs, kotor: pendapatan - cogs, byCat, biaya, opn,
+                cashOpnameIncome: cashVar.income4900,
+                cashOpnameExpense: cashVar.expense5900,
+                cashOpnameNet: cashVar.netVariance,
+                bersih: pendapatan - cogs - biaya + opn + cashVar.netVariance,
+                exps
+            };
         }
 
         function renderAccounting(targetTab = null) {
@@ -50610,6 +50649,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const expTotal = exps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
             const opns = includeRetOpn ? (appState.stockOpnames || []).filter(o => o && inDateRange(o.date)) : [];
             const opnV = opns.reduce((a, o) => a + (Number(o.totalValue) || 0), 0);
+            const cashVar = (includeRetOpn && typeof AccountingStore !== 'undefined' && typeof AccountingStore.getCashOpnameVarianceTotals === 'function')
+                ? AccountingStore.getCashOpnameVarianceTotals(inDateRange)
+                : { income4900: 0, expense5900: 0, netVariance: 0, docCount: 0 };
 
             const mod = m => {
                 const l = trx.filter(t => (t.module || 'POS') === m);
@@ -50625,7 +50667,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const netRev = grossRev - retTotal;
             const totalCogs = defs.reduce((s, [, , m]) => s + m.cogs, 0) - retCogs;
             const grossProfit = netRev - totalCogs;
-            const netProfit = grossProfit - expTotal + opnV;
+            const netProfit = grossProfit - expTotal + opnV + cashVar.netVariance;
 
             if (base === 'rugi_laba_modul') {
                 const colMeta = {
@@ -50647,6 +50689,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 if (includeRetOpn && (showZero || opnV !== 0 || opns.length > 0)) {
                     lines.push({ name: 'Selisih Stok Opname', n: opns.length, rev: opnV > 0 ? opnV : 0, cogs: opnV < 0 ? -opnV : 0, net: opnV });
+                }
+                if (includeRetOpn && (cashVar.income4900 !== 0 || cashVar.expense5900 !== 0)) {
+                    lines.push({ name: 'Selisih Opname Kas & Bank (4-900 / 5-900)', n: cashVar.docCount, rev: cashVar.income4900, cogs: cashVar.expense5900, net: cashVar.netVariance });
                 }
                 const colKeys = (design.columns || []).filter(k => colMeta[k]);
                 const cols = colKeys.map(k => colMeta[k]);
@@ -50785,9 +50830,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             pushStmt('Total Biaya Operasional', 'subtotal', exps.length, expTotal, true, 'text-red-700');
 
-            if (includeRetOpn && (showZero || opnV !== 0 || opns.length > 0)) {
+            if (includeRetOpn && (showZero || opnV !== 0 || opns.length > 0 || cashVar.income4900 !== 0 || cashVar.expense5900 !== 0)) {
                 pushStmt('PENDAPATAN & BEBAN LAIN', 'section', null, null, false);
-                pushStmt('Selisih Stok Opname', 'item', opns.length, opnV, true, opnV >= 0 ? 'text-emerald-700' : 'text-red-700');
+                if (showZero || opnV !== 0 || opns.length > 0) {
+                    pushStmt('Selisih Stok Opname', 'item', opns.length, opnV, true, opnV >= 0 ? 'text-emerald-700' : 'text-red-700');
+                }
+                if (cashVar.income4900 !== 0) {
+                    pushStmt('Pendapatan Selisih Kas & Bank (4-900)', 'item', cashVar.docCount, cashVar.income4900, true, 'text-emerald-700');
+                }
+                if (cashVar.expense5900 !== 0) {
+                    pushStmt('Beban Selisih Kas & Bank (5-900)', 'item', cashVar.docCount, -cashVar.expense5900, true, 'text-red-700');
+                }
             }
 
             let foot = null;
@@ -57509,6 +57562,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/akuntansi/BukuBesar.js"></script>
     <script src="src/components/akuntansi/SaldoAwalDanSetting.js"></script>
     <script src="src/components/akuntansi/TutupBukuBulanan.js"></script>
+    <script src="src/components/akuntansi/OpnameDana.js"></script>
     <script src="src/components/akuntansi/AkuntansiModule.js"></script>
     <script src="src/components/persediaan/FifoEngine.js"></script>
     <script src="src/components/persediaan/PersediaanStore.js"></script>

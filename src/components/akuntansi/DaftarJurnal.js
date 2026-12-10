@@ -14,6 +14,7 @@
         { id: 'PERSEDIAAN', label: 'Persediaan' },
         { id: 'KAS', label: 'Kas' },
         { id: 'DEPOSIT', label: 'Deposit' },
+        { id: 'PENYESUAIAN', label: 'Penyesuaian' },
         { id: 'MANUAL', label: 'Input Manual' },
         { id: 'SEMUA', label: 'Semua Jurnal' }
     ];
