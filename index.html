@@ -8335,6 +8335,11 @@
                     <div id="persediaan-ipos5-host"></div>
                 </section>
 
+                <!-- ==================== MENU PENGATURAN (RIBBON HIJAU TUA & MODUL LENGKAP) ==================== -->
+                <section id="view-pengaturan" class="hidden w-full h-full flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F4F9F6]">
+                    <div id="pengaturan-ipos5-host" class="flex-1 min-h-0 flex flex-col h-full"></div>
+                </section>
+
                 <!-- ==================== MENU 9: AKUNTANSI STANDAR TOKO iPOS 5.0 ULTIMATE ==================== -->
                 <section id="view-akuntansi" class="hidden w-full bg-[#f3f4f6] min-h-full space-y-2 pb-4">
                     <select id="acc-period" onchange="renderAccounting()" class="hidden">
@@ -17821,6 +17826,14 @@ END $$;</div>
                 }
                 return { id: `akuntansi-${rawSub}`, viewId: 'akuntansi', subOpt: rawSub, title: 'Akuntansi', ribbonTab: 'akuntansi' };
             }
+            if (viewId === 'pengaturan') {
+                const rawSub = subOpt || activeSubState.pengaturan || 'pengaturan_umum';
+                if (typeof PengaturanModule !== 'undefined') {
+                    const meta = PengaturanModule.getSubMeta(rawSub);
+                    return { id: meta.id, viewId: 'pengaturan', subOpt: meta.norm, title: meta.title, ribbonTab: 'pengaturan' };
+                }
+                return { id: `pengaturan-${rawSub}`, viewId: 'pengaturan', subOpt: rawSub, title: 'Pengaturan', ribbonTab: 'pengaturan' };
+            }
             if (viewId === 'laporan') {
                 const rawSub = subOpt || activeReportTab || 'master_items';
                 const key = (typeof REPORT_LEGACY_MAP !== 'undefined' && REPORT_LEGACY_MAP[rawSub]) ? REPORT_LEGACY_MAP[rawSub] : rawSub;
@@ -18092,6 +18105,7 @@ END $$;</div>
                     || target.viewId === 'cetakvoucher'
                     || target.viewId === 'servicehp'
                     || target.viewId === 'pembelian'
+                    || target.viewId === 'pengaturan'
                     || (target.viewId === 'kasir' && (target.subOpt || activeSubState.kasir) !== 'kasir');
                 if (viewsShell) {
                     if (target.viewId === 'dashboard') {
@@ -18130,6 +18144,7 @@ END $$;</div>
                 if (viewId === 'kasir' && typeof applySalesSubPane === 'function') applySalesSubPane(target.subOpt || activeSubState.kasir || 'so', target);
                 if (viewId === 'persediaan' && typeof applyPersediaanSubPane === 'function') applyPersediaanSubPane(target.subOpt || activeSubState.persediaan || 'item_masuk', target);
                 if (viewId === 'akuntansi' && typeof applyAccSubPane === 'function') applyAccSubPane(target.subOpt || activeSubState.akuntansi || 'daftar_perkiraan', target);
+                if (viewId === 'pengaturan' && typeof PengaturanModule !== 'undefined' && typeof PengaturanModule.renderPane === 'function') PengaturanModule.renderPane(target.subOpt || activeSubState.pengaturan || 'pengaturan_umum', target);
                 if (viewId === 'laporan' && typeof applyReportSubPane === 'function') applyReportSubPane(target.subOpt || activeReportTab || 'master_items', target);
                 target._renderedOnce = true;
                 target.lastDataVersion = appDataVersion;
@@ -19611,7 +19626,7 @@ END $$;</div>
                 dd.classList.add('hidden');
                 dd.innerHTML = '';
             }
-            document.querySelectorAll('#desktop-ipos-ribbon .ipos-rib-btn.open').forEach(b => b.classList.remove('open'));
+            document.querySelectorAll('#desktop-ipos-ribbon .ipos-rib-btn.open, #desktop-ipos-ribbon .ipos-rib-btn-sm.open').forEach(b => b.classList.remove('open'));
         }
         function triggerRibbonAction(idx) {
             closeRibbonDropdown();
@@ -19629,13 +19644,13 @@ END $$;</div>
                 return;
             }
             _ribbonDropdownOpenIdx = idx;
-            document.querySelectorAll('#desktop-ipos-ribbon .ipos-rib-btn.open').forEach(b => b.classList.remove('open'));
+            document.querySelectorAll('#desktop-ipos-ribbon .ipos-rib-btn.open, #desktop-ipos-ribbon .ipos-rib-btn-sm.open').forEach(b => b.classList.remove('open'));
             btn.classList.add('open');
             _ribbonDropdownHandlers = [];
             dd.innerHTML = items.map(it => {
                 const hIdx = _ribbonDropdownHandlers.length;
                 _ribbonDropdownHandlers.push(it.fn);
-                const isCur = activeRibbonTab === 'laporan' && activeReportTab === it.id;
+                const isCur = Boolean(it.active) || (activeRibbonTab === 'laporan' && activeReportTab === it.id);
                 return `<button type="button" onclick="triggerRibbonDropdownAction(event, ${hIdx})" class="ipos-rib-dd-item ${isCur ? 'active' : ''}">
                     <span class="flex items-center gap-2"><i class="fas ${it.ic || 'fa-circle'} text-[#143a2b] w-3.5 text-center"></i><span>${esc(it.label)}</span></span>
                     ${isCur ? '<i class="fas fa-check text-[#143a2b] text-[10px]"></i>' : ''}
@@ -19912,6 +19927,9 @@ END $$;</div>
                     ]);
                 }
                 case 'pengaturan': {
+                    if (typeof PengaturanRibbon !== 'undefined' && typeof PengaturanRibbon.getGroups === 'function') {
+                        return PengaturanRibbon.getGroups();
+                    }
                     const row = [];
                     if (hasPermission('settings.general')) {
                         row.push(g(C.blue, 'fa-store', 'Profil Toko', () => openSettingsModal('general'), activeSubState.pengaturan === 'general'));
@@ -19957,7 +19975,9 @@ END $$;</div>
             const bar = document.getElementById('desktop-ipos-ribbon');
             if (!bar) return;
             const isClassicAcc = activeRibbonTab === 'akuntansi' || activeRibbonTab === 'persediaan';
+            const isPengaturanRibbon = activeRibbonTab === 'pengaturan';
             bar.classList.toggle('ipos-ribbon-classic-akuntansi', isClassicAcc);
+            bar.classList.toggle('ipos-ribbon-pengaturan', isPengaturanRibbon);
             document.getElementById('app-sidebar')?.classList.toggle('ipos-sidebar-akuntansi-classic', isClassicAcc);
             const groups = getDesktopRibbonGroups(activeRibbonTab);
             bar.classList.toggle('ribbon-empty', !groups.length);
@@ -19969,6 +19989,9 @@ END $$;</div>
                 }
                 if (typeof ic === 'string' && ic.startsWith('prs:') && typeof PersediaanRibbon !== 'undefined' && typeof PersediaanRibbon.getIconSvg === 'function') {
                     return PersediaanRibbon.getIconSvg(ic.slice(4));
+                }
+                if (typeof ic === 'string' && ic.startsWith('pgt:') && typeof PengaturanRibbon !== 'undefined' && typeof PengaturanRibbon.getIconSvg === 'function') {
+                    return PengaturanRibbon.getIconSvg(ic.slice(4));
                 }
                 return RIBBON_OUTLINE_SVGS[ic] || `<i class="fas ${ic}"></i>`;
             };
@@ -19989,12 +20012,12 @@ END $$;</div>
                 if (item.small) {
                     return `<button type="button" ${clickAttr} class="ipos-rib-btn-sm ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                         <span class="ipos-rib-ico-sm" style="color:${item.color || '#1a73e8'}">${renderIco(item.ic)}</span>
-                        <span>${labelHtml}</span>
+                        <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-auto pl-1.5 text-[10px] leading-none">▾</span>' : ''}
                     </button>`;
                 }
                 return `<button type="button" ${clickAttr} class="ipos-rib-btn ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                     <span class="ipos-rib-ico" style="color:${item.color || '#1a73e8'}">${renderIco(item.ic)}</span>
-                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="text-[10px] leading-none">▾</span>' : ''}</span>
+                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[10px] leading-none">▾</span>' : ''}</span>
                 </button>`;
             };
             bar.innerHTML = groups.map((rawGrp) => {
@@ -20015,7 +20038,7 @@ END $$;</div>
                 });
                 flushSmall();
                 return `<div class="ipos-rib-group"><div class="ipos-rib-group-items">${chunks.join('')}</div>${grpTitle ? `<div class="ipos-rib-group-label">${esc(grpTitle)}</div>` : ''}</div>`;
-            }).join(isClassicAcc ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '');
+            }).join((isClassicAcc || isPengaturanRibbon) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '');
             bar.onscroll = closeRibbonDropdown;
             if (typeof renderMobileDrawerSubmenus === 'function') renderMobileDrawerSubmenus();
         }
@@ -20123,24 +20146,42 @@ END $$;</div>
                     ]);
                 case 'pengaturan': {
                     const items = [];
-                    if (hasPermission('settings.general')) {
-                        items.push({ key: 'general', label: 'Profil Toko', fn: () => openSettingsModal('general') });
-                        items.push({ key: 'printer', label: 'Printer & Struk', fn: () => openSettingsModal('printer') });
-                    }
                     if (hasPermission('settings.users')) {
-                        items.push({ key: 'users', label: 'Kelola User', fn: () => openSettingsModal('users') });
-                        items.push({ key: 'access', label: 'Hak Akses', fn: () => openSettingsModal('access') });
+                        items.push({ key: 'users', label: 'Data User -> Daftar User & Kasir', fn: () => openSettingsModal('users') });
+                        items.push({ key: 'access', label: 'Data User -> Kelompok User Akses', fn: () => openSettingsModal('access') });
+                    }
+                    items.push({ key: 'gantiuser', label: 'Ganti User / Login', fn: () => openLoginModal() });
+                    if (hasPermission('settings.general')) {
+                        items.push({ key: 'general', label: 'Data Perusahaan', fn: () => openSettingsModal('general') });
+                        items.push({ key: 'pengaturan_umum', label: 'Pengaturan Umum', fn: () => PengaturanModule.open('pengaturan_umum') });
+                        items.push({ key: 'periode_transaksi', label: 'Periode Transaksi', fn: () => PengaturanModule.open('periode_transaksi') });
+                        items.push({ key: 'nomor_transaksi', label: 'Setting Nomor Transaksi', fn: () => PengaturanModule.open('nomor_transaksi') });
+                        items.push({ key: 'nomor_master', label: 'Setting Nomor Master', fn: () => PengaturanModule.open('nomor_master') });
+                        items.push({ key: 'printer', label: 'Printer & Struk', fn: () => openSettingsModal('printer') });
+                        items.push({ key: 'customer_display', label: 'Customer Display', fn: () => PengaturanModule.open('customer_display') });
+                    }
+                    items.push({ key: 'tema', label: 'Tema & Ukuran Font', fn: () => PengaturanModule.open('tema') });
+                    items.push({ key: 'informasi', label: 'Informasi Sistem', fn: () => PengaturanModule.open('informasi') });
+                    items.push({ key: 'log_aktivitas', label: 'Log Aktivitas', fn: () => PengaturanModule.open('log_aktivitas') });
+                    items.push({ key: 'analisa_sistem', label: 'Analisa Kesalahan Sistem', fn: () => PengaturanModule.open('analisa_sistem') });
+                    items.push({ key: 'modul_terbuka', label: 'Daftar Modul Terbuka', fn: () => PengaturanModule.open('modul_terbuka') });
+                    items.push({ key: 'panduan', label: 'Panduan Pengguna', fn: () => PengaturanModule.open('panduan') });
+                    items.push({ key: 'import_excel', label: 'Import Dari Excel', fn: () => PengaturanModule.open('import_excel') });
+                    items.push({ key: 'versi_lama', label: 'Versi Lama', fn: () => PengaturanModule.open('versi_lama') });
+                    items.push({ key: 'export_excel', label: 'Export Ke Excel', fn: () => PengaturanModule.open('export_excel') });
+                    if (hasPermission('settings.backup')) {
+                        items.push({ key: 'backup_db', label: 'Backup Database', fn: () => PengaturanModule.open('backup_db') });
+                        items.push({ key: 'restore_db', label: 'Restore Database', fn: () => PengaturanModule.open('restore_db') });
+                        items.push({ key: 'auto_backup', label: 'Pengaturan Auto Backup', fn: () => PengaturanModule.open('auto_backup') });
+                        items.push({ key: 'kosongkan_tanpa_saldo', label: 'Kosongkan Data tanpa Pindah Saldo', fn: () => PengaturanModule.open('kosongkan_tanpa_saldo') });
+                        items.push({ key: 'kosongkan_pindah_saldo', label: 'Kosongkan Data dan Pindah Saldo', fn: () => PengaturanModule.open('kosongkan_pindah_saldo') });
+                    }
+                    if (hasPermission('settings.database')) {
+                        items.push({ key: 'pengaturan_database', label: 'Pengaturan Database', fn: () => PengaturanModule.open('pengaturan_database') });
                     }
                     if (hasPermission('settings.sync')) {
                         items.push({ key: 'supabase', label: 'Cloud & Sync', fn: () => openSettingsModal('supabase') });
                     }
-                    if (hasPermission('settings.backup')) {
-                        items.push({ key: 'backup', label: 'Backup & Tutup Buku', fn: () => openSettingsModal('backup') });
-                    }
-                    if (hasPermission('settings.database')) {
-                        items.push({ key: 'db', label: 'Ganti Database', fn: () => openDbModal() });
-                    }
-                    items.push({ key: 'gantiuser', label: 'Ganti User', fn: () => openLoginModal() });
                     return items;
                 }
                 default:
@@ -20283,30 +20324,43 @@ END $$;</div>
                 return visible.length ? { title, items: visible } : null;
             };
             const settingsItems = [];
-            if (hasPermission('settings.general')) {
-                settingsItems.push(
-                    item(C.cobalt, 'fa-store', 'Profil Toko', () => openSettingsModal('general')),
-                    item(C.blue, 'fa-print', 'Printer & Struk', () => openSettingsModal('printer'))
-                );
-            }
             if (hasPermission('settings.users')) {
                 settingsItems.push(
-                    item(C.indigo, 'fa-users-cog', 'Kelola User', () => openSettingsModal('users')),
+                    item(C.indigo, 'fa-users-cog', 'Daftar User', () => openSettingsModal('users')),
                     item(C.purple, 'fa-shield-alt', 'Hak Akses', () => openSettingsModal('access'))
                 );
+            }
+            if (hasPermission('settings.general')) {
+                settingsItems.push(
+                    item(C.cobalt, 'fa-store', 'Data Perusahaan', () => openSettingsModal('general')),
+                    item(C.emerald, 'fa-sliders-h', 'Pengaturan Umum', () => PengaturanModule.open('pengaturan_umum')),
+                    item(C.teal, 'fa-calendar-alt', 'Periode Transaksi', () => PengaturanModule.open('periode_transaksi')),
+                    item(C.amber, 'fa-hashtag', 'Setting Nomor', () => PengaturanModule.open('nomor_transaksi')),
+                    item(C.blue, 'fa-print', 'Printer & Struk', () => openSettingsModal('printer')),
+                    item(C.cyan, 'fa-desktop', 'Customer Display', () => PengaturanModule.open('customer_display'))
+                );
+            }
+            settingsItems.push(
+                item(C.purple, 'fa-palette', 'Tema', () => PengaturanModule.open('tema')),
+                item(C.blue, 'fa-info-circle', 'Informasi', () => PengaturanModule.open('informasi')),
+                item(C.slate, 'fa-clipboard-list', 'Log Aktivitas', () => PengaturanModule.open('log_aktivitas')),
+                item(C.rose, 'fa-exclamation-triangle', 'Analisa Sistem', () => PengaturanModule.open('analisa_sistem')),
+                item(C.indigo, 'fa-window-restore', 'Modul Terbuka', () => PengaturanModule.open('modul_terbuka')),
+                item(C.teal, 'fa-question-circle', 'Panduan', () => PengaturanModule.open('panduan')),
+                item(C.emerald, 'fa-file-excel', 'Import Excel', () => PengaturanModule.open('import_excel')),
+                item(C.emerald, 'fa-file-export', 'Export Excel', () => PengaturanModule.open('export_excel'))
+            );
+            if (hasPermission('settings.backup')) {
+                settingsItems.push(item(C.teal, 'fa-hdd', 'Backup & Restore', () => PengaturanModule.open('backup_db')));
+            }
+            if (hasPermission('settings.database')) {
+                settingsItems.push(item(C.cyan, 'fa-database', 'Pengaturan DB', () => PengaturanModule.open('pengaturan_database')));
             }
             if (hasPermission('settings.sync')) {
                 settingsItems.push(item(C.emerald, 'fa-cloud', 'Cloud & Sync', () => openSettingsModal('supabase')));
             }
-            if (hasPermission('settings.backup')) {
-                settingsItems.push(item(C.teal, 'fa-hdd', 'Backup & Tutup Buku', () => openSettingsModal('backup')));
-            }
-            if (hasPermission('settings.database')) {
-                settingsItems.push(item(C.cyan, 'fa-database', 'Ganti Database', () => openDbModal()));
-            }
             settingsItems.push(
                 item(C.amber, 'fa-user-shield', 'Ganti User', () => openLoginModal()),
-                item(C.emerald, 'fa-book-open', 'Petunjuk', () => switchTab('petunjuk')),
                 item(C.rose, 'fa-sign-out-alt', 'Logout', () => logoutUser())
             );
             return [
@@ -57343,5 +57397,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/persediaan/PersediaanStore.js"></script>
     <script src="src/components/persediaan/PersediaanRibbon.js"></script>
     <script src="src/components/persediaan/PersediaanModule.js"></script>
+    <script src="src/components/pengaturan/PengaturanStore.js"></script>
+    <script src="src/components/pengaturan/PengaturanRibbon.js"></script>
+    <script src="src/components/pengaturan/PengaturanCoreModules.js"></script>
+    <script src="src/components/pengaturan/PengaturanDataModules.js"></script>
+    <script src="src/components/pengaturan/PengaturanModule.js"></script>
 </body>
 </html>
