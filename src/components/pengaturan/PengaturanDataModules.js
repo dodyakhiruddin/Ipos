@@ -26,6 +26,82 @@
     // 5A. BACKUP, RESTORE & AUTO BACKUP
     // =========================================================================
     let _restoreFileState = { fileName: '', format: '', parsedJson: null, summaryText: '' };
+    let _localBackupDirHandle = null;
+
+    function getActiveBackupDirHandle() {
+        if (typeof global.getBackupDirHandle === 'function') {
+            return global.getBackupDirHandle() || _localBackupDirHandle;
+        }
+        return _localBackupDirHandle;
+    }
+
+    async function syncBackupDbFolderUi() {
+        if (!getActiveBackupDirHandle() && typeof global.loadBackupDirHandleFromIndexedDB === 'function') {
+            try { await global.loadBackupDirHandleFromIndexedDB(); } catch (_) {}
+        }
+        const statusEl = document.getElementById('pgt-bak-folder-status');
+        if (!statusEl) return;
+        const supported = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+        const handle = getActiveBackupDirHandle();
+        if (handle && supported) {
+            statusEl.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 text-[#144524] font-semibold">
+                    <i class="fas fa-folder-open text-amber-600"></i>
+                    <span>Folder Tujuan: <b class="font-mono">${esc(handle.name)}</b></span>
+                </span>
+                <button type="button" onclick="PengaturanDataModules.resetBackupDbFolder()" class="text-rose-700 hover:underline font-semibold shrink-0">Reset Folder</button>
+            `;
+        } else if (!supported) {
+            statusEl.innerHTML = `<span class="text-amber-700"><i class="fas fa-info-circle mr-1"></i> Browser tidak mendukung pemilihan folder lokal (otomatis download browser).</span>`;
+        } else {
+            statusEl.innerHTML = `<span class="text-slate-500"><i class="fas fa-folder mr-1 text-slate-400"></i> Folder belum dipilih (otomatis download standar browser).</span>`;
+        }
+    }
+
+    async function pickBackupFolder() {
+        if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') {
+            toast('Browser ini tidak mendukung pemilihan folder lokal (showDirectoryPicker). Backup menggunakan unduhan standar.', 'info');
+            await syncBackupDbFolderUi();
+            return;
+        }
+        if (typeof global.selectBackupFolder === 'function') {
+            await global.selectBackupFolder();
+            _localBackupDirHandle = typeof global.getBackupDirHandle === 'function' ? global.getBackupDirHandle() : null;
+            await syncBackupDbFolderUi();
+            return;
+        }
+        try {
+            const dirHandle = await window.showDirectoryPicker({ id: 'donet-kasir-backup', mode: 'readwrite' });
+            if (!dirHandle) return;
+            if (typeof dirHandle.requestPermission === 'function') {
+                const perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    toast('Izin tulis ke folder backup ditolak.', 'error');
+                    return;
+                }
+            }
+            _localBackupDirHandle = dirHandle;
+            await syncBackupDbFolderUi();
+            toast(`Folder backup aktif: "${dirHandle.name}"`, 'success');
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            if (err && (err.name === 'SecurityError' || /cross.?origin|frame/i.test(String(err.message || '')))) {
+                toast('Pemilihan folder lokal diblokir di mode frame/preview ini. Backup otomatis menggunakan unduhan standar.', 'error');
+                return;
+            }
+            toast('Gagal memilih folder backup: ' + (err?.message || 'Terjadi kesalahan'), 'error');
+        }
+    }
+
+    async function resetBackupDbFolder() {
+        _localBackupDirHandle = null;
+        if (typeof global.resetBackupFolder === 'function') {
+            await global.resetBackupFolder();
+        } else {
+            toast('Lokasi folder backup direset ke unduhan standar.', 'info');
+        }
+        await syncBackupDbFolderUi();
+    }
 
     function renderBackupDb() {
         const dbName = global.activeDatabaseName || 'DONETCELL';
@@ -41,7 +117,13 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="sm:col-span-2">
                         <label class="block font-bold text-slate-700 mb-1">Lokasi / Nama File Backup</label>
-                        <input type="text" id="pgt-bak-filename" value="${esc(defaultName)}" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                        <div class="flex gap-2">
+                            <input type="text" id="pgt-bak-filename" value="${esc(defaultName)}" class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
+                            <button type="button" id="pgt-bak-pick-folder-btn" onclick="PengaturanDataModules.pickBackupFolder()" class="ipos-btn px-3 py-1.5 rounded font-semibold whitespace-nowrap shrink-0">
+                                <i class="fas fa-folder-open text-amber-600 mr-1"></i> Pilih Folder
+                            </button>
+                        </div>
+                        <div id="pgt-bak-folder-status" class="mt-1 text-[11px] text-slate-600 flex items-center justify-between gap-2"></div>
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Format File</label>
@@ -62,11 +144,13 @@
             <button type="button" onclick="PengaturanModule.close('backup_db')" class="ipos-btn px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5"><i class="ipos-close-icon"></i><span>Tutup</span></button>
             <button type="button" onclick="PengaturanDataModules.processBackupDb()" class="bg-[#144524] hover:bg-[#0d3018] text-white px-4 py-1.5 rounded font-bold shadow"><i class="fas fa-download text-[#FACC15] mr-1"></i> Proses Backup</button>
         `;
+        setTimeout(() => { syncBackupDbFolderUi(); }, 0);
         return shellWrap('backup_db', 'fa-download', 'Backup Database', 'Ekspor cadangan database ke format .json, .bak, atau .sql', body, `<i class="fas fa-shield-alt mr-1 text-[#144524]"></i> Siap membuat cadangan data`, footerRight);
     }
 
-    function processBackupDb() {
-        const baseName = (document.getElementById('pgt-bak-filename')?.value || 'Backup_EraPOS').trim().replace(/\.[^.]+$/, '');
+    async function processBackupDb() {
+        const rawInput = (document.getElementById('pgt-bak-filename')?.value || 'Backup_EraPOS').trim();
+        const baseName = (rawInput.split(/[\\/]/).pop() || 'Backup_EraPOS').replace(/\.[^.]+$/, '') || 'Backup_EraPOS';
         const ext = document.getElementById('pgt-bak-ext')?.value || 'json';
         const stateCopy = JSON.parse(JSON.stringify(global.appState || {}));
         if (stateCopy.settings) {
@@ -83,13 +167,60 @@
             content = JSON.stringify({ format: 'ERAPOS_BACKUP', ext, exportedAt: new Date().toISOString(), database: global.activeDatabaseName || 'DONETCELL', data: stateCopy }, null, 2);
             if (ext === 'json') content = JSON.stringify(stateCopy, null, 2);
         }
+
+        const fullFileName = `${baseName}.${ext}`;
+        if (!getActiveBackupDirHandle() && typeof global.loadBackupDirHandleFromIndexedDB === 'function') {
+            try { await global.loadBackupDirHandleFromIndexedDB(); } catch (_) {}
+        }
+        const dirHandle = getActiveBackupDirHandle();
+        const supported = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+
+        if (dirHandle && supported) {
+            try {
+                let hasPerm = false;
+                if (typeof global.verifyBackupFolderPermission === 'function') {
+                    hasPerm = await global.verifyBackupFolderPermission(dirHandle, true);
+                } else {
+                    const q = typeof dirHandle.queryPermission === 'function' ? await dirHandle.queryPermission({ mode: 'readwrite' }) : 'prompt';
+                    if (q === 'granted') hasPerm = true;
+                    else if (typeof dirHandle.requestPermission === 'function') {
+                        hasPerm = (await dirHandle.requestPermission({ mode: 'readwrite' })) === 'granted';
+                    }
+                }
+                if (hasPerm) {
+                    const fileHandle = await dirHandle.getFileHandle(fullFileName, { create: true });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(content);
+                    await writable.close();
+                    global.PengaturanStore.addActivityLog('Backup Database', 'Tambah', `Menyimpan backup ${fullFileName} ke folder "${dirHandle.name}".`);
+                    toast(`File backup ${fullFileName} berhasil disimpan ke folder "${dirHandle.name}".`, 'success');
+                    return;
+                }
+                toast('Izin akses folder ditolak. Menjalankan unduhan otomatis browser...', 'info');
+            } catch (err) {
+                console.warn('Gagal menyimpan ke folder lokal, fallback ke unduhan browser:', err);
+                if (err && err.name === 'NotFoundError') {
+                    _localBackupDirHandle = null;
+                    if (typeof global.resetBackupFolder === 'function') {
+                        await global.resetBackupFolder();
+                    }
+                    await syncBackupDbFolderUi();
+                }
+                toast('Gagal menyimpan langsung ke folder terpilih, menjalankan unduhan otomatis browser...', 'info');
+            }
+        }
+
         const blob = new Blob([content], { type: `${mime};charset=utf-8;` });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${baseName}.${ext}`;
+        a.href = url;
+        a.download = fullFileName;
+        document.body.appendChild(a);
         a.click();
-        global.PengaturanStore.addActivityLog('Backup Database', 'Tambah', `Mengunduh backup ${baseName}.${ext}.`);
-        toast(`File backup ${baseName}.${ext} berhasil diunduh.`, 'success');
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        global.PengaturanStore.addActivityLog('Backup Database', 'Tambah', `Mengunduh backup ${fullFileName}.`);
+        toast(`File backup ${fullFileName} berhasil diunduh.`, 'success');
     }
 
     function renderRestoreDb() {
@@ -228,7 +359,8 @@
         if (typeof global.selectBackupFolder === 'function') {
             await global.selectBackupFolder();
             const inp = document.getElementById('pgt-ab-folder');
-            if (inp && global.backupDirHandle?.name) inp.value = global.backupDirHandle.name;
+            const handle = typeof global.getBackupDirHandle === 'function' ? global.getBackupDirHandle() : global.backupDirHandle;
+            if (inp && handle?.name) inp.value = handle.name;
         } else {
             toast('Menggunakan folder unduhan standar browser.', 'info');
         }
@@ -827,6 +959,8 @@
 
     global.PengaturanDataModules = {
         renderBackupDb,
+        pickBackupFolder,
+        resetBackupDbFolder,
         processBackupDb,
         renderRestoreDb,
         onSelectRestoreFile,

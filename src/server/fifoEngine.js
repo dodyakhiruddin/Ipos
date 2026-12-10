@@ -735,9 +735,15 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
         const d = desiredByCode.get(ck);
         if (d) {
           const prevQty = roundQty(sl.qty_in);
-          if (d.qty !== prevQty) {
+          const prevTsMs = Date.parse(sl.trx_timestamp) || 0;
+          const nextTsMs = Date.parse(trxTs) || 0;
+          const prevCost = roundCost(sl.unit_cost);
+          const nextCost = roundCost(d.cost);
+          if (d.qty !== prevQty || prevTsMs !== nextTsMs || prevCost !== nextCost) {
             sl.qty_in = d.qty;
             sl.qty_remaining = roundQty(Math.max(0, d.qty - cons));
+            sl.trx_timestamp = trxTs;
+            sl.unit_cost = nextCost;
             recalcPairs.add(`${ck}::${normWarehouse(sl.warehouse_code)}`);
           }
           desiredByCode.delete(ck);
@@ -768,13 +774,24 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
       recalcPairs.add(`${ck}::${wh}`);
     }
 
+    const docHppMap = {};
     for (const pair of recalcPairs) {
       const [item, w] = pair.split('::');
-      recalculateItemFifoInStore(clone, tid, item, w, allowNegative, 0);
+      const r = recalculateItemFifoInStore(clone, tid, item, w, allowNegative, 0);
+      if (r && r.doc_hpp_map) {
+        for (const [dNo, hppVal] of Object.entries(r.doc_hpp_map)) {
+          docHppMap[dNo] = roundCurrency((docHppMap[dNo] || 0) + (Number(hppVal) || 0));
+        }
+      }
     }
 
     writeFifoStore(tid, clone);
-    return { ok: true, doc_no: docNo, recalculated_pairs: recalcPairs.size };
+    return {
+      ok: true,
+      doc_no: docNo,
+      recalculated_pairs: recalcPairs.size,
+      recalculate_result: recalcPairs.size > 0 ? { doc_hpp_map: docHppMap } : null
+    };
   });
 }
 
@@ -914,6 +931,7 @@ export async function recalculateAllFifo(rawTid, params = {}) {
   const isAll = !whFilterRaw || whFilterRaw === 'ALL' || whFilterRaw === 'SEMUA';
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
   const fallbackMap = (params.fallback_costs && typeof params.fallback_costs === 'object') ? params.fallback_costs : {};
+  const docTimestamps = (params.doc_timestamps && typeof params.doc_timestamps === 'object') ? params.doc_timestamps : {};
 
   return withFifoLock(`${tid}::RECALC_ALL`, async () => {
     const store = readFifoStore(tid);
@@ -922,6 +940,10 @@ export async function recalculateAllFifo(rawTid, params = {}) {
 
     for (const sl of (clone.stock_layers || [])) {
       if (sl.tenant_id !== tid) continue;
+      const docKey = String(sl.source_doc_no || '').trim();
+      if (docKey && docTimestamps[docKey]) {
+        sl.trx_timestamp = parseTimestampIso(docTimestamps[docKey]);
+      }
       const item = normCode(sl.item_code);
       const wh = normWarehouse(sl.warehouse_code);
       if (!item || (!isAll && wh !== whFilterRaw)) continue;
@@ -929,6 +951,10 @@ export async function recalculateAllFifo(rawTid, params = {}) {
     }
     for (const al of (clone.stock_layer_allocations || [])) {
       if (al.tenant_id !== tid) continue;
+      const docKey = String(al.out_doc_no || '').trim();
+      if (docKey && docTimestamps[docKey]) {
+        al.trx_timestamp = parseTimestampIso(docTimestamps[docKey]);
+      }
       const item = normCode(al.item_code);
       const wh = normWarehouse(al.warehouse_code);
       if (!item || (!isAll && wh !== whFilterRaw)) continue;

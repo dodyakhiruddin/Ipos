@@ -543,7 +543,17 @@
         return { ok: true };
     }
 
-    function parseDateMs(raw) {
+    function parseDateMs(raw, timeRaw) {
+        if (raw && timeRaw && /^\d{4}-\d{2}-\d{2}$/.test(String(raw).trim())) {
+            const t = String(timeRaw).trim().replace(/\./g, ':');
+            const m = t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (m) {
+                const pad = n => String(n).padStart(2, '0');
+                const combined = `${String(raw).trim()}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}`;
+                const ms = Date.parse(combined);
+                if (Number.isFinite(ms)) return ms;
+            }
+        }
         if (typeof global.parseKartuStokDateMs === 'function') return global.parseKartuStokDateMs(raw);
         if (!raw) return 0;
         const ms = Date.parse(raw);
@@ -672,7 +682,7 @@
                 const qty = Number(oi.qty) || 0;
                 if (!qty) return;
                 const b = getBucket(oi.code, oi.name);
-                if (b) b.events.push({ ts: parseDateMs(p.date), delta: qty });
+                if (b) b.events.push({ ts: parseDateMs(p.date, p.time), delta: qty });
             });
         });
 
@@ -682,7 +692,7 @@
             const qty = Number(r.qty) || 0;
             if (!qty) return;
             const b = getBucket(r.itemCode, r.itemName);
-            if (b) b.events.push({ ts: parseDateMs(r.date), delta: -qty });
+            if (b) b.events.push({ ts: parseDateMs(r.date, r.time), delta: -qty });
         });
 
         // 3. Penjualan POS & Service HP (-qty)
@@ -694,7 +704,7 @@
                     const qty = Number(si.qty) || 0;
                     if (!qty) return;
                     const b = getBucket(si.code, si.name);
-                    if (b) b.events.push({ ts: parseDateMs(t.date), delta: -qty });
+                    if (b) b.events.push({ ts: parseDateMs(t.date, t.time), delta: -qty });
                 });
             } else if (t.module === 'SERVICE') {
                 seenServiceIds.add(t.id);
@@ -702,7 +712,7 @@
                     const qty = Number(so.qty) || 0;
                     if (!qty) return;
                     const b = getBucket(so.code, so.name || so.code);
-                    if (b) b.events.push({ ts: parseDateMs(t.date), delta: -qty });
+                    if (b) b.events.push({ ts: parseDateMs(t.date, t.time), delta: -qty });
                 });
             }
         });

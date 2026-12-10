@@ -2737,6 +2737,7 @@
         .buy-compact-form .buy-hdr-static .po-hdr-lbl { width: 90px; text-align: right; font-size: 11px; font-weight: 600; color: #334155; white-space: nowrap; }
         .buy-compact-form .buy-hdr-static .po-hdr-ctrl { width: 180px; height: 22px; min-height: 22px; line-height: 20px; font-size: 11px; padding: 0 6px; }
         .buy-compact-form input[type="date"]::-webkit-calendar-picker-indicator { width: 16px; height: 16px; padding: 0; margin: 0; cursor: pointer; }
+        .buy-compact-form input[type="time"]::-webkit-calendar-picker-indicator { width: 14px; height: 14px; padding: 0; margin: 0; cursor: pointer; }
         .buy-compact-form .buy-hdr-static .ac-wrap { width: 180px !important; flex: 0 0 180px !important; height: 22px; }
         .buy-compact-form .buy-hdr-static .ac-wrap .ac-input { width: 180px !important; height: 22px !important; min-height: 22px !important; line-height: 20px !important; font-size: 11px !important; padding: 0 22px 0 6px !important; border-radius: 3px !important; }
         .buy-compact-form .buy-hdr-static .ac-wrap button { width: 16px !important; height: 16px !important; right: 3px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; font-size: 10px !important; }
@@ -9643,7 +9644,7 @@ END $$;</div>
                         <div class="lg:col-span-3 xl:col-span-2 flex flex-col justify-start gap-[2px]">
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="buy-form-time">Jam :</label>
-                                <input type="text" id="buy-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                                <input type="time" step="1" id="buy-form-time" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800 font-medium">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="buy-form-user">User :</label>
@@ -13329,7 +13330,7 @@ END $$;</div>
                         <div class="lg:col-span-3 xl:col-span-2 flex flex-col justify-start gap-[2px]">
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-time">Jam :</label>
-                                <input type="text" id="sale-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
+                                <input type="time" step="1" id="sale-form-time" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800 font-medium">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-user">User :</label>
@@ -18410,7 +18411,7 @@ END $$;</div>
             'purchase-form-modal': {
                 noId: 'buy-form-no',
                 fallbackNo: 'Pembelian Baru',
-                fields: ['edit-purchase-index', 'buy-form-date', 'buy-item-supplier', 'buy-pay-mode', 'buy-item-source', 'buy-due-date', 'buy-due-days', 'buy-linked-po-id', 'buy-form-note', 'buy-pay-amount'],
+                fields: ['edit-purchase-index', 'buy-form-date', 'buy-form-time', 'buy-item-supplier', 'buy-pay-mode', 'buy-item-source', 'buy-due-date', 'buy-due-days', 'buy-linked-po-id', 'buy-form-note', 'buy-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof purchaseDraftItems !== 'undefined' ? purchaseDraftItems : []) : tab.draftState?.purchaseDraftItems)
                 }),
@@ -18445,7 +18446,7 @@ END $$;</div>
             'sale-form-modal': {
                 noId: 'sale-form-no',
                 fallbackNo: 'Penjualan Baru',
-                fields: ['edit-sale-index', 'sale-form-date', 'sale-form-customer', 'sale-pay-mode', 'sale-form-payment', 'sale-due-date', 'sale-due-days', 'sale-linked-so-id', 'sale-form-note', 'sale-pay-amount'],
+                fields: ['edit-sale-index', 'sale-form-date', 'sale-form-time', 'sale-form-customer', 'sale-pay-mode', 'sale-form-payment', 'sale-due-date', 'sale-due-days', 'sale-linked-so-id', 'sale-form-note', 'sale-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof saleDraftItems !== 'undefined' ? saleDraftItems : []) : tab.draftState?.saleDraftItems),
                     proof: Boolean(isLive ? (typeof saleTransferProof !== 'undefined' ? saleTransferProof : null) : tab.draftState?.saleTransferProof)
@@ -27470,9 +27471,12 @@ END $$;</div>
             const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
             const docNo = String(document.getElementById('buy-form-no')?.value || '').trim();
             const buyDate = document.getElementById('buy-form-date')?.value || '';
+            const buyTime = document.getElementById('buy-form-time')?.value || '';
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
             const oldRec = (editIdx >= 0 && appState.purchaseRecords[editIdx]) ? appState.purchaseRecords[editIdx] : null;
-            const trxIso = typeof dateInputToIso === 'function' ? dateInputToIso(buyDate, oldRec && oldRec.date) : buyDate;
+            const trxIso = typeof combineDateAndTimeToIso === 'function'
+                ? combineDateAndTimeToIso(buyDate, buyTime, oldRec && oldRec.date)
+                : (typeof dateInputToIso === 'function' ? dateInputToIso(buyDate, oldRec && oldRec.date) : buyDate);
             const periodClosed = Boolean(window.FifoEngine?.isPeriodClosed?.(trxIso));
             if (editIdx < 0 || !docNo || !it?.code) {
                 return { consumed: 0, periodClosed, locked: periodClosed, canDelete: !periodClosed, minQty: 0 };
@@ -30726,7 +30730,7 @@ END $$;</div>
                 purchaseDraftItems = [];
             }
             const bTime = document.getElementById('buy-form-time');
-            if (bTime) bTime.value = (p && p.time) ? p.time : formatSaiRealtimeClock();
+            if (bTime) bTime.value = p ? normalizeTimeInputStr(p.time, p.date) : formatSaiRealtimeClock();
             const bUser = document.getElementById('buy-form-user');
             if (bUser) bUser.value = String((p && (p.createdBy || p.user)) || getActiveUserLabel() || 'ADMIN').toUpperCase();
             const bDept = document.getElementById('buy-form-dept');
@@ -30902,7 +30906,8 @@ END $$;</div>
             });
 
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const buyTrxIso = dateInputToIso(buyDate, oldRecord && oldRecord.date);
+            const buyTimeStr = normalizeTimeInputStr(document.getElementById('buy-form-time')?.value || '', oldRecord && oldRecord.date);
+            const buyTrxIso = combineDateAndTimeToIso(buyDate, buyTimeStr, oldRecord && oldRecord.date);
             if (window.FifoEngine) {
                 try {
                     await window.FifoEngine.assertPeriodOpen(buyTrxIso);
@@ -30946,7 +30951,7 @@ END $$;</div>
                     if (di.qty > 0) {
                         it.stock = (Number(it.stock) || 0) + di.qty;
                         appState.stockLedger.unshift({
-                            date: nowIso,
+                            date: buyTrxIso,
                             ref: docNo,
                             code: it.code,
                             name: it.name,
@@ -31002,7 +31007,7 @@ END $$;</div>
                     appState.debtsReceivables.unshift({
                         id: debtId,
                         type: 'UTANG',
-                        date: new Date().toISOString(),
+                        date: buyTrxIso,
                         dueDate: dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
                         party: supplier,
                         description: debtDesc,
@@ -31022,7 +31027,8 @@ END $$;</div>
             const record = {
                 id: docNo,
                 poRef: linkedPoId,
-                date: dateInputToIso(buyDate, oldRecord && oldRecord.date),
+                date: buyTrxIso,
+                time: buyTimeStr,
                 supplier,
                 items: savedItems,
                 qty: totalQty,
@@ -31100,6 +31106,8 @@ END $$;</div>
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
             document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
             document.getElementById('buy-form-date').value = getTodayIsoDate();
+            const bTimeReset = document.getElementById('buy-form-time');
+            if (bTimeReset) bTimeReset.value = formatSaiRealtimeClock();
             const supSel = document.getElementById('buy-item-supplier');
             if (supSel) supSel.value = '';
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
@@ -33302,6 +33310,38 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         }
 
+        // Normalisasi string jam ke format HH:MM:SS untuk <input type="time" step="1">
+        function normalizeTimeInputStr(rawTime, fallbackIso) {
+            const raw = String(rawTime || '').trim().replace(/\./g, ':');
+            const m = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (m) {
+                const hh = Math.min(23, Math.max(0, Number(m[1]) || 0));
+                const mm = Math.min(59, Math.max(0, Number(m[2]) || 0));
+                const ss = Math.min(59, Math.max(0, Number(m[3]) || 0));
+                const pad = n => String(n).padStart(2, '0');
+                return `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
+            }
+            if (fallbackIso) {
+                const d = new Date(fallbackIso);
+                if (!isNaN(d.getTime())) return formatSaiRealtimeClock(d);
+            }
+            return formatSaiRealtimeClock();
+        }
+
+        // Gabungkan <input type="date"> + <input type="time" step="1"> -> ISO timestamp
+        function combineDateAndTimeToIso(dateStr, timeStr, oldIso) {
+            const dPart = String(dateStr || '').trim() || (oldIso ? isoToLocalDate(oldIso) : getTodayIsoDate());
+            const tPart = normalizeTimeInputStr(timeStr, oldIso);
+            if (oldIso && isoToLocalDate(oldIso) === dPart) {
+                const oldD = new Date(oldIso);
+                if (!isNaN(oldD.getTime()) && formatSaiRealtimeClock(oldD) === tPart) {
+                    return oldIso;
+                }
+            }
+            const combined = new Date(`${dPart}T${tPart}`);
+            return isNaN(combined.getTime()) ? (oldIso || new Date().toISOString()) : combined.toISOString();
+        }
+
         // Tanggal dari kolom <input type="date"> -> ISO; jam lama dipertahankan jika tanggal tidak diubah
         function dateInputToIso(v, oldIso) {
             if (!v) return oldIso || new Date().toISOString();
@@ -35500,7 +35540,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderSaleDraftItemsTable();
             syncSaleCustomerLock();
             const sTime = document.getElementById('sale-form-time');
-            if (sTime) sTime.value = (isEdit && t.time) ? t.time : formatSaiRealtimeClock();
+            if (sTime) sTime.value = isEdit ? normalizeTimeInputStr(t.time, t.date) : formatSaiRealtimeClock();
             const sUser = document.getElementById('sale-form-user');
             if (sUser) sUser.value = String((isEdit && (t.createdBy || t.user)) || getActiveUserLabel() || 'ADMIN').toUpperCase();
             const sDept = document.getElementById('sale-form-dept');
@@ -35628,7 +35668,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const linkedSoId = document.getElementById('sale-linked-so-id').value;
             const prevLinkedSoId = old?.soRef || '';
             const isTempo = payWallet === 'PIUTANG_TEMPO';
-            const dateIso = dateInputToIso(document.getElementById('sale-form-date').value, old && old.date);
+            const saleTimeStr = normalizeTimeInputStr(document.getElementById('sale-form-time')?.value || '', old && old.date);
+            const dateIso = combineDateAndTimeToIso(document.getElementById('sale-form-date').value, saleTimeStr, old && old.date);
             const total = saleDraftItems.reduce((s, di) => s + Math.max(0, Number(di.qty) || 0) * (Number(di.price) || 0), 0);
 
             if (isTempo && (!rawCust || /^UMUM\b/i.test(rawCust))) {
@@ -35853,6 +35894,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const rec = {
                     id: docNo,
                     date: dateIso,
+                    time: saleTimeStr,
                     module: 'POS',
                     description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
                     customer,
@@ -35925,6 +35967,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
             document.getElementById('sale-form-no').value = generateInvoiceId('JUA');
             document.getElementById('sale-form-date').value = getTodayIsoDate();
+            const sTimeReset = document.getElementById('sale-form-time');
+            if (sTimeReset) sTimeReset.value = formatSaiRealtimeClock();
             const custSel = document.getElementById('sale-form-customer');
             if (custSel) custSel.value = '';
             if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
@@ -55087,6 +55131,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderBackupFolderUI();
         }
 
+        window.getBackupDirHandle = () => backupDirHandle;
+        window.loadBackupDirHandleFromIndexedDB = loadBackupDirHandleFromIndexedDB;
+        window.verifyBackupFolderPermission = verifyBackupFolderPermission;
+        window.isDirectoryPickerSupported = isDirectoryPickerSupported;
+
         async function selectBackupFolder() {
             if (!requirePermission('settings.backup', 'Memilih folder backup')) return;
             if (!isDirectoryPickerSupported()) {
@@ -56194,11 +56243,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (soClk && soEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
                 soClk.value = formatSaiRealtimeClock();
             }
-            const saleClk = document.getElementById('sale-form-time');
-            const saleEditIdx = document.getElementById('edit-sale-index')?.value;
-            if (saleClk && saleEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
-                saleClk.value = formatSaiRealtimeClock();
-            }
+            // sale-form-time dibiarkan editable oleh user (tidak ditimpa interval)
             const bpClk = document.getElementById('bp-form-time');
             const bpEditIdx = document.getElementById('edit-bp-index')?.value;
             if (bpClk && bpEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {

@@ -1272,6 +1272,39 @@
         return { ok: true, flushed, recalculated };
     }
 
+    function buildDocTimestampMapFromAppState() {
+        const map = {};
+        const app = global.appState;
+        if (!app) return map;
+        const combineRec = (rawDate, rawTime) => {
+            if (!rawDate) return null;
+            const s = String(rawDate).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s) && rawTime) {
+                const t = String(rawTime).trim().replace(/\./g, ':');
+                const m = t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                if (m) {
+                    const pad = n => String(n).padStart(2, '0');
+                    const ts = `${s}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}`;
+                    const d = new Date(ts);
+                    if (!Number.isNaN(d.getTime())) return d.toISOString();
+                }
+            }
+            const d = new Date(s);
+            return Number.isNaN(d.getTime()) ? null : d.toISOString();
+        };
+        (app.purchaseRecords || []).forEach(p => {
+            if (!p || !p.id) return;
+            const iso = combineRec(p.date, p.time);
+            if (iso) map[String(p.id).trim()] = iso;
+        });
+        (app.transactions || []).forEach(t => {
+            if (!t || !t.id || t.module !== 'POS') return;
+            const iso = combineRec(t.date, t.time);
+            if (iso) map[String(t.id).trim()] = iso;
+        });
+        return map;
+    }
+
     async function recalculateAllItemsFifo(warehouseCode = 'ALL') {
         const fifo = ensureFifoState();
         if (!fifo) return { ok: false, error: 'State FIFO tidak tersedia.' };
@@ -1282,10 +1315,13 @@
 
         try { await flushPendingSyncOps(); } catch (_) {}
 
+        const docTimestamps = buildDocTimestampMapFromAppState();
         const pairSet = new Set();
         const fallbackCosts = {};
         (fifo.stockLayers || []).forEach(sl => {
             if (sl.tenant_id && sl.tenant_id !== tid) return;
+            const dk = String(sl.source_doc_no || '').trim();
+            if (dk && docTimestamps[dk]) sl.trx_timestamp = parseTsIso(docTimestamps[dk]);
             const item = normCode(sl.item_code);
             const wh = normWh(sl.warehouse_code);
             if (!item || (!isAll && wh !== whFilterRaw)) return;
@@ -1297,6 +1333,8 @@
         });
         (fifo.stockLayerAllocations || []).forEach(al => {
             if (al.tenant_id && al.tenant_id !== tid) return;
+            const dk = String(al.out_doc_no || '').trim();
+            if (dk && docTimestamps[dk]) al.trx_timestamp = parseTsIso(docTimestamps[dk]);
             const item = normCode(al.item_code);
             const wh = normWh(al.warehouse_code);
             if (!item || (!isAll && wh !== whFilterRaw)) return;
@@ -1312,7 +1350,8 @@
             localRes = await callLocalServerFifo('recalculate-all', {
                 warehouse_code: isAll ? 'ALL' : whFilterRaw,
                 allow_negative: allowNegative,
-                fallback_costs: fallbackCosts
+                fallback_costs: fallbackCosts,
+                doc_timestamps: docTimestamps
             });
             await refreshMirrorFromLocalServer();
         } catch (_) {
@@ -1452,8 +1491,9 @@
             }
         }
 
+        let localRes = null;
         try {
-            await callLocalServerFifo('reconcile-in', {
+            localRes = await callLocalServerFifo('reconcile-in', {
                 doc_no: docNo,
                 warehouse_code: wh,
                 source_type: sourceType,
@@ -1478,9 +1518,15 @@
                 if (cons > 0) {
                     const d = desiredMap.get(ck);
                     if (d) {
-                        if (d.qty_in !== roundQty(sl.qty_in)) {
+                        const prevTsMs = Date.parse(sl.trx_timestamp) || 0;
+                        const nextTsMs = Date.parse(trxTs) || 0;
+                        const prevCost = roundCost(sl.unit_cost);
+                        const nextCost = roundCost(d.unit_cost);
+                        if (d.qty_in !== roundQty(sl.qty_in) || prevTsMs !== nextTsMs || prevCost !== nextCost) {
                             sl.qty_in = d.qty_in;
                             sl.qty_remaining = roundQty(Math.max(0, d.qty_in - cons));
+                            sl.trx_timestamp = trxTs;
+                            sl.unit_cost = nextCost;
                             recalcPairs.add(`${ck}::${normWh(sl.warehouse_code)}`);
                         }
                         desiredMap.delete(ck);
@@ -1508,10 +1554,20 @@
                 });
                 recalcPairs.add(`${ck}::${wh}`);
             }
+            const docHppMap = {};
             for (const pair of recalcPairs) {
                 const [item, w] = pair.split('::');
-                recalculateMirror(item, w, allowNegative, 0);
+                const r = recalculateMirror(item, w, allowNegative, 0);
+                if (r && r.doc_hpp_map) {
+                    for (const [dNo, v] of Object.entries(r.doc_hpp_map)) {
+                        docHppMap[dNo] = roundCurrency((docHppMap[dNo] || 0) + (Number(v) || 0));
+                    }
+                }
             }
+            localRes = recalcPairs.size > 0 ? { recalculate_result: { doc_hpp_map: docHppMap } } : null;
+        }
+        if (localRes?.recalculate_result?.doc_hpp_map) {
+            applyRecalcDocHppToTransactions(localRes.recalculate_result, null);
         }
 
         if (isSupabaseOnlineMode()) {
