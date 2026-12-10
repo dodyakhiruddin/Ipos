@@ -17006,21 +17006,20 @@ END $$;</div>
         // ---------- Input nominal otomatis bertitik ribuan (1.000), nilai tetap terbaca angka biasa ----------
         const _nativeVal = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
         function fmtMoneyTyped(text) {
-            let t = String(text).replace(/[^0-9,\-]/g, '');
+            let t = String(text).replace(/[^0-9\-]/g, '');
             const neg = t.startsWith('-'); t = t.replace(/-/g, '');
-            const parts = t.split(',');
-            const int = parts[0].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            return (neg ? '-' : '') + int + (parts.length > 1 ? ',' + parts.slice(1).join('').slice(0, 2) : '');
+            const int = t.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return (neg ? '-' : '') + int;
         }
         function enhanceMoneyInput(el) {
             if (el._moneyEnh) return; el._moneyEnh = true;
             Object.defineProperty(el, 'value', {
                 configurable: true,
-                get() { return _nativeVal.get.call(el).replace(/\./g, '').replace(',', '.'); },
+                get() { return _nativeVal.get.call(el).replace(/\./g, ''); },
                 set(v) {
                     if (v === '' || v == null) { _nativeVal.set.call(el, ''); return; }
-                    const n = Number(v);
-                    _nativeVal.set.call(el, isNaN(n) ? String(v) : n.toLocaleString('id-ID', { maximumFractionDigits: 2 }));
+                    const n = Math.round(Number(String(v).replace(/\./g, '').replace(',', '.')));
+                    _nativeVal.set.call(el, isNaN(n) ? String(v) : n.toLocaleString('id-ID', { maximumFractionDigits: 0 }));
                 }
             });
             const cur = _nativeVal.get.call(el);
@@ -17052,12 +17051,12 @@ END $$;</div>
             const el = ev.target;
             if (!el || !el.matches || !el.matches('[data-money]')) return;
             const raw = _nativeVal.get.call(el);
-            const before = raw.slice(0, el.selectionStart ?? raw.length).replace(/[^0-9,]/g, '').length;
+            const before = raw.slice(0, el.selectionStart ?? raw.length).replace(/[^0-9\-]/g, '').length;
             const f = fmtMoneyTyped(raw);
             if (f === raw) return;
             _nativeVal.set.call(el, f);
             let pos = 0, cnt = 0;
-            while (pos < f.length && cnt < before) { if (/[0-9,]/.test(f[pos])) cnt++; pos++; }
+            while (pos < f.length && cnt < before) { if (/[0-9\-]/.test(f[pos])) cnt++; pos++; }
             try { el.setSelectionRange(pos, pos); } catch (e) {}
         });
         // pengganti validasi min="" bawaan browser (input sudah bertipe teks)
@@ -24603,7 +24602,7 @@ END $$;</div>
                     </td>
                     <td class="text-center font-mono text-slate-700 uppercase">${esc(row.unit || 'PCS')}</td>
                     <td class="text-right p-0.5">
-                        <input type="number" min="0" step="any" value="${cost}"
+                        <input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(cost)}"
                             data-sai-row="${idx}" data-sai-col="cost"
                             onfocus="setSaiSelectedRow(${idx}, false);this.select?.()"
                             oninput="updateSaldoAwalField(${idx}, 'cost', this.value, this)"
@@ -24805,9 +24804,10 @@ END $$;</div>
                 row.warehouse = String(val ?? '').trim().toUpperCase() || 'UTM';
                 return;
             }
-            const num = Math.max(0, Number(val) || 0);
+            const cleanNum = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+            const num = Math.max(0, isNaN(cleanNum) ? 0 : cleanNum);
             if (field === 'qty') row.qty = num;
-            else if (field === 'cost') row.cost = num;
+            else if (field === 'cost') row.cost = Math.round(num);
             if (inputEl) {
                 const tr = inputEl.closest('tr');
                 const totEl = tr?.querySelector('.sai-row-total');
@@ -38489,8 +38489,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         </td>
                         <td><input type="text" value="${esc(row.name)}" oninput="onServiceDetailFieldChange(${idx}, 'name', this.value)" placeholder="Uraian pekerjaan / part..." class="po-cell-input w-full bg-transparent text-[11px] font-medium"></td>
                         <td><input type="number" min="0" step="1" value="${q}" oninput="onServiceDetailFieldChange(${idx}, 'qty', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold"></td>
-                        <td><input type="number" min="0" step="any" value="${Math.max(0, Number(row.modal) || 0)}" oninput="onServiceDetailFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
-                        <td><input type="number" min="0" step="any" value="${p}" oninput="onServiceDetailFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
+                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(Math.max(0, Number(row.modal) || 0))}" oninput="onServiceDetailFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
+                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(p)}" oninput="onServiceDetailFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
                         <td class="text-right font-bold text-[#133b22]" id="sd-row-sub-${idx}">${formatRp(sub)}</td>
                         <td><input type="text" value="${esc(row.note || '')}" oninput="onServiceDetailFieldChange(${idx}, 'note', this.value)" placeholder="Catatan..." class="po-cell-input w-full bg-transparent text-[11px]"></td>
                     </tr>
@@ -38583,7 +38583,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             if (field === 'qty' || field === 'modal' || field === 'price') {
-                row[field] = Math.max(0, Number(val) || 0);
+                const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+                row[field] = Math.max(0, isNaN(parsed) ? 0 : (field === 'qty' ? parsed : Math.round(parsed)));
                 const subCell = document.getElementById(`sd-row-sub-${idx}`);
                 if (subCell) subCell.textContent = formatRp((Number(row.qty) || 0) * (Number(row.price) || 0));
                 recalcServiceDetailSummary();
@@ -38929,8 +38930,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <td><input type="text" value="${esc(r.code || '')}" oninput="onServiceKwitansiFieldChange(${idx}, 'code', this.value)" class="po-cell-input w-full bg-transparent text-[11px] font-mono"></td>
                         <td><input type="text" value="${esc(r.name || '')}" oninput="onServiceKwitansiFieldChange(${idx}, 'name', this.value)" placeholder="Uraian pekerjaan / part..." class="po-cell-input w-full bg-transparent text-[11px] font-medium"></td>
                         <td><input type="number" min="0" step="1" value="${q}" oninput="onServiceKwitansiFieldChange(${idx}, 'qty', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold"></td>
-                        <td><input type="number" min="0" step="any" value="${Math.max(0, Number(r.modal) || 0)}" oninput="onServiceKwitansiFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
-                        <td><input type="number" min="0" step="any" value="${p}" oninput="onServiceKwitansiFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
+                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(Math.max(0, Number(r.modal) || 0))}" oninput="onServiceKwitansiFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
+                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(p)}" oninput="onServiceKwitansiFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
                         <td class="text-right font-bold text-[#133b22]" id="sk-row-sub-${idx}">${formatRp(sub)}</td>
                     </tr>
                 `;
@@ -38990,7 +38991,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const row = serviceKwitansiDraftItems[idx];
             if (!row) return;
             if (field === 'qty' || field === 'modal' || field === 'price') {
-                row[field] = Math.max(0, Number(val) || 0);
+                const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+                row[field] = Math.max(0, isNaN(parsed) ? 0 : (field === 'qty' ? parsed : Math.round(parsed)));
                 const subCell = document.getElementById(`sk-row-sub-${idx}`);
                 if (subCell) subCell.textContent = formatRp((Number(row.qty) || 0) * (Number(row.price) || 0));
                 recalcServiceKwitansiSummary();

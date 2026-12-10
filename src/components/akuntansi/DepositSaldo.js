@@ -181,7 +181,7 @@
                     </div>
                     <div class="sm:col-span-2">
                         <label class="ipos5-lbl">Nominal Top-Up (Rp)</label>
-                        <input type="number" id="dep-topup-amt" min="1" step="1" required value="${esc(state.topUpAmount)}" placeholder="0" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
+                        <input type="text" inputmode="numeric" data-money data-min="1" autocomplete="off" id="dep-topup-amt" required value="${state.topUpAmount ? fmtRp(state.topUpAmount) : ''}" placeholder="0" onfocus="this.select?.()" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
                     </div>
                     <div class="sm:col-span-2 flex gap-1">
                         <button type="submit" class="ipos5-btn-primary w-full"><i class="fas fa-plus-circle mr-1"></i>Top-Up Saldo</button>
@@ -231,7 +231,7 @@
                     </div>
                     <div class="sm:col-span-2">
                         <label class="ipos5-lbl">Nominal (Rp)</label>
-                        <input type="number" id="depp-amount" min="1" step="1" required placeholder="0" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
+                        <input type="text" inputmode="numeric" data-money data-min="1" autocomplete="off" id="depp-amount" required placeholder="0" onfocus="this.select?.()" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
                     </div>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
@@ -258,7 +258,8 @@
         const date = document.getElementById('dep-topup-date')?.value || S.todayIso();
         const sourceAccountCode = document.getElementById('dep-topup-src')?.value || '1-1100';
         const walletAccountCode = document.getElementById('dep-topup-dst')?.value || '1-1300';
-        const amount = Number(document.getElementById('dep-topup-amt')?.value) || 0;
+        const rawTopUp = document.getElementById('dep-topup-amt')?.value || '';
+        const amount = Math.round(Number(String(rawTopUp).replace(/\./g, '').replace(',', '.')) || 0);
         const note = document.getElementById('dep-topup-note')?.value || '';
 
         const res = await S.saveDepositMutasi({
@@ -288,7 +289,7 @@
             partyName: document.getElementById('depp-party')?.value || '',
             action: document.getElementById('depp-action')?.value || 'ADD',
             walletAccountCode: document.getElementById('depp-wallet')?.value || '1-1100',
-            amount: Number(document.getElementById('depp-amount')?.value) || 0,
+            amount: Math.round(Number(String(document.getElementById('depp-amount')?.value || '').replace(/\./g, '').replace(',', '.')) || 0),
             note: document.getElementById('depp-note')?.value || ''
         });
         if (!res.ok) {

@@ -108,7 +108,7 @@
                         </div>
                         <div class="sm:col-span-3">
                             <label class="ipos5-lbl">Nominal (Rp)</label>
-                            <input type="number" id="kas-f-amount" min="1" step="1" required value="${esc(state.amount)}" placeholder="0" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
+                            <input type="text" inputmode="numeric" data-money data-min="1" autocomplete="off" id="kas-f-amount" required value="${state.amount ? fmtRp(state.amount) : ''}" placeholder="0" onfocus="this.select?.()" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
                         </div>
                     </div>
                     <div class="flex flex-wrap items-end gap-2">
@@ -171,7 +171,8 @@
         const date = document.getElementById('kas-f-date')?.value || S.todayIso();
         const kasAccountCode = document.getElementById('kas-f-wallet')?.value || state.kasAccountCode;
         const contraAccountCode = document.getElementById('kas-f-contra')?.value || '';
-        const amount = Number(document.getElementById('kas-f-amount')?.value) || 0;
+        const rawAmt = document.getElementById('kas-f-amount')?.value || '';
+        const amount = Math.round(Number(String(rawAmt).replace(/\./g, '').replace(',', '.')) || 0);
         const note = document.getElementById('kas-f-note')?.value || '';
 
         const res = await S.saveKasTransaksi({

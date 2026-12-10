@@ -260,10 +260,10 @@
                                                 <input type="text" value="${esc(l.memo)}" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'memo', this.value)" placeholder="Catatan baris..." class="ipos5-input w-full">
                                             </td>
                                             <td>
-                                                <input type="number" min="0" step="1" value="${Number(l.debit) || 0}" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'debit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
+                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.debit) || 0)}" onfocus="this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'debit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
                                             </td>
                                             <td>
-                                                <input type="number" min="0" step="1" value="${Number(l.kredit) || 0}" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'kredit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
+                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.kredit) || 0)}" onfocus="this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'kredit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
                                             </td>
                                             <td class="text-center">
                                                 ${f.lines.length > 2 ? `<button type="button" onclick="AkuntansiDaftarJurnal.removeLine(${idx})" class="ipos5-btn-xs text-red-700">&times;</button>` : ''}
@@ -414,7 +414,8 @@
         const line = state.form.lines[idx];
         if (!line) return;
         if (field === 'debit' || field === 'kredit') {
-            line[field] = Math.max(0, Number(val) || 0);
+            const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+            line[field] = Math.max(0, Math.round(isNaN(parsed) ? 0 : parsed));
             if (field === 'debit' && line[field] > 0) line.kredit = 0;
             if (field === 'kredit' && line[field] > 0) line.debit = 0;
             refreshModalBalanceOnly();

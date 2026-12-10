@@ -9,6 +9,7 @@
         filterType: 'SEMUA',
         modalOpen: false,
         isEdit: false,
+        deleteConfirmOpen: false,
         form: {
             code: '',
             name: '',
@@ -147,6 +148,7 @@
                 </div>
 
                 ${state.modalOpen ? renderModal(wallets) : ''}
+                ${state.deleteConfirmOpen ? renderDeleteConfirmModal() : ''}
             </div>
         `;
     }
@@ -207,11 +209,48 @@
                                 ${wallets.map(w => `<option value="${esc(w.id)}" ${f.linkedWalletId === w.id ? 'selected' : ''}>${esc(w.name)} (${esc(w.id)})</option>`).join('')}
                             </select>
                         </div>
-                        <div class="flex justify-end gap-1.5 pt-2 border-t border-slate-200">
-                            <button type="button" onclick="AkuntansiDaftarPerkiraan.closeModal()" class="ipos5-btn">Batal</button>
-                            <button type="submit" class="ipos5-btn-primary">Simpan Perkiraan</button>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                            <div>
+                                ${state.isEdit ? `
+                                    <button type="button" onclick="AkuntansiDaftarPerkiraan.requestDelete()"
+                                        class="bg-red-600 hover:bg-red-700 text-white border border-red-700 rounded-[2px] px-2.5 h-[22px] leading-[20px] text-[11px] font-bold cursor-pointer whitespace-nowrap">
+                                        <i class="fas fa-trash-alt mr-1"></i>Hapus Perkiraan
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="AkuntansiDaftarPerkiraan.closeModal()" class="ipos5-btn">Batal</button>
+                                <button type="submit" class="ipos5-btn-primary">Simpan Perkiraan</button>
+                            </div>
                         </div>
                     </form>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderDeleteConfirmModal() {
+        const esc = global.AccountingStore.esc;
+        const f = state.form;
+        return `
+            <div class="ipos5-modal-backdrop" style="z-index: 60;" onclick="if(event.target===this)AkuntansiDaftarPerkiraan.cancelDelete()">
+                <div class="ipos5-modal-card w-full max-w-sm">
+                    <div class="ipos5-modal-head">
+                        <span><i class="fas fa-exclamation-triangle text-[#FACC15] mr-1.5"></i>Konfirmasi Hapus Perkiraan</span>
+                        <button type="button" onclick="AkuntansiDaftarPerkiraan.cancelDelete()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
+                    </div>
+                    <div class="p-3 space-y-3 text-slate-800">
+                        <p class="text-[11.5px] leading-relaxed">
+                            Apakah Anda yakin ingin menghapus perkiraan <b class="text-[#14532d] font-mono">[${esc(f.code)} - ${esc(f.name)}]</b>?
+                        </p>
+                        <div class="flex justify-end gap-1.5 pt-2 border-t border-slate-200">
+                            <button type="button" onclick="AkuntansiDaftarPerkiraan.cancelDelete()" class="ipos5-btn">Batal</button>
+                            <button type="button" onclick="AkuntansiDaftarPerkiraan.confirmDelete()"
+                                class="bg-red-600 hover:bg-red-700 text-white border border-red-700 rounded-[2px] px-3 h-[22px] leading-[20px] text-[11px] font-bold cursor-pointer whitespace-nowrap">
+                                <i class="fas fa-trash-alt mr-1"></i>Ya, Hapus
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         `;
@@ -234,6 +273,7 @@
 
     function openCreate() {
         state.isEdit = false;
+        state.deleteConfirmOpen = false;
         state.form = { code: '', name: '', type: 'AKTIVA', level: 3, isHeader: false, normalBalance: 'DEBIT', linkedWalletId: '' };
         state.modalOpen = true;
         global.AkuntansiModule.render();
@@ -243,6 +283,7 @@
         const acc = global.AccountingStore.getAccountByCode(code);
         if (!acc) return;
         state.isEdit = true;
+        state.deleteConfirmOpen = false;
         state.form = {
             code: acc.code,
             name: acc.name,
@@ -258,6 +299,33 @@
 
     function closeModal() {
         state.modalOpen = false;
+        state.deleteConfirmOpen = false;
+        global.AkuntansiModule.render();
+    }
+
+    function requestDelete() {
+        if (!state.isEdit || !state.form.code) return;
+        state.deleteConfirmOpen = true;
+        global.AkuntansiModule.render();
+    }
+
+    function cancelDelete() {
+        state.deleteConfirmOpen = false;
+        global.AkuntansiModule.render();
+    }
+
+    async function confirmDelete() {
+        const code = state.form.code;
+        if (!code) return;
+        const res = await global.AccountingStore.deleteCoaAccount(code);
+        state.deleteConfirmOpen = false;
+        if (!res.ok) {
+            if (typeof global.showToast === 'function') global.showToast(res.error, 'error');
+            global.AkuntansiModule.render();
+            return;
+        }
+        state.modalOpen = false;
+        if (typeof global.showToast === 'function') global.showToast(`Perkiraan ${code} berhasil dihapus.`, 'success');
         global.AkuntansiModule.render();
     }
 
@@ -297,6 +365,9 @@
         openCreate,
         openEdit,
         closeModal,
+        requestDelete,
+        cancelDelete,
+        confirmDelete,
         submitForm,
         openLedger
     };

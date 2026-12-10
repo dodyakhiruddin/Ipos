@@ -673,7 +673,7 @@
                 <td><input type="text" value="${esc(ln.name)}" readonly class="ipos5-prs-ctrl w-full bg-[#EEF5F0]"></td>
                 <td class="w-16"><input type="text" value="${esc(ln.unit || 'PCS')}" readonly class="ipos5-prs-ctrl w-full text-center font-mono"></td>
                 <td class="w-20"><input type="number" min="0" step="1" value="${esc(ln.qty)}" data-prs-line="${idx}" data-field="qty" class="ipos5-prs-ctrl w-full text-right font-mono font-bold"></td>
-                <td class="w-28"><input type="number" min="0" step="100" value="${esc(ln.cost)}" data-prs-line="${idx}" data-field="cost" class="ipos5-prs-ctrl w-full text-right font-mono"></td>
+                <td class="w-28"><input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(ln.cost) || 0)}" data-prs-line="${idx}" data-field="cost" onfocus="this.select?.()" class="ipos5-prs-ctrl w-full text-right font-mono"></td>
                 <td class="w-28 text-right font-mono font-bold text-[#133b22]">${fmtRp(subTot)}</td>
                 <td><input type="text" value="${esc(ln.note || '')}" data-prs-line="${idx}" data-field="note" placeholder="Catatan baris..." class="ipos5-prs-ctrl w-full"></td>
                 <td class="w-10 text-center">
@@ -1208,7 +1208,8 @@
                 const ln = uiState.formDoc.lines[idx];
                 if (!ln) return;
                 if (fld === 'qty' || fld === 'cost') {
-                    ln[fld] = Math.max(0, Number(inp.value) || 0);
+                    const parsed = Number(String(inp.value ?? '').replace(/\./g, '').replace(',', '.'));
+                    ln[fld] = Math.max(0, isNaN(parsed) ? 0 : (fld === 'qty' ? parsed : Math.round(parsed)));
                     const tr = inp.closest('tr');
                     const subCell = tr?.children?.[6];
                     if (subCell) subCell.textContent = fmtRp((Number(ln.qty) || 0) * (Number(ln.cost) || 0));

@@ -132,9 +132,12 @@
                                         <td class="text-center">${esc(a.normalBalance)}</td>
                                         <td class="text-[#166534] font-semibold">${a.linkedWalletId ? esc(a.linkedWalletId) : '-'}</td>
                                         <td class="text-right">
-                                            <input type="number"
-                                                step="1"
-                                                value="${val}"
+                                            <input type="text"
+                                                inputmode="numeric"
+                                                data-money
+                                                autocomplete="off"
+                                                value="${fmtRp(val)}"
+                                                onfocus="this.select?.()"
                                                 oninput="AkuntansiSaldoAwalSetting.setDraftVal('${esc(a.code)}', this.value)"
                                                 class="ipos5-input w-40 text-right font-mono font-bold tabular-nums">
                                         </td>
@@ -330,7 +333,8 @@
         const S = global.AccountingStore;
         const coa = S.getCoaList();
         const draft = getDraftMap(coa);
-        draft[code] = Math.round(Number(val) || 0);
+        const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+        draft[code] = Math.round(isNaN(parsed) ? 0 : parsed);
         const bal = calcBalanceCheck(coa, draft);
         const strip = document.getElementById('sa-balance-strip');
         if (strip) {

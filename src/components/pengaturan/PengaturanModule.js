@@ -41,29 +41,29 @@
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
                 background: #144524 !important;
                 border-bottom: 1px solid #0e331a !important;
-                height: 106px !important;
-                min-height: 106px !important;
-                max-height: 106px !important;
-                padding: 4px 8px 3px 8px !important;
+                height: 92px !important;
+                min-height: 92px !important;
+                max-height: 92px !important;
+                padding: 4px 6px !important;
                 gap: 0 !important;
                 align-items: stretch !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group {
-                padding: 0 10px !important;
+                padding: 0 6px !important;
                 justify-content: space-between !important;
                 height: 100% !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group-items {
                 align-items: flex-start !important;
-                gap: 4px !important;
+                gap: 2px !important;
                 height: auto !important;
                 flex: 1 1 auto !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group-label {
                 display: block !important;
                 font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important;
-                font-size: 10.5px !important;
-                line-height: 1.2 !important;
+                font-size: 10px !important;
+                line-height: 1.15 !important;
                 color: rgba(255, 255, 255, 0.85) !important;
                 text-align: center !important;
                 padding-top: 2px !important;
@@ -73,15 +73,15 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: 1px solid #26633a !important;
-                margin: 4px 2px !important;
+                margin: 4px 1px !important;
                 align-self: stretch !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn {
                 width: auto !important;
-                min-width: 70px !important;
-                max-width: 96px !important;
-                height: 74px !important;
-                min-height: 74px !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                height: 64px !important;
+                min-height: 64px !important;
                 padding: 4px 6px !important;
                 gap: 4px !important;
                 border: 1px solid transparent !important;
@@ -92,20 +92,21 @@
                 justify-content: flex-start !important;
                 overflow: visible !important;
             }
-            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico {
-                width: 32px !important;
-                height: 32px !important;
+            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico,
+            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg {
+                width: 28px !important;
+                height: 28px !important;
                 color: #FACC15 !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-lbl {
                 display: block !important;
-                white-space: normal !important;
+                white-space: nowrap !important;
                 overflow: visible !important;
                 color: #FFFFFF !important;
                 font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important;
-                font-size: 11px !important;
+                font-size: 10px !important;
                 font-weight: 500 !important;
-                line-height: 1.15 !important;
+                line-height: 1.25 !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret {
                 color: #FACC15 !important;
@@ -115,27 +116,31 @@
                 flex-direction: column !important;
                 justify-content: flex-start !important;
                 gap: 2px !important;
-                padding: 0 3px !important;
+                padding: 0 2px !important;
                 border-right: none !important;
             }
             #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm {
                 display: flex !important;
                 align-items: center !important;
                 width: 100% !important;
-                height: 22px !important;
-                min-height: 22px !important;
-                padding: 1px 7px !important;
-                gap: 6px !important;
+                height: 20px !important;
+                min-height: 20px !important;
+                padding: 2px 6px !important;
+                gap: 4px !important;
                 border: 1px solid transparent !important;
                 border-radius: 3px !important;
                 color: #FFFFFF !important;
                 font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important;
-                font-size: 11.5px !important;
+                font-size: 10px !important;
                 font-weight: 400 !important;
+                line-height: 1.25 !important;
                 white-space: nowrap !important;
                 justify-content: flex-start !important;
             }
-            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm {
+            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
+            #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg {
+                width: 14px !important;
+                height: 14px !important;
                 color: #FACC15 !important;
                 display: inline-flex !important;
                 align-items: center !important;

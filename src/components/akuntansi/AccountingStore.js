@@ -120,13 +120,15 @@
         const app = global.appState;
         if (!app) return null;
 
+        if (!Array.isArray(app.accountingDeletedCoaCodes)) app.accountingDeletedCoaCodes = [];
         if (!Array.isArray(app.accountingCoa) || app.accountingCoa.length === 0) {
             app.accountingCoa = DEFAULT_COA_SEED.map(x => ({ ...x }));
         } else {
-            // Pastikan akun wajib PPOB & BRILink serta header dasar selalu tersedia
+            // Pastikan akun wajib PPOB & BRILink serta header dasar selalu tersedia (kecuali yang sengaja dihapus pengguna)
             const existingCodes = new Set(app.accountingCoa.map(a => a.code));
+            const deletedSet = new Set(app.accountingDeletedCoaCodes.map(c => String(c || '').toUpperCase()));
             DEFAULT_COA_SEED.forEach(seed => {
-                if (!existingCodes.has(seed.code)) {
+                if (!existingCodes.has(seed.code) && !deletedSet.has(seed.code)) {
                     app.accountingCoa.push({ ...seed });
                 }
             });
@@ -714,8 +716,66 @@
             const item = { code, name, type, level, isHeader, normalBalance, openingBalance: 0 };
             if (linkedWalletId) item.linkedWalletId = linkedWalletId;
             app.accountingCoa.push(item);
+            if (Array.isArray(app.accountingDeletedCoaCodes)) {
+                app.accountingDeletedCoaCodes = app.accountingDeletedCoaCodes.filter(c => String(c || '').toUpperCase() !== code);
+            }
         }
         app.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        await persistAndSyncModules();
+        return { ok: true };
+    }
+
+    async function deleteCoaAccount(code) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak siap.' };
+        const cleanCode = String(code || '').trim().toUpperCase();
+        if (!cleanCode) return { ok: false, error: 'Kode perkiraan tidak valid.' };
+
+        const target = app.accountingCoa.find(a => String(a.code || '').toUpperCase() === cleanCode);
+        if (!target) return { ok: false, error: 'Perkiraan tidak ditemukan.' };
+
+        if (target.linkedWalletId) {
+            return { ok: false, error: `Perkiraan ${cleanCode} tertaut ke dompet aktif (${target.linkedWalletId}) dan tidak dapat dihapus.` };
+        }
+
+        if (target.isHeader) {
+            const prefix = cleanCode.replace(/0+$/, '');
+            const hasChild = app.accountingCoa.some(a => {
+                const c = String(a.code || '').toUpperCase();
+                return c !== cleanCode && prefix && c.startsWith(prefix);
+            });
+            if (hasChild) {
+                return { ok: false, error: `Akun Header ${cleanCode} masih memiliki sub-perkiraan di bawahnya.` };
+            }
+        }
+
+        const cfg = getAccountingSettings();
+        const usedSetting = Object.entries(cfg).find(([, val]) => String(val || '').toUpperCase() === cleanCode);
+        if (usedSetting) {
+            return { ok: false, error: `Perkiraan ${cleanCode} sedang digunakan pada Setting Perkiraan Otomatis (${usedSetting[0]}).` };
+        }
+
+        const usedInJournals = getAllJournals().some(j =>
+            (j.lines || []).some(l => String(l.accountCode || '').toUpperCase() === cleanCode)
+        );
+        if (usedInJournals) {
+            return { ok: false, error: `Perkiraan ${cleanCode} sudah digunakan dalam jurnal transaksi dan tidak dapat dihapus.` };
+        }
+
+        const usedInInventory = [...(app.stockIns || []), ...(app.stockOuts || [])].some(r =>
+            String(r?.accountCode || '').toUpperCase() === cleanCode
+        );
+        if (usedInInventory) {
+            return { ok: false, error: `Perkiraan ${cleanCode} sedang digunakan pada transaksi persediaan.` };
+        }
+
+        app.accountingCoa = app.accountingCoa.filter(a => String(a.code || '').toUpperCase() !== cleanCode);
+        if (DEFAULT_COA_SEED.some(s => s.code.toUpperCase() === cleanCode)) {
+            if (!Array.isArray(app.accountingDeletedCoaCodes)) app.accountingDeletedCoaCodes = [];
+            if (!app.accountingDeletedCoaCodes.includes(cleanCode)) {
+                app.accountingDeletedCoaCodes.push(cleanCode);
+            }
+        }
         await persistAndSyncModules();
         return { ok: true };
     }
@@ -1309,6 +1369,7 @@
         getHeaderRollupBalance,
         getLedgerForAccount,
         saveCoaAccount,
+        deleteCoaAccount,
         saveManualJournal,
         deleteManualJournal,
         saveSaldoAwalPerkiraan,
