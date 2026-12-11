@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <link rel="manifest" href="manifest.webmanifest">
-    <meta name="theme-color" content="#0f2e22">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#113f22">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="EraPOS">
-    <link id="app-dynamic-favicon" rel="icon" type="image/png" href="icon-192.png">
-    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="EraPOS PPOB">
+    <link id="app-dynamic-favicon" rel="icon" type="image/png" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/icon-192.png">
     <title>EraPOS - Sistem Kasir, Stok FIFO &amp; Akuntansi</title>
     <meta name="description" content="EraPOS - Sistem Kasir, Stok FIFO &amp; Akuntansi">
     <meta property="og:title" content="EraPOS - Sistem Kasir, Stok FIFO &amp; Akuntansi">
@@ -851,6 +851,23 @@
             div:has(> .ipos-tab) { overflow-x: hidden; flex-wrap: nowrap !important; scrollbar-width: none; }
             [id$="-modal"] > div { max-height: 94dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
             #dash-banner-img, #dash-banner-placeholder { max-height: 160px !important; }
+        }
+
+        /* Mode Khusus PPOB Mobile (HP <= 768px, User-Agent Mobile, atau ?mode=mobile-ppob) */
+        body.mobile-ppob-only {
+            height: 100dvh !important;
+            padding-bottom: 0 !important;
+        }
+        body.mobile-ppob-only #app-sidebar,
+        body.mobile-ppob-only #desktop-ipos-ribbon,
+        body.mobile-ppob-only #mdi-tab-bar,
+        body.mobile-ppob-only #app-status-footer,
+        body.mobile-ppob-only #mobile-home-launcher {
+            display: none !important;
+        }
+        body.mobile-ppob-only #view-ppob {
+            padding: 0 !important;
+            max-width: 100% !important;
         }
 
         .dash-banner-placeholder {
@@ -14164,11 +14181,14 @@ END $$;</div>
         const ACTIVE_DB_STORAGE_KEY = 'donet_cell_ipos5_active_db';
         const SESSION_STORAGE_KEY = 'donet_cell_session_v1';
 
-        let availableDatabases = JSON.parse(localStorage.getItem(DB_LIST_STORAGE_KEY) || 'null') || ['GROSIRDONET', 'DONETCABANG2'];
-        let activeDatabaseName = localStorage.getItem(ACTIVE_DB_STORAGE_KEY) || 'GROSIRDONET';
-        if (!availableDatabases.includes(activeDatabaseName)) {
-            activeDatabaseName = availableDatabases[0];
-        }
+        let availableDatabases = [];
+        let activeDatabaseName = '';
+        try {
+            localStorage.removeItem(DB_LIST_STORAGE_KEY);
+        } catch (_) {}
+        try {
+            activeDatabaseName = String(sessionStorage.getItem(ACTIVE_DB_STORAGE_KEY) || '').trim().toUpperCase();
+        } catch (_) {}
 
         let selectedDbCandidate = activeDatabaseName;
         let dbFormMode = 'create';
@@ -14182,9 +14202,80 @@ END $$;</div>
             location: 'UTM'
         };
 
+        // Ekspos properti live ke window agar modul eksternal (PpobTransferModule, PengaturanDataModules) membaca nilai terbaru
+        try {
+            Object.defineProperty(window, 'availableDatabases', {
+                get: () => availableDatabases,
+                set: (v) => { availableDatabases = Array.isArray(v) ? v : []; },
+                configurable: true
+            });
+            Object.defineProperty(window, 'activeDatabaseName', {
+                get: () => activeDatabaseName,
+                set: (v) => { activeDatabaseName = String(v || '').trim().toUpperCase(); },
+                configurable: true
+            });
+            Object.defineProperty(window, 'isLoggedIn', {
+                get: () => isLoggedIn,
+                set: (v) => { isLoggedIn = Boolean(v); },
+                configurable: true
+            });
+        } catch (_) {}
+
+        async function notifyServerActiveDatabase(dbName) {
+            const clean = String(dbName || '').trim().toUpperCase();
+            if (!clean) return;
+            try {
+                await fetch('/api/tenants/active', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ database: clean })
+                });
+            } catch (_) {}
+        }
+
+        async function syncServerTenantsList({ autoSelectServerActiveIfUnset = false } = {}) {
+            try {
+                const res = await fetch('/api/tenants', { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (!data || !Array.isArray(data.databases)) return availableDatabases;
+
+                const serverNames = data.databases
+                    .map(d => String(d?.name || '').trim().toUpperCase())
+                    .filter(Boolean);
+                availableDatabases = serverNames;
+
+                let sessionActive = '';
+                try {
+                    sessionActive = String(sessionStorage.getItem(ACTIVE_DB_STORAGE_KEY) || '').trim().toUpperCase();
+                } catch (_) {}
+
+                const serverActive = String(data.activeDatabase || '').trim().toUpperCase();
+                const validSession = sessionActive && (availableDatabases.length === 0 || availableDatabases.includes(sessionActive));
+
+                if (!validSession || (autoSelectServerActiveIfUnset && !sessionActive)) {
+                    activeDatabaseName = (serverActive && availableDatabases.includes(serverActive))
+                        ? serverActive
+                        : (serverActive || availableDatabases[0] || '');
+                } else if (!activeDatabaseName) {
+                    activeDatabaseName = sessionActive;
+                }
+
+                if (!selectedDbCandidate || (availableDatabases.length && !availableDatabases.includes(selectedDbCandidate))) {
+                    selectedDbCandidate = activeDatabaseName || availableDatabases[0] || '';
+                }
+                saveAvailableDatabasesList();
+            } catch (e) {
+                console.warn('Gagal mengambil daftar database server (.data/tenants):', e);
+            }
+            return availableDatabases;
+        }
+        window.syncServerTenantsList = syncServerTenantsList;
+        window.notifyServerActiveDatabase = notifyServerActiveDatabase;
+
         function loadSessionState() {
             try {
-                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+                const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
                 if (!raw) return null;
                 const parsed = JSON.parse(raw);
                 return parsed && typeof parsed === 'object' ? parsed : null;
@@ -14203,7 +14294,7 @@ END $$;</div>
                         username: (currentUser && (currentUser.rawUsername || currentUser.username)) || 'admin',
                         savedAt: Date.now()
                     };
-                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+                sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
             } catch (e) {
                 console.warn('Gagal menyimpan status sesi:', e);
             }
@@ -14211,10 +14302,13 @@ END $$;</div>
 
         function saveAvailableDatabasesList() {
             try {
-                localStorage.setItem(DB_LIST_STORAGE_KEY, JSON.stringify(availableDatabases));
-                localStorage.setItem(ACTIVE_DB_STORAGE_KEY, activeDatabaseName);
+                if (activeDatabaseName) {
+                    sessionStorage.setItem(ACTIVE_DB_STORAGE_KEY, activeDatabaseName);
+                } else {
+                    sessionStorage.removeItem(ACTIVE_DB_STORAGE_KEY);
+                }
             } catch (e) {
-                console.warn('Gagal menyimpan daftar database ke localStorage:', e);
+                console.warn('Gagal menyimpan database aktif ke sessionStorage:', e);
             }
         }
 
@@ -14619,14 +14713,21 @@ END $$;</div>
 
         function openDbModal() {
             if (isLoggedIn && !requirePermission('settings.database', 'Mengelola Database')) return;
-            selectedDbCandidate = activeDatabaseName;
-            if (isLoggedIn && typeof openSettingsModal === 'function') {
+            selectedDbCandidate = activeDatabaseName || availableDatabases[0] || '';
+            if (isLoggedIn && !isMobilePpobMode() && typeof openSettingsModal === 'function') {
                 openSettingsModal('database');
                 return;
             }
             cancelDbForm();
             renderDbList();
             document.getElementById('ipos-db-select-modal').classList.remove('hidden');
+            if (typeof pushMobileBackGuard === 'function') pushMobileBackGuard();
+            syncServerTenantsList({ autoSelectServerActiveIfUnset: !activeDatabaseName }).then(() => {
+                if (!selectedDbCandidate || !availableDatabases.includes(selectedDbCandidate)) {
+                    selectedDbCandidate = activeDatabaseName || availableDatabases[0] || '';
+                }
+                renderDbList();
+            });
         }
 
         function closeDbModal() {
@@ -14637,6 +14738,10 @@ END $$;</div>
         function renderDbList() {
             const { list: listEl } = getDbUiEls();
             if (!listEl) return;
+            if (!availableDatabases.length) {
+                listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-500">Memuat daftar database dari server (.data/tenants)...</div>`;
+                return;
+            }
             listEl.innerHTML = availableDatabases.map(dbName => {
                 const isSelected = dbName === selectedDbCandidate;
                 const isActive = dbName === activeDatabaseName;
@@ -14949,6 +15054,7 @@ END $$;</div>
             const wasLoggedIn = !!isLoggedIn;
             activeDatabaseName = selectedDbCandidate;
             saveAvailableDatabasesList();
+            notifyServerActiveDatabase(activeDatabaseName);
             document.getElementById('ipos-db-select-modal')?.classList.add('hidden');
             try { applyDatabaseVisualIdentity(activeDatabaseName); } catch (e) {}
             await loadDatabaseForActiveTenant();
@@ -14959,6 +15065,9 @@ END $$;</div>
                 updateDatabaseIdentityUI();
                 refreshAllUI();
                 await initialCloudSync();
+                if (typeof isMobilePpobMode === 'function' && isMobilePpobMode()) {
+                    try { switchTab('ppob', 'jasa'); } catch (e) {}
+                }
                 showToast(`Database aktif diganti ke [${activeDatabaseName}]`, 'success');
             } else {
                 saveSessionState(true);
@@ -14984,7 +15093,7 @@ END $$;</div>
             };
             saveSessionState(true);
             updateDatabaseIdentityUI();
-            try { switchTab('dashboard'); } catch (e) {}
+            try { switchTab(typeof isMobilePpobMode === 'function' && isMobilePpobMode() ? 'ppob' : 'dashboard'); } catch (e) {}
             await showLoggedOutScreen();
             showToast('Anda telah keluar (Logout).', 'info');
         }
@@ -15405,6 +15514,9 @@ END $$;</div>
             if (pwChanged) await run('simpan', saveAppState);
             await run('identitas', updateDatabaseIdentityUI);
             await run('tampilan', refreshAllUI);
+            if (typeof isMobilePpobMode === 'function' && isMobilePpobMode()) {
+                try { switchTab('ppob', (typeof activeSubState !== 'undefined' && activeSubState.ppob) || 'jasa'); } catch (e) {}
+            }
             showToast(`Berhasil login ke [${activeDatabaseName}] sebagai ${currentUser.username} (${currentUser.role})${opts.viaBiometric ? ' (Biometrik)' : ''}`, 'success');
             if (failedSteps.length) showToast('Login berhasil, tetapi sebagian data gagal dimuat (' + failedSteps.join(', ') + '). Buka Console (F12) untuk detail.', 'error');
             if (usingWeakPw) showToast('Password Anda masih bawaan/mudah ditebak. Segera ganti di Pengaturan > Kelola User.', 'error');
@@ -20270,6 +20382,7 @@ END $$;</div>
             renderMobileDrawerSubmenus();
             bd.classList.remove('hidden');
             sb.classList.add('mobile-open');
+            if (typeof pushMobileBackGuard === 'function') pushMobileBackGuard();
         }
         function closeMobileDrawer() {
             document.getElementById('app-sidebar')?.classList.remove('mobile-open');
@@ -54013,6 +54126,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     cancelDbForm();
                 }
                 renderDbList();
+                syncServerTenantsList({ autoSelectServerActiveIfUnset: !activeDatabaseName }).then(() => {
+                    renderDbList();
+                    if (typeof PengaturanModule !== 'undefined' && typeof PengaturanModule.renderPane === 'function') {
+                        PengaturanModule.renderPane('pengaturan_database');
+                    }
+                });
             }
         }
 
@@ -56127,15 +56246,173 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         let pendingSharedText = '';
         let deferredInstallPrompt = null;
 
+        function isMobilePpobMode() {
+            try {
+                const params = new URLSearchParams(window.location.search || '');
+                if (params.get('mode') === 'mobile-ppob') return true;
+            } catch (_) {}
+            const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+            if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) return true;
+            const w = window.innerWidth || document.documentElement.clientWidth || 0;
+            return w > 0 && w <= 768;
+        }
+        window.isMobilePpobMode = isMobilePpobMode;
+
+        function syncMobilePpobLayoutMode() {
+            const mobileMode = isMobilePpobMode();
+            const wasMobileOnly = document.body.classList.contains('mobile-ppob-only');
+            document.body.classList.toggle('mobile-ppob-only', mobileMode);
+            if (mobileMode) {
+                try {
+                    if (typeof activeTabId !== 'undefined' && activeTabId !== 'ppob' && typeof switchTab === 'function') {
+                        switchTab('ppob', (typeof activeSubState !== 'undefined' && activeSubState.ppob) || 'jasa');
+                    } else if (typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.refresh === 'function') {
+                        PpobTransferModule.refresh();
+                    }
+                } catch (_) {}
+            } else if (wasMobileOnly && typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.refresh === 'function') {
+                try { PpobTransferModule.refresh(); } catch (_) {}
+            }
+        }
+        window.syncMobilePpobLayoutMode = syncMobilePpobLayoutMode;
+
+        let _mobileLayoutResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(_mobileLayoutResizeTimer);
+            _mobileLayoutResizeTimer = setTimeout(() => {
+                syncMobilePpobLayoutMode();
+            }, 120);
+        });
+        window.addEventListener('orientationchange', () => {
+            setTimeout(syncMobilePpobLayoutMode, 140);
+        });
+
+        // ---------- Penjaga Tombol Back Browser HP (Menutup Modal / Pop-up Aktif) ----------
+        function getCurrentRelativeUrl() {
+            return (location.pathname || '/') + (location.search || '') + (location.hash || '');
+        }
+
+        function hasAnyVisibleModalOrOverlay() {
+            if (window.PpobTransferModule && typeof window.PpobTransferModule.hasOpenModal === 'function' && window.PpobTransferModule.hasOpenModal()) {
+                return true;
+            }
+            if (document.getElementById('shared-proof-chooser')) return true;
+            const sb = document.getElementById('app-sidebar');
+            if (sb && sb.classList.contains('mobile-open')) return true;
+            const modalEls = document.querySelectorAll('[id$="-modal"]');
+            for (const el of modalEls) {
+                if (!el.classList.contains('hidden')) return true;
+            }
+            return false;
+        }
+
+        function pushMobileBackGuard(force = false) {
+            try {
+                if (!force && !hasAnyVisibleModalOrOverlay()) return;
+                history.pushState({ eraposModalGuard: true, ts: Date.now() }, '', getCurrentRelativeUrl());
+            } catch (_) {}
+        }
+        window.pushMobileBackGuard = pushMobileBackGuard;
+
+        function closeTopmostVisibleModalOrOverlay() {
+            const alertModal = document.getElementById('ipos-alert-modal');
+            if (alertModal && !alertModal.classList.contains('hidden')) {
+                if (typeof handleIposDialogXClose === 'function') handleIposDialogXClose();
+                else alertModal.classList.add('hidden');
+                return true;
+            }
+            const proofBox = document.getElementById('shared-proof-chooser');
+            if (proofBox) {
+                proofBox.remove();
+                pendingSharedProof = null;
+                pendingSharedText = '';
+                return true;
+            }
+            if (window.PpobTransferModule && typeof window.PpobTransferModule.hasOpenModal === 'function' && window.PpobTransferModule.hasOpenModal()) {
+                if (window.PpobTransferModule.closeTopModal()) return true;
+            }
+            const dbModal = document.getElementById('ipos-db-select-modal');
+            if (dbModal && !dbModal.classList.contains('hidden')) {
+                closeDbModal();
+                return true;
+            }
+            const loginModal = document.getElementById('ipos-login-modal');
+            if (loginModal && !loginModal.classList.contains('hidden')) {
+                closeLoginModal();
+                return true;
+            }
+            const shareModal = document.getElementById('share-guide-modal');
+            if (shareModal && !shareModal.classList.contains('hidden')) {
+                closeModal('share-guide-modal');
+                return true;
+            }
+            const visibleModals = Array.from(document.querySelectorAll('[id$="-modal"]:not(.hidden)'));
+            if (visibleModals.length > 0) {
+                const top = visibleModals[visibleModals.length - 1];
+                if (top.id && typeof closeModal === 'function') closeModal(top.id);
+                else top.classList.add('hidden');
+                return true;
+            }
+            const sb = document.getElementById('app-sidebar');
+            if (sb && sb.classList.contains('mobile-open')) {
+                closeMobileDrawer();
+                return true;
+            }
+            if (isMobilePpobMode() && window.PpobTransferModule && typeof window.PpobTransferModule.getActiveTab === 'function' && window.PpobTransferModule.getActiveTab() === 'opname_saldo') {
+                window.PpobTransferModule.setTab('jasa');
+                return true;
+            }
+            return false;
+        }
+
+        function initMobileModalBackObserver() {
+            try {
+                if (!history.state || (!history.state.eraposBase && !history.state.eraposModalGuard)) {
+                    history.replaceState({ eraposBase: true }, '', getCurrentRelativeUrl());
+                }
+            } catch (_) {}
+            if (typeof MutationObserver === 'undefined') return;
+            const modalObserver = new MutationObserver((mutations) => {
+                for (const m of mutations) {
+                    const el = m.target;
+                    if (el && el.nodeType === 1 && !el.classList.contains('hidden')) {
+                        pushMobileBackGuard(true);
+                        break;
+                    }
+                }
+            });
+            document.querySelectorAll('[id$="-modal"]').forEach((el) => {
+                modalObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+            });
+        }
+
+        window.addEventListener('popstate', () => {
+            const closed = closeTopmostVisibleModalOrOverlay();
+            if (closed && hasAnyVisibleModalOrOverlay()) {
+                pushMobileBackGuard(true);
+            } else if (!closed && isMobilePpobMode()) {
+                // Pastikan tombol Back di HP pada mode PPOB tidak pernah mengarahkan ke halaman lain seperti localhost:3000
+                try {
+                    history.replaceState({ eraposBase: true }, '', getCurrentRelativeUrl());
+                } catch (_) {}
+            }
+        });
+
         function isStandaloneMode() {
             return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true;
         }
+        window.isStandaloneMode = isStandaloneMode;
+        window.hasPwaInstallPrompt = () => Boolean(deferredInstallPrompt);
+
         function updatePwaInstallUI() {
             const btn = document.getElementById('pwa-install-btn');
             const guideBox = document.getElementById('share-guide-install-box');
             const standalone = isStandaloneMode();
             if (btn) btn.classList.toggle('hidden', standalone);
             if (guideBox) guideBox.classList.toggle('hidden', !deferredInstallPrompt || standalone);
+            if (isMobilePpobMode() && typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.refresh === 'function') {
+                try { PpobTransferModule.refresh(); } catch (_) {}
+            }
         }
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -56145,7 +56422,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         window.addEventListener('appinstalled', () => {
             deferredInstallPrompt = null;
             updatePwaInstallUI();
-            showToast('Aplikasi EraPOS terpasang! Sekarang tersedia di menu Bagikan (Share) HP.', 'success');
+            showToast('Aplikasi EraPOS PPOB terpasang di HP! Buka langsung dari layar utama.', 'success');
         });
         async function triggerNativePwaInstall() {
             if (!deferredInstallPrompt) {
@@ -56171,19 +56448,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 openShareGuideModal();
             }
         }
+        window.triggerPwaInstall = triggerPwaInstall;
         function openShareGuideModal() {
             updatePwaInstallUI();
             document.getElementById('share-guide-modal')?.classList.remove('hidden');
+            pushMobileBackGuard(true);
         }
 
         async function loadSharedProofFromCache() {
             if (!/[?&]share-target\b/.test(location.search)) return;
-            try { history.replaceState(null, '', location.pathname); } catch (e) {}
+            try {
+                const sp = new URLSearchParams(location.search);
+                sp.delete('share-target');
+                const nextQs = sp.toString();
+                history.replaceState({ eraposBase: true }, '', location.pathname + (nextQs ? '?' + nextQs : '') + (location.hash || ''));
+            } catch (e) {}
             try {
                 if (!('caches' in window)) return;
                 const cache = await caches.open('share-target-v1');
-                const key = new URL('shared-proof', location.href).href;
-                const metaKey = new URL('shared-proof-meta', location.href).href;
+                const key = new URL('/shared-proof', location.origin).href;
+                const metaKey = new URL('/shared-proof-meta', location.origin).href;
 
                 const res = await cache.match(key);
                 if (res) {
@@ -56242,6 +56526,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 useSharedProof(act);
             });
             document.body.appendChild(box);
+            pushMobileBackGuard(true);
         }
         async function useSharedProof(act) {
             const file = pendingSharedProof;
@@ -56344,19 +56629,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }, 1000);
 
-        // Cache library CDN agar aplikasi tetap tampil normal saat offline (butuh sw.js di folder yang sama, via http/https)
+        // Cache library CDN agar aplikasi tetap tampil normal saat offline (butuh sw.js di root, via http/https)
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
             let swRefreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 if (swRefreshing) return;
                 try {
-                    if (sessionStorage.getItem('donet_sw_reloaded_v29')) return;
-                    sessionStorage.setItem('donet_sw_reloaded_v29', '1');
+                    if (sessionStorage.getItem('donet_sw_reloaded_v30')) return;
+                    sessionStorage.setItem('donet_sw_reloaded_v30', '1');
                 } catch (_) {}
                 swRefreshing = true;
                 window.location.reload();
             });
-            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+            navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(reg => {
                 const checkSw = () => { if (reg && typeof reg.update === 'function') reg.update().catch(() => {}); };
                 checkSw();
                 window.addEventListener('focus', checkSw);
@@ -57284,18 +57569,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
+            try { syncMobilePpobLayoutMode(); } catch (e) {}
+            try { initMobileModalBackObserver(); } catch (e) {}
+            const step = async (name, fn) => {
+                try { await fn(); } catch (e) { console.error('Langkah awal gagal [' + name + ']:', e); }
+            };
+            // Sinkronkan daftar database dari server (.data/tenants/*.json) & pilih otomatis database aktif server bila sessionStorage belum diset
+            await step('tenants', () => syncServerTenantsList({ autoSelectServerActiveIfUnset: true }));
             try { applyDatabaseVisualIdentity(activeDatabaseName); } catch (e) {}
             try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} // cegah browser menghapus data otomatis
             try { captureFormTabTemplates(); } catch (e) { console.error('Capture template tab gagal:', e); }
             try { initDesktopMenuScroll(); } catch (e) { console.error('Menu geser gagal:', e); }
             try { initSearchableSelects(); } catch (e) { console.error('Autocomplete select gagal:', e); }
             try { initStaticItemCodeLiveSearches(); } catch (e) { console.error('Live search kode barang gagal:', e); }
-            // Daftar database dirender PERTAMA agar login selalu bisa dilakukan,
-            // walau ada langkah lain yang error (mis. data lama di browser PC ini kurang lengkap).
             try { renderDbList(); } catch (e) { console.error('renderDbList gagal:', e); }
-            const step = async (name, fn) => {
-                try { await fn(); } catch (e) { console.error('Langkah awal gagal [' + name + ']:', e); }
-            };
             const savedSess = loadSessionState();
             const isExplicitlyLoggedOut = !!(savedSess && savedSess.loggedOut === true);
             await step('shared', loadSharedProofFromCache);
@@ -57319,6 +57606,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 await step('sync', initialCloudSync);
                 await step('fifo-migrate', () => window.FifoEngine?.migrateExistingStockToFifo({ silent: true }));
                 await step('offer-shared', offerSharedProof);
+            }
+            if (isMobilePpobMode()) {
+                try { switchTab('ppob', (typeof activeSubState !== 'undefined' && activeSubState.ppob) || 'jasa'); } catch (e) {}
             }
             scheduleMobileEmptyGridSync();
         });

@@ -485,10 +485,16 @@
 
     function renderPengaturanDatabase() {
         const cfg = global.PengaturanStore.ensureConfig().databaseManager;
+        const dynamicHost = (typeof window !== 'undefined' && window.location && window.location.host) ? window.location.host : '';
+        if (!cfg.serverHost || cfg.serverHost === '192.168.100.49') {
+            cfg.serverHost = dynamicHost;
+        }
         const baseDbs = Array.isArray(global.availableDatabases) ? [...global.availableDatabases] : [];
-        ['DONETCELL', 'DONETGROSIR'].forEach(d => { if (!baseDbs.includes(d)) baseDbs.push(d); });
+        if (global.activeDatabaseName && !baseDbs.includes(global.activeDatabaseName)) {
+            baseDbs.unshift(global.activeDatabaseName);
+        }
         if (!_dbMgrState.selectedDb || !baseDbs.includes(_dbMgrState.selectedDb)) {
-            _dbMgrState.selectedDb = global.activeDatabaseName || baseDbs[0] || 'DONETCELL';
+            _dbMgrState.selectedDb = global.activeDatabaseName || baseDbs[0] || '';
         }
         const info = DB_ACTION_INFO[_dbMgrState.selectedAction] || DB_ACTION_INFO.vacuum_std;
 
@@ -499,15 +505,20 @@
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Server :</label>
                         <div class="flex gap-1.5">
-                            <input type="text" id="pgt-db-server" value="${esc(cfg.serverHost || '192.168.100.49')}"
+                            <input type="text" id="pgt-db-server" value="${esc(cfg.serverHost || dynamicHost)}"
                                 class="flex-1 bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono">
                             <button type="button" onclick="PengaturanDataModules.testDbServer()" class="ipos-btn px-2.5 py-1 rounded font-semibold">Tes</button>
                         </div>
                     </div>
                     <div class="flex-1 flex flex-col min-h-0">
-                        <label class="block font-bold text-slate-700 mb-1">Daftar Database :</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block font-bold text-slate-700">Daftar Database Server :</label>
+                            <button type="button" onclick="window.syncServerTenantsList && window.syncServerTenantsList().then(() => PengaturanModule.renderPane('pengaturan_database'))" class="text-[11px] font-semibold text-[#144524] hover:underline">
+                                <i class="fas fa-sync-alt mr-0.5"></i>Refresh
+                            </button>
+                        </div>
                         <div class="flex-1 border border-slate-300 rounded bg-slate-50 p-1.5 overflow-y-auto space-y-1 max-h-64">
-                            ${baseDbs.map(db => {
+                            ${baseDbs.length ? baseDbs.map(db => {
                                 const isSel = db === _dbMgrState.selectedDb;
                                 const isAct = db === global.activeDatabaseName;
                                 return `
@@ -520,7 +531,7 @@
                                         ${isAct ? `<span class="text-[10px] font-semibold ${isSel ? 'text-[#FACC15]' : 'text-emerald-700'}">(Aktif)</span>` : ''}
                                     </button>
                                 `;
-                            }).join('')}
+                            }).join('') : '<div class="text-xs text-slate-500 p-2 text-center">Belum ada database di folder .data/tenants server.</div>'}
                         </div>
                     </div>
                     ${_dbMgrState.showCreateBox ? `
@@ -594,18 +605,27 @@
         global.PengaturanModule.renderPane('pengaturan_database');
     }
 
-    function testDbServer() {
+    async function testDbServer() {
         const srv = (document.getElementById('pgt-db-server')?.value || '').trim();
         const cfg = global.PengaturanStore.ensureConfig().databaseManager;
-        cfg.serverHost = srv || '192.168.100.49';
-        _dbMgrState.actionLog.unshift(`[${new Date().toLocaleTimeString('id-ID')}] Koneksi server ${cfg.serverHost} merespons baik.`);
+        const dynamicHost = (typeof window !== 'undefined' && window.location && window.location.host) ? window.location.host : '';
+        cfg.serverHost = srv || dynamicHost;
+        try {
+            if (typeof global.syncServerTenantsList === 'function') {
+                await global.syncServerTenantsList();
+            }
+            _dbMgrState.actionLog.unshift(`[${new Date().toLocaleTimeString('id-ID')}] Koneksi server ${cfg.serverHost || 'lokal'} merespons baik.`);
+            toast(`Tes koneksi ke ${cfg.serverHost || 'server'} berhasil.`, 'success');
+        } catch (err) {
+            _dbMgrState.actionLog.unshift(`[${new Date().toLocaleTimeString('id-ID')}] Gagal menghubungi server ${cfg.serverHost || 'lokal'}.`);
+            toast(`Gagal tes koneksi ke ${cfg.serverHost || 'server'}.`, 'error');
+        }
         global.PengaturanModule.renderPane('pengaturan_database');
-        toast(`Tes koneksi ke ${cfg.serverHost} berhasil.`, 'success');
     }
 
     async function runDbAction(actionId) {
         _dbMgrState.selectedAction = actionId;
-        const db = _dbMgrState.selectedDb || global.activeDatabaseName || 'DONETCELL';
+        const db = _dbMgrState.selectedDb || global.activeDatabaseName || global.availableDatabases?.[0] || '';
         const ts = new Date().toLocaleTimeString('id-ID');
         if (actionId === 'create') {
             _dbMgrState.showCreateBox = true;
@@ -626,7 +646,7 @@
                 await global.deleteStateFromIndexedDBForDb(db);
             }
             _dbMgrState.actionLog.unshift(`[${ts}] Database [${db}] dihapus dari daftar.`);
-            _dbMgrState.selectedDb = global.activeDatabaseName || 'DONETCELL';
+            _dbMgrState.selectedDb = global.activeDatabaseName || global.availableDatabases?.[0] || '';
             global.PengaturanStore.addActivityLog('Pengaturan Database', 'Hapus', `Menghapus database ${db}.`);
             toast(`Database [${db}] berhasil dihapus.`, 'info');
             global.PengaturanModule.renderPane('pengaturan_database');

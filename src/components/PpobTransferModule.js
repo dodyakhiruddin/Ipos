@@ -227,6 +227,55 @@
         return fallbackName || walletId;
     }
 
+    function isMobileModeActive() {
+        if (typeof global.isMobilePpobMode === 'function') {
+            return Boolean(global.isMobilePpobMode());
+        }
+        try {
+            const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+            if (q && q.get('mode') === 'mobile-ppob') return true;
+        } catch (_) {}
+        if (typeof document !== 'undefined' && document.body && document.body.classList.contains('mobile-ppob-only')) return true;
+        const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) return true;
+        return typeof window !== 'undefined' && window.innerWidth <= 768;
+    }
+
+    function notifyMobileBackGuard() {
+        if (typeof global.pushMobileBackGuard === 'function') {
+            global.pushMobileBackGuard();
+        }
+    }
+
+    function hasOpenModal() {
+        return Boolean(
+            state.modal.open ||
+            state.deleteConfirmId ||
+            state.mobileOpname.confirmOpen ||
+            state.mobileOpname.detailRecordId
+        );
+    }
+
+    function closeTopModal() {
+        if (state.deleteConfirmId) {
+            cancelDeleteRow();
+            return true;
+        }
+        if (state.mobileOpname.detailRecordId) {
+            closeMobileOpnameDetail();
+            return true;
+        }
+        if (state.mobileOpname.confirmOpen) {
+            closeMobileOpnameConfirm();
+            return true;
+        }
+        if (state.modal.open) {
+            closeModal();
+            return true;
+        }
+        return false;
+    }
+
     function getStoreBadgeName() {
         const cfgStore = String(global.appState?.settings?.storeName || '').trim();
         if (cfgStore && cfgStore.toUpperCase() !== 'NAMA TOKO ANDA') {
@@ -235,7 +284,7 @@
         const domBadge = typeof document !== 'undefined'
             ? String(document.getElementById('topbar-db-badge-text')?.textContent || '').trim()
             : '';
-        return domBadge || String(global.activeDatabaseName || '').trim() || 'GROSIRDONET';
+        return domBadge || String(global.activeDatabaseName || '').trim() || 'ERAPOS';
     }
 
     function getDefaultKasContext() {
@@ -795,6 +844,7 @@
             return;
         }
         state.deleteConfirmId = rowKey;
+        notifyMobileBackGuard();
         render();
     }
 
@@ -892,6 +942,7 @@
             jasa: 0,
             saving: false
         };
+        notifyMobileBackGuard();
         render();
     }
 
@@ -921,6 +972,7 @@
             jasa: Math.max(0, Math.round(Number(p.jasa ?? trx.total) || 0)),
             saving: false
         };
+        notifyMobileBackGuard();
         render();
     }
 
@@ -1175,7 +1227,7 @@
         const totalBayar = (Number(m.nominal) || 0) + (Number(m.jasa) || 0);
 
         return `
-            <div id="ppob-mob-modal" class="sm:hidden fixed inset-0 z-[9990] bg-black/55 backdrop-blur-[1px] flex items-end justify-center"
+            <div id="ppob-mob-modal" class="fixed inset-0 z-[9990] bg-black/55 backdrop-blur-[1px] flex items-end justify-center"
                 onclick="if(event.target===this) PpobTransferModule.closeModal()">
                 <div class="w-full bg-white rounded-t-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl border-t border-slate-200">
                     <!-- Grab Handle -->
@@ -1360,40 +1412,70 @@
         `;
     }
 
-    // ==================== MOBILE HEADER + TABS (< 640px) ====================
+    // ==================== MOBILE HEADER + TABS ====================
 
     function renderMobileHeaderAndTabs() {
         const isJasa = state.activeTab === 'jasa';
         const kasCtx = getDefaultKasContext();
         const storeName = getStoreBadgeName();
+        const activeDb = String(global.activeDatabaseName || '').trim() || 'SERVER';
+        const isStandalone = typeof global.isStandaloneMode === 'function' ? global.isStandaloneMode() : false;
+        const canInstallPrompt = typeof global.hasPwaInstallPrompt === 'function' ? global.hasPwaInstallPrompt() : false;
+        const loggedIn = typeof global.isLoggedIn !== 'undefined' ? Boolean(global.isLoggedIn) : true;
 
         return `
-            <div class="sm:hidden -mx-2 -mt-2 mb-3 bg-[#113f22] text-white px-3.5 pt-3.5 pb-3 rounded-b-2xl shadow-md">
+            <div class="bg-[#113f22] text-white px-3.5 pt-3 pb-2.5 rounded-b-2xl shadow-md mb-3">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                        <h1 class="text-[15px] font-bold tracking-tight text-white leading-snug">
-                            Jasa Transfer &amp; PPOB
-                        </h1>
-                        <p class="text-[11px] text-emerald-100/90 leading-snug mt-1">
-                            Jurnal otomatis: Debit <b class="font-mono text-amber-300">${escHtml(kasCtx.kasCode)}</b> (${escHtml(kasCtx.kasName)}) &rarr; Kredit <b class="font-mono text-amber-300">${escHtml(kasCtx.revCode)}</b> (${escHtml(kasCtx.revName)})
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <h1 class="text-[15px] font-bold tracking-tight text-white leading-snug">
+                                Jasa Transfer &amp; PPOB
+                            </h1>
+                            <span class="text-[10.5px] font-semibold text-amber-300/95 truncate max-w-[140px]">${escHtml(storeName)}</span>
+                        </div>
+                        <p class="text-[10.5px] text-emerald-100/85 leading-snug mt-0.5">
+                            Jurnal: <b class="font-mono text-amber-300">${escHtml(kasCtx.kasCode)}</b> &rarr; <b class="font-mono text-amber-300">${escHtml(kasCtx.revCode)}</b>
                         </p>
                     </div>
-                    <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-md bg-amber-400/20 border border-amber-300/40 text-amber-300 text-[10.5px] font-bold tracking-wide whitespace-nowrap">
-                        ${escHtml(storeName)}
-                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="window.openDbModal && window.openDbModal()" title="Pilih / Ganti Database Server"
+                            class="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-300 text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5">
+                            <i class="fas fa-database text-[10px]"></i>
+                            <span>${escHtml(activeDb)}</span>
+                        </button>
+                        ${!isStandalone ? `
+                            <button type="button" id="ppob-mob-install-btn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" title="Install Aplikasi PPOB ke Layar Utama HP"
+                                class="min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
+                                <i class="fas ${canInstallPrompt ? 'fa-download' : 'fa-mobile-alt'} text-amber-300 text-[10px]"></i>
+                                <span>Install</span>
+                            </button>
+                        ` : ''}
+                        ${loggedIn ? `
+                            <button type="button" onclick="window.logoutUser && window.logoutUser()" title="Keluar Akun" aria-label="Logout"
+                                class="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 border border-rose-300/40 text-white text-xs font-bold inline-flex items-center justify-center">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </button>
+                        ` : `
+                            <button type="button" onclick="window.openLoginModal && window.openLoginModal()" title="Masuk Akun" aria-label="Login"
+                                class="min-h-[36px] px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 border border-sky-300/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
+                                <i class="fas fa-sign-in-alt"></i>
+                                <span>Login</span>
+                            </button>
+                        `}
+                    </div>
                 </div>
 
                 <!-- 2 Tab Navigasi Utama Ramah Jempol -->
-                <div class="grid grid-cols-2 gap-2 mt-3 bg-black/20 p-1 rounded-xl">
+                <div class="grid grid-cols-2 gap-2 mt-2.5 bg-black/20 p-1 rounded-xl">
                     <button type="button" onclick="PpobTransferModule.setTab('jasa')"
-                        class="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${isJasa
+                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
                             : 'text-emerald-100/90 hover:bg-white/10'}">
                         <i class="fas fa-exchange-alt"></i>
                         <span>Input Transaksi</span>
                     </button>
                     <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
-                        class="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${!isJasa
+                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${!isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
                             : 'text-emerald-100/90 hover:bg-white/10'}">
                         <i class="fas fa-clipboard-check"></i>
@@ -1492,7 +1574,7 @@
         const showFab = !state.modal.open && !state.deleteConfirmId;
 
         return `
-            <div class="sm:hidden space-y-3 pb-24">
+            <div class="px-2.5 space-y-3 pb-24">
                 <!-- Pemilih Tanggal Transaksi -->
                 <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
                     <div class="min-w-0">
@@ -1548,7 +1630,7 @@
             </div>
 
             ${showFab ? `
-                <div class="sm:hidden fixed bottom-3 left-3 right-3 z-40 pointer-events-none">
+                <div class="fixed bottom-3 left-3 right-3 z-40 pointer-events-none">
                     <button type="button" onclick="PpobTransferModule.openAddModal()"
                         class="pointer-events-auto w-full min-h-[48px] px-4 rounded-xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-950/30 border border-amber-300/40 flex items-center justify-center gap-2 transition">
                         <span class="text-[#fbbf24] font-extrabold text-base leading-none">+</span>
@@ -1891,6 +1973,7 @@
             adjusted
         };
         state.mobileOpname.confirmOpen = true;
+        notifyMobileBackGuard();
         render();
     }
 
@@ -1927,6 +2010,7 @@
             ensureMobileOpnameSession(true);
             m.detailRecordId = res.record.id;
             m.subTab = 'riwayat';
+            notifyMobileBackGuard();
             if (typeof global.showToast === 'function') {
                 global.showToast(`Opname ${res.record.refNo} berhasil disimpan! Jurnal ${res.journalNo} dibuat.`, 'success');
             }
@@ -1942,6 +2026,7 @@
 
     function openMobileOpnameDetail(id) {
         state.mobileOpname.detailRecordId = id || '';
+        if (state.mobileOpname.detailRecordId) notifyMobileBackGuard();
         render();
     }
 
@@ -2034,7 +2119,7 @@
         const net = totAct - totSys;
 
         return `
-            <div class="sm:hidden fixed inset-0 z-[9992] bg-black/55 flex items-end justify-center"
+            <div class="fixed inset-0 z-[9992] bg-black/55 flex items-end justify-center"
                 onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameConfirm()">
                 <div class="w-full bg-white rounded-t-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
                     <div class="pt-2.5 pb-1 flex justify-center shrink-0">
@@ -2098,7 +2183,7 @@
         const net = Number(sum.netDifference) || 0;
 
         return `
-            <div class="sm:hidden fixed inset-0 z-[9993] bg-black/55 flex items-end justify-center"
+            <div class="fixed inset-0 z-[9993] bg-black/55 flex items-end justify-center"
                 onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameDetail()">
                 <div class="w-full bg-white rounded-t-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
                     <div class="pt-2.5 pb-1 flex justify-center shrink-0">
@@ -2163,7 +2248,7 @@
     function renderMobileOpnameView() {
         const S = global.AccountingStore;
         if (!S || typeof S.getFundOpnameAccounts !== 'function') {
-            return `<div class="sm:hidden bg-white border border-slate-200 rounded-2xl p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
+            return `<div class="mx-2.5 bg-white border border-slate-200 rounded-2xl p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
         }
         ensureMobileOpnameSession(false);
         const m = state.mobileOpname;
@@ -2180,7 +2265,7 @@
             });
 
             return `
-                <div class="sm:hidden space-y-3 pb-6">
+                <div class="px-2.5 space-y-3 pb-6">
                     <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                         <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
                             class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
@@ -2257,7 +2342,7 @@
             : (net < 0 ? `-Rp ${fmtComma(Math.abs(net))} (Tekor)` : (net > 0 ? `+Rp ${fmtComma(net)} (Lebih)` : 'Rp 0 (Sesuai)'));
 
         return `
-            <div class="sm:hidden space-y-3 pb-6">
+            <div class="px-2.5 space-y-3 pb-6">
                 <!-- Sub-tab Lembar Kerja / Riwayat -->
                 <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                     <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
@@ -2482,7 +2567,7 @@
         }).join('');
 
         return `
-            <div class="hidden sm:block bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
+            <div class="bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
                 <!-- Toolbar Header -->
                 <div class="bg-[#18492b] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -2566,26 +2651,35 @@
             global.AccountingStore.ensureAccountingState();
         }
         if (global.AkuntansiOpnameDana && typeof global.AkuntansiOpnameDana.render === 'function') {
-            return `<div class="hidden sm:block ipos5-acc-root rounded border border-slate-300 overflow-hidden">${global.AkuntansiOpnameDana.render()}</div>`;
+            return `<div class="ipos5-acc-root rounded border border-slate-300 overflow-hidden">${global.AkuntansiOpnameDana.render()}</div>`;
         }
-        return `<div class="hidden sm:block bg-white border border-slate-300 rounded p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
+        return `<div class="bg-white border border-slate-300 rounded p-4 text-xs text-red-700">Modul Stock Opname Saldo belum termuat.</div>`;
     }
 
     function render() {
         const root = document.getElementById('view-ppob');
         if (!root) return;
         state.initialized = true;
+        const mobileMode = isMobileModeActive();
 
         if (state.activeTab === 'opname_saldo') {
-            root.innerHTML = renderMobileHeaderAndTabs() + renderMobileOpnameView() + renderOpnameSaldoDesktopPage();
+            if (mobileMode) {
+                root.innerHTML = renderMobileHeaderAndTabs() + renderMobileOpnameView();
+            } else {
+                root.innerHTML = renderOpnameSaldoDesktopPage();
+            }
             return;
         }
 
-        root.innerHTML = renderMobileHeaderAndTabs()
-            + renderMobileJasaView()
-            + renderJasaPage()
-            + renderMobileBottomSheetModal()
-            + renderDeleteModal();
+        if (mobileMode) {
+            root.innerHTML = renderMobileHeaderAndTabs()
+                + renderMobileJasaView()
+                + renderMobileBottomSheetModal()
+                + renderDeleteModal();
+            return;
+        }
+
+        root.innerHTML = renderJasaPage() + renderDeleteModal();
 
         if (state.pendingFocus && state.pendingFocus.rowKey) {
             const pf = state.pendingFocus;
@@ -2835,7 +2929,7 @@
 
     function applyOcr({ target, desc, provider, ref, amount, margin }) {
         state.activeTab = 'jasa';
-        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+        const isMobile = isMobileModeActive();
         if (isMobile) {
             const brilink = getDefaultBrilinkWallet();
             const mapped = mapOcrServiceLabel(provider, desc);
@@ -2851,6 +2945,7 @@
                 jasa: Math.max(0, Math.round(Number(margin) || 0)),
                 saving: false
             };
+            notifyMobileBackGuard();
             render();
             return;
         }
@@ -2932,6 +3027,9 @@
         openMobileOpnameDetail,
         closeMobileOpnameDetail,
         applyOcr,
+        hasOpenModal,
+        closeTopModal,
+        getActiveTab: () => state.activeTab,
         getStateSnapshot,
         restoreStateSnapshot,
         buildThermalReceiptHtml,

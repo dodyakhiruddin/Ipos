@@ -161,8 +161,9 @@
             };
         }
         if (!cfg.databaseManager) {
+            const dynamicHost = (typeof window !== 'undefined' && window.location && window.location.host) ? window.location.host : '';
             cfg.databaseManager = {
-                serverHost: '192.168.100.49',
+                serverHost: dynamicHost,
                 lastMaintenance: '-'
             };
         }

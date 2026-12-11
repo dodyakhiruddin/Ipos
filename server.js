@@ -29,11 +29,41 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVER_BOOT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const tenantCache = new Map();
 const sseSubscribers = new Map();
+let serverActiveDatabase = null;
 
 function sanitizeTenantId(raw) {
   const tid = String(raw || '').trim();
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(tid)) return null;
   return tid;
+}
+
+function normalizeTenantDbName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.toLowerCase().startsWith('tenant_')) s = s.slice(7);
+  s = s.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{1,64}$/.test(s)) return null;
+  return s;
+}
+
+function setServerActiveDatabase(rawOrTid) {
+  const clean = normalizeTenantDbName(rawOrTid);
+  if (clean) serverActiveDatabase = clean;
+  return clean;
+}
+
+function resolveServerActiveDatabase(databases) {
+  if (!Array.isArray(databases) || databases.length === 0) return serverActiveDatabase || null;
+  if (serverActiveDatabase && databases.some(d => d.name === serverActiveDatabase)) {
+    return serverActiveDatabase;
+  }
+  const sortedByRecent = [...databases].sort((a, b) => {
+    const aHas = (a.size || 0) > 2 ? 1 : 0;
+    const bHas = (b.size || 0) > 2 ? 1 : 0;
+    if (aHas !== bHas) return bHas - aHas;
+    return (b.mtimeMs || 0) - (a.mtimeMs || 0);
+  });
+  return sortedByRecent[0]?.name || databases[0]?.name || null;
 }
 
 function getTenantFilePath(tid) {
@@ -114,7 +144,6 @@ app.use(express.static(__dirname, {
 
 app.get('/api/tenants', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   try {
     const files = fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR) : [];
     const seen = new Set();
@@ -133,19 +162,40 @@ app.get('/api/tenants', (_req, res) => {
         name: clean,
         tenantId: stem,
         updatedAt: stat ? stat.mtime.toISOString() : null,
+        mtimeMs: stat ? stat.mtimeMs : 0,
         size: stat ? stat.size : 0
       });
     }
+    const activeDatabase = resolveServerActiveDatabase(databases);
     databases.sort((a, b) => a.name.localeCompare(b.name));
-    res.json({ ok: true, serverBootId: SERVER_BOOT_ID, databases });
+    res.json({
+      ok: true,
+      serverBootId: SERVER_BOOT_ID,
+      activeDatabase,
+      databases: databases.map(({ mtimeMs, ...rest }) => rest)
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err?.message || 'Gagal membaca daftar database' });
   }
 });
 
+app.post('/api/tenants/active', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const raw = req.body?.database || req.body?.tenantId || req.body?.name;
+  const clean = setServerActiveDatabase(raw);
+  if (!clean) {
+    return res.status(400).json({ ok: false, error: 'Nama database tidak valid' });
+  }
+  res.json({ ok: true, activeDatabase: clean, serverBootId: SERVER_BOOT_ID });
+});
+
 app.get('/api/sync/:tenantId/events', (req, res) => {
   const tid = sanitizeTenantId(req.params.tenantId);
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  if (!serverActiveDatabase) {
+    const recCheck = readTenantRecord(tid);
+    if (recCheck && recCheck.payload) setServerActiveDatabase(tid);
+  }
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -179,6 +229,9 @@ app.get('/api/sync/:tenantId', (req, res) => {
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
   res.setHeader('Cache-Control', 'no-store');
   const rec = readTenantRecord(tid);
+  if (!serverActiveDatabase && rec && rec.payload) {
+    setServerActiveDatabase(tid);
+  }
   res.json({ ok: true, version: rec.version, updatedAt: rec.updatedAt, serverBootId: SERVER_BOOT_ID, payload: rec.payload });
 });
 
@@ -213,6 +266,7 @@ app.put('/api/sync/:tenantId', (req, res) => {
     payload: sanitizePayloadForServer(body.payload)
   };
   writeTenantRecord(tid, nextRec);
+  setServerActiveDatabase(tid);
   broadcastTenantUpdate(tid, nextRec);
 
   const allowNegative = Boolean(nextRec.payload?.settings?.allowNegativeStock);
