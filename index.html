@@ -44239,6 +44239,64 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const ob0 = appState.openingBalances;
             if (ob0 && ob0.wallets) Object.keys(ob0.wallets).forEach(wid => { const a = Number(ob0.wallets[wid]) || 0; if (a) add(ob0.date || '2000-01-01', wid, 'SALDO-AWAL', 'Saldo awal', a > 0 ? a : 0, a < 0 ? -a : 0, 'OPEN', 'SALDO AWAL'); });
             (appState.expenses || []).forEach(x => add(x.date, x.wallet, x.id, `Biaya ${x.category || ''}: ${x.desc || ''}`, 0, x.amount, 'BIAYA', 'BIAYA OPS'));
+            const transferRefs = new Set();
+            (appState.fundTransfers || []).forEach(f => {
+                if (f && f.id) transferRefs.add(String(f.id));
+            });
+            const codeToWalletId = {};
+            wl.forEach(w => {
+                if (w && w.code && w.id) codeToWalletId[String(w.code).trim().toUpperCase()] = w.id;
+            });
+            (appState.accountingCoa || []).forEach(acc => {
+                if (!acc || acc.isHeader || !acc.code) return;
+                if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.isCashBankCoaAccount === 'function') {
+                    if (!AccountingStore.isCashBankCoaAccount(acc, appState.accountingSettings)) return;
+                }
+                const wid = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getWalletIdForCoa === 'function')
+                    ? AccountingStore.getWalletIdForCoa(acc)
+                    : (String(acc.linkedWalletId || '').trim() || String(acc.code).trim());
+                const codeKey = String(acc.code).trim().toUpperCase();
+                if (wid && walletExists(wid) && !codeToWalletId[codeKey]) {
+                    codeToWalletId[codeKey] = wid;
+                }
+            });
+            (appState.accountingJournals || []).forEach(j => {
+                if (!j || j.isAuto) return;
+                if (j.category === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM' || j.category === 'TUTUP_TAHUN') return;
+                if (j.subType === 'kas_transfer' || j.subType === 'TOPUP_SALDO') return;
+                if ((j.sourceRef && transferRefs.has(String(j.sourceRef))) || (j.noTransaksi && transferRefs.has(String(j.noTransaksi)))) return;
+                const refId = String(j.noTransaksi || j.sourceRef || j.id || 'JURNAL').trim();
+                let src = j.category || 'JURNAL';
+                let mod = j.category || 'JURNAL';
+                if (j.category === 'KAS' && j.subType === 'kas_keluar') { src = 'KAS_KELUAR'; mod = 'KAS KELUAR'; }
+                else if (j.category === 'KAS' && j.subType === 'kas_masuk') { src = 'KAS_MASUK'; mod = 'KAS MASUK'; }
+                else if (j.category === 'KAS') { src = 'KAS'; mod = 'TRANSAKSI KAS'; }
+                else if (j.category === 'DEPOSIT') { src = 'DEPOSIT'; mod = 'DEPOSIT'; }
+                else if (j.category === 'PENYESUAIAN' && (j.subType === 'OPNAME_SUMBER_DANA' || j.isOpnameAdjustment)) { src = 'OPNAME_DANA'; mod = 'OPNAME DANA'; }
+                else if (j.isManual || j.category === 'MANUAL') { src = 'JURNAL_MANUAL'; mod = 'JURNAL MANUAL'; }
+                const lines = Array.isArray(j.lines) ? j.lines : [];
+                lines.forEach(l => {
+                    if (!l || !l.accountCode) return;
+                    const codeKey = String(l.accountCode).trim().toUpperCase();
+                    const wid = codeToWalletId[codeKey];
+                    if (!wid || !walletExists(wid)) return;
+                    const deb = Number(l.debit) || 0;
+                    const kre = Number(l.kredit) || 0;
+                    if (!deb && !kre) return;
+                    const contraLabels = lines
+                        .filter(x => x && String(x.accountCode || '').trim().toUpperCase() !== codeKey)
+                        .map(x => `${x.accountCode || ''} ${x.accountName || ''}`.trim())
+                        .filter(Boolean);
+                    const baseDesc = String(j.description || l.memo || mod).trim();
+                    let desc = baseDesc;
+                    if (j.category === 'KAS' && (j.subType === 'kas_keluar' || j.subType === 'kas_masuk') && contraLabels.length) {
+                        desc = `${baseDesc} (${contraLabels.join(', ')})`;
+                    } else if (l.memo && String(l.memo).trim() && String(l.memo).trim() !== baseDesc) {
+                        desc = baseDesc ? `${baseDesc} — ${String(l.memo).trim()}` : String(l.memo).trim();
+                    }
+                    add(j.date, wid, refId, desc, deb, kre, src, mod);
+                });
+            });
             return { wl, mv, nameToId };
         }
 
