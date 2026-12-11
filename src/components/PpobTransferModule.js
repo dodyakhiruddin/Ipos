@@ -26,6 +26,12 @@
         'Topup E-Wallet'
     ];
 
+    const DESKTOP_TRANSAKSI_OPTIONS = [
+        'Transfer',
+        'Tarik Tunai',
+        'Topup E-Wallet'
+    ];
+
     const QUICK_NOMINALS = [
         { label: '+50rb', amount: 50000 },
         { label: '+100rb', amount: 100000 },
@@ -67,11 +73,15 @@
     }
 
     const state = {
-        activeTab: 'jasa', // 'jasa' | 'opname_saldo'
+        activeTab: 'jasa', // 'jasa' | 'opname_saldo' | 'riwayat'
         filterDate: toLocalIsoDay(''),
-        draftRows: [], // [{ key, bankWalletId, serviceLabel, nominal, jasa, ref }]
-        editCache: {}, // { [trxId]: { bankWalletId, serviceLabel, nominal, jasa } }
-        pendingFocus: null, // { rowKey, col: 'bank'|'ket'|'nominal'|'jasa', selectAll?: boolean }
+        draftRows: [], // [{ key, bankWalletId, transaksiType, keterangan, serviceLabel, nominal, jasa, ref }]
+        editCache: {}, // { [trxId]: { bankWalletId, transaksiType, keterangan, serviceLabel, nominal, jasa } }
+        unlockedRows: {}, // { [rowKey]: true }
+        riwayatPreset: 'all_prev', // 'all_prev' | 'yesterday' | '7days' | 'date'
+        riwayatDate: '',
+        riwayatSearch: '',
+        pendingFocus: null, // { rowKey, col: 'bank'|'transaksi'|'keterangan'|'nominal'|'jasa', selectAll?: boolean }
         deleteConfirmId: '',
         initialized: false,
         modal: {
@@ -160,6 +170,7 @@
     function normalizeTabId(mode) {
         const s = String(mode || '').trim();
         if (s === 'opname_saldo' || s === 'opname_dana') return 'opname_saldo';
+        if (s === 'riwayat') return 'riwayat';
         return 'jasa';
     }
 
@@ -203,8 +214,65 @@
     }
 
     function getDefaultBankWalletId() {
+        const brilink = getDefaultBrilinkWallet();
+        if (brilink && brilink.id) return brilink.id;
         const opts = getBankEwalletOptions();
-        return opts[0]?.id || '';
+        return opts[0]?.id || 'SALDO_BRILINK';
+    }
+
+    function normalizeDesktopTransaksi(raw) {
+        const s = String(raw || '').trim();
+        if (DESKTOP_TRANSAKSI_OPTIONS.includes(s)) return s;
+        const lower = s.toLowerCase();
+        if (lower.includes('tarik')) return 'Tarik Tunai';
+        if (lower.includes('wallet') || lower.includes('dana') || lower.includes('ovo') || lower.includes('gopay') || lower.includes('shopee') || lower.includes('linkaja')) {
+            return 'Topup E-Wallet';
+        }
+        return 'Transfer';
+    }
+
+    function parseDesktopTransaksiAndKet(p, serviceLabel, trxDesc) {
+        const ppob = p || {};
+        if (ppob.transaksiType && DESKTOP_TRANSAKSI_OPTIONS.includes(ppob.transaksiType)) {
+            return {
+                transaksiType: ppob.transaksiType,
+                keterangan: String(ppob.keterangan ?? ppob.ref ?? '')
+            };
+        }
+        const raw = String(serviceLabel || ppob.serviceLabel || ppob.provider || trxDesc || '').trim();
+        const prefixes = [
+            { prefix: 'Transfer Bank - ', type: 'Transfer' },
+            { prefix: 'Transfer - ', type: 'Transfer' },
+            { prefix: 'Tarik Tunai - ', type: 'Tarik Tunai' },
+            { prefix: 'Topup E-Wallet - ', type: 'Topup E-Wallet' }
+        ];
+        for (const item of prefixes) {
+            if (raw.startsWith(item.prefix)) {
+                return {
+                    transaksiType: item.type,
+                    keterangan: raw.slice(item.prefix.length).trim()
+                };
+            }
+        }
+        if (raw === 'Transfer Bank' || raw === 'Transfer') {
+            return { transaksiType: 'Transfer', keterangan: String(ppob.keterangan ?? ppob.ref ?? '') };
+        }
+        if (raw === 'Tarik Tunai') {
+            return { transaksiType: 'Tarik Tunai', keterangan: String(ppob.keterangan ?? ppob.ref ?? '') };
+        }
+        if (raw === 'Topup E-Wallet') {
+            return { transaksiType: 'Topup E-Wallet', keterangan: String(ppob.keterangan ?? ppob.ref ?? '') };
+        }
+        const fallbackType = normalizeDesktopTransaksi(raw);
+        const refStr = String(ppob.ref || '').trim();
+        const ket = [raw, refStr].filter((v, i, arr) => v && arr.indexOf(v) === i).join(' - ');
+        return { transaksiType: fallbackType, keterangan: ket };
+    }
+
+    function buildServiceLabel(transaksiType, keterangan) {
+        const type = DESKTOP_TRANSAKSI_OPTIONS.includes(transaksiType) ? transaksiType : DESKTOP_TRANSAKSI_OPTIONS[0];
+        const ket = String(keterangan || '').trim();
+        return ket ? `${type} - ${ket}` : type;
     }
 
     function getWalletLabel(walletId) {
@@ -310,10 +378,16 @@
     }
 
     function createBlankDraft(seed) {
+        const transaksiType = (seed && DESKTOP_TRANSAKSI_OPTIONS.includes(seed.transaksiType))
+            ? seed.transaksiType
+            : DESKTOP_TRANSAKSI_OPTIONS[0];
+        const keterangan = String(seed?.keterangan || '');
         return {
             key: `draft-${draftSeq++}`,
             bankWalletId: (seed && seed.bankWalletId) || getDefaultBankWalletId(),
-            serviceLabel: (seed && seed.serviceLabel) || SERVICE_OPTIONS[0],
+            transaksiType,
+            keterangan,
+            serviceLabel: (seed && seed.serviceLabel) || buildServiceLabel(transaksiType, keterangan),
             nominal: Number(seed?.nominal) || 0,
             jasa: Number(seed?.jasa) || 0,
             ref: String(seed?.ref || '')
@@ -340,6 +414,12 @@
         const d = new Date(`${toLocalIsoDay(isoDay)}T12:00:00`);
         if (isNaN(d.getTime())) return isoDay;
         return d.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatShortDateId(isoOrDay) {
+        const d = new Date(`${toLocalIsoDay(isoOrDay)}T12:00:00`);
+        if (isNaN(d.getTime())) return String(isoOrDay || '-');
+        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
     }
 
     function formatTimeHHMM(isoDate) {
@@ -376,33 +456,93 @@
         });
     }
 
+    function shiftIsoDay(isoDay, deltaDays) {
+        const d = new Date(`${toLocalIsoDay(isoDay)}T12:00:00`);
+        if (isNaN(d.getTime())) return toLocalIsoDay('');
+        d.setDate(d.getDate() + deltaDays);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getFilteredRiwayatTransactions() {
+        const app = global.appState || {};
+        const list = Array.isArray(app.transactions) ? app.transactions : [];
+        const todayIso = toLocalIsoDay('');
+        const yesterdayIso = shiftIsoDay(todayIso, -1);
+        const sevenDaysAgoIso = shiftIsoDay(todayIso, -7);
+        const q = String(state.riwayatSearch || '').trim().toLowerCase();
+
+        const matched = list.filter(t => {
+            if (!t || !t.id) return false;
+            if (t.module !== 'PPOB' && t.module !== 'BRILINK') return false;
+            const day = toLocalIsoDay(t.date);
+            if (state.riwayatPreset === 'date' && state.riwayatDate) {
+                if (day !== state.riwayatDate) return false;
+            } else if (state.riwayatPreset === 'yesterday') {
+                if (day !== yesterdayIso) return false;
+            } else if (state.riwayatPreset === '7days') {
+                if (day < sevenDaysAgoIso || day >= todayIso) return false;
+            } else {
+                // 'all_prev' -> seluruh hari sebelumnya (< hari ini)
+                if (day >= todayIso) return false;
+            }
+
+            if (q) {
+                const p = t.ppob || {};
+                const parsed = parseDesktopTransaksiAndKet(p, p.serviceLabel, t.description);
+                const bankLabel = getWalletDisplayWithCode(p.bankWalletId || t.sourceWallet, p.bankName);
+                const hay = `${t.id} ${bankLabel} ${parsed.transaksiType} ${parsed.keterangan} ${t.description || ''} ${p.ref || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        // Terbaru di atas agar mudah mencari riwayat hari-hari sebelumnya
+        return matched.slice().sort((a, b) => {
+            const ta = Date.parse(a.date) || 0;
+            const tb = Date.parse(b.date) || 0;
+            if (tb !== ta) return tb - ta;
+            return String(b.id).localeCompare(String(a.id));
+        });
+    }
+
     function buildRowModel(trx) {
         const isGrid = Boolean(trx.ppob && trx.ppob.isGridPpob);
         const cached = state.editCache[trx.id];
         if (isGrid) {
             const p = trx.ppob || {};
+            const parsed = parseDesktopTransaksiAndKet(p, p.serviceLabel || p.provider, trx.description);
             const base = {
                 rowKey: trx.id,
                 isSaved: true,
                 isLegacy: false,
                 trx,
                 bankWalletId: p.bankWalletId || trx.sourceWallet || getDefaultBankWalletId(),
-                serviceLabel: p.serviceLabel || p.provider || SERVICE_OPTIONS[0],
+                transaksiType: parsed.transaksiType,
+                keterangan: parsed.keterangan,
+                serviceLabel: p.serviceLabel || p.provider || buildServiceLabel(parsed.transaksiType, parsed.keterangan),
                 nominal: Math.max(0, Math.round(Number(p.nominal) || 0)),
                 jasa: Math.max(0, Math.round(Number(p.jasa ?? trx.total) || 0)),
                 ref: p.ref || ''
             };
-            return cached ? { ...base, ...cached } : base;
+            if (!cached) return base;
+            const merged = { ...base, ...cached };
+            merged.serviceLabel = buildServiceLabel(merged.transaksiType, merged.keterangan);
+            return merged;
         }
         const legNom = Math.max(0, Math.round(Number(trx.ppob?.nominal ?? trx.modal) || 0));
         const legJasa = Math.max(0, Math.round(Number(trx.profit ?? ((Number(trx.total) || 0) - (Number(trx.modal) || 0))) || 0));
+        const legRaw = trx.ppob?.tabLabel || trx.ppob?.provider || trx.description || trx.module;
+        const parsedLeg = parseDesktopTransaksiAndKet(trx.ppob, legRaw, trx.description);
         return {
             rowKey: trx.id,
             isSaved: true,
             isLegacy: true,
             trx,
             bankWalletId: trx.sourceWallet || trx.paymentMethod || '',
-            serviceLabel: trx.ppob?.tabLabel || trx.ppob?.provider || trx.description || trx.module,
+            transaksiType: parsedLeg.transaksiType,
+            keterangan: parsedLeg.keterangan,
+            serviceLabel: legRaw,
             nominal: legNom,
             jasa: legJasa,
             ref: trx.ppob?.ref || ''
@@ -413,17 +553,27 @@
         ensureAtLeastOneDraft();
         const savedTrxs = getSavedRowsForDate(state.filterDate);
         const savedModels = savedTrxs.map(buildRowModel);
-        const draftModels = state.draftRows.map(d => ({
-            rowKey: d.key,
-            isSaved: false,
-            isLegacy: false,
-            draft: d,
-            bankWalletId: d.bankWalletId || getDefaultBankWalletId(),
-            serviceLabel: d.serviceLabel || SERVICE_OPTIONS[0],
-            nominal: Math.max(0, Math.round(Number(d.nominal) || 0)),
-            jasa: Math.max(0, Math.round(Number(d.jasa) || 0)),
-            ref: d.ref || ''
-        }));
+        const draftModels = state.draftRows.map(d => {
+            const transaksiType = DESKTOP_TRANSAKSI_OPTIONS.includes(d.transaksiType)
+                ? d.transaksiType
+                : normalizeDesktopTransaksi(d.serviceLabel);
+            const keterangan = d.keterangan !== undefined
+                ? String(d.keterangan)
+                : parseDesktopTransaksiAndKet({ ref: d.ref }, d.serviceLabel, '').keterangan;
+            return {
+                rowKey: d.key,
+                isSaved: false,
+                isLegacy: false,
+                draft: d,
+                bankWalletId: d.bankWalletId || getDefaultBankWalletId(),
+                transaksiType,
+                keterangan,
+                serviceLabel: buildServiceLabel(transaksiType, keterangan),
+                nominal: Math.max(0, Math.round(Number(d.nominal) || 0)),
+                jasa: Math.max(0, Math.round(Number(d.jasa) || 0)),
+                ref: d.ref || ''
+            };
+        });
         return [...savedModels, ...draftModels];
     }
 
@@ -440,6 +590,15 @@
     }
 
     function updateFooterTotalsDom() {
+        if (state.activeTab === 'riwayat') {
+            const rows = getFilteredRiwayatTransactions().map(buildRowModel);
+            const totals = computeTotals(rows);
+            const nomEl = document.getElementById('ppob-riwayat-foot-nominal');
+            const jasaEl = document.getElementById('ppob-riwayat-foot-jasa');
+            if (nomEl) nomEl.textContent = `Rp ${fmtRp(totals.nominal)}`;
+            if (jasaEl) jasaEl.textContent = `Rp ${fmtRp(totals.jasa)}`;
+            return;
+        }
         const rows = getAllDisplayRows();
         const totals = computeTotals(rows);
         const nomEl = document.getElementById('ppob-foot-nominal');
@@ -469,20 +628,29 @@
     function setFilterDate(dateVal) {
         state.filterDate = toLocalIsoDay(dateVal);
         state.editCache = {};
+        state.unlockedRows = {};
         state.draftRows = [createBlankDraft()];
         render();
     }
 
     function getRowModelByKey(rowKey) {
-        return getAllDisplayRows().find(r => r.rowKey === rowKey) || null;
+        const inActive = getAllDisplayRows().find(r => r.rowKey === rowKey);
+        if (inActive) return inActive;
+        const trx = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
+        return trx ? buildRowModel(trx) : null;
     }
 
     function updateRowFieldLocal(rowKey, field, rawVal) {
         const draft = state.draftRows.find(d => d.key === rowKey);
         if (draft) {
             if (field === 'bank') draft.bankWalletId = String(rawVal || '');
-            else if (field === 'ket') draft.serviceLabel = String(rawVal || SERVICE_OPTIONS[0]);
-            else if (field === 'nominal') draft.nominal = parseNum(rawVal);
+            else if (field === 'transaksi' || field === 'ket') {
+                draft.transaksiType = normalizeDesktopTransaksi(rawVal);
+                draft.serviceLabel = buildServiceLabel(draft.transaksiType, draft.keterangan);
+            } else if (field === 'keterangan') {
+                draft.keterangan = String(rawVal ?? '');
+                draft.serviceLabel = buildServiceLabel(draft.transaksiType, draft.keterangan);
+            } else if (field === 'nominal') draft.nominal = parseNum(rawVal);
             else if (field === 'jasa') draft.jasa = parseNum(rawVal);
             updateFooterTotalsDom();
             return;
@@ -490,18 +658,26 @@
         const saved = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
         if (!saved || !saved.ppob?.isGridPpob) return;
         const p = saved.ppob || {};
+        const parsed = parseDesktopTransaksiAndKet(p, p.serviceLabel || p.provider, saved.description);
         if (!state.editCache[rowKey]) {
             state.editCache[rowKey] = {
                 bankWalletId: p.bankWalletId || saved.sourceWallet || getDefaultBankWalletId(),
-                serviceLabel: p.serviceLabel || SERVICE_OPTIONS[0],
+                transaksiType: parsed.transaksiType,
+                keterangan: parsed.keterangan,
+                serviceLabel: buildServiceLabel(parsed.transaksiType, parsed.keterangan),
                 nominal: Math.round(Number(p.nominal) || 0),
                 jasa: Math.round(Number(p.jasa ?? saved.total) || 0)
             };
         }
         const c = state.editCache[rowKey];
         if (field === 'bank') c.bankWalletId = String(rawVal || '');
-        else if (field === 'ket') c.serviceLabel = String(rawVal || SERVICE_OPTIONS[0]);
-        else if (field === 'nominal') c.nominal = parseNum(rawVal);
+        else if (field === 'transaksi' || field === 'ket') {
+            c.transaksiType = normalizeDesktopTransaksi(rawVal);
+            c.serviceLabel = buildServiceLabel(c.transaksiType, c.keterangan);
+        } else if (field === 'keterangan') {
+            c.keterangan = String(rawVal ?? '');
+            c.serviceLabel = buildServiceLabel(c.transaksiType, c.keterangan);
+        } else if (field === 'nominal') c.nominal = parseNum(rawVal);
         else if (field === 'jasa') c.jasa = parseNum(rawVal);
         updateFooterTotalsDom();
     }
@@ -514,13 +690,12 @@
         updateRowFieldLocal(rowKey, field, formatted);
     }
 
+    function onTextInput(el, rowKey, field) {
+        updateRowFieldLocal(rowKey, field, el.value);
+    }
+
     function onSelectChange(rowKey, field, value) {
         updateRowFieldLocal(rowKey, field, value);
-        const saved = (global.appState?.transactions || []).find(t => t && t.id === rowKey);
-        if (saved && saved.ppob?.isGridPpob) {
-            state.pendingFocus = { rowKey, col: field };
-            commitRow(rowKey);
-        }
     }
 
     function assertPeriodOpenForDate(isoDate) {
@@ -536,7 +711,11 @@
 
         const bankWalletId = model.bankWalletId || getDefaultBankWalletId();
         const bankName = getWalletLabel(bankWalletId);
-        const serviceLabel = model.serviceLabel || SERVICE_OPTIONS[0];
+        const transaksiType = DESKTOP_TRANSAKSI_OPTIONS.includes(model.transaksiType)
+            ? model.transaksiType
+            : normalizeDesktopTransaksi(model.serviceLabel);
+        const keterangan = String(model.keterangan || '').trim();
+        const serviceLabel = buildServiceLabel(transaksiType, keterangan);
         const nominal = Math.max(0, Math.round(Number(model.nominal) || 0));
         const jasa = Math.max(0, Math.round(Number(model.jasa) || 0));
         const app = global.appState;
@@ -546,9 +725,9 @@
         if (!model.isSaved) {
             if (nominal === 0 && jasa === 0) {
                 if (opts.appendRowAfter) {
-                    const nextDraft = createBlankDraft({ bankWalletId });
+                    const nextDraft = createBlankDraft();
                     state.draftRows.push(nextDraft);
-                    state.pendingFocus = { rowKey: nextDraft.key, col: 'bank' };
+                    state.pendingFocus = { rowKey: nextDraft.key, col: 'transaksi' };
                     render();
                 }
                 return null;
@@ -595,9 +774,11 @@
                         tabLabel: 'JASA TRANSFER & PPOB',
                         bankWalletId,
                         bankName,
+                        transaksiType,
+                        keterangan,
                         serviceLabel,
                         provider: serviceLabel,
-                        target: bankName,
+                        target: keterangan || bankName,
                         ref: model.ref || '',
                         nominal,
                         jasa,
@@ -613,13 +794,14 @@
                 // Hapus draft yang baru tersimpan; sisakan/tambahkan baris kosong baru jika diminta
                 const dIdx = state.draftRows.findIndex(d => d.key === rowKey);
                 if (dIdx >= 0) state.draftRows.splice(dIdx, 1);
+                delete state.unlockedRows[rowKey];
 
                 if (opts.appendRowAfter) {
-                    const newDraft = createBlankDraft({ bankWalletId });
+                    const newDraft = createBlankDraft();
                     state.draftRows.push(newDraft);
-                    state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+                    state.pendingFocus = { rowKey: newDraft.key, col: 'transaksi' };
                 } else if (state.draftRows.length === 0) {
-                    const newDraft = createBlankDraft({ bankWalletId });
+                    const newDraft = createBlankDraft();
                     state.draftRows.push(newDraft);
                 }
 
@@ -638,27 +820,32 @@
         const trx = model.trx;
         const p = trx.ppob || {};
         const oldBankId = p.bankWalletId || trx.sourceWallet || '';
-        const oldService = p.serviceLabel || p.provider || '';
+        const oldParsed = parseDesktopTransaksiAndKet(p, p.serviceLabel || p.provider, trx.description);
         const oldNominal = Math.round(Number(p.nominal) || 0);
         const oldJasa = Math.round(Number(p.jasa ?? trx.total) || 0);
-        const changed = (bankWalletId !== oldBankId) || (serviceLabel !== oldService) || (nominal !== oldNominal) || (jasa !== oldJasa);
+        const changed = (bankWalletId !== oldBankId)
+            || (transaksiType !== oldParsed.transaksiType)
+            || (keterangan !== oldParsed.keterangan)
+            || (nominal !== oldNominal)
+            || (jasa !== oldJasa);
 
         if (!changed) {
             delete state.editCache[rowKey];
+            delete state.unlockedRows[rowKey];
             if (opts.appendRowAfter) {
-                const newDraft = createBlankDraft({ bankWalletId });
+                const newDraft = createBlankDraft();
                 state.draftRows.push(newDraft);
-                state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
-                render();
+                state.pendingFocus = { rowKey: newDraft.key, col: 'transaksi' };
             } else if (opts.nextRowKey) {
-                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'bank' };
-                render();
+                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'transaksi' };
             }
+            render();
             return trx;
         }
 
         if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
             delete state.editCache[rowKey];
+            delete state.unlockedRows[rowKey];
             render();
             return null;
         }
@@ -668,6 +855,7 @@
         } catch (err) {
             if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
             delete state.editCache[rowKey];
+            delete state.unlockedRows[rowKey];
             render();
             return null;
         }
@@ -699,9 +887,11 @@
                 tabLabel: 'JASA TRANSFER & PPOB',
                 bankWalletId,
                 bankName,
+                transaksiType,
+                keterangan,
                 serviceLabel,
                 provider: serviceLabel,
-                target: bankName,
+                target: keterangan || bankName,
                 nominal,
                 jasa,
                 totalAkhir: nominal + jasa
@@ -709,12 +899,13 @@
             trx.items = [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }];
 
             delete state.editCache[rowKey];
+            delete state.unlockedRows[rowKey];
             if (opts.appendRowAfter) {
-                const newDraft = createBlankDraft({ bankWalletId });
+                const newDraft = createBlankDraft();
                 state.draftRows.push(newDraft);
-                state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+                state.pendingFocus = { rowKey: newDraft.key, col: 'transaksi' };
             } else if (opts.nextRowKey) {
-                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'bank' };
+                state.pendingFocus = { rowKey: opts.nextRowKey, col: 'transaksi' };
             }
 
             if (typeof global.saveAppState === 'function') {
@@ -731,30 +922,279 @@
         }
     }
 
-    function onRowFocusOut(ev, rowKey) {
-        const rowEl = ev.currentTarget;
-        if (!rowEl) return;
-        const related = ev.relatedTarget;
-        if (related && rowEl.contains(related)) return;
-        if (related && related.closest && related.closest('[data-ppob-action]')) return;
+    async function saveAllPendingDesktop() {
+        if (isCommitting) return;
+        const app = global.appState;
+        if (!app) return;
 
-        setTimeout(() => {
-            if (isCommitting || state.deleteConfirmId) return;
-            const active = document.activeElement;
-            const stillRow = document.querySelector(`tr[data-ppob-row="${CSS.escape(rowKey)}"]`);
-            if (stillRow && active && stillRow.contains(active)) return;
+        const draftsToSave = [];
+        let emptyKetDraftCount = 0;
+        for (const d of (state.draftRows || [])) {
+            const nom = Math.max(0, Math.round(Number(d.nominal) || 0));
+            const jasa = Math.max(0, Math.round(Number(d.jasa) || 0));
+            if (nom > 0 || jasa > 0) {
+                draftsToSave.push(d);
+            } else if (String(d.keterangan || '').trim()) {
+                emptyKetDraftCount++;
+            }
+        }
+
+        const unlockedSavedKeys = Object.keys(state.unlockedRows || {}).filter(k => {
+            if (!state.unlockedRows[k]) return false;
+            return !(state.draftRows || []).some(d => d.key === k);
+        });
+
+        if (draftsToSave.length === 0 && unlockedSavedKeys.length === 0) {
+            if (emptyKetDraftCount > 0) {
+                if (typeof global.showToast === 'function') {
+                    global.showToast('Isi Nominal atau Jasa pada baris transaksi terlebih dahulu.', 'warning');
+                }
+            } else {
+                // Re-lock any unlocked draft bank selects if no nominal/jasa pending
+                state.unlockedRows = {};
+                render();
+                if (typeof global.showToast === 'function') {
+                    global.showToast('Isi Nominal atau Jasa pada baris baru sebelum menyimpan.', 'info');
+                }
+            }
+            return;
+        }
+
+        if (draftsToSave.length > 0 && typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+
+        const editedSavedUpdates = [];
+        for (const rowKey of unlockedSavedKeys) {
+            const trx = (app.transactions || []).find(t => t && t.id === rowKey);
+            if (!trx || !trx.ppob?.isGridPpob) continue;
             const model = getRowModelByKey(rowKey);
-            if (!model || model.isLegacy) return;
-            if (!model.isSaved && model.nominal === 0 && model.jasa === 0) return;
-            if (model.isSaved && !state.editCache[rowKey]) return;
-            commitRow(rowKey);
-        }, 20);
+            if (!model) continue;
+
+            const bankWalletId = model.bankWalletId || getDefaultBankWalletId();
+            const bankName = getWalletLabel(bankWalletId);
+            const transaksiType = DESKTOP_TRANSAKSI_OPTIONS.includes(model.transaksiType)
+                ? model.transaksiType
+                : normalizeDesktopTransaksi(model.serviceLabel);
+            const keterangan = String(model.keterangan || '').trim();
+            const serviceLabel = buildServiceLabel(transaksiType, keterangan);
+            const nominal = Math.max(0, Math.round(Number(model.nominal) || 0));
+            const jasa = Math.max(0, Math.round(Number(model.jasa) || 0));
+
+            const p = trx.ppob || {};
+            const oldBankId = p.bankWalletId || trx.sourceWallet || '';
+            const oldParsed = parseDesktopTransaksiAndKet(p, p.serviceLabel || p.provider, trx.description);
+            const oldNominal = Math.round(Number(p.nominal) || 0);
+            const oldJasa = Math.round(Number(p.jasa ?? trx.total) || 0);
+            const changed = (bankWalletId !== oldBankId)
+                || (transaksiType !== oldParsed.transaksiType)
+                || (keterangan !== oldParsed.keterangan)
+                || (nominal !== oldNominal)
+                || (jasa !== oldJasa);
+            if (changed) {
+                editedSavedUpdates.push({
+                    trx, rowKey, bankWalletId, bankName, transaksiType, keterangan, serviceLabel, nominal, jasa, oldJasa
+                });
+            }
+        }
+
+        if (editedSavedUpdates.length > 0 && typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
+            return;
+        }
+
+        const dateIso = buildIsoForFilterDate(state.filterDate);
+        try {
+            if (draftsToSave.length > 0) assertPeriodOpenForDate(dateIso);
+            for (const u of editedSavedUpdates) {
+                assertPeriodOpenForDate(u.trx.date);
+            }
+        } catch (err) {
+            if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+            return;
+        }
+
+        isCommitting = true;
+        try {
+            const { kasWalletId } = getDefaultKasContext();
+            if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+            if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
+            if (!Array.isArray(app.transactions)) app.transactions = [];
+
+            const activeUser = global.currentSessionUser?.username || 'ADMIN';
+            const baseNow = Date.now();
+            let savedNewCount = 0;
+
+            draftsToSave.forEach((d, idx) => {
+                const bankWalletId = d.bankWalletId || getDefaultBankWalletId();
+                const bankName = getWalletLabel(bankWalletId);
+                const transaksiType = DESKTOP_TRANSAKSI_OPTIONS.includes(d.transaksiType)
+                    ? d.transaksiType
+                    : normalizeDesktopTransaksi(d.serviceLabel);
+                const keterangan = String(d.keterangan || '').trim();
+                const serviceLabel = buildServiceLabel(transaksiType, keterangan);
+                const nominal = Math.max(0, Math.round(Number(d.nominal) || 0));
+                const jasa = Math.max(0, Math.round(Number(d.jasa) || 0));
+                const trxId = typeof global.generateInvoiceId === 'function'
+                    ? global.generateInvoiceId('PPB')
+                    : `PPB-${baseNow}-${idx + 1}`;
+
+                const rowDate = new Date(dateIso);
+                if (!isNaN(rowDate.getTime())) rowDate.setMilliseconds(rowDate.getMilliseconds() + idx);
+                const rowIso = isNaN(rowDate.getTime()) ? dateIso : rowDate.toISOString();
+
+                const trx = {
+                    id: trxId,
+                    date: rowIso,
+                    module: 'PPOB',
+                    description: `${serviceLabel} - ${bankName}`,
+                    customer: bankName,
+                    modal: 0,
+                    total: jasa,
+                    profit: jasa,
+                    paymentMethod: kasWalletId,
+                    sourceWallet: bankWalletId,
+                    cashier: activeUser,
+                    ppob: {
+                        isNewPpob: true,
+                        isGridPpob: true,
+                        mode: 'jasa',
+                        tabLabel: 'JASA TRANSFER & PPOB',
+                        bankWalletId,
+                        bankName,
+                        transaksiType,
+                        keterangan,
+                        serviceLabel,
+                        provider: serviceLabel,
+                        target: keterangan || bankName,
+                        ref: d.ref || '',
+                        nominal,
+                        jasa,
+                        totalAkhir: nominal + jasa
+                    },
+                    items: [{ name: `${serviceLabel} (${bankName})`, qty: 1, price: jasa }]
+                };
+
+                app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + jasa;
+                app.transactions.unshift(trx);
+                savedNewCount++;
+            });
+
+            editedSavedUpdates.forEach(u => {
+                const trx = u.trx;
+                const oldKasId = trx.paymentMethod || kasWalletId;
+                if (app.wallets[oldKasId] === undefined) app.wallets[oldKasId] = 0;
+                app.wallets[oldKasId] = (Number(app.wallets[oldKasId]) || 0) - u.oldJasa;
+                app.wallets[kasWalletId] = (Number(app.wallets[kasWalletId]) || 0) + u.jasa;
+
+                trx.description = `${u.serviceLabel} - ${u.bankName}`;
+                trx.customer = u.bankName;
+                trx.modal = 0;
+                trx.total = u.jasa;
+                trx.profit = u.jasa;
+                trx.paymentMethod = kasWalletId;
+                trx.sourceWallet = u.bankWalletId;
+                trx.ppob = {
+                    ...(trx.ppob || {}),
+                    isNewPpob: true,
+                    isGridPpob: true,
+                    mode: 'jasa',
+                    tabLabel: 'JASA TRANSFER & PPOB',
+                    bankWalletId: u.bankWalletId,
+                    bankName: u.bankName,
+                    transaksiType: u.transaksiType,
+                    keterangan: u.keterangan,
+                    serviceLabel: u.serviceLabel,
+                    provider: u.serviceLabel,
+                    target: u.keterangan || u.bankName,
+                    nominal: u.nominal,
+                    jasa: u.jasa,
+                    totalAkhir: u.nominal + u.jasa
+                };
+                trx.items = [{ name: `${u.serviceLabel} (${u.bankName})`, qty: 1, price: u.jasa }];
+            });
+
+            const savedDraftKeys = new Set(draftsToSave.map(d => d.key));
+            state.draftRows = (state.draftRows || []).filter(d => !savedDraftKeys.has(d.key));
+            if (state.activeTab === 'jasa') {
+                ensureAtLeastOneDraft();
+                if (state.draftRows.length) {
+                    state.pendingFocus = { rowKey: state.draftRows[0].key, col: 'transaksi' };
+                }
+            }
+            state.editCache = {};
+            state.unlockedRows = {};
+
+            if (typeof global.saveAppState === 'function') {
+                await global.saveAppState();
+            } else {
+                render();
+            }
+
+            if (typeof global.showToast === 'function') {
+                const parts = [];
+                if (savedNewCount > 0) parts.push(`${savedNewCount} transaksi baru disimpan & dikunci`);
+                if (editedSavedUpdates.length > 0) parts.push(`${editedSavedUpdates.length} perubahan diperbarui & dikunci`);
+                if (!parts.length) parts.push('Baris transaksi dikunci');
+                global.showToast(`${parts.join(', ')}. Jurnal Kas otomatis disinkronkan.`, 'success');
+            }
+        } finally {
+            isCommitting = false;
+        }
+    }
+
+    async function toggleEditRow(rowKey) {
+        const model = getRowModelByKey(rowKey);
+        if (!model) return;
+        if (model.isLegacy) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Riwayat lama tidak dapat diedit.', 'info');
+            }
+            return;
+        }
+
+        // Pada baris draft: tombol Edit membuka/mengunci pilihan Sumber Dana (Default)
+        if (!model.isSaved) {
+            const willUnlock = !state.unlockedRows[rowKey];
+            if (willUnlock) {
+                state.unlockedRows[rowKey] = true;
+                state.pendingFocus = { rowKey, col: 'bank' };
+            } else {
+                delete state.unlockedRows[rowKey];
+                state.pendingFocus = { rowKey, col: 'transaksi' };
+            }
+            render();
+            return;
+        }
+
+        // Pada baris tersimpan: tombol Edit membuka kunci baris, dan jika diklik lagi saat terbuka akan menyimpan & mengunci kembali
+        if (!state.unlockedRows[rowKey]) {
+            if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.delete_edit', 'Mengubah transaksi Jasa Transfer & PPOB')) {
+                return;
+            }
+            try {
+                assertPeriodOpenForDate(model.trx.date);
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err?.message || 'Periode akuntansi tertutup.', 'error');
+                return;
+            }
+            state.unlockedRows[rowKey] = true;
+            state.pendingFocus = { rowKey, col: 'transaksi' };
+            render();
+            return;
+        }
+
+        await commitRow(rowKey);
+    }
+
+    function onRowFocusOut(ev, rowKey) {
+        // Tidak melakukan auto-commit on blur agar tombol Edit (buka kunci) & ✓ Simpan Transaksi berfungsi eksplisit.
+        return;
     }
 
     function focusCell(rowKey, col, selectAll = false) {
         const selector = `[data-ppob-row="${CSS.escape(rowKey)}"] [data-ppob-col="${col}"]`;
         const el = document.querySelector(selector);
-        if (!el) return false;
+        if (!el || el.disabled) return false;
         try {
             el.focus();
             if (selectAll && typeof el.select === 'function') el.select();
@@ -768,10 +1208,14 @@
         ev.stopPropagation();
 
         if (col === 'bank') {
-            focusCell(rowKey, 'ket');
+            focusCell(rowKey, 'transaksi');
             return;
         }
-        if (col === 'ket') {
+        if (col === 'transaksi' || col === 'ket') {
+            focusCell(rowKey, 'keterangan', true);
+            return;
+        }
+        if (col === 'keterangan') {
             focusCell(rowKey, 'nominal', true);
             return;
         }
@@ -780,14 +1224,21 @@
             return;
         }
         if (col === 'jasa') {
-            const rows = getAllDisplayRows().filter(r => !r.isLegacy);
-            const idx = rows.findIndex(r => r.rowKey === rowKey);
-            const isLast = idx === rows.length - 1;
-            const nextRow = !isLast && idx >= 0 ? rows[idx + 1] : null;
-            commitRow(rowKey, {
-                appendRowAfter: isLast,
-                nextRowKey: nextRow ? nextRow.rowKey : ''
-            });
+            const model = getRowModelByKey(rowKey);
+            if (!model || model.isLegacy) return;
+            if (!model.isSaved) {
+                const draftIdx = (state.draftRows || []).findIndex(d => d.key === rowKey);
+                if (draftIdx >= 0 && draftIdx < state.draftRows.length - 1) {
+                    focusCell(state.draftRows[draftIdx + 1].key, 'transaksi');
+                    return;
+                }
+                const newDraft = createBlankDraft();
+                state.draftRows.push(newDraft);
+                state.pendingFocus = { rowKey: newDraft.key, col: 'transaksi' };
+                render();
+                return;
+            }
+            commitRow(rowKey);
         }
     }
 
@@ -795,14 +1246,9 @@
         if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Menambah baris Jasa Transfer & PPOB')) {
             return;
         }
-        const lastDraft = state.draftRows[state.draftRows.length - 1];
-        if (lastDraft && (lastDraft.nominal > 0 || lastDraft.jasa > 0)) {
-            await commitRow(lastDraft.key, { appendRowAfter: true });
-            return;
-        }
-        const newDraft = createBlankDraft({ bankWalletId: lastDraft?.bankWalletId });
+        const newDraft = createBlankDraft();
         state.draftRows.push(newDraft);
-        state.pendingFocus = { rowKey: newDraft.key, col: 'bank' };
+        state.pendingFocus = { rowKey: newDraft.key, col: 'transaksi' };
         render();
     }
 
@@ -2448,7 +2894,177 @@
         `;
     }
 
-    // ==================== DESKTOP EXCEL TABLE (>= 640px) - DIPERTAHANKAN ====================
+    // ==================== DESKTOP EXCEL TABLE (>= 768px / md+) ====================
+
+    function renderDesktopRowHtml(r, no, opts = {}) {
+        const showDateCol = Boolean(opts.showDateCol);
+        const safeKey = escHtml(r.rowKey);
+        const wallets = opts.wallets || getBankEwalletOptions();
+        const allWallets = opts.allWallets || getAllCashBankWallets();
+        const isUnlocked = Boolean(state.unlockedRows[r.rowKey]);
+
+        const dateCellHtml = showDateCol ? `
+            <td class="px-2 py-1 text-[11px] text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                <div class="font-semibold text-slate-800">${escHtml(formatShortDateId(r.trx?.date))}</div>
+                <div class="font-mono text-[10px] text-slate-500">${escHtml(formatTimeHHMM(r.trx?.date))}</div>
+            </td>
+        ` : '';
+
+        if (r.isLegacy) {
+            return `
+                <tr data-ppob-row="${safeKey}" class="bg-amber-50/50 hover:bg-amber-50 text-[11.5px] border-b border-slate-200">
+                    <td class="px-1.5 py-1.5 text-center font-mono text-slate-500 border-r border-slate-200">${no}</td>
+                    ${dateCellHtml}
+                    <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200 truncate" title="${escHtml(getWalletLabel(r.bankWalletId))}">${escHtml(getWalletLabel(r.bankWalletId))} <span class="text-[10px] text-amber-700 font-semibold">(Lama)</span></td>
+                    <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200 truncate">${escHtml(r.transaksiType || r.serviceLabel)}</td>
+                    <td class="px-2 py-1.5 text-slate-600 border-r border-slate-200 truncate" title="${escHtml(r.keterangan || r.serviceLabel)}">${escHtml(r.keterangan || r.serviceLabel || '-')}</td>
+                    <td class="px-2 py-1.5 text-right font-mono tabular-nums text-slate-700 border-r border-slate-200">${fmtRp(r.nominal)}</td>
+                    <td class="px-2 py-1.5 text-right font-mono tabular-nums font-bold text-emerald-700 border-r border-slate-200">${fmtRp(r.jasa)}</td>
+                    <td class="px-1 py-1 text-center whitespace-nowrap">
+                        <div class="inline-flex items-center justify-center gap-1">
+                            <button type="button" data-ppob-action="print" onclick="PpobTransferModule.printRowReceipt('${safeKey}')" title="Cetak Struk"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b] text-[11px]"><i class="fas fa-print"></i></button>
+                            <button type="button" data-ppob-action="edit" disabled title="Riwayat lama tidak dapat diedit"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-200 bg-slate-100 text-slate-300 text-[11px] cursor-not-allowed"><i class="fas fa-pen"></i></button>
+                            <button type="button" data-ppob-action="delete" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')" title="Hapus Baris"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[11px]"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        const rowWallets = wallets.slice();
+        if (r.bankWalletId && !rowWallets.some(w => w.id === r.bankWalletId)) {
+            const extra = allWallets.find(w => w.id === r.bankWalletId);
+            if (extra) rowWallets.push(extra);
+            else rowWallets.push({ id: r.bankWalletId, code: '', name: r.trx?.ppob?.bankName || r.bankWalletId });
+        }
+
+        const bankOptionsHtml = rowWallets.length
+            ? rowWallets.map(w => {
+                const label = w.code ? `${w.code} - ${w.name}` : w.name;
+                return `<option value="${escHtml(w.id)}" ${w.id === r.bankWalletId ? 'selected' : ''}>${escHtml(label)}</option>`;
+            }).join('')
+            : `<option value="">-- Belum ada akun Bank --</option>`;
+
+        const currentTransaksi = DESKTOP_TRANSAKSI_OPTIONS.includes(r.transaksiType)
+            ? r.transaksiType
+            : DESKTOP_TRANSAKSI_OPTIONS[0];
+        const transaksiOptionsHtml = DESKTOP_TRANSAKSI_OPTIONS.map(opt =>
+            `<option value="${escHtml(opt)}" ${opt === currentTransaksi ? 'selected' : ''}>${escHtml(opt)}</option>`
+        ).join('');
+
+        const nomText = r.nominal > 0 ? fmtLiveDigits(String(r.nominal)) : '';
+        const jasaText = r.jasa > 0 ? fmtLiveDigits(String(r.jasa)) : '';
+        const ketText = String(r.keterangan || '');
+        const bankLocked = !isUnlocked;
+        const fieldsLocked = r.isSaved && !isUnlocked;
+
+        const rowBg = !r.isSaved
+            ? 'bg-sky-50/40 hover:bg-sky-50/70'
+            : (isUnlocked ? 'bg-amber-50/50' : 'bg-white hover:bg-emerald-50/35');
+
+        const bankTitle = getWalletDisplayWithCode(r.bankWalletId, r.trx?.ppob?.bankName);
+        const bankSelectClass = bankLocked
+            ? 'w-full h-7 px-1.5 text-[11px] bg-slate-100/80 border border-slate-200/80 rounded text-slate-700 cursor-not-allowed truncate'
+            : 'w-full h-7 px-1.5 text-[11px] bg-white border border-amber-400 focus:border-[#18492b] rounded outline-none text-slate-900 truncate';
+
+        const fieldSelectClass = fieldsLocked
+            ? 'w-full h-7 px-1.5 text-[11.5px] bg-transparent border border-transparent rounded text-slate-800 cursor-default truncate appearance-none'
+            : 'w-full h-7 px-1.5 text-[11.5px] bg-white border border-slate-300/80 focus:border-[#18492b] rounded outline-none text-slate-900 truncate';
+
+        const ketInputClass = fieldsLocked
+            ? 'w-full h-7 px-2 text-[11.5px] bg-transparent border border-transparent rounded text-slate-700 cursor-default truncate'
+            : 'w-full h-7 px-2 text-[11.5px] bg-white border border-slate-300/80 focus:border-[#18492b] rounded outline-none text-slate-900 placeholder:text-slate-400';
+
+        const moneyInputClass = fieldsLocked
+            ? 'w-full h-7 px-2 text-right font-mono tabular-nums text-[11.5px] bg-transparent border border-transparent rounded text-slate-800 cursor-default'
+            : 'w-full h-7 px-2 text-right font-mono tabular-nums text-[11.5px] bg-white border border-slate-300/80 focus:border-[#18492b] rounded outline-none text-slate-900';
+
+        const jasaInputClass = fieldsLocked
+            ? 'w-full h-7 px-2 text-right font-mono tabular-nums text-[11.5px] font-bold bg-transparent border border-transparent rounded text-[#14532d] cursor-default'
+            : 'w-full h-7 px-2 text-right font-mono tabular-nums text-[11.5px] font-bold bg-white border border-slate-300/80 focus:border-[#18492b] rounded outline-none text-[#14532d]';
+
+        const editBtnClass = isUnlocked
+            ? 'w-7 h-7 inline-flex items-center justify-center rounded border border-amber-500 bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px]'
+            : 'w-7 h-7 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-amber-50 text-amber-700 text-[11px]';
+        const editBtnTitle = r.isSaved
+            ? (isUnlocked ? 'Simpan & Kunci Baris' : 'Edit / Buka Kunci Baris')
+            : (isUnlocked ? 'Kunci Sumber Dana Default' : 'Edit / Buka Kunci Sumber Dana');
+
+        return `
+            <tr data-ppob-row="${safeKey}" class="${rowBg} border-b border-slate-200 transition-colors">
+                <td class="px-1.5 py-1 text-center font-mono text-[11px] font-semibold text-slate-600 border-r border-slate-200 select-none">
+                    ${no}
+                </td>
+                ${dateCellHtml}
+                <td class="p-1 border-r border-slate-200">
+                    <div class="relative flex items-center" title="${escHtml(bankTitle)}">
+                        <select data-ppob-col="bank" ${bankLocked ? 'disabled' : ''}
+                            onchange="PpobTransferModule.onSelectChange('${safeKey}', 'bank', this.value)"
+                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'bank')"
+                            class="${bankSelectClass}">
+                            ${bankOptionsHtml}
+                        </select>
+                    </div>
+                </td>
+                <td class="p-1 border-r border-slate-200">
+                    <select data-ppob-col="transaksi" ${fieldsLocked ? 'disabled' : ''}
+                        onchange="PpobTransferModule.onSelectChange('${safeKey}', 'transaksi', this.value)"
+                        onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'transaksi')"
+                        class="${fieldSelectClass}">
+                        ${transaksiOptionsHtml}
+                    </select>
+                </td>
+                <td class="p-1 border-r border-slate-200">
+                    <input type="text" data-ppob-col="keterangan" ${fieldsLocked ? 'disabled' : ''}
+                        value="${escHtml(ketText)}" placeholder="${fieldsLocked ? '' : 'Catatan (opsional)...'}"
+                        oninput="PpobTransferModule.onTextInput(this, '${safeKey}', 'keterangan')"
+                        onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'keterangan')"
+                        class="${ketInputClass}">
+                </td>
+                <td class="p-1 border-r border-slate-200">
+                    <input type="text" inputmode="numeric" data-ppob-col="nominal" ${fieldsLocked ? 'disabled' : ''}
+                        value="${escHtml(nomText)}" placeholder="0"
+                        oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'nominal')"
+                        onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'nominal')"
+                        onfocus="this.select()"
+                        class="${moneyInputClass}">
+                </td>
+                <td class="p-1 border-r border-slate-200">
+                    <input type="text" inputmode="numeric" data-ppob-col="jasa" ${fieldsLocked ? 'disabled' : ''}
+                        value="${escHtml(jasaText)}" placeholder="0"
+                        oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'jasa')"
+                        onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'jasa')"
+                        onfocus="this.select()"
+                        class="${jasaInputClass}">
+                </td>
+                <td class="px-1 py-1 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center justify-center gap-1">
+                        <button type="button" data-ppob-action="print"
+                            onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
+                            title="Cetak Struk 58mm"
+                            class="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b] text-[11px]">
+                            <i class="fas fa-print"></i>
+                        </button>
+                        <button type="button" data-ppob-action="edit"
+                            onclick="PpobTransferModule.toggleEditRow('${safeKey}')"
+                            title="${escHtml(editBtnTitle)}"
+                            class="${editBtnClass}">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                        <button type="button" data-ppob-action="delete"
+                            onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
+                            title="Hapus Baris"
+                            class="w-7 h-7 inline-flex items-center justify-center rounded border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[11px]">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
 
     function renderJasaPage() {
         const wallets = getBankEwalletOptions();
@@ -2459,112 +3075,11 @@
         const todayIso = toLocalIsoDay('');
         const isToday = state.filterDate === todayIso;
 
-        const bodyHtml = rows.map((r, idx) => {
-            const no = idx + 1;
-            const safeKey = escHtml(r.rowKey);
-
-            if (r.isLegacy) {
-                return `
-                    <tr data-ppob-row="${safeKey}" class="bg-amber-50/50 hover:bg-amber-50 text-[11.5px] border-b border-slate-200">
-                        <td class="px-2 py-1.5 text-center font-mono text-slate-500 border-r border-slate-200">${no}</td>
-                        <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200">${escHtml(getWalletLabel(r.bankWalletId))} <span class="text-[10px] text-amber-700 font-semibold">(Riwayat Lama)</span></td>
-                        <td class="px-2 py-1.5 text-slate-700 border-r border-slate-200">${escHtml(r.serviceLabel)}</td>
-                        <td class="px-2 py-1.5 text-right font-mono tabular-nums text-slate-700 border-r border-slate-200">${fmtRp(r.nominal)}</td>
-                        <td class="px-2 py-1.5 text-right font-mono tabular-nums font-bold text-emerald-700 border-r border-slate-200">${fmtRp(r.jasa)}</td>
-                        <td class="px-1.5 py-1 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">
-                                <button type="button" data-ppob-action="print" onclick="PpobTransferModule.printRowReceipt('${safeKey}')" title="Cetak Struk"
-                                    class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b]"><i class="fas fa-print"></i></button>
-                                <button type="button" data-ppob-action="delete" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')" title="Hapus Baris"
-                                    class="px-2 py-1 rounded border border-red-200 bg-white hover:bg-red-50 text-red-600"><i class="fas fa-trash-alt"></i></button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }
-
-            const rowWallets = wallets.slice();
-            if (r.bankWalletId && !rowWallets.some(w => w.id === r.bankWalletId)) {
-                const extra = allWallets.find(w => w.id === r.bankWalletId);
-                if (extra) rowWallets.push(extra);
-                else rowWallets.push({ id: r.bankWalletId, code: '', name: r.trx?.ppob?.bankName || r.bankWalletId });
-            }
-
-            const bankOptionsHtml = rowWallets.length
-                ? rowWallets.map(w => {
-                    const label = w.code ? `${w.code} - ${w.name}` : w.name;
-                    return `<option value="${escHtml(w.id)}" ${w.id === r.bankWalletId ? 'selected' : ''}>${escHtml(label)}</option>`;
-                }).join('')
-                : `<option value="">-- Belum ada akun Bank / E-Wallet --</option>`;
-
-            const ketOptions = SERVICE_OPTIONS.includes(r.serviceLabel)
-                ? SERVICE_OPTIONS
-                : [r.serviceLabel, ...SERVICE_OPTIONS];
-            const ketOptionsHtml = ketOptions.map(opt =>
-                `<option value="${escHtml(opt)}" ${opt === r.serviceLabel ? 'selected' : ''}>${escHtml(opt)}</option>`
-            ).join('');
-
-            const nomText = r.nominal > 0 ? fmtLiveDigits(String(r.nominal)) : '';
-            const jasaText = r.jasa > 0 ? fmtLiveDigits(String(r.jasa)) : '';
-            const rowBg = r.isSaved ? 'bg-white hover:bg-emerald-50/40' : 'bg-sky-50/40 hover:bg-sky-50/70';
-
-            return `
-                <tr data-ppob-row="${safeKey}" onfocusout="PpobTransferModule.onRowFocusOut(event, '${safeKey}')"
-                    class="${rowBg} border-b border-slate-200 transition-colors">
-                    <td class="px-2 py-1 text-center font-mono text-[11px] font-semibold text-slate-600 border-r border-slate-200 select-none">
-                        ${no}
-                    </td>
-                    <td class="p-0.5 border-r border-slate-200">
-                        <select data-ppob-col="bank"
-                            onchange="PpobTransferModule.onSelectChange('${safeKey}', 'bank', this.value)"
-                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'bank')"
-                            class="w-full h-8 px-2 text-[11.5px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
-                            ${bankOptionsHtml}
-                        </select>
-                    </td>
-                    <td class="p-0.5 border-r border-slate-200">
-                        <select data-ppob-col="ket"
-                            onchange="PpobTransferModule.onSelectChange('${safeKey}', 'ket', this.value)"
-                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'ket')"
-                            class="w-full h-8 px-2 text-[11.5px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
-                            ${ketOptionsHtml}
-                        </select>
-                    </td>
-                    <td class="p-0.5 border-r border-slate-200">
-                        <input type="text" inputmode="numeric" data-ppob-col="nominal"
-                            value="${escHtml(nomText)}" placeholder="0"
-                            oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'nominal')"
-                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'nominal')"
-                            onfocus="this.select()"
-                            class="w-full h-8 px-2.5 text-right font-mono tabular-nums text-[12px] bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-slate-800">
-                    </td>
-                    <td class="p-0.5 border-r border-slate-200">
-                        <input type="text" inputmode="numeric" data-ppob-col="jasa"
-                            value="${escHtml(jasaText)}" placeholder="0"
-                            oninput="PpobTransferModule.onMoneyInput(this, '${safeKey}', 'jasa')"
-                            onkeydown="PpobTransferModule.handleCellKeyDown(event, '${safeKey}', 'jasa')"
-                            onfocus="this.select()"
-                            class="w-full h-8 px-2.5 text-right font-mono tabular-nums text-[12px] font-bold bg-transparent border border-transparent focus:border-[#18492b] focus:bg-white rounded outline-none text-[#14532d]">
-                    </td>
-                    <td class="px-1.5 py-1 text-center whitespace-nowrap">
-                        <div class="inline-flex items-center gap-1">
-                            <button type="button" data-ppob-action="print"
-                                onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
-                                title="Cetak Struk 58mm"
-                                class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-emerald-50 text-[#18492b] text-[11px]">
-                                <i class="fas fa-print"></i>
-                            </button>
-                            <button type="button" data-ppob-action="delete"
-                                onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
-                                title="Hapus Baris"
-                                class="px-2 py-1 rounded border border-red-200 bg-white hover:bg-red-50 text-red-600 text-[11px]">
-                                <i class="fas fa-trash-alt"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
+        const bodyHtml = rows.map((r, idx) => renderDesktopRowHtml(r, idx + 1, {
+            showDateCol: false,
+            wallets,
+            allWallets
+        })).join('');
 
         return `
             <div class="bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
@@ -2600,17 +3115,18 @@
                     </div>
                 </div>
 
-                <!-- Tabel 5 Kolom Input + Aksi Gaya Excel -->
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse min-w-[720px] text-left">
+                <!-- Tabel Desktop Muat 1 Layar Tanpa Horizontal Scroll -->
+                <div class="w-full overflow-x-hidden">
+                    <table class="w-full table-fixed border-collapse text-left">
                         <thead>
-                            <tr class="bg-[#e8f0eb] text-[#14532d] border-b border-slate-300 text-[11.5px] font-bold">
-                                <th class="px-2 py-2 text-center w-12 border-r border-slate-300">No</th>
-                                <th class="px-2.5 py-2 min-w-[200px] border-r border-slate-300">Bank / E-Wallet</th>
-                                <th class="px-2.5 py-2 min-w-[180px] border-r border-slate-300">Keterangan</th>
-                                <th class="px-2.5 py-2 text-right w-40 border-r border-slate-300">Nominal (Rp)</th>
-                                <th class="px-2.5 py-2 text-right w-36 border-r border-slate-300">Jasa (Rp)</th>
-                                <th class="px-2 py-2 text-center w-24">Aksi</th>
+                            <tr class="bg-[#e8f0eb] text-[#14532d] border-b border-slate-300 text-[11px] font-bold">
+                                <th class="px-1.5 py-2 text-center w-10 border-r border-slate-300">No</th>
+                                <th class="px-2 py-2 w-[165px] lg:w-[190px] border-r border-slate-300 truncate" title="Sumber Dana (Default: Rekening Agen BRILink)">Sumber Dana (Default)</th>
+                                <th class="px-2 py-2 w-[118px] lg:w-[132px] border-r border-slate-300">Transaksi</th>
+                                <th class="px-2 py-2 border-r border-slate-300">Keterangan</th>
+                                <th class="px-2 py-2 text-right w-[112px] lg:w-[132px] border-r border-slate-300">Nominal (Rp)</th>
+                                <th class="px-2 py-2 text-right w-[100px] lg:w-[118px] border-r border-slate-300">Jasa (Rp)</th>
+                                <th class="px-1.5 py-2 text-center w-[104px]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -2618,16 +3134,16 @@
                         </tbody>
                         <tfoot>
                             <tr class="bg-[#f1f5f9] border-t-2 border-slate-300 font-bold text-[12px] text-slate-900">
-                                <td colspan="3" class="px-3 py-2 text-right border-r border-slate-300 uppercase tracking-wide text-[11px] text-slate-600">
+                                <td colspan="4" class="px-3 py-2 text-right border-r border-slate-300 uppercase tracking-wide text-[11px] text-slate-600">
                                     Total Transaksi (${escHtml(state.filterDate)})
                                 </td>
-                                <td id="ppob-foot-nominal" class="px-2.5 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-slate-800">
+                                <td id="ppob-foot-nominal" class="px-2 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-slate-800">
                                     Rp ${fmtRp(totals.nominal)}
                                 </td>
-                                <td id="ppob-foot-jasa" class="px-2.5 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-[#14532d]">
+                                <td id="ppob-foot-jasa" class="px-2 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-[#14532d]">
                                     Rp ${fmtRp(totals.jasa)}
                                 </td>
-                                <td class="px-2 py-2 text-center text-[10.5px] text-slate-500 font-normal">
+                                <td class="px-1.5 py-2 text-center text-[10.5px] text-slate-500 font-normal">
                                     <span title="Tekan Enter untuk berpindah kolom">Enter &rarr;</span>
                                 </td>
                             </tr>
@@ -2635,9 +3151,190 @@
                     </table>
                 </div>
 
-                <div class="bg-slate-50 border-t border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600">
-                    <span><i class="fas fa-keyboard mr-1 text-[#18492b]"></i>Navigasi cepat: tekan <b>Enter</b> (Bank / E-Wallet &rarr; Keterangan &rarr; Nominal &rarr; Jasa &rarr; tambah baris baru otomatis).</span>
-                    <span>Nominal hanya untuk catatan/struk; kontrol saldo fisik Bank/E-Wallet dikelola di <b>Stock Opname Saldo</b>.</span>
+                <div class="bg-slate-50 border-t border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-[10.5px] text-slate-600">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+                        <span><i class="fas fa-keyboard mr-1 text-[#18492b]"></i>Navigasi: tekan <b>Enter</b> (Transaksi &rarr; Keterangan &rarr; Nominal &rarr; Jasa &rarr; tambah baris). Klik ikon <b>Edit (pensil)</b> untuk membuka kunci baris.</span>
+                        <span class="text-slate-500">Kontrol saldo fisik Bank/E-Wallet dikelola di <b>Stock Opname Saldo</b>.</span>
+                    </div>
+                    <button type="button" data-ppob-action="save-all"
+                        onclick="PpobTransferModule.saveAllPendingDesktop()"
+                        class="px-4 py-1.5 rounded bg-[#18492b] hover:bg-[#133b22] active:scale-[0.99] text-white font-bold text-[11.5px] shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                        <span>&#10003;</span>
+                        <span>Simpan Transaksi</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // ==================== RIWAYAT TRANSAKSI (HARI SEBELUMNYA - DESKTOP) ====================
+
+    function setRiwayatPreset(preset) {
+        const p = String(preset || 'all_prev');
+        state.riwayatPreset = p;
+        if (p === 'yesterday') {
+            state.riwayatDate = shiftIsoDay(toLocalIsoDay(''), -1);
+        } else if (p !== 'date') {
+            state.riwayatDate = '';
+        }
+        render();
+    }
+
+    function setRiwayatDate(dateVal) {
+        const clean = String(dateVal || '').trim();
+        if (clean) {
+            state.riwayatPreset = 'date';
+            state.riwayatDate = toLocalIsoDay(clean);
+        } else {
+            state.riwayatPreset = 'all_prev';
+            state.riwayatDate = '';
+        }
+        render();
+    }
+
+    function renderRiwayatRowsAndFooterHtml() {
+        const wallets = getBankEwalletOptions();
+        const allWallets = getAllCashBankWallets();
+        const trxs = getFilteredRiwayatTransactions();
+        const rows = trxs.map(buildRowModel);
+        const totals = computeTotals(rows);
+
+        const bodyHtml = rows.length
+            ? rows.map((r, idx) => renderDesktopRowHtml(r, idx + 1, {
+                showDateCol: true,
+                wallets,
+                allWallets
+            })).join('')
+            : `
+                <tr>
+                    <td colspan="8" class="px-4 py-8 text-center text-xs text-slate-500 bg-white">
+                        Tidak ada riwayat transaksi PPOB yang sesuai dengan filter tanggal/pencarian.
+                    </td>
+                </tr>
+            `;
+
+        return { bodyHtml, rows, totals };
+    }
+
+    function setRiwayatSearch(val) {
+        state.riwayatSearch = String(val ?? '');
+        const tbody = document.getElementById('ppob-riwayat-tbody');
+        const countEl = document.getElementById('ppob-riwayat-count');
+        const nomEl = document.getElementById('ppob-riwayat-foot-nominal');
+        const jasaEl = document.getElementById('ppob-riwayat-foot-jasa');
+        if (tbody) {
+            const { bodyHtml, rows, totals } = renderRiwayatRowsAndFooterHtml();
+            tbody.innerHTML = bodyHtml;
+            if (countEl) countEl.textContent = `${rows.length} transaksi`;
+            if (nomEl) nomEl.textContent = `Rp ${fmtRp(totals.nominal)}`;
+            if (jasaEl) jasaEl.textContent = `Rp ${fmtRp(totals.jasa)}`;
+        } else {
+            render();
+        }
+    }
+
+    function renderRiwayatPage() {
+        const { bodyHtml, rows, totals } = renderRiwayatRowsAndFooterHtml();
+        const todayIso = toLocalIsoDay('');
+        const maxPrevIso = shiftIsoDay(todayIso, -1);
+        const hasUnlocked = Object.keys(state.unlockedRows || {}).some(k => state.unlockedRows[k]);
+
+        const presetBtnClass = (active) => active
+            ? 'px-2.5 py-1 rounded bg-[#fbbf24] text-[#14532d] font-bold shadow-sm'
+            : 'px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold border border-white/20';
+
+        return `
+            <div class="bg-white border border-slate-300 rounded shadow-sm overflow-hidden">
+                <!-- Toolbar Header -->
+                <div class="bg-[#18492b] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-history text-amber-300"></i>
+                        <div>
+                            <h2 class="font-bold text-[13px] leading-tight">Riwayat Transaksi PPOB (Hari Sebelumnya)</h2>
+                            <p class="text-[10.5px] text-emerald-100/90">
+                                Lihat, filter berdasarkan tanggal, cetak ulang struk, serta edit atau hapus riwayat transaksi hari sebelumnya.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <button type="button" onclick="PpobTransferModule.setRiwayatPreset('all_prev')"
+                            class="${presetBtnClass(state.riwayatPreset === 'all_prev')}">
+                            Semua Sebelumnya
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.setRiwayatPreset('yesterday')"
+                            class="${presetBtnClass(state.riwayatPreset === 'yesterday')}">
+                            Kemarin
+                        </button>
+                        <button type="button" onclick="PpobTransferModule.setRiwayatPreset('7days')"
+                            class="${presetBtnClass(state.riwayatPreset === '7days')}">
+                            7 Hari Terakhir
+                        </button>
+                        <label class="flex items-center gap-1.5 bg-[#133b22] border border-emerald-700/60 rounded px-2 py-1">
+                            <span class="text-emerald-100 font-semibold">Tanggal:</span>
+                            <input type="date" id="ppob-riwayat-date" max="${escHtml(todayIso)}" value="${escHtml(state.riwayatDate)}"
+                                onchange="PpobTransferModule.setRiwayatDate(this.value)"
+                                class="bg-white text-slate-900 rounded px-1.5 py-0.5 text-[11px] font-semibold outline-none">
+                        </label>
+                        <input type="text" id="ppob-riwayat-search" value="${escHtml(state.riwayatSearch)}"
+                            oninput="PpobTransferModule.setRiwayatSearch(this.value)"
+                            placeholder="Cari keterangan / sumber dana..."
+                            class="bg-white text-slate-900 placeholder:text-slate-400 rounded px-2.5 py-1 text-[11px] w-44 lg:w-52 outline-none">
+                    </div>
+                </div>
+
+                <!-- Tabel Riwayat Transaksi Desktop -->
+                <div class="w-full overflow-x-hidden">
+                    <table class="w-full table-fixed border-collapse text-left">
+                        <thead>
+                            <tr class="bg-[#e8f0eb] text-[#14532d] border-b border-slate-300 text-[11px] font-bold">
+                                <th class="px-1.5 py-2 text-center w-10 border-r border-slate-300">No</th>
+                                <th class="px-2 py-2 w-[108px] lg:w-[118px] border-r border-slate-300">Tanggal</th>
+                                <th class="px-2 py-2 w-[155px] lg:w-[175px] border-r border-slate-300 truncate" title="Sumber Dana">Sumber Dana</th>
+                                <th class="px-2 py-2 w-[112px] lg:w-[126px] border-r border-slate-300">Transaksi</th>
+                                <th class="px-2 py-2 border-r border-slate-300">Keterangan</th>
+                                <th class="px-2 py-2 text-right w-[110px] lg:w-[124px] border-r border-slate-300">Nominal (Rp)</th>
+                                <th class="px-2 py-2 text-right w-[96px] lg:w-[110px] border-r border-slate-300">Jasa (Rp)</th>
+                                <th class="px-1.5 py-2 text-center w-[104px]">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ppob-riwayat-tbody">
+                            ${bodyHtml}
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-[#f1f5f9] border-t-2 border-slate-300 font-bold text-[12px] text-slate-900">
+                                <td colspan="5" class="px-3 py-2 text-right border-r border-slate-300 uppercase tracking-wide text-[11px] text-slate-600">
+                                    Total Riwayat (<span id="ppob-riwayat-count">${rows.length} transaksi</span>)
+                                </td>
+                                <td id="ppob-riwayat-foot-nominal" class="px-2 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-slate-800">
+                                    Rp ${fmtRp(totals.nominal)}
+                                </td>
+                                <td id="ppob-riwayat-foot-jasa" class="px-2 py-2 text-right font-mono tabular-nums border-r border-slate-300 text-[#14532d]">
+                                    Rp ${fmtRp(totals.jasa)}
+                                </td>
+                                <td class="px-1.5 py-2 text-center text-[10.5px] text-slate-500 font-normal">
+                                    &le; ${escHtml(maxPrevIso)}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="bg-slate-50 border-t border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-[10.5px] text-slate-600">
+                    <span><i class="fas fa-info-circle mr-1 text-[#18492b]"></i>Klik ikon <b>Edit (pensil)</b> pada baris untuk membuka kunci, lalu klik <b>&#10003; Simpan Transaksi</b> atau ikon pensil lagi untuk mengunci &amp; sinkron jurnal.</span>
+                    ${hasUnlocked ? `
+                        <button type="button" data-ppob-action="save-all"
+                            onclick="PpobTransferModule.saveAllPendingDesktop()"
+                            class="px-4 py-1.5 rounded bg-[#18492b] hover:bg-[#133b22] text-white font-bold text-[11.5px] shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                            <span>&#10003;</span>
+                            <span>Simpan Transaksi</span>
+                        </button>
+                    ` : `
+                        <button type="button" onclick="PpobTransferModule.setTab('jasa')"
+                            class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                            <i class="fas fa-arrow-left text-[#18492b]"></i>
+                            <span>Kembali ke Input Hari Ini</span>
+                        </button>
+                    `}
                 </div>
             </div>
         `;
@@ -2679,12 +3376,16 @@
             return;
         }
 
-        root.innerHTML = renderJasaPage() + renderDeleteModal();
+        if (state.activeTab === 'riwayat') {
+            root.innerHTML = renderRiwayatPage() + renderDeleteModal();
+        } else {
+            root.innerHTML = renderJasaPage() + renderDeleteModal();
+        }
 
         if (state.pendingFocus && state.pendingFocus.rowKey) {
             const pf = state.pendingFocus;
             state.pendingFocus = null;
-            focusCell(pf.rowKey, pf.col || 'bank', pf.col === 'nominal' || pf.col === 'jasa');
+            focusCell(pf.rowKey, pf.col || 'transaksi', pf.col === 'nominal' || pf.col === 'jasa' || pf.col === 'keterangan');
         }
     }
 
@@ -2955,10 +3656,15 @@
             draft = createBlankDraft();
             state.draftRows.push(draft);
         }
-        draft.serviceLabel = mapOcrServiceLabel(provider, desc);
+        const mappedLabel = mapOcrServiceLabel(provider, desc);
+        const mappedTransaksi = normalizeDesktopTransaksi(mappedLabel);
+        const ocrKet = [ref, target].filter(Boolean).join(' - ');
+        draft.transaksiType = mappedTransaksi;
+        draft.keterangan = ocrKet;
+        draft.serviceLabel = buildServiceLabel(mappedTransaksi, ocrKet);
         draft.nominal = Math.max(0, Math.round(Number(amount) || 0));
         draft.jasa = Math.max(0, Math.round(Number(margin) || 0));
-        draft.ref = [ref, target].filter(Boolean).join(' - ');
+        draft.ref = ocrKet;
         state.pendingFocus = { rowKey: draft.key, col: 'jasa', selectAll: true };
         render();
     }
@@ -2968,6 +3674,9 @@
             initialized: true,
             activeTab: state.activeTab,
             filterDate: state.filterDate,
+            riwayatPreset: state.riwayatPreset,
+            riwayatDate: state.riwayatDate,
+            riwayatSearch: state.riwayatSearch,
             draftRows: state.draftRows.map(d => ({ ...d }))
         };
     }
@@ -2976,9 +3685,13 @@
         if (!snap || !snap.initialized) return false;
         state.activeTab = normalizeTabId(snap.activeTab);
         state.filterDate = snap.filterDate ? toLocalIsoDay(snap.filterDate) : toLocalIsoDay('');
+        state.riwayatPreset = snap.riwayatPreset || 'all_prev';
+        state.riwayatDate = snap.riwayatDate ? toLocalIsoDay(snap.riwayatDate) : '';
+        state.riwayatSearch = String(snap.riwayatSearch || '');
         state.draftRows = Array.isArray(snap.draftRows) && snap.draftRows.length
             ? snap.draftRows.map(d => ({ ...d }))
             : [createBlankDraft()];
+        state.unlockedRows = {};
         state.initialized = true;
         render();
         return true;
@@ -2987,15 +3700,22 @@
     global.PpobTransferModule = {
         SERVICE_OPTIONS,
         MOBILE_SERVICE_CHIPS,
+        DESKTOP_TRANSAKSI_OPTIONS,
         render,
         refresh,
         setTab,
         setFilterDate,
+        setRiwayatPreset,
+        setRiwayatDate,
+        setRiwayatSearch,
         onMoneyInput,
+        onTextInput,
         onSelectChange,
         onRowFocusOut,
         handleCellKeyDown,
         addRow,
+        toggleEditRow,
+        saveAllPendingDesktop,
         printRowReceipt,
         requestDeleteRow,
         cancelDeleteRow,

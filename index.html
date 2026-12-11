@@ -17921,10 +17921,13 @@ END $$;</div>
             }
             if (viewId === 'ppob') {
                 const rawSub = String(subOpt || activeSubState.ppob || 'jasa').trim();
-                const sub = (rawSub === 'opname_saldo' || rawSub === 'opname_dana') ? 'opname_saldo' : 'jasa';
+                const sub = (rawSub === 'opname_saldo' || rawSub === 'opname_dana')
+                    ? 'opname_saldo'
+                    : (rawSub === 'riwayat' ? 'riwayat' : 'jasa');
                 const map = {
                     jasa: { id: 'ppob-jasa', title: 'Jasa Transfer & PPOB' },
-                    opname_saldo: { id: 'ppob-opname-saldo', title: 'Stock Opname Saldo' }
+                    opname_saldo: { id: 'ppob-opname-saldo', title: 'Stock Opname Saldo' },
+                    riwayat: { id: 'ppob-riwayat', title: 'Riwayat Transaksi PPOB' }
                 };
                 const m = map[sub] || map.jasa;
                 return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob' };
@@ -18306,6 +18309,9 @@ END $$;</div>
                 const sub = String(subOpt || activeSubState.ppob || 'jasa').trim();
                 if (sub === 'opname_saldo' || sub === 'opname_dana') {
                     return { any: ['ppob.transact', 'acc.view', 'wallet.manage'], label: 'Stock Opname Saldo PPOB' };
+                }
+                if (sub === 'riwayat') {
+                    return { any: ['ppob.transact'], label: 'Riwayat Transaksi PPOB' };
                 }
                 return { any: ['ppob.transact'], label: 'Jasa Transfer & PPOB' };
             }
@@ -19955,13 +19961,16 @@ END $$;</div>
                 case 'ppob': {
                     const isPpobActive = (k) => {
                         const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-                        const normActive = (activeSubState.ppob === 'opname_saldo' || activeSubState.ppob === 'opname_dana') ? 'opname_saldo' : 'jasa';
+                        const normActive = (activeSubState.ppob === 'opname_saldo' || activeSubState.ppob === 'opname_dana')
+                            ? 'opname_saldo'
+                            : (activeSubState.ppob === 'riwayat' ? 'riwayat' : 'jasa');
                         return Boolean(cur && cur.viewId === 'ppob' && normActive === k);
                     };
                     return pack([
                         grp('Menu PPOB', [
                             g(C.blue, 'fa-exchange-alt', 'Jasa Transfer\n& PPOB', () => setPpobMode('jasa'), isPpobActive('jasa'), null, false, hasPermission('ppob.transact')),
-                            g(C.emerald, 'fa-clipboard-check', 'Stock Opname\nSaldo', () => setPpobMode('opname_saldo'), isPpobActive('opname_saldo'), null, false, hasAnyPermission(['ppob.transact', 'acc.view', 'wallet.manage']))
+                            g(C.emerald, 'fa-clipboard-check', 'Stock Opname\nSaldo', () => setPpobMode('opname_saldo'), isPpobActive('opname_saldo'), null, false, hasAnyPermission(['ppob.transact', 'acc.view', 'wallet.manage'])),
+                            g(C.indigo, 'fa-history', 'Riwayat\nTransaksi', () => setPpobMode('riwayat'), isPpobActive('riwayat'), null, false, hasPermission('ppob.transact'))
                         ])
                     ]);
                 }
@@ -38052,12 +38061,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         };
 
         function setPpobMode(mode) {
-            const norm = (mode === 'opname_saldo' || mode === 'opname_dana') ? 'opname_saldo' : 'jasa';
+            const norm = (mode === 'opname_saldo' || mode === 'opname_dana')
+                ? 'opname_saldo'
+                : (mode === 'riwayat' ? 'riwayat' : 'jasa');
             openGlobalViewTab('ppob', norm);
         }
 
         function applyPpobSubMode(mode, targetTab = null) {
-            const norm = (mode === 'opname_saldo' || mode === 'opname_dana') ? 'opname_saldo' : 'jasa';
+            const norm = (mode === 'opname_saldo' || mode === 'opname_dana')
+                ? 'opname_saldo'
+                : (mode === 'riwayat' ? 'riwayat' : 'jasa');
             activeSubState.ppob = norm;
             if (typeof PpobTransferModule !== 'undefined') {
                 if (targetTab && restorePpobTabViewState(targetTab)) {
