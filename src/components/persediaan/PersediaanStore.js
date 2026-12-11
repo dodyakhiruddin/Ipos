@@ -579,6 +579,11 @@
                 if (typeof global.FifoEngine.flushPendingSyncOps === 'function') {
                     await global.FifoEngine.flushPendingSyncOps();
                 }
+                if (typeof global.FifoEngine.deduplicateOpeningLayers === 'function') {
+                    await global.FifoEngine.deduplicateOpeningLayers(app.saldoAwalItems, {
+                        defaultTimestamp: app.settings?.tanggal_saldo_awal
+                    });
+                }
                 if (typeof global.FifoEngine.migrateExistingStockToFifo === 'function') {
                     await global.FifoEngine.migrateExistingStockToFifo({ silent: true, skipSave: true });
                 }
@@ -814,14 +819,39 @@
         let totalAssetValue = 0;
         const defWh = normWh('');
 
+        const validWhSet = new Set(
+            (Array.isArray(app.warehouses) ? app.warehouses : [])
+                .map(w => String(w?.code || '').trim().toUpperCase())
+                .filter(Boolean)
+        );
+        validWhSet.add(defWh);
+        validWhSet.add('UTM');
+
         byCode.forEach(b => {
             const prevStock = Number(b.item.stock) || 0;
             const whMap = fifoQtyByCodeWh.get(b.codeUp);
             let nextStock = prevStock;
 
+            if (b.item.stockByLoc && typeof b.item.stockByLoc === 'object') {
+                Object.keys(b.item.stockByLoc).forEach(k => {
+                    const ku = String(k || '').trim().toUpperCase();
+                    if (!validWhSet.has(ku) && !(whMap && whMap.has(ku))) {
+                        delete b.item.stockByLoc[k];
+                    }
+                });
+            }
+
             if (whMap && whMap.size > 0) {
                 if (!b.item.stockByLoc || typeof b.item.stockByLoc !== 'object') {
-                    b.item.stockByLoc = { [defWh]: prevStock };
+                    b.item.stockByLoc = {};
+                }
+                if (isAllWh) {
+                    Object.keys(b.item.stockByLoc).forEach(k => {
+                        const ku = String(k || '').trim().toUpperCase();
+                        if (!whMap.has(ku)) b.item.stockByLoc[k] = 0;
+                    });
+                } else if (!whMap.has(targetWh)) {
+                    b.item.stockByLoc[targetWh] = 0;
                 }
                 whMap.forEach((remQty, wh) => {
                     if (isAllWh || wh === targetWh) {

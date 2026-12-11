@@ -411,17 +411,33 @@
             byItem.get(ck).add(wh);
         }
 
+        const validWhSet = new Set(
+            (Array.isArray(app.warehouses) ? app.warehouses : [])
+                .map(w => normWh(w?.code))
+                .filter(Boolean)
+        );
+        validWhSet.add(normWh());
+        validWhSet.add('UTM');
+
         for (const [ck, whSet] of byItem.entries()) {
             const master = findMasterItem(ck);
             if (!master) continue;
             const defWh = normWh();
             if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
-                master.stockByLoc = { [defWh]: Number(master.stock) || 0 };
+                master.stockByLoc = {};
             }
 
             const itemLayersAll = layers
                 .filter(sl => normCode(sl.item_code) === ck)
                 .sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+
+            const layerWhSet = new Set(itemLayersAll.map(sl => normWh(sl.warehouse_code)));
+            Object.keys(master.stockByLoc).forEach(k => {
+                const ku = normWh(k);
+                if (!validWhSet.has(ku) && !layerWhSet.has(ku)) {
+                    delete master.stockByLoc[k];
+                }
+            });
 
             for (const wh of whSet) {
                 const whLayers = itemLayersAll.filter(sl => normWh(sl.warehouse_code) === wh);

@@ -16647,8 +16647,24 @@ END $$;</div>
             initSupabaseClient();
             syncBase = null; syncVersion = 0;
             if (isLoggedIn) await initialCloudSync();
-            if (typeof window.FifoEngine?.migrateExistingStockToFifo === 'function') {
-                try { await window.FifoEngine.migrateExistingStockToFifo({ silent: true }); } catch (e) { console.warn('Migrasi FIFO awal dilewati:', e); }
+            if (window.FifoEngine) {
+                try {
+                    const migRes = typeof window.FifoEngine.migrateExistingStockToFifo === 'function'
+                        ? await window.FifoEngine.migrateExistingStockToFifo({ silent: true, skipSave: true })
+                        : null;
+                    const dedupRes = typeof window.FifoEngine.deduplicateOpeningLayers === 'function'
+                        ? await window.FifoEngine.deduplicateOpeningLayers(appState.saldoAwalItems, { silent: true, defaultTimestamp: appState.settings?.tanggal_saldo_awal })
+                        : null;
+                    const fixedCodes = (dedupRes?.fixed_items || []).map(x => x.item_code).filter(Boolean);
+                    const saiCodes = (appState.saldoAwalItems || []).map(x => x?.code).filter(Boolean);
+                    const checkCodes = [...new Set([...fixedCodes, ...saiCodes])];
+                    if (checkCodes.length > 0 && typeof syncMasterItemsFromFifoMirror === 'function') {
+                        const changed = syncMasterItemsFromFifoMirror(checkCodes);
+                        if ((changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0) && typeof saveAppState === 'function') {
+                            try { await saveAppState(); } catch (_) {}
+                        }
+                    }
+                } catch (e) { console.warn('Migrasi/dedup FIFO awal dilewati:', e); }
             }
         }
 
@@ -25313,6 +25329,80 @@ END $$;</div>
             return { allowed: true, code: codeKey, reason: '' };
         }
 
+        function syncMasterItemsFromFifoMirror(itemCodes = null) {
+            const fifo = appState?.fifo;
+            if (!appState || !fifo || !Array.isArray(appState.items)) return false;
+            const tid = window.FifoEngine?.getTenantId?.() || 'DEFAULT';
+            const defWh = (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+            const targetSet = Array.isArray(itemCodes) && itemCodes.length > 0
+                ? new Set(itemCodes.map(c => String(c || '').trim().toUpperCase()).filter(Boolean))
+                : null;
+            const validWhSet = new Set(
+                (Array.isArray(appState.warehouses) ? appState.warehouses : [])
+                    .map(w => String(w?.code || '').trim().toUpperCase())
+                    .filter(Boolean)
+            );
+            validWhSet.add(String(defWh).trim().toUpperCase() || 'UTM');
+            validWhSet.add('UTM');
+
+            const allLayers = (fifo.stockLayers || []).filter(sl => sl && (!sl.tenant_id || sl.tenant_id === tid));
+            let anyChanged = false;
+
+            for (const master of appState.items) {
+                if (!master || !master.code) continue;
+                const ck = String(master.code).trim().toUpperCase();
+                if (targetSet && !targetSet.has(ck)) continue;
+
+                const itemLayers = allLayers
+                    .filter(sl => String(sl.item_code || '').trim().toUpperCase() === ck)
+                    .sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
+                if (itemLayers.length === 0) continue;
+
+                const whTotals = new Map();
+                for (const sl of itemLayers) {
+                    const wh = String(sl.warehouse_code || defWh || 'UTM').trim().toUpperCase() || 'UTM';
+                    whTotals.set(wh, (whTotals.get(wh) || 0) + Math.max(0, Number(sl.qty_remaining) || 0));
+                }
+
+                if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
+                    master.stockByLoc = {};
+                }
+                Object.keys(master.stockByLoc).forEach(k => {
+                    const ku = String(k || '').trim().toUpperCase();
+                    if (!validWhSet.has(ku) && !whTotals.has(ku)) {
+                        delete master.stockByLoc[k];
+                        anyChanged = true;
+                    } else if (!whTotals.has(ku) && (Number(master.stockByLoc[k]) || 0) !== 0) {
+                        master.stockByLoc[k] = 0;
+                        anyChanged = true;
+                    }
+                });
+                whTotals.forEach((remQty, wh) => {
+                    const rounded = Math.round(remQty * 10000) / 10000;
+                    if ((Number(master.stockByLoc[wh]) || 0) !== rounded) {
+                        master.stockByLoc[wh] = rounded;
+                        anyChanged = true;
+                    }
+                });
+
+                const nextStock = Math.round(Object.values(master.stockByLoc).reduce((s, v) => s + Math.max(0, Number(v) || 0), 0) * 10000) / 10000;
+                if ((Number(master.stock) || 0) !== nextStock) {
+                    master.stock = nextStock;
+                    anyChanged = true;
+                }
+
+                const oldestActive = itemLayers.find(sl => (Number(sl.qty_remaining) || 0) > 0 && (Number(sl.unit_cost) || 0) > 0);
+                if (oldestActive) {
+                    const nextCost = Math.round(Number(oldestActive.unit_cost) || 0);
+                    if (nextCost > 0 && (Number(master.cost) || 0) !== nextCost) {
+                        master.cost = nextCost;
+                        anyChanged = true;
+                    }
+                }
+            }
+            return anyChanged;
+        }
+
         function applyDeletedSaldoAwalMasterEffects(deletedCodes) {
             const codeSet = new Set((deletedCodes || []).map(c => String(c || '').trim().toUpperCase()).filter(Boolean));
             if (!codeSet.size) return;
@@ -25321,6 +25411,7 @@ END $$;</div>
                 const ck = String(it?.code || '').trim().toUpperCase();
                 if (!codeSet.has(ck)) return;
                 it.stock = 0;
+                it.stockByLoc = {};
             });
             appState.stockLedger = (appState.stockLedger || []).filter(l => {
                 if (!l) return true;
@@ -25348,6 +25439,22 @@ END $$;</div>
             if (!confirm(`Hapus detail Saldo Awal untuk item: ${targetRow.code} (${targetRow.name || '-'})?\nStok pada master item terkait akan di-nol-kan.`)) return;
 
             const deletedCode = targetRow.code;
+            const targetWh = String(targetRow.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+            if (window.FifoEngine && typeof window.FifoEngine.reconcileSaldoAwalLayers === 'function') {
+                try {
+                    await window.FifoEngine.reconcileSaldoAwalLayers({
+                        entries: [],
+                        removedPairs: [{ code: deletedCode, warehouse: targetWh }],
+                        trxTimestamp: appState.settings?.tanggal_saldo_awal
+                    });
+                } catch (fifoErr) {
+                    const msg = fifoErr?.message || 'Gagal menghapus layer FIFO Saldo Awal.';
+                    showSaldoAwalWarning(`<i class="fas fa-exclamation-triangle mr-1.5"></i> <b>Hapus Detail Ditolak FIFO:</b> ${esc(msg)}`);
+                    showToast(msg, 'error');
+                    return;
+                }
+            }
+
             saldoAwalDraftRows.splice(targetIdx, 1);
             selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? Math.min(targetIdx, saldoAwalDraftRows.length - 1) : -1;
 
@@ -25389,6 +25496,33 @@ END $$;</div>
 
             if (!confirm(`Hapus SELURUH data Saldo Awal Item (${allCodes.length} item)?\nStok pada master item terkait akan di-nol-kan.`)) return;
 
+            if (window.FifoEngine && typeof window.FifoEngine.reconcileSaldoAwalLayers === 'function') {
+                const pairMap = new Map();
+                [...saldoAwalDraftRows, ...(appState.saldoAwalItems || [])].forEach(r => {
+                    const c = String(r?.code || '').trim().toUpperCase();
+                    if (!c) return;
+                    const w = String(r?.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+                    pairMap.set(`${c}::${w}`, { code: c, warehouse: w });
+                });
+                allCodes.forEach(c => {
+                    if (![...pairMap.values()].some(p => p.code === c)) {
+                        pairMap.set(`${c}::UTM`, { code: c, warehouse: 'UTM' });
+                    }
+                });
+                try {
+                    await window.FifoEngine.reconcileSaldoAwalLayers({
+                        entries: [],
+                        removedPairs: [...pairMap.values()],
+                        trxTimestamp: appState.settings?.tanggal_saldo_awal
+                    });
+                } catch (fifoErr) {
+                    const msg = fifoErr?.message || 'Gagal menghapus layer FIFO Saldo Awal.';
+                    showSaldoAwalWarning(`<i class="fas fa-ban mr-1"></i> <b>Hapus Saldo Awal Ditolak FIFO:</b> ${esc(msg)}`);
+                    showToast(msg, 'error');
+                    return;
+                }
+            }
+
             saldoAwalDraftRows = [];
             selectedSaldoAwalIdx = -1;
             applyDeletedSaldoAwalMasterEffects(allCodes);
@@ -25414,13 +25548,22 @@ END $$;</div>
                     return;
                 }
                 const norm = normalizeSaldoAwalRow({ ...raw, code, price: Number(master.price) || 0, updatedAt: nowIso }, master);
-                dedupMap.set(code, norm);
+                const pairKey = `${norm.code}::${String(norm.warehouse || 'UTM').trim().toUpperCase() || 'UTM'}`;
+                dedupMap.set(pairKey, norm);
             }
 
             const nextList = [...dedupMap.values()];
-            const prevSavedCodes = (appState.saldoAwalItems || []).map(r => String(r?.code || '').trim().toUpperCase()).filter(Boolean);
+            const prevSavedRows = Array.isArray(appState.saldoAwalItems) ? appState.saldoAwalItems : [];
+            const prevSavedCodes = [...new Set(prevSavedRows.map(r => String(r?.code || '').trim().toUpperCase()).filter(Boolean))];
             const nextCodeSet = new Set(nextList.map(r => r.code));
+            const nextPairSet = new Set(nextList.map(r => `${r.code}::${String(r.warehouse || 'UTM').trim().toUpperCase() || 'UTM'}`));
             const removedCodes = prevSavedCodes.filter(c => !nextCodeSet.has(c));
+            const removedPairs = prevSavedRows
+                .map(r => ({
+                    code: String(r?.code || '').trim().toUpperCase(),
+                    warehouse: String(r?.warehouse || 'UTM').trim().toUpperCase() || 'UTM'
+                }))
+                .filter(p => p.code && !nextPairSet.has(`${p.code}::${p.warehouse}`));
 
             if (removedCodes.length > 0) {
                 for (const c of removedCodes) {
@@ -25431,26 +25574,83 @@ END $$;</div>
                         return;
                     }
                 }
+            }
+
+            // Reconcile layer FIFO SALDO-AWAL terlebih dahulu dengan validasi ketat FIFO (periode & qty >= terpakai)
+            if (window.FifoEngine) {
+                try {
+                    if (typeof window.FifoEngine.reconcileSaldoAwalLayers === 'function') {
+                        await window.FifoEngine.reconcileSaldoAwalLayers({
+                            entries: nextList.map(entry => ({
+                                code: entry.code,
+                                warehouse: String(entry.warehouse || 'UTM').trim().toUpperCase() || 'UTM',
+                                qty: entry.qty,
+                                unit: entry.unit || 'PCS',
+                                unitCost: entry.cost,
+                                trxTimestamp: saTimestamp
+                            })),
+                            removedPairs,
+                            trxTimestamp: saTimestamp
+                        });
+                    } else {
+                        try { await window.FifoEngine.reverseFifoDoc('SALDO-AWAL', 'IN'); } catch (_) {}
+                        for (let rIdx = 0; rIdx < nextList.length; rIdx++) {
+                            const entry = nextList[rIdx];
+                            if ((Number(entry.qty) || 0) <= 0) continue;
+                            const wh = String(entry.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+                            await window.FifoEngine.createStockLayer({
+                                itemCode: entry.code,
+                                warehouseCode: wh,
+                                sourceType: 'SALDO_AWAL',
+                                sourceDocNo: 'SALDO-AWAL',
+                                sourceDetailId: `SALDO-AWAL#${wh}#${entry.code}`,
+                                trxTimestamp: saTimestamp,
+                                qty: entry.qty,
+                                unit: entry.unit || 'PCS',
+                                unitCost: entry.cost
+                            });
+                        }
+                    }
+                } catch (fifoErr) {
+                    const errMsg = fifoErr?.message || String(fifoErr);
+                    showSaldoAwalWarning(`<i class="fas fa-exclamation-triangle mr-1"></i> <b>Simpan Ditolak Aturan FIFO:</b> ${esc(errMsg)}`);
+                    showToast('Peringatan FIFO Saldo Awal: ' + errMsg, 'error');
+                    return;
+                }
+            }
+
+            if (removedCodes.length > 0) {
                 applyDeletedSaldoAwalMasterEffects(removedCodes);
             }
 
             if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
 
+            const touchedCodes = new Set();
             nextList.forEach(entry => {
                 const master = (appState.items || []).find(it => String(it?.code || '').trim().toUpperCase() === entry.code);
                 if (!master) return;
-                master.stock = entry.qty;
+                const wh = String(entry.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
+                touchedCodes.add(entry.code);
+
+                if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
+                    master.stockByLoc = {};
+                }
+                master.stockByLoc[wh] = Number(entry.qty) || 0;
+                master.stock = Object.values(master.stockByLoc).reduce((s, v) => s + Math.max(0, Number(v) || 0), 0);
                 master.cost = entry.cost;
                 if (entry.unit) master.unit = entry.unit;
                 entry.name = master.name || entry.name;
 
                 appState.stockLedger = appState.stockLedger.filter(l => !(
                     l && String(l.code || '').trim().toUpperCase() === entry.code &&
-                    l.type === 'STOK AWAL' && l.ref === 'SALDO-AWAL'
+                    l.type === 'STOK AWAL' && l.ref === 'SALDO-AWAL' &&
+                    String(l.warehouse || l.location || 'UTM').trim().toUpperCase() === wh
                 ));
                 appState.stockLedger.unshift({
                     date: saTimestamp,
                     ref: 'SALDO-AWAL',
+                    location: wh,
+                    warehouse: wh,
                     code: master.code,
                     name: master.name,
                     type: 'STOK AWAL',
@@ -25459,6 +25659,11 @@ END $$;</div>
                     balance: entry.qty
                 });
             });
+
+            // Sinkronkan master.stockByLoc & master.stock terhadap layer FIFO aktif (menjaga mutasi BL/JL yang sudah ada)
+            if (touchedCodes.size > 0) {
+                syncMasterItemsFromFifoMirror([...touchedCodes]);
+            }
 
             appState.saldoAwalItems = nextList.map(r => ({
                 code: r.code,
@@ -25474,40 +25679,9 @@ END $$;</div>
             saldoAwalDraftInitialized = true;
             selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? Math.min(Math.max(0, selectedSaldoAwalIdx), saldoAwalDraftRows.length - 1) : -1;
 
-            if (window.FifoEngine) {
-                try {
-                    try { await window.FifoEngine.reverseFifoDoc('SALDO-AWAL', 'IN'); } catch (_) {}
-                    for (let rIdx = 0; rIdx < nextList.length; rIdx++) {
-                        const entry = nextList[rIdx];
-                        if ((Number(entry.qty) || 0) <= 0) continue;
-                        const wh = String(entry.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
-                        const hasLayer = (appState.fifo?.stockLayers || []).some(sl =>
-                            String(sl.item_code || '').toUpperCase() === entry.code &&
-                            String(sl.warehouse_code || 'UTM').toUpperCase() === wh &&
-                            sl.source_doc_no === 'SALDO-AWAL'
-                        );
-                        if (!hasLayer) {
-                            await window.FifoEngine.createStockLayer({
-                                itemCode: entry.code,
-                                warehouseCode: wh,
-                                sourceType: 'SALDO_AWAL',
-                                sourceDocNo: 'SALDO-AWAL',
-                                sourceDetailId: `SALDO-AWAL#${wh}#${entry.code}`,
-                                trxTimestamp: saTimestamp,
-                                qty: entry.qty,
-                                unit: entry.unit || 'PCS',
-                                unitCost: entry.cost
-                            });
-                        }
-                    }
-                } catch (fifoErr) {
-                    showToast('Peringatan FIFO Saldo Awal: ' + (fifoErr?.message || fifoErr), 'error');
-                }
-            }
-
             await saveAppState();
             renderSaldoAwalItemView();
-            showToast(`Saldo Awal Item tersimpan (${nextList.length} item) dan stok/HPP master diperbarui!`, 'success');
+            showToast(`Saldo Awal Item tersimpan (${nextList.length} item) dan stok/HPP master disinkronkan dengan FIFO!`, 'success');
         }
 
         function closeSaldoAwalItemTab() {
@@ -26663,16 +26837,30 @@ END $$;</div>
                 return evOffice === warehouse;
             });
 
-            // Hitung Saldo Awal dasar untuk gudang terpilih
+            // Hitung Saldo Awal dasar untuk gudang terpilih (utamakan saldoAwalItems & layer pembuka FIFO)
+            const codeUpper = entry.code.toUpperCase();
+            const saiMatches = (appState.saldoAwalItems || []).filter(r =>
+                String(r?.code || '').trim().toUpperCase() === codeUpper
+                && String(r?.warehouse || 'UTM').trim().toUpperCase() === warehouse
+            );
             let baseStokAwal = 0;
-            if (warehouse === 'UTM' || warehouse === defaultLoc) {
-                baseStokAwal = Number(entry.stokAwal) || 0;
+            if (saiMatches.length > 0) {
+                baseStokAwal = saiMatches.reduce((s, r) => s + (Number(r?.qty) || 0), 0);
             } else {
-                const saiMatch = (appState.saldoAwalItems || []).find(r =>
-                    String(r?.code || '').trim().toUpperCase() === entry.code.toUpperCase()
-                    && String(r?.warehouse || 'UTM').trim().toUpperCase() === warehouse
+                const openingLayers = (appState.fifo?.stockLayers || []).filter(sl =>
+                    sl &&
+                    String(sl.item_code || '').trim().toUpperCase() === codeUpper &&
+                    String(sl.warehouse_code || 'UTM').trim().toUpperCase() === warehouse &&
+                    (sl.source_doc_no === 'SALDO-AWAL' || sl.source_doc_no === 'MIGRASI-SALDO-AWAL')
                 );
-                baseStokAwal = saiMatch ? (Number(saiMatch.qty) || 0) : 0;
+                if (openingLayers.length > 0) {
+                    baseStokAwal = openingLayers.reduce((s, sl) => s + (Number(sl.qty_in) || 0), 0);
+                } else if (warehouse === 'UTM' || warehouse === defaultLoc) {
+                    const hasAnySaiForCode = (appState.saldoAwalItems || []).some(r =>
+                        String(r?.code || '').trim().toUpperCase() === codeUpper
+                    );
+                    baseStokAwal = hasAnySaiForCode ? 0 : (Number(entry.stokAwal) || 0);
+                }
             }
 
             const periodStartMs = new Date(year, month - 1, 1, 0, 0, 0, 0).getTime();
@@ -57051,7 +57239,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             } else {
                 hideLoggedOutScreen();
                 await step('sync', initialCloudSync);
-                await step('fifo-migrate', () => window.FifoEngine?.migrateExistingStockToFifo({ silent: true }));
+                await step('fifo-migrate', async () => {
+                    if (!window.FifoEngine) return;
+                    const migRes = typeof window.FifoEngine.migrateExistingStockToFifo === 'function'
+                        ? await window.FifoEngine.migrateExistingStockToFifo({ silent: true, skipSave: true })
+                        : null;
+                    const dedupRes = typeof window.FifoEngine.deduplicateOpeningLayers === 'function'
+                        ? await window.FifoEngine.deduplicateOpeningLayers(appState.saldoAwalItems, { silent: true, defaultTimestamp: appState.settings?.tanggal_saldo_awal })
+                        : null;
+                    const fixedCodes = (dedupRes?.fixed_items || []).map(x => x.item_code).filter(Boolean);
+                    const saiCodes = (appState.saldoAwalItems || []).map(x => x?.code).filter(Boolean);
+                    const checkCodes = [...new Set([...fixedCodes, ...saiCodes])];
+                    if (checkCodes.length > 0 && typeof syncMasterItemsFromFifoMirror === 'function') {
+                        const changed = syncMasterItemsFromFifoMirror(checkCodes);
+                        if (changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0) {
+                            try { await saveAppState(); } catch (_) {}
+                            if (typeof refreshAllUI === 'function') {
+                                try { refreshAllUI(); } catch (_) {}
+                            }
+                        }
+                    }
+                });
                 await step('offer-shared', offerSharedProof);
             }
             if (isMobilePpobMode()) {

@@ -10,6 +10,8 @@ import {
   recalculateAllFifo,
   reverseFifoDoc,
   reconcileInDocLayers,
+  reconcileOpeningLayers,
+  deduplicateOpeningLayers,
   migrateExistingStockToFifo,
   setAccountingPeriodStatus,
   syncFifoToSupabase,
@@ -356,6 +358,26 @@ app.post('/api/fifo/:tenantId/reconcile-in', async (req, res) => {
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
   try {
     return res.json(await reconcileInDocLayers(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/reconcile-opening', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await reconcileOpeningLayers(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/deduplicate-opening', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await deduplicateOpeningLayers(tid, req.body || {}));
   } catch (err) {
     return sendFifoError(res, err);
   }
