@@ -18,7 +18,9 @@ import {
   listAllTenantIds,
   createFifoSnapshot,
   restoreFifoSnapshot,
-  discardFifoSnapshot
+  discardFifoSnapshot,
+  repairInconsistentFifoLayers,
+  resetOpeningLayers
 } from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -439,6 +441,26 @@ app.post('/api/fifo/:tenantId/discard-snapshot', async (req, res) => {
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
   try {
     return res.json(await discardFifoSnapshot(tid, req.body?.snapshot_id));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/repair-inconsistent', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await repairInconsistentFifoLayers(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/reset-opening', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await resetOpeningLayers(tid, req.body || {}));
   } catch (err) {
     return sendFifoError(res, err);
   }

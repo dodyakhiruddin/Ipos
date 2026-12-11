@@ -913,6 +913,13 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
       return { ok: true, tenant_id: tid, updated_pairs: 0, doc_hpp_map: {} };
     }
 
+    // Hitung total unit yang benar-benar sudah terpakai (cek baik qty_in - qty_remaining maupun stock_layer_allocations)
+    const allocConsumedByLayerId = new Map();
+    for (const al of (clone.stock_layer_allocations || [])) {
+      if (al.tenant_id !== tid || al.is_deficit || al.layer_id === null || al.layer_id === undefined) continue;
+      allocConsumedByLayerId.set(al.layer_id, roundQty((allocConsumedByLayerId.get(al.layer_id) || 0) + roundQty(al.qty_taken)));
+    }
+
     // Validasi aturan FIFO terlebih dahulu sebelum mutasi (periode & jumlah sudah terpakai)
     const pairMeta = new Map();
     for (const [pairKey, d] of desiredByPair.entries()) {
@@ -932,9 +939,16 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
         });
 
       let totalConsumed = 0;
+      let hasInconsistentRemaining = false;
       for (const l of openingLayers) {
         assertPeriodOpen(clone, tid, l.trx_timestamp);
-        totalConsumed = roundQty(totalConsumed + Math.max(0, roundQty(l.qty_in) - roundQty(l.qty_remaining)));
+        const byDiff = Math.max(0, roundQty(l.qty_in) - roundQty(l.qty_remaining));
+        const byAlloc = allocConsumedByLayerId.get(l.id) || 0;
+        const expectedRem = roundQty(Math.max(0, roundQty(l.qty_in) - byAlloc));
+        if (roundQty(l.qty_remaining) !== expectedRem) {
+          hasInconsistentRemaining = true;
+        }
+        totalConsumed = roundQty(totalConsumed + Math.max(byDiff, byAlloc));
       }
 
       if (d.qty < totalConsumed) {
@@ -944,14 +958,14 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
         );
       }
 
-      pairMeta.set(pairKey, { openingLayers, totalConsumed });
+      pairMeta.set(pairKey, { openingLayers, totalConsumed, hasInconsistentRemaining });
     }
 
     const recalcPairs = new Set();
     const removeLayerIds = new Set();
 
     for (const [pairKey, d] of desiredByPair.entries()) {
-      const { openingLayers } = pairMeta.get(pairKey);
+      const { openingLayers, hasInconsistentRemaining } = pairMeta.get(pairKey);
       const hasAnyOpening = openingLayers.length > 0;
       const hadDuplicate = openingLayers.length > 1 || openingLayers.some(l => String(l.source_doc_no || '').trim().toUpperCase() === 'MIGRASI-SALDO-AWAL');
 
@@ -984,22 +998,25 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
       } else {
         const changed = (
           hadDuplicate ||
+          hasInconsistentRemaining ||
           roundQty(primaryLayer.qty_in) !== d.qty ||
           roundCost(primaryLayer.unit_cost) !== d.cost ||
           (Date.parse(primaryLayer.trx_timestamp) || 0) !== (Date.parse(d.ts) || 0)
         );
-        primaryLayer.source_type = 'SALDO_AWAL';
-        primaryLayer.source_doc_no = 'SALDO-AWAL';
-        primaryLayer.source_detail_id = `SALDO-AWAL#${d.wh}#${d.code}`;
-        primaryLayer.trx_timestamp = d.ts;
-        primaryLayer.qty_in = d.qty;
-        primaryLayer.qty_remaining = d.qty;
-        primaryLayer.unit_cost = d.cost;
+        if (changed) {
+          primaryLayer.source_type = 'SALDO_AWAL';
+          primaryLayer.source_doc_no = 'SALDO-AWAL';
+          primaryLayer.source_detail_id = `SALDO-AWAL#${d.wh}#${d.code}`;
+          primaryLayer.trx_timestamp = d.ts;
+          primaryLayer.qty_in = d.qty;
+          primaryLayer.qty_remaining = d.qty;
+          primaryLayer.unit_cost = d.cost;
 
-        for (let i = 1; i < openingLayers.length; i++) {
-          removeLayerIds.add(openingLayers[i].id);
+          for (let i = 1; i < openingLayers.length; i++) {
+            removeLayerIds.add(openingLayers[i].id);
+          }
+          recalcPairs.add(pairKey);
         }
-        if (changed) recalcPairs.add(pairKey);
       }
     }
 
@@ -1500,4 +1517,149 @@ export async function discardFifoSnapshot(rawTid, snapshotId) {
     }
   }
   return { ok: true };
+}
+
+export async function repairInconsistentFifoLayers(rawTid, params = {}) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
+  const fallbackMap = (params.fallback_costs && typeof params.fallback_costs === 'object') ? params.fallback_costs : {};
+
+  return withFifoLock(`${tid}::REPAIR_INCONSISTENT`, async () => {
+    const store = readFifoStore(tid);
+    const clone = JSON.parse(JSON.stringify(store));
+    const layers = (clone.stock_layers || []).filter(sl => sl && sl.tenant_id === tid);
+    const allocs = (clone.stock_layer_allocations || []).filter(al => al && al.tenant_id === tid);
+
+    const layerIdSet = new Set(layers.map(sl => sl.id));
+    const allocByLayerId = new Map();
+    const suspectPairs = new Set();
+
+    for (const al of allocs) {
+      if (al.is_deficit) {
+        const pk = `${normCode(al.item_code)}::${normWarehouse(al.warehouse_code)}`;
+        const evMs = Date.parse(al.trx_timestamp) || 0;
+        const hasPosBefore = layers.some(sl =>
+          normCode(sl.item_code) === normCode(al.item_code) &&
+          normWarehouse(sl.warehouse_code) === normWarehouse(al.warehouse_code) &&
+          roundQty(sl.qty_remaining) > 0 &&
+          (Date.parse(sl.trx_timestamp) || 0) <= evMs
+        );
+        if (hasPosBefore) suspectPairs.add(pk);
+        continue;
+      }
+      if (al.layer_id === null || al.layer_id === undefined || !layerIdSet.has(al.layer_id)) {
+        suspectPairs.add(`${normCode(al.item_code)}::${normWarehouse(al.warehouse_code)}`);
+        continue;
+      }
+      allocByLayerId.set(al.layer_id, roundQty((allocByLayerId.get(al.layer_id) || 0) + roundQty(al.qty_taken)));
+    }
+
+    for (const sl of layers) {
+      const taken = allocByLayerId.get(sl.id) || 0;
+      const expectedRem = roundQty(Math.max(0, roundQty(sl.qty_in) - taken));
+      if (roundQty(sl.qty_remaining) !== expectedRem) {
+        suspectPairs.add(`${normCode(sl.item_code)}::${normWarehouse(sl.warehouse_code)}`);
+      }
+    }
+
+    if (suspectPairs.size === 0) {
+      return { ok: true, tenant_id: tid, repaired_pairs: 0, item_codes: [], doc_hpp_map: {} };
+    }
+
+    const docHppMap = {};
+    const repairedItems = new Set();
+    let repairedCount = 0;
+
+    for (const pair of suspectPairs) {
+      const [item, wh] = pair.split('::');
+      if (!item) continue;
+      const pairBackupLayers = JSON.parse(JSON.stringify(clone.stock_layers));
+      const pairBackupAllocs = JSON.parse(JSON.stringify(clone.stock_layer_allocations));
+      try {
+        const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, roundCost(fallbackMap[item] ?? 0));
+        repairedCount++;
+        repairedItems.add(item);
+        for (const [docNo, hppVal] of Object.entries(res?.doc_hpp_map || {})) {
+          docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
+        }
+      } catch (_) {
+        clone.stock_layers = pairBackupLayers;
+        clone.stock_layer_allocations = pairBackupAllocs;
+      }
+    }
+
+    if (repairedCount > 0) {
+      writeFifoStore(tid, clone);
+    }
+    return {
+      ok: true,
+      tenant_id: tid,
+      repaired_pairs: repairedCount,
+      item_codes: Array.from(repairedItems),
+      doc_hpp_map: docHppMap
+    };
+  });
+}
+
+export async function resetOpeningLayers(rawTid, params = {}) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const entries = Array.isArray(params.entries) ? params.entries : [];
+  const defaultTs = parseTimestampIso(params.trx_timestamp || params.trxTimestamp || params.default_timestamp);
+
+  return withFifoLock(`${tid}::RESET_OPENING`, async () => {
+    const store = readFifoStore(tid);
+    const clone = JSON.parse(JSON.stringify(store));
+    clone.stock_layers = (clone.stock_layers || []).filter(sl => sl.tenant_id !== tid);
+    clone.stock_layer_allocations = (clone.stock_layer_allocations || []).filter(al => al.tenant_id !== tid);
+    clone.pending_supabase_ops = [];
+
+    const aggMap = new Map();
+    for (const raw of entries) {
+      const code = normCode(raw?.item_code || raw?.code);
+      if (!code) continue;
+      const wh = normWarehouse(raw?.warehouse_code || raw?.warehouse || 'UTM');
+      const qty = roundQty(raw?.qty ?? raw?.qty_in ?? 0);
+      if (qty <= 0) continue;
+      const cost = roundCost(raw?.unit_cost ?? raw?.cost ?? 0);
+      const ts = parseTimestampIso(raw?.trx_timestamp || raw?.trxTimestamp || defaultTs);
+      const pk = `${code}::${wh}`;
+      const ex = aggMap.get(pk);
+      if (!ex) {
+        aggMap.set(pk, { code, wh, qty, cost, ts });
+      } else {
+        const sub = ex.qty * ex.cost + qty * cost;
+        ex.qty = roundQty(ex.qty + qty);
+        ex.cost = ex.qty > 0 ? roundCost(sub / ex.qty) : cost;
+        if (Date.parse(ts) < Date.parse(ex.ts)) ex.ts = ts;
+      }
+    }
+
+    let createdCount = 0;
+    for (const d of aggMap.values()) {
+      clone.stock_layers.push({
+        id: clone.nextLayerId++,
+        tenant_id: tid,
+        item_code: d.code,
+        warehouse_code: d.wh,
+        source_type: 'SALDO_AWAL',
+        source_doc_no: 'SALDO-AWAL',
+        source_detail_id: `SALDO-AWAL#${d.wh}#${d.code}`,
+        trx_timestamp: d.ts,
+        qty_in: d.qty,
+        qty_remaining: d.qty,
+        unit_cost: d.cost,
+        created_at: new Date().toISOString()
+      });
+      createdCount++;
+    }
+
+    writeFifoStore(tid, clone);
+    return {
+      ok: true,
+      tenant_id: tid,
+      created_count: createdCount
+    };
+  });
 }

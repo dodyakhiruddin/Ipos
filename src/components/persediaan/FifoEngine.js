@@ -693,7 +693,16 @@
             normWh(sl.warehouse_code) === wh
         );
         if (allItemLayers.length === 0) {
-            return masterStock;
+            if (master && master.stockByLoc && typeof master.stockByLoc === 'object') {
+                const locKey = Object.keys(master.stockByLoc).find(k => normWh(k) === wh);
+                if (locKey !== undefined) return roundQty(Number(master.stockByLoc[locKey]) || 0);
+            }
+            const hasLayersInOtherWh = fifo.stockLayers.some(sl =>
+                (!sl.tenant_id || sl.tenant_id === tid) &&
+                normCode(sl.item_code) === ck
+            );
+            if (hasLayersInOtherWh) return 0;
+            return wh === DEFAULT_WH ? masterStock : 0;
         }
         const limitMs = upToIso ? Date.parse(upToIso) : Infinity;
         return roundQty(allItemLayers.reduce((s, sl) => {
@@ -1777,6 +1786,12 @@
                 }
             }
 
+            const allocConsumedByLayerId = new Map();
+            for (const al of (fifo.stockLayerAllocations || [])) {
+                if ((al.tenant_id && al.tenant_id !== tid) || al.is_deficit || al.layer_id === null || al.layer_id === undefined) continue;
+                allocConsumedByLayerId.set(al.layer_id, roundQty((allocConsumedByLayerId.get(al.layer_id) || 0) + roundQty(al.qty_taken)));
+            }
+
             const pairMeta = new Map();
             for (const [pk, d] of desiredByPair.entries()) {
                 assertPeriodOpenMirror(d.trx_timestamp);
@@ -1794,9 +1809,16 @@
                         return (Number(a.id) || 0) - (Number(b.id) || 0);
                     });
                 let totalConsumed = 0;
+                let hasInconsistentRemaining = false;
                 for (const l of openingLayers) {
                     assertPeriodOpenMirror(l.trx_timestamp);
-                    totalConsumed = roundQty(totalConsumed + Math.max(0, roundQty(l.qty_in) - roundQty(l.qty_remaining)));
+                    const byDiff = Math.max(0, roundQty(l.qty_in) - roundQty(l.qty_remaining));
+                    const byAlloc = allocConsumedByLayerId.get(l.id) || 0;
+                    const expectedRem = roundQty(Math.max(0, roundQty(l.qty_in) - byAlloc));
+                    if (roundQty(l.qty_remaining) !== expectedRem) {
+                        hasInconsistentRemaining = true;
+                    }
+                    totalConsumed = roundQty(totalConsumed + Math.max(byDiff, byAlloc));
                 }
                 if (d.qty < totalConsumed) {
                     const err = new Error(`Jumlah Saldo Awal ${d.item_code} di gudang ${d.warehouse_code} (${d.qty}) tidak boleh kurang dari jumlah yang sudah terpakai transaksi keluar (${totalConsumed} unit).`);
@@ -1804,13 +1826,13 @@
                     err.isFifoRuleError = true;
                     throw err;
                 }
-                pairMeta.set(pk, { openingLayers, totalConsumed });
+                pairMeta.set(pk, { openingLayers, totalConsumed, hasInconsistentRemaining });
             }
 
             const recalcPairs = new Set();
             const removeLayerIds = new Set();
             for (const [pk, d] of desiredByPair.entries()) {
-                const { openingLayers } = pairMeta.get(pk);
+                const { openingLayers, hasInconsistentRemaining } = pairMeta.get(pk);
                 const hasAnyOpening = openingLayers.length > 0;
                 const hadDuplicate = openingLayers.length > 1 || openingLayers.some(l => String(l.source_doc_no || '').trim().toUpperCase() === 'MIGRASI-SALDO-AWAL');
 
@@ -1840,21 +1862,24 @@
                 } else {
                     const changed = (
                         hadDuplicate ||
+                        hasInconsistentRemaining ||
                         roundQty(primaryLayer.qty_in) !== d.qty ||
                         roundCost(primaryLayer.unit_cost) !== d.unit_cost ||
                         (Date.parse(primaryLayer.trx_timestamp) || 0) !== (Date.parse(d.trx_timestamp) || 0)
                     );
-                    primaryLayer.source_type = 'SALDO_AWAL';
-                    primaryLayer.source_doc_no = 'SALDO-AWAL';
-                    primaryLayer.source_detail_id = `SALDO-AWAL#${d.warehouse_code}#${d.item_code}`;
-                    primaryLayer.trx_timestamp = d.trx_timestamp;
-                    primaryLayer.qty_in = d.qty;
-                    primaryLayer.qty_remaining = d.qty;
-                    primaryLayer.unit_cost = d.unit_cost;
-                    for (let i = 1; i < openingLayers.length; i++) {
-                        removeLayerIds.add(openingLayers[i].id);
+                    if (changed) {
+                        primaryLayer.source_type = 'SALDO_AWAL';
+                        primaryLayer.source_doc_no = 'SALDO-AWAL';
+                        primaryLayer.source_detail_id = `SALDO-AWAL#${d.warehouse_code}#${d.item_code}`;
+                        primaryLayer.trx_timestamp = d.trx_timestamp;
+                        primaryLayer.qty_in = d.qty;
+                        primaryLayer.qty_remaining = d.qty;
+                        primaryLayer.unit_cost = d.unit_cost;
+                        for (let i = 1; i < openingLayers.length; i++) {
+                            removeLayerIds.add(openingLayers[i].id);
+                        }
+                        recalcPairs.add(pk);
                     }
-                    if (changed) recalcPairs.add(pk);
                 }
             }
 
@@ -2027,6 +2052,165 @@
         return localRes || { ok: true, deduped_count: 0, fixed_items: [], doc_hpp_map: {} };
     }
 
+    async function repairInconsistentLayers(opts = {}) {
+        const fifo = ensureFifoState();
+        const tid = getTenantId();
+        if (!fifo) return { ok: true, repaired_pairs: 0, item_codes: [], doc_hpp_map: {} };
+        const allowNegative = opts.allowNegative !== undefined ? Boolean(opts.allowNegative) : getAllowNegativeStock();
+
+        const fallbackCosts = {};
+        (global.appState?.items || []).forEach(m => {
+            if (m && m.code) fallbackCosts[normCode(m.code)] = roundCost(m.cost || 0);
+        });
+
+        let localRes = null;
+        try {
+            localRes = await callLocalServerFifo('repair-inconsistent', {
+                allow_negative: allowNegative,
+                fallback_costs: fallbackCosts
+            });
+            await refreshMirrorFromLocalServer();
+        } catch (e) {
+            const info = classifyError(e);
+            if (info.isRule) throw e;
+
+            const layers = (fifo.stockLayers || []).filter(sl => sl && (!sl.tenant_id || sl.tenant_id === tid));
+            const allocs = (fifo.stockLayerAllocations || []).filter(al => al && (!al.tenant_id || al.tenant_id === tid));
+            const layerIdSet = new Set(layers.map(sl => sl.id));
+            const allocByLayerId = new Map();
+            const suspectPairs = new Set();
+
+            for (const al of allocs) {
+                if (al.is_deficit) {
+                    const pk = `${normCode(al.item_code)}::${normWh(al.warehouse_code)}`;
+                    const evMs = Date.parse(al.trx_timestamp) || 0;
+                    const hasPosBefore = layers.some(sl =>
+                        normCode(sl.item_code) === normCode(al.item_code) &&
+                        normWh(sl.warehouse_code) === normWh(al.warehouse_code) &&
+                        roundQty(sl.qty_remaining) > 0 &&
+                        (Date.parse(sl.trx_timestamp) || 0) <= evMs
+                    );
+                    if (hasPosBefore) suspectPairs.add(pk);
+                    continue;
+                }
+                if (al.layer_id === null || al.layer_id === undefined || !layerIdSet.has(al.layer_id)) {
+                    suspectPairs.add(`${normCode(al.item_code)}::${normWh(al.warehouse_code)}`);
+                    continue;
+                }
+                allocByLayerId.set(al.layer_id, roundQty((allocByLayerId.get(al.layer_id) || 0) + roundQty(al.qty_taken)));
+            }
+
+            for (const sl of layers) {
+                const taken = allocByLayerId.get(sl.id) || 0;
+                const expectedRem = roundQty(Math.max(0, roundQty(sl.qty_in) - taken));
+                if (roundQty(sl.qty_remaining) !== expectedRem) {
+                    suspectPairs.add(`${normCode(sl.item_code)}::${normWh(sl.warehouse_code)}`);
+                }
+            }
+
+            const docHppMap = {};
+            const repairedItems = new Set();
+            let repairedCount = 0;
+            for (const pair of suspectPairs) {
+                const [item, wh] = pair.split('::');
+                if (!item) continue;
+                const backupLayers = JSON.parse(JSON.stringify(fifo.stockLayers));
+                const backupAllocs = JSON.parse(JSON.stringify(fifo.stockLayerAllocations));
+                try {
+                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0);
+                    repairedCount++;
+                    repairedItems.add(item);
+                    for (const [dNo, hppVal] of Object.entries(r?.doc_hpp_map || {})) {
+                        docHppMap[dNo] = roundCurrency((docHppMap[dNo] || 0) + (Number(hppVal) || 0));
+                    }
+                } catch (_) {
+                    fifo.stockLayers = backupLayers;
+                    fifo.stockLayerAllocations = backupAllocs;
+                }
+            }
+            localRes = { ok: true, repaired_pairs: repairedCount, item_codes: Array.from(repairedItems), doc_hpp_map: docHppMap };
+        }
+
+        if (localRes?.doc_hpp_map && Object.keys(localRes.doc_hpp_map).length > 0) {
+            applyRecalcDocHppToTransactions(localRes, null);
+        }
+
+        return localRes || { ok: true, repaired_pairs: 0, item_codes: [], doc_hpp_map: {} };
+    }
+
+    async function resetFifoForBookClosing(opts = {}) {
+        const fifo = ensureFifoState();
+        const tid = getTenantId();
+        const defaultTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp || global.appState?.settings?.tanggal_saldo_awal || new Date().toISOString());
+        const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
+
+        const normalizedEntries = rawEntries.map(e => {
+            const code = normCode(e?.code || e?.item_code);
+            if (!code) return null;
+            const master = getMasterItem(code);
+            const wh = normWh(e?.warehouse || e?.warehouse_code || DEFAULT_WH);
+            const unitCode = e?.unit || master?.unit || 'PCS';
+            const qty = e?.isBaseQty ? roundQty(e?.qty ?? e?.qty_in) : toBaseQty(e?.qty ?? e?.qty_in, unitCode, master);
+            if (qty <= 0) return null;
+            const rawCost = Number(e?.unitCost ?? e?.cost ?? e?.unit_cost ?? master?.cost) || 0;
+            const unitCost = e?.isBaseUnitCost ? roundCost(rawCost) : roundCost(rawCost / Math.max(1, getUnitConversionFactor(master, unitCode)));
+            return {
+                item_code: code,
+                warehouse_code: wh,
+                qty,
+                unit_cost: unitCost,
+                trx_timestamp: parseTsIso(e?.trxTimestamp || e?.trx_timestamp || defaultTs)
+            };
+        }).filter(Boolean);
+
+        let localRes = null;
+        try {
+            localRes = await callLocalServerFifo('reset-opening', {
+                entries: normalizedEntries,
+                trx_timestamp: defaultTs
+            });
+            await refreshMirrorFromLocalServer();
+        } catch (_) {
+            if (fifo) {
+                fifo.stockLayers = (fifo.stockLayers || []).filter(sl => sl.tenant_id && sl.tenant_id !== tid);
+                fifo.stockLayerAllocations = (fifo.stockLayerAllocations || []).filter(al => al.tenant_id && al.tenant_id !== tid);
+                fifo.pendingSyncOps = [];
+
+                const aggMap = new Map();
+                for (const d of normalizedEntries) {
+                    const pk = `${d.item_code}::${d.warehouse_code}`;
+                    const ex = aggMap.get(pk);
+                    if (!ex) aggMap.set(pk, { ...d });
+                    else {
+                        const sub = ex.qty * ex.unit_cost + d.qty * d.unit_cost;
+                        ex.qty = roundQty(ex.qty + d.qty);
+                        ex.unit_cost = ex.qty > 0 ? roundCost(sub / ex.qty) : d.unit_cost;
+                    }
+                }
+                let createdCount = 0;
+                for (const d of aggMap.values()) {
+                    fifo.stockLayers.push({
+                        id: fifo.nextLayerId++,
+                        tenant_id: tid,
+                        item_code: d.item_code,
+                        warehouse_code: d.warehouse_code,
+                        source_type: 'SALDO_AWAL',
+                        source_doc_no: 'SALDO-AWAL',
+                        source_detail_id: `SALDO-AWAL#${d.warehouse_code}#${d.item_code}`,
+                        trx_timestamp: d.trx_timestamp,
+                        qty_in: d.qty,
+                        qty_remaining: d.qty,
+                        unit_cost: d.unit_cost,
+                        created_at: new Date().toISOString()
+                    });
+                    createdCount++;
+                }
+                localRes = { ok: true, created_count: createdCount };
+            }
+        }
+        return localRes || { ok: true, created_count: 0 };
+    }
+
     global.FifoEngine = {
         ensureFifoState,
         getTenantId,
@@ -2048,6 +2232,8 @@
         reconcileInDocLayers,
         reconcileSaldoAwalLayers,
         deduplicateOpeningLayers,
+        repairInconsistentLayers,
+        resetFifoForBookClosing,
         recalculateItemFifo,
         recalculateAllItemsFifo,
         flushPendingSyncOps,

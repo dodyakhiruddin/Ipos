@@ -14591,20 +14591,44 @@ END $$;</div>
             return candidates.find(cid => appState.debtsReceivables.some(d => d.id === cid && d.type === 'PIUTANG')) || null;
         }
 
+        function applyMasterItemStockDelta(it, whCode, delta, allowNegative = false) {
+            if (!it) return 0;
+            const defWh = (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+            const wh = String(whCode || defWh || 'UTM').trim().toUpperCase() || 'UTM';
+            const prevStock = Number(it.stock) || 0;
+            if (!it.stockByLoc || typeof it.stockByLoc !== 'object') {
+                it.stockByLoc = { [String(defWh).trim().toUpperCase() || 'UTM']: prevStock };
+            }
+            const locKey = Object.keys(it.stockByLoc).find(k => String(k).trim().toUpperCase() === wh) || wh;
+            const prevWh = Number(it.stockByLoc[locKey]) || 0;
+            const nextWhRaw = Math.round((prevWh + (Number(delta) || 0)) * 10000) / 10000;
+            const nextWh = allowNegative ? nextWhRaw : Math.max(0, nextWhRaw);
+            if (locKey !== wh) delete it.stockByLoc[locKey];
+            it.stockByLoc[wh] = nextWh;
+            it.stock = Math.round(Object.values(it.stockByLoc).reduce((s, v) => {
+                const num = Number(v) || 0;
+                return s + (allowNegative ? num : Math.max(0, num));
+            }, 0) * 10000) / 10000;
+            return nextWh;
+        }
+
         // Mengembalikan stok, saldo dompet, piutang & tiket servis akibat sebuah transaksi yang dibatalkan.
         function reverseTransactionEffects(trx) {
             const notes = [];
             const nowIso = new Date().toISOString();
+            const trxWh = String(trx.warehouse || trx.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
 
             const stockRefs = Array.isArray(trx.stockOut) ? trx.stockOut : (trx.module === 'POS' ? (trx.items || []) : []);
             stockRefs.forEach(r => {
                 const it = appState.items.find(x => x.code === r.code);
                 const q = Number(r.qty) || 0;
                 if (it && q > 0) {
-                    it.stock = (Number(it.stock) || 0) + q;
+                    const newBal = applyMasterItemStockDelta(it, trxWh, q, allowNeg || (Number(it.stock) < 0));
                     appState.stockLedger.unshift({
                         date: nowIso, ref: trx.id, code: it.code, name: it.name,
-                        type: 'BATAL TRANSAKSI', inQty: q, outQty: 0, balance: it.stock
+                        warehouse: trxWh, location: trxWh,
+                        type: 'BATAL TRANSAKSI', inQty: q, outQty: 0, balance: newBal
                     });
                 }
             });
@@ -16655,12 +16679,12 @@ END $$;</div>
                     const dedupRes = typeof window.FifoEngine.deduplicateOpeningLayers === 'function'
                         ? await window.FifoEngine.deduplicateOpeningLayers(appState.saldoAwalItems, { silent: true, defaultTimestamp: appState.settings?.tanggal_saldo_awal })
                         : null;
-                    const fixedCodes = (dedupRes?.fixed_items || []).map(x => x.item_code).filter(Boolean);
-                    const saiCodes = (appState.saldoAwalItems || []).map(x => x?.code).filter(Boolean);
-                    const checkCodes = [...new Set([...fixedCodes, ...saiCodes])];
-                    if (checkCodes.length > 0 && typeof syncMasterItemsFromFifoMirror === 'function') {
-                        const changed = syncMasterItemsFromFifoMirror(checkCodes);
-                        if ((changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0) && typeof saveAppState === 'function') {
+                    const repRes = typeof window.FifoEngine.repairInconsistentLayers === 'function'
+                        ? await window.FifoEngine.repairInconsistentLayers({ allowNegative: Boolean(window.FifoEngine.getAllowNegativeStock?.()) })
+                        : null;
+                    if (typeof syncMasterItemsFromFifoMirror === 'function') {
+                        const changed = syncMasterItemsFromFifoMirror();
+                        if ((changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0 || Number(repRes?.repaired_pairs) > 0) && typeof saveAppState === 'function') {
                             try { await saveAppState(); } catch (_) {}
                         }
                     }
@@ -16738,12 +16762,15 @@ END $$;</div>
         const syncTid = () => `tenant_${activeDatabaseName}`;
         const syncClone = o => JSON.parse(JSON.stringify(o));
         const J = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.fromEntries(Object.keys(x).sort().map(q => [q, x[q]])) : x);
-        const SYNC_KEYS = { items: 'code', suppliers: 'code', customers: 'code', users: 'username', walletList: 'id', saldoAwalItems: 'code', bookClosings: 'id', accountingCoa: 'code' };
+        const SYNC_KEYS = { items: 'code', suppliers: 'code', customers: 'code', users: 'username', walletList: 'id', bookClosings: 'id', accountingCoa: 'code' };
         function syncRecKey(coll, r) {
             if (!r || typeof r !== 'object') return J(r);
+            if (coll === 'saldoAwalItems') {
+                return [String(r.code || '').trim().toUpperCase(), String(r.warehouse || 'UTM').trim().toUpperCase() || 'UTM'].join('|');
+            }
             if (SYNC_KEYS[coll]) return String(r[SYNC_KEYS[coll]]);
             if (coll === 'stockLedger') {
-                if (r.ref === 'SALDO-AWAL') return ['SALDO-AWAL', r.code, r.type].join('|');
+                if (r.ref === 'SALDO-AWAL') return ['SALDO-AWAL', r.code, r.type, String(r.warehouse || r.location || 'UTM').trim().toUpperCase() || 'UTM'].join('|');
                 return [r.date, r.ref, r.code, r.type, r.inQty, r.outQty].join('|');
             }
             return String(r.id ?? r.code ?? J(r));
@@ -16758,7 +16785,25 @@ END $$;</div>
             if (J(l) === J(b)) return r;
             if (J(r) === J(b) || J(r) === J(l)) return l;
             const out = { ...r, ...l };
-            if ([l.stock, b.stock, r.stock].every(n => typeof n === 'number')) {
+            if ((l.stockByLoc && typeof l.stockByLoc === 'object') || (r.stockByLoc && typeof r.stockByLoc === 'object')) {
+                const bs = (b && b.stockByLoc && typeof b.stockByLoc === 'object') ? b.stockByLoc : {};
+                const ls = (l && l.stockByLoc && typeof l.stockByLoc === 'object') ? l.stockByLoc : {};
+                const rs = (r && r.stockByLoc && typeof r.stockByLoc === 'object') ? r.stockByLoc : {};
+                const locKeys = new Set([...Object.keys(bs), ...Object.keys(ls), ...Object.keys(rs)]);
+                if (locKeys.size > 0) {
+                    out.stockByLoc = {};
+                    locKeys.forEach(k => {
+                        const hasB = Object.prototype.hasOwnProperty.call(bs, k);
+                        out.stockByLoc[k] = syncMergeNum(
+                            hasB,
+                            hasB ? (Number(bs[k]) || 0) : undefined,
+                            Object.prototype.hasOwnProperty.call(ls, k) ? (Number(ls[k]) || 0) : undefined,
+                            Object.prototype.hasOwnProperty.call(rs, k) ? (Number(rs[k]) || 0) : undefined
+                        );
+                    });
+                    out.stock = Math.round(Object.values(out.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0) * 10000) / 10000;
+                }
+            } else if ([l.stock, b.stock, r.stock].every(n => typeof n === 'number')) {
                 out.stock = syncMergeNum(true, b.stock, l.stock, r.stock);
             }
             return out;
@@ -18952,15 +18997,22 @@ END $$;</div>
         function getOpnameSystemStock(item, wh) {
             if (!item) return 0;
             const targetWh = String(wh || getOpnameActiveWarehouse() || 'UTM').trim().toUpperCase() || 'UTM';
-            if (window.FifoEngine && typeof window.FifoEngine.getAvailableLayerStock === 'function') {
-                const layers = (appState.stockLayers || []).filter(l => l && String(l.item_code || '').trim().toUpperCase() === String(item.code || '').trim().toUpperCase());
-                if (layers.length > 0) return window.FifoEngine.getAvailableLayerStock(item.code, targetWh);
+            const codeUpper = String(item.code || '').trim().toUpperCase();
+            const tid = window.FifoEngine?.getTenantId?.() || 'DEFAULT';
+            const fifoLayers = (appState.fifo?.stockLayers || []).filter(l =>
+                l && (!l.tenant_id || l.tenant_id === tid) &&
+                String(l.item_code || '').trim().toUpperCase() === codeUpper
+            );
+            const whLayers = fifoLayers.filter(l => String(l.warehouse_code || 'UTM').trim().toUpperCase() === targetWh);
+            if (whLayers.length > 0 && window.FifoEngine && typeof window.FifoEngine.getAvailableLayerStock === 'function') {
+                return window.FifoEngine.getAvailableLayerStock(item.code, targetWh);
             }
             if (item.stockByLoc && typeof item.stockByLoc === 'object') {
                 if (Object.prototype.hasOwnProperty.call(item.stockByLoc, targetWh)) return Number(item.stockByLoc[targetWh]) || 0;
                 const foundKey = Object.keys(item.stockByLoc).find(k => String(k).trim().toUpperCase() === targetWh);
                 if (foundKey !== undefined) return Number(item.stockByLoc[foundKey]) || 0;
             }
+            if (fifoLayers.length > 0) return 0;
             return targetWh === 'UTM' ? (Number(item.stock) || 0) : 0;
         }
         function populateOpnameWarehouseSelect() {
@@ -19140,6 +19192,10 @@ END $$;</div>
                     diff,
                     cost: Math.round(unitCost)
                 });
+            }
+
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && rows.length > 0) {
+                syncMasterItemsFromFifoMirror(rows.map(r => r.it.code));
             }
 
             if (!Array.isArray(appState.stockOpnames)) appState.stockOpnames = [];
@@ -25345,7 +25401,11 @@ END $$;</div>
             validWhSet.add(String(defWh).trim().toUpperCase() || 'UTM');
             validWhSet.add('UTM');
 
+            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             const allLayers = (fifo.stockLayers || []).filter(sl => sl && (!sl.tenant_id || sl.tenant_id === tid));
+            const allDeficitAllocs = allowNeg
+                ? (fifo.stockLayerAllocations || []).filter(al => al && (!al.tenant_id || al.tenant_id === tid) && al.is_deficit === true)
+                : [];
             let anyChanged = false;
 
             for (const master of appState.items) {
@@ -25356,12 +25416,17 @@ END $$;</div>
                 const itemLayers = allLayers
                     .filter(sl => String(sl.item_code || '').trim().toUpperCase() === ck)
                     .sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
-                if (itemLayers.length === 0) continue;
+                const itemDeficits = allDeficitAllocs.filter(al => String(al.item_code || '').trim().toUpperCase() === ck);
+                if (itemLayers.length === 0 && itemDeficits.length === 0) continue;
 
                 const whTotals = new Map();
                 for (const sl of itemLayers) {
                     const wh = String(sl.warehouse_code || defWh || 'UTM').trim().toUpperCase() || 'UTM';
                     whTotals.set(wh, (whTotals.get(wh) || 0) + Math.max(0, Number(sl.qty_remaining) || 0));
+                }
+                for (const al of itemDeficits) {
+                    const wh = String(al.warehouse_code || defWh || 'UTM').trim().toUpperCase() || 'UTM';
+                    whTotals.set(wh, (whTotals.get(wh) || 0) - Math.max(0, Number(al.qty_taken) || 0));
                 }
 
                 if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
@@ -25379,13 +25444,17 @@ END $$;</div>
                 });
                 whTotals.forEach((remQty, wh) => {
                     const rounded = Math.round(remQty * 10000) / 10000;
-                    if ((Number(master.stockByLoc[wh]) || 0) !== rounded) {
-                        master.stockByLoc[wh] = rounded;
+                    const effVal = allowNeg ? rounded : Math.max(0, rounded);
+                    if ((Number(master.stockByLoc[wh]) || 0) !== effVal) {
+                        master.stockByLoc[wh] = effVal;
                         anyChanged = true;
                     }
                 });
 
-                const nextStock = Math.round(Object.values(master.stockByLoc).reduce((s, v) => s + Math.max(0, Number(v) || 0), 0) * 10000) / 10000;
+                const nextStock = Math.round(Object.values(master.stockByLoc).reduce((s, v) => {
+                    const n = Number(v) || 0;
+                    return s + (allowNeg ? n : Math.max(0, n));
+                }, 0) * 10000) / 10000;
                 if ((Number(master.stock) || 0) !== nextStock) {
                     master.stock = nextStock;
                     anyChanged = true;
@@ -32396,7 +32465,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
             const isUpdatingExisting = prevRecords.length > 0;
             const firstPrev = prevRecords[0] || null;
-            const retWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const retWh = String((firstPrev && (firstPrev.warehouse || firstPrev.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
             const retAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             const retIso = dateInputToIso(retDate, firstPrev ? firstPrev.date : null);
             if (window.FifoEngine) {
@@ -32438,9 +32507,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
+            const retTouchedCodes = new Set();
             prevRecords.forEach(pr => {
                 const mOld = appState.items.find(i => i.code === pr.itemCode);
-                if (mOld) mOld.stock = (Number(mOld.stock) || 0) + (Number(pr.qty) || 0);
+                if (mOld) {
+                    retTouchedCodes.add(mOld.code);
+                    applyMasterItemStockDelta(mOld, pr.warehouse || pr.location || retWh, Number(pr.qty) || 0, true);
+                }
                 if (pr.wallet !== 'POTONG_UTANG' && appState.wallets[pr.wallet] !== undefined) {
                     appState.wallets[pr.wallet] -= Number(pr.total) || 0;
                 }
@@ -32458,6 +32531,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const di = retDraftItems[rIdx];
                 const it = appState.items.find(i => i.code === di.code);
                 if (!it) continue;
+                retTouchedCodes.add(it.code);
                 const qty = Math.max(1, Number(di.qty) || 1);
                 let cost = Math.max(0, Number(di.cost) || 0);
                 let total = qty * cost;
@@ -32500,7 +32574,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 newBatchIds.push(rowDocNo);
 
-                it.stock = retAllowNeg ? ((Number(it.stock) || 0) - qty) : Math.max(0, (Number(it.stock) || 0) - qty);
+                const newBal = applyMasterItemStockDelta(it, retWh, -qty, retAllowNeg);
                 if (wallet !== 'POTONG_UTANG' && appState.wallets[wallet] !== undefined) {
                     appState.wallets[wallet] += total;
                 }
@@ -32509,14 +32583,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: rowDocNo,
                     code: it.code,
                     name: it.name,
+                    warehouse: retWh,
+                    location: retWh,
                     type: isUpdatingExisting ? 'EDIT RETUR' : 'RETUR BELI',
                     inQty: 0,
                     outQty: qty,
-                    balance: it.stock
+                    balance: newBal
                 });
                 const rec = {
                     id: rowDocNo,
                     date: retIso,
+                    warehouse: retWh,
+                    location: retWh,
                     supplier,
                     itemCode: it.code,
                     itemName: it.name,
@@ -32531,6 +32609,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (refNo) rec.refNo = refNo;
                 if (!savedBatchIds && old && retDraftItems.length === 1 && rIdx === 0) appState.purchaseReturns[idx] = rec;
                 else appState.purchaseReturns.unshift(rec);
+            }
+
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && retTouchedCodes.size > 0) {
+                syncMasterItemsFromFifoMirror([...retTouchedCodes]);
             }
 
             if (formEl) formEl._savedReturnBatchIds = newBatchIds;
@@ -32587,7 +32669,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             const old = appState.purchaseReturns.splice(selectedReturnIndex, 1)[0];
             const mOld = appState.items.find(i => i.code === old.itemCode);
-            if (mOld) mOld.stock = (Number(mOld.stock) || 0) + (Number(old.qty) || 0);
+            if (mOld) {
+                const retWh = old.warehouse || old.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM');
+                applyMasterItemStockDelta(mOld, retWh, Number(old.qty) || 0, true);
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                    syncMasterItemsFromFifoMirror([mOld.code]);
+                }
+            }
             if (old.wallet !== 'POTONG_UTANG' && appState.wallets[old.wallet] !== undefined) {
                 appState.wallets[old.wallet] -= Number(old.total) || 0;
             }
@@ -33450,16 +33538,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
                 totalModal += lineModal;
                 if (it) {
-                    it.stock = allowNeg ? ((Number(it.stock) || 0) - c.qty) : Math.max(0, (Number(it.stock) || 0) - c.qty);
+                    const newBal = applyMasterItemStockDelta(it, wh, -c.qty, allowNeg);
                     appState.stockLedger.unshift({
                         date: trxDateIso,
                         ref: invNo,
                         code: it.code,
                         name: it.name,
+                        warehouse: wh,
+                        location: wh,
                         type: 'PENJUALAN',
                         inQty: 0,
                         outQty: c.qty,
-                        balance: it.stock
+                        balance: newBal
                     });
                 }
                 soldItems.push({
@@ -33472,6 +33562,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     totalHpp: lineModal,
                     fifoAllocations
                 });
+            }
+
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && soldItems.length > 0) {
+                syncMasterItemsFromFifoMirror(soldItems.map(s => s.code));
             }
 
             if (payWallet === 'PIUTANG_TEMPO') {
@@ -33494,6 +33588,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const trx = {
                 id: invNo,
                 date: trxDateIso,
+                warehouse: wh,
+                location: wh,
                 module: 'POS',
                 description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
                 customer,
@@ -35378,17 +35474,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return Number(item.stock) || 0;
         }
 
-        function getSaleAvailableStock(itemCode) {
+        function getSaleAvailableStock(itemCode, whOverride = null) {
             const codeUpper = String(itemCode || '').trim().toUpperCase();
             const it = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === codeUpper);
             if (!it) return 0;
-            const wh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            let avail = window.FifoEngine
-                ? window.FifoEngine.getAvailableLayerStock(it.code, wh)
-                : getItemStockForActiveLocation(it);
             const editIdx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
             const old = (editIdx >= 0 && appState.transactions[editIdx] && appState.transactions[editIdx].module === 'POS')
                 ? appState.transactions[editIdx] : null;
+            const wh = String(whOverride || (old && (old.warehouse || old.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            let avail = window.FifoEngine
+                ? window.FifoEngine.getAvailableLayerStock(it.code, wh)
+                : getItemStockForActiveLocation(it);
             if (old) {
                 normalizeSalesItems(old).forEach(oi => {
                     if (String(oi.code || '').trim().toUpperCase() === codeUpper) avail += (Number(oi.qty) || 0);
@@ -35907,7 +36003,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 !confirm(`Nominal bukti transfer (Rp ${formatRp(saleTransferProof.amount)}) kurang dari total (Rp ${formatRp(total)}).\n\nTetap simpan penjualan?`)) return;
 
             // Validasi periode & stok FIFO lokasi aktif sebelum mutasi
-            const saleWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const saleWh = String((old && (old.warehouse || old.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
             const saleAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             if (window.FifoEngine) {
                 try {
@@ -35931,7 +36027,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (reqTotal <= 0) continue;
                     const it = appState.items.find(x => normalizeOrderCodeKey(x.code) === codeKey);
                     if (!it) continue;
-                    const avail = getSaleAvailableStock(it.code);
+                    const avail = getSaleAvailableStock(it.code, saleWh);
                     if (avail <= 0 || reqTotal > avail) {
                         showIposDialog({
                             type: 'warning',
@@ -36045,44 +36141,52 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
 
                 const nowIso = new Date().toISOString();
+                const touchedSaleCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
                 if (!old) {
                     soldItems.forEach(di => {
                         if (di.qty <= 0) return;
                         const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
                         if (!it) return;
-                        it.stock = saleAllowNeg ? ((Number(it.stock) || 0) - di.qty) : Math.max(0, (Number(it.stock) || 0) - di.qty);
+                        const newBal = applyMasterItemStockDelta(it, saleWh, -di.qty, saleAllowNeg);
                         appState.stockLedger.unshift({
                             date: dateIso,
                             ref: docNo,
                             code: it.code,
                             name: it.name,
+                            warehouse: saleWh,
+                            location: saleWh,
                             type: 'PENJUALAN',
                             inQty: 0,
                             outQty: di.qty,
-                            balance: it.stock
+                            balance: newBal
                         });
                     });
                 } else {
-                    const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
-                    allCodes.forEach(ck => {
+                    touchedSaleCodes.forEach(ck => {
                         const oldQ = oldQtyMap.get(ck) || 0;
                         const newQ = newQtyMap.get(ck) || 0;
                         const delta = newQ - oldQ;
                         if (delta === 0) return;
                         const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
                         if (!it) return;
-                        it.stock = saleAllowNeg ? ((Number(it.stock) || 0) - delta) : Math.max(0, (Number(it.stock) || 0) - delta);
+                        const newBal = applyMasterItemStockDelta(it, saleWh, -delta, saleAllowNeg);
                         appState.stockLedger.unshift({
                             date: nowIso,
                             ref: docNo,
                             code: it.code,
                             name: it.name,
+                            warehouse: saleWh,
+                            location: saleWh,
                             type: 'EDIT JUAL',
                             inQty: delta < 0 ? Math.abs(delta) : 0,
                             outQty: delta > 0 ? delta : 0,
-                            balance: it.stock
+                            balance: newBal
                         });
                     });
+                }
+
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && touchedSaleCodes.size > 0) {
+                    syncMasterItemsFromFifoMirror([...touchedSaleCodes]);
                 }
 
                 const debtId = docNo.replace('JUA', 'PIU');
@@ -36120,6 +36224,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     id: docNo,
                     date: dateIso,
                     time: saleTimeStr,
+                    warehouse: saleWh,
+                    location: saleWh,
                     module: 'POS',
                     description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
                     customer,
@@ -36242,6 +36348,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             appState.transactions.splice(selectedSaleIndex, 1);
             const notes = reverseTransactionEffects(trx);
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                const delCodes = normalizeSalesItems(trx).map(i => i?.code).filter(Boolean);
+                if (delCodes.length > 0) syncMasterItemsFromFifoMirror(delCodes);
+            }
             let soNote = '';
             if (trx.soRef) {
                 const updatedSo = recomputeOrderFulfillment('so', trx.soRef);
@@ -36465,7 +36575,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const isUpdatingExisting = prevRecords.length > 0;
             const firstPrev = prevRecords[0] || null;
-            const sretWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
+            const sretWh = String((firstPrev && (firstPrev.warehouse || firstPrev.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
             const sretIso = dateInputToIso(retDate, firstPrev ? firstPrev.date : null);
             if (window.FifoEngine) {
                 try {
@@ -36481,13 +36591,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const nowIso = new Date().toISOString();
+            const sretTouchedCodes = new Set();
             prevRecords.forEach(pr => {
                 const mOld = appState.items.find(i => i.code === pr.itemCode);
                 if (mOld) {
-                    mOld.stock = Math.max(0, (Number(mOld.stock) || 0) - (Number(pr.qty) || 0));
+                    sretTouchedCodes.add(mOld.code);
+                    const oldWh = pr.warehouse || pr.location || sretWh;
+                    const oldBal = applyMasterItemStockDelta(mOld, oldWh, -(Number(pr.qty) || 0), false);
                     appState.stockLedger.unshift({
                         date: nowIso, ref: pr.id || docNo, code: mOld.code, name: mOld.name,
-                        type: 'KOREKSI EDIT RETUR JUAL', inQty: 0, outQty: Number(pr.qty) || 0, balance: mOld.stock
+                        warehouse: oldWh, location: oldWh,
+                        type: 'KOREKSI EDIT RETUR JUAL', inQty: 0, outQty: Number(pr.qty) || 0, balance: oldBal
                     });
                 }
                 if (pr.wallet !== 'POTONG_PIUTANG' && walletExists(pr.wallet)) {
@@ -36506,17 +36620,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const di = sretDraftItems[rIdx];
                 const it = appState.items.find(i => i.code === di.code);
                 if (!it) continue;
+                sretTouchedCodes.add(it.code);
                 const qty = Math.max(1, Number(di.qty) || 1);
                 const price = Math.max(0, Number(di.price) || 0);
                 const total = qty * price;
                 const rowDocNo = (sretDraftItems.length > 1 && rIdx > 0) ? `${docNo}-${rIdx + 1}` : docNo;
                 newBatchIds.push(rowDocNo);
 
-                it.stock = (Number(it.stock) || 0) + qty;
+                const newBal = applyMasterItemStockDelta(it, sretWh, qty, true);
                 if (refundFromWallet) appState.wallets[wallet] -= total;
                 appState.stockLedger.unshift({
                     date: nowIso, ref: rowDocNo, code: it.code, name: it.name,
-                    type: (isUpdatingExisting && rIdx === 0) ? 'EDIT RETUR JUAL' : 'RETUR JUAL', inQty: qty, outQty: 0, balance: it.stock
+                    warehouse: sretWh, location: sretWh,
+                    type: (isUpdatingExisting && rIdx === 0) ? 'EDIT RETUR JUAL' : 'RETUR JUAL', inQty: qty, outQty: 0, balance: newBal
                 });
 
                 const keepCost = firstPrev && rIdx === 0 && firstPrev.itemCode === it.code && firstPrev.cost !== undefined;
@@ -36542,7 +36658,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
 
                 const rec = {
-                    id: rowDocNo, date: rowIso, customer,
+                    id: rowDocNo, date: rowIso, warehouse: sretWh, location: sretWh, customer,
                     itemCode: it.code, itemName: it.name,
                     qty, price, total,
                     cost: retCost,
@@ -36552,6 +36668,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (refNo) rec.refNo = refNo;
                 if (!savedBatchIds && old && sretDraftItems.length === 1 && rIdx === 0) appState.salesReturns[idx] = rec;
                 else appState.salesReturns.unshift(rec);
+            }
+
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && sretTouchedCodes.size > 0) {
+                syncMasterItemsFromFifoMirror([...sretTouchedCodes]);
             }
 
             if (formEl) formEl._savedSretBatchIds = newBatchIds;
@@ -36610,11 +36730,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const old = appState.salesReturns.splice(selectedSretIndex, 1)[0];
             const mOld = appState.items.find(i => i.code === old.itemCode);
             if (mOld) {
-                mOld.stock = Math.max(0, (Number(mOld.stock) || 0) - (Number(old.qty) || 0));
+                const sretWh = old.warehouse || old.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM');
+                const newBal = applyMasterItemStockDelta(mOld, sretWh, -(Number(old.qty) || 0), false);
                 appState.stockLedger.unshift({
                     date: new Date().toISOString(), ref: old.id, code: mOld.code, name: mOld.name,
-                    type: 'BATAL RETUR JUAL', inQty: 0, outQty: Number(old.qty) || 0, balance: mOld.stock
+                    warehouse: sretWh, location: sretWh,
+                    type: 'BATAL RETUR JUAL', inQty: 0, outQty: Number(old.qty) || 0, balance: newBal
                 });
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                    syncMasterItemsFromFifoMirror([mOld.code]);
+                }
             }
             if (old.wallet !== 'POTONG_PIUTANG' && walletExists(old.wallet)) {
                 appState.wallets[old.wallet] += Number(old.total) || 0;
@@ -39417,27 +39542,57 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     neededByCode[it.code] = (neededByCode[it.code] || 0) + r.qty;
                 }
             });
+            const srvWh = String(t.warehouse || t.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            const srvAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             for (const [code, needQty] of Object.entries(neededByCode)) {
                 const it = (appState.items || []).find(i => i.code === code);
-                const avail = (Number(it?.stock) || 0) + (restoredByCode[code] || 0);
-                if (!it || avail < needQty) {
-                    showToast(`Stok sparepart "${it?.name || code}" tidak cukup (tersedia ${formatNum(avail)}, butuh ${formatNum(needQty)})!`, 'error');
+                const availBase = (window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(code, srvWh) : (Number(it?.stock) || 0));
+                const avail = availBase + (restoredByCode[code] || 0);
+                if (!it || (!srvAllowNeg && avail < needQty)) {
+                    showToast(`Stok sparepart "${it?.name || code}" di gudang ${srvWh} tidak cukup (tersedia ${formatNum(avail)}, butuh ${formatNum(needQty)})!`, 'error');
                     return;
                 }
             }
 
             let trxDate = new Date().toISOString();
             if (t.status === 'SELESAI') {
+                if (window.FifoEngine) {
+                    try { await window.FifoEngine.reverseFifoDoc(t.id, 'OUT'); } catch (fifoErr) {
+                        showToast(fifoErr?.message || 'Gagal membalik alokasi FIFO Service.', 'error');
+                        return;
+                    }
+                }
                 const rb = rollbackServiceEffects(t);
                 if (rb?.oldTrxDate) trxDate = rb.oldTrxDate;
             }
 
             const stockOutList = [];
+            let sIdx = 0;
             for (const [code, q] of Object.entries(neededByCode)) {
                 const it = (appState.items || []).find(i => i.code === code);
                 if (!it || q <= 0) continue;
-                const fifoSim = computeServiceSparepartFifoCost(code, q);
-                it.stock = Math.max(0, (Number(it.stock) || 0) - q);
+                sIdx++;
+                if (window.FifoEngine) {
+                    try {
+                        await window.FifoEngine.consumeFifo({
+                            itemCode: it.code,
+                            warehouseCode: srvWh,
+                            outType: 'SERVICE',
+                            outDocNo: t.id,
+                            outDetailId: `${t.id}#${sIdx}`,
+                            trxTimestamp: trxDate,
+                            qty: q,
+                            unit: it.unit || 'PCS',
+                            allowNegative: srvAllowNeg,
+                            fallbackUnitCost: Number(it.cost) || 0
+                        });
+                    } catch (fifoErr) {
+                        showToast(fifoErr?.message || 'Pemotongan FIFO sparepart gagal.', 'error');
+                        return;
+                    }
+                }
+                const newBal = applyMasterItemStockDelta(it, srvWh, -q, srvAllowNeg);
+                const fifoSim = computeServiceSparepartFifoCost(code, q, { warehouseCode: srvWh });
                 if (fifoSim.remainingLayers.length > 0) it.cost = Math.round(fifoSim.remainingLayers[0].unitCost);
                 stockOutList.push({ code: it.code, qty: q });
                 appState.stockLedger.unshift({
@@ -39445,11 +39600,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: t.id,
                     code: it.code,
                     name: it.name,
+                    warehouse: srvWh,
+                    location: srvWh,
                     type: 'SERVICE HP',
                     inQty: 0,
                     outQty: q,
-                    balance: it.stock
+                    balance: newBal
                 });
+            }
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && stockOutList.length > 0) {
+                syncMasterItemsFromFifoMirror(stockOutList.map(s => s.code));
             }
 
             const totalModal = cleanItems.reduce((s, r) => s + r.qty * r.modal, 0);
@@ -39461,6 +39621,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ? (document.getElementById('sk-due-date')?.value || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
                 : '';
 
+            t.warehouse = srvWh;
+            t.location = srvWh;
             t.phone = phone;
             t.status = 'SELESAI';
             t.sparepartCode = stockOutList.length === 1 ? stockOutList[0].code : '';
@@ -39499,6 +39661,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 id: t.id,
                 kwitansiNo: kwNo,
                 date: trxDate,
+                warehouse: srvWh,
+                location: srvWh,
                 module: 'SERVICE',
                 description: `Service ${t.device} - ${t.issue}`,
                 customer: payerName,
@@ -39534,7 +39698,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             if (!(await guardOpenPeriod(t.kwitansiDate || t.date))) return;
             if (!confirm(`Hapus / batalkan Kwitansi ${t.kwitansiNo || t.id}?\n\nPelunasan & stok sparepart yang sudah dibukukan akan dikembalikan dan status tiket kembali menjadi PROSES (DP awal tetap terjaga).`)) return;
+            if (window.FifoEngine) {
+                try { await window.FifoEngine.reverseFifoDoc(t.id, 'OUT'); } catch (fifoErr) {
+                    showToast(fifoErr?.message || 'Gagal membalik alokasi FIFO Service.', 'error');
+                    return;
+                }
+            }
             const { notes } = rollbackServiceEffects(t, { includeDp: false });
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') syncMasterItemsFromFifoMirror();
             t.status = 'PROSES';
             t.cost = 0;
             t.price = 0;
@@ -39704,6 +39875,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rolledCodes = new Set();
             if (oldSpareCode) rolledCodes.add(oldSpareCode);
 
+            const srvWh = String(t.warehouse || t.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
             if (trxIdx !== -1) {
                 const trx = appState.transactions[trxIdx];
                 oldTrxDate = trx.date || null;
@@ -39713,13 +39885,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (Array.isArray(revNotes)) notes.push(...revNotes);
                 if (stockRefs.length === 0 && oldStatus === 'SELESAI' && oldSpareCode && oldSpareQty > 0) {
                     const it = (appState.items || []).find(x => x.code === oldSpareCode);
-                    if (it) it.stock = (Number(it.stock) || 0) + oldSpareQty;
+                    if (it) applyMasterItemStockDelta(it, srvWh, oldSpareQty, true);
                 }
                 appState.transactions.splice(trxIdx, 1);
             } else if (oldStatus === 'SELESAI') {
                 if (oldSpareCode && oldSpareQty > 0) {
                     const it = (appState.items || []).find(x => x.code === oldSpareCode);
-                    if (it) it.stock = (Number(it.stock) || 0) + oldSpareQty;
+                    if (it) applyMasterItemStockDelta(it, srvWh, oldSpareQty, true);
                 }
                 if (oldWallet === 'PIUTANG_TEMPO') {
                     const debtId = findLinkedReceivableId({ id: t.id });
@@ -39877,26 +40049,54 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const dp = Math.max(0, Number(t.dp) || 0);
             const remaining = sell - dp;
 
+            const srvWh = String(t.warehouse || t.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            const srvAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             if (partCode && partQty > 0) {
                 const it = appState.items.find(x => x.code === partCode);
                 const restored = (t.status === 'SELESAI' && t.sparepartCode === partCode) ? (Number(t.sparepartQty) || 0) : 0;
-                const availAfterRollback = (Number(it?.stock) || 0) + restored;
-                if (!it || availAfterRollback < partQty) {
-                    showToast(`Stok sparepart "${it?.name || partCode}" tidak cukup (tersedia ${formatNum(availAfterRollback)}, butuh ${formatNum(partQty)})!`, 'error');
+                const availBase = (window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(partCode, srvWh) : (Number(it?.stock) || 0));
+                const availAfterRollback = availBase + restored;
+                if (!it || (!srvAllowNeg && availAfterRollback < partQty)) {
+                    showToast(`Stok sparepart "${it?.name || partCode}" di gudang ${srvWh} tidak cukup (tersedia ${formatNum(availAfterRollback)}, butuh ${formatNum(partQty)})!`, 'error');
                     return;
                 }
             }
 
             let trxDate = new Date().toISOString();
             if (t.status === 'SELESAI') {
+                if (window.FifoEngine) {
+                    try { await window.FifoEngine.reverseFifoDoc(t.id, 'OUT'); } catch (fifoErr) {
+                        showToast(fifoErr?.message || 'Gagal membalik alokasi FIFO Service.', 'error');
+                        return;
+                    }
+                }
                 const rb = rollbackServiceEffects(t);
                 if (rb?.oldTrxDate) trxDate = rb.oldTrxDate;
             }
 
             if (partCode && partQty > 0) {
                 const it = appState.items.find(x => x.code === partCode);
-                const fifoSim = computeServiceSparepartFifoCost(partCode, partQty);
-                it.stock = Math.max(0, it.stock - partQty);
+                if (window.FifoEngine) {
+                    try {
+                        await window.FifoEngine.consumeFifo({
+                            itemCode: it.code,
+                            warehouseCode: srvWh,
+                            outType: 'SERVICE',
+                            outDocNo: t.id,
+                            outDetailId: `${t.id}#1`,
+                            trxTimestamp: trxDate,
+                            qty: partQty,
+                            unit: it.unit || 'PCS',
+                            allowNegative: srvAllowNeg,
+                            fallbackUnitCost: Number(it.cost) || 0
+                        });
+                    } catch (fifoErr) {
+                        showToast(fifoErr?.message || 'Pemotongan FIFO sparepart gagal.', 'error');
+                        return;
+                    }
+                }
+                const newBal = applyMasterItemStockDelta(it, srvWh, -partQty, srvAllowNeg);
+                const fifoSim = computeServiceSparepartFifoCost(partCode, partQty, { warehouseCode: srvWh });
                 if (fifoSim.remainingLayers.length > 0) {
                     it.cost = Math.round(fifoSim.remainingLayers[0].unitCost);
                 }
@@ -39905,13 +40105,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     ref: t.id,
                     code: it.code,
                     name: it.name,
+                    warehouse: srvWh,
+                    location: srvWh,
                     type: 'SERVICE HP',
                     inQty: 0,
                     outQty: partQty,
-                    balance: it.stock
+                    balance: newBal
                 });
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') syncMasterItemsFromFifoMirror([it.code]);
             }
 
+            t.warehouse = srvWh;
+            t.location = srvWh;
             t.status = 'SELESAI';
             t.sparepartCode = partCode || '';
             t.sparepartQty = partCode ? partQty : 0;
@@ -39943,6 +40148,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const trx = {
                 id: t.id,
                 date: trxDate,
+                warehouse: srvWh,
+                location: srvWh,
                 module: 'SERVICE',
                 description: `Service HP ${t.device} - ${t.issue}`,
                 customer: t.customer,
@@ -40099,20 +40306,31 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ? (document.getElementById('se-due-date')?.value || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
                 : '';
 
+            const srvWh = String(t.warehouse || t.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            const srvAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             if (newStatus === 'SELESAI' && newPartCode && newPartQty > 0) {
                 const partIt = (appState.items || []).find(x => x.code === newPartCode);
                 const restored = (t.status === 'SELESAI' && t.sparepartCode === newPartCode) ? (Number(t.sparepartQty) || 0) : 0;
-                const availAfterRollback = (Number(partIt?.stock) || 0) + restored;
-                if (!partIt || availAfterRollback < newPartQty) {
-                    showToast(`Stok sparepart "${partIt?.name || newPartCode}" pasca-rollback tidak cukup (tersedia ${formatNum(availAfterRollback)}, butuh ${formatNum(newPartQty)})!`, 'error');
+                const availBase = (window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(newPartCode, srvWh) : (Number(partIt?.stock) || 0));
+                const availAfterRollback = availBase + restored;
+                if (!partIt || (!srvAllowNeg && availAfterRollback < newPartQty)) {
+                    showToast(`Stok sparepart "${partIt?.name || newPartCode}" di gudang ${srvWh} pasca-rollback tidak cukup (tersedia ${formatNum(availAfterRollback)}, butuh ${formatNum(newPartQty)})!`, 'error');
                     return;
                 }
             }
 
-            // 1. Rollback stok sparepart (FIFO), kas/sumber dana (termasuk DP lama), dan piutang versi lama
+            // 1. Rollback FIFO + stok sparepart, kas/sumber dana (termasuk DP lama), dan piutang versi lama
+            if (window.FifoEngine) {
+                try { await window.FifoEngine.reverseFifoDoc(t.id, 'OUT'); } catch (fifoErr) {
+                    showToast(fifoErr?.message || 'Gagal membalik alokasi FIFO Service.', 'error');
+                    return;
+                }
+            }
             const { notes, oldTrxDate } = rollbackServiceEffects(t, { includeDp: true });
 
             // 2. Perbarui data pokok tiket (No. Transaksi tetap terkunci)
+            t.warehouse = srvWh;
+            t.location = srvWh;
             t.customer = customer;
             t.phone = phone;
             t.device = device;
@@ -40151,8 +40369,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (newPartCode && newPartQty > 0) {
                     const partIt = (appState.items || []).find(x => x.code === newPartCode);
                     if (partIt) {
-                        const fifoSim = computeServiceSparepartFifoCost(newPartCode, newPartQty);
-                        partIt.stock = Math.max(0, (Number(partIt.stock) || 0) - newPartQty);
+                        if (window.FifoEngine) {
+                            try {
+                                await window.FifoEngine.consumeFifo({
+                                    itemCode: partIt.code,
+                                    warehouseCode: srvWh,
+                                    outType: 'SERVICE',
+                                    outDocNo: t.id,
+                                    outDetailId: `${t.id}#1`,
+                                    trxTimestamp: trxDate,
+                                    qty: newPartQty,
+                                    unit: partIt.unit || 'PCS',
+                                    allowNegative: srvAllowNeg,
+                                    fallbackUnitCost: Number(partIt.cost) || 0
+                                });
+                            } catch (fifoErr) {
+                                showToast(fifoErr?.message || 'Pemotongan FIFO sparepart gagal.', 'error');
+                                return;
+                            }
+                        }
+                        const newBal = applyMasterItemStockDelta(partIt, srvWh, -newPartQty, srvAllowNeg);
+                        const fifoSim = computeServiceSparepartFifoCost(newPartCode, newPartQty, { warehouseCode: srvWh });
                         if (fifoSim.remainingLayers.length > 0) {
                             partIt.cost = Math.round(fifoSim.remainingLayers[0].unitCost);
                         }
@@ -40162,10 +40399,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             ref: t.id,
                             code: partIt.code,
                             name: partIt.name,
+                            warehouse: srvWh,
+                            location: srvWh,
                             type: 'SERVICE HP',
                             inQty: 0,
                             outQty: newPartQty,
-                            balance: partIt.stock
+                            balance: newBal
                         });
                     }
                 }
@@ -40202,6 +40441,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.transactions.unshift({
                     id: t.id,
                     date: trxDate,
+                    warehouse: srvWh,
+                    location: srvWh,
                     module: 'SERVICE',
                     description: `Service HP ${t.device} - ${t.issue}`,
                     customer: t.customer,
@@ -40217,6 +40458,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 });
             }
 
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') syncMasterItemsFromFifoMirror();
             await saveAppState();
             closeModal('service-edit-modal');
             const warn = notes.length ? ` (Catatan: ${notes.join('; ')})` : '';
@@ -40235,7 +40477,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 : (dpAmt > 0 && t.status !== 'BATAL' ? `\n\n• Membalikkan DP sebesar Rp ${formatRp(dpAmt)} dari ${getWalletNameById(t.dpWallet)}` : '');
             if (!confirm(`Hapus data Service ${t.id} (${t.customer} - ${t.device})?${extraMsg}`)) return;
 
+            if (window.FifoEngine) {
+                try { await window.FifoEngine.reverseFifoDoc(t.id, 'OUT'); } catch (fifoErr) {
+                    showToast(fifoErr?.message || 'Gagal membalik alokasi FIFO Service.', 'error');
+                    return;
+                }
+            }
             const { notes } = rollbackServiceEffects(t, { includeDp: true });
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') syncMasterItemsFromFifoMirror();
             appState.serviceTickets.splice(idx, 1);
             await saveAppState();
             const warn = notes.length ? ` (Catatan: ${notes.join('; ')})` : '';
@@ -40570,13 +40819,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!zeroIt) return [];
             const wh = String(opts?.warehouseCode || (typeof getActiveVoucherWarehouse === 'function' ? getActiveVoucherWarehouse() : '') || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase();
             if (window.FifoEngine && !opts?.excludeVoucherId && opts?.stockOverride === undefined) {
-                const realLayers = (appState.stockLayers || [])
-                    .filter(l => l && String(l.item_code || '').trim().toUpperCase() === String(zeroCode || '').trim().toUpperCase()
-                        && String(l.warehouse_code || 'UTM').trim().toUpperCase() === wh
-                        && (Number(l.qty_remaining) || 0) > 0)
-                    .sort((a, b) => (Date.parse(a.trx_timestamp || 0) - Date.parse(b.trx_timestamp || 0)) || ((Number(a.seq) || 0) - (Number(b.seq) || 0)))
-                    .map(l => ({ qty: Number(l.qty_remaining) || 0, unitCost: Number(l.unit_cost) || 0 }));
-                if (realLayers.length > 0) return realLayers;
+                const tid = window.FifoEngine.getTenantId?.() || 'DEFAULT';
+                const whLayers = (appState.fifo?.stockLayers || []).filter(l =>
+                    l && (!l.tenant_id || l.tenant_id === tid) &&
+                    String(l.item_code || '').trim().toUpperCase() === String(zeroCode || '').trim().toUpperCase() &&
+                    String(l.warehouse_code || 'UTM').trim().toUpperCase() === wh
+                );
+                if (whLayers.length > 0) {
+                    return whLayers
+                        .filter(l => (Number(l.qty_remaining) || 0) > 0)
+                        .sort((a, b) => (Date.parse(a.trx_timestamp || 0) - Date.parse(b.trx_timestamp || 0)) || ((Number(a.id) || Number(a.seq) || 0) - (Number(b.id) || Number(b.seq) || 0)))
+                        .map(l => ({ qty: Number(l.qty_remaining) || 0, unitCost: Number(l.unit_cost) || 0 }));
+                }
             }
             const excludeVoucherId = opts && opts.excludeVoucherId ? String(opts.excludeVoucherId) : '';
             const currentStock = Math.max(0, opts && opts.stockOverride !== undefined ? Number(opts.stockOverride) : (Number(zeroIt.stock) || 0));
@@ -53082,7 +53336,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function getEditTrxAvailableStockForCode(trx, code) {
             const ck = normalizeOrderCodeKey(code);
             const master = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
-            let avail = master ? getItemStockForActiveLocation(master) : 0;
+            const trxWh = String((trx && (trx.warehouse || trx.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            let avail = master
+                ? (window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(master.code, trxWh) : getItemStockForActiveLocation(master))
+                : 0;
             if (trx && trx.module === 'POS') {
                 normalizeSalesItems(trx).forEach(oi => {
                     if (normalizeOrderCodeKey(oi.code) === ck) avail += Math.max(0, Number(oi.qty) || 0);
@@ -53422,7 +53679,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            if (isPosItems) {
+            const trxWh = String(trx.warehouse || trx.location || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            const allowNegEdit = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
+
+            if (isPosItems && !allowNegEdit) {
                 const reqMap = new Map();
                 editTrxDraftItems.forEach(it => {
                     const ck = normalizeOrderCodeKey(it.code);
@@ -53433,7 +53693,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const avail = getEditTrxAvailableStockForCode(trx, ck);
                     if (avail <= 0 || reqTotal > avail) {
                         const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
-                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: `Stok Item ${m ? m.code : ck} kosong / tidak mencukupi!` });
+                        showIposDialog({ type: 'warning', title: 'Peringatan Stok', message: `Stok Item ${m ? m.code : ck} di gudang ${trxWh} kosong / tidak mencukupi!` });
                         return;
                     }
                 }
@@ -53469,6 +53729,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (!isNaN(parsedDt.getTime())) newIsoDate = parsedDt.toISOString();
                 }
             }
+
+            if (window.FifoEngine) {
+                try {
+                    if (trx.date) await window.FifoEngine.assertPeriodOpen(trx.date);
+                    if (newIsoDate) await window.FifoEngine.assertPeriodOpen(newIsoDate);
+                } catch (err) {
+                    showIposDialog({ type: 'error', title: 'Periode Terkunci', message: err?.message || 'Periode transaksi sudah Tutup Buku.' });
+                    return;
+                }
+            }
+
+            const editSnap = isPosItems ? syncClone({
+                items: appState.items,
+                wallets: appState.wallets,
+                stockLedger: appState.stockLedger,
+                transactions: appState.transactions,
+                debtsReceivables: appState.debtsReceivables,
+                fifo: appState.fifo
+            }) : null;
 
             const provider = isLoket ? (document.getElementById('edit-trx-provider')?.value || '').trim() : '';
             const target = isLoket ? (document.getElementById('edit-trx-target')?.value || '').trim() : '';
@@ -53536,22 +53815,96 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 appState.wallets[newDstWallet] = (Number(appState.wallets[newDstWallet]) || 0) + newTotal;
             }
 
-            // 3. Perbarui stok bersih & item POS bila ada perubahan item kasir
+            let effectiveModal = newModal;
+            // 3. Perbarui FIFO, stok bersih & item POS bila ada perubahan item kasir
             if (isPosItems) {
                 const oldQtyMap = new Map();
                 normalizeSalesItems(trx).forEach(oi => {
                     const ck = normalizeOrderCodeKey(oi.code);
                     if (ck) oldQtyMap.set(ck, (oldQtyMap.get(ck) || 0) + Math.max(0, Number(oi.qty) || 0));
                 });
+
+                if (window.FifoEngine) {
+                    try {
+                        await window.FifoEngine.reverseFifoDoc(trx.id, 'OUT');
+                    } catch (fifoErr) {
+                        if (editSnap) {
+                            appState.items = editSnap.items;
+                            appState.wallets = editSnap.wallets;
+                            appState.stockLedger = editSnap.stockLedger;
+                            appState.transactions = editSnap.transactions;
+                            appState.debtsReceivables = editSnap.debtsReceivables;
+                            appState.fifo = editSnap.fifo;
+                        }
+                        showIposDialog({ type: 'error', title: 'Gagal FIFO Edit Transaksi', message: fifoErr?.message || 'Gagal membalik alokasi FIFO.' });
+                        return;
+                    }
+                }
+
                 const newQtyMap = new Map();
-                const savedItems = editTrxDraftItems.map(di => {
+                const savedItems = [];
+                let totalFifoModal = 0;
+                for (let sIdx = 0; sIdx < editTrxDraftItems.length; sIdx++) {
+                    const di = editTrxDraftItems[sIdx];
                     const q = Math.max(0, Number(di.qty) || 0);
                     const p = Math.max(0, Number(di.price) || 0);
-                    const c = Math.max(0, Number(di.cost) || 0);
+                    let c = Math.max(0, Number(di.cost) || 0);
+                    let lineModal = q * c;
+                    let fifoAllocations = [];
                     const ck = normalizeOrderCodeKey(di.code);
+                    const master = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
+
+                    if (q > 0 && master && window.FifoEngine) {
+                        try {
+                            const fifoRes = await window.FifoEngine.consumeFifo({
+                                itemCode: master.code,
+                                warehouseCode: trxWh,
+                                outType: 'PENJUALAN',
+                                outDocNo: trx.id,
+                                outDetailId: `${trx.id}#${sIdx + 1}`,
+                                trxTimestamp: newIsoDate,
+                                qty: q,
+                                unit: master.unit || 'PCS',
+                                allowNegative: allowNegEdit,
+                                fallbackUnitCost: c || (Number(master.cost) || 0)
+                            });
+                            if (fifoRes) {
+                                lineModal = Number(fifoRes.total_hpp) || 0;
+                                c = Number(fifoRes.avg_unit_cost) || c;
+                                fifoAllocations = fifoRes.allocations || [];
+                            }
+                        } catch (fifoErr) {
+                            if (editSnap) {
+                                appState.items = editSnap.items;
+                                appState.wallets = editSnap.wallets;
+                                appState.stockLedger = editSnap.stockLedger;
+                                appState.transactions = editSnap.transactions;
+                                appState.debtsReceivables = editSnap.debtsReceivables;
+                                appState.fifo = editSnap.fifo;
+                                await window.FifoEngine.refreshMirrorFromLocalServer?.().catch(() => {});
+                            }
+                            showIposDialog({ type: 'error', title: 'Stok FIFO Tidak Mencukupi', message: fifoErr?.message || 'Pemotongan FIFO gagal.' });
+                            return;
+                        }
+                    }
+
+                    totalFifoModal += lineModal;
                     if (ck) newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + q);
-                    return { code: di.code, name: di.name, qty: q, price: p, cost: c, subtotal: q * p, fromOrder: Boolean(di.fromOrder) };
-                });
+                    savedItems.push({
+                        code: di.code,
+                        name: di.name,
+                        unit: master?.unit || 'PCS',
+                        qty: q,
+                        price: p,
+                        cost: c,
+                        totalHpp: lineModal,
+                        fifoAllocations,
+                        subtotal: q * p,
+                        fromOrder: Boolean(di.fromOrder)
+                    });
+                }
+                if (window.FifoEngine) effectiveModal = totalFifoModal;
+
                 const nowIso = new Date().toISOString();
                 const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
                 allCodes.forEach(ck => {
@@ -53559,19 +53912,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (delta === 0) return;
                     const m = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
                     if (!m) return;
-                    m.stock = Math.max(0, (Number(m.stock) || 0) - delta);
+                    const newBal = applyMasterItemStockDelta(m, trxWh, -delta, allowNegEdit);
                     appState.stockLedger.unshift({
                         date: nowIso,
                         ref: trx.id,
                         code: m.code,
                         name: m.name,
+                        warehouse: trxWh,
+                        location: trxWh,
                         type: 'EDIT JUAL',
                         inQty: delta < 0 ? Math.abs(delta) : 0,
                         outQty: delta > 0 ? delta : 0,
-                        balance: m.stock
+                        balance: newBal
                     });
                 });
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && allCodes.size > 0) {
+                    syncMasterItemsFromFifoMirror([...allCodes]);
+                }
                 trx.items = savedItems;
+                trx.warehouse = trxWh;
+                trx.location = trxWh;
                 if (!rawDesc || /^Penjualan Kasir\s*\(/i.test(rawDesc)) {
                     newDescription = `Penjualan Kasir (${savedItems.map(i => `${i.name} x${i.qty}`).join(', ')})`;
                 }
@@ -53581,9 +53941,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             trx.date = newIsoDate;
             trx.customer = newCustomer;
             trx.description = newDescription;
-            trx.modal = newModal;
+            trx.modal = effectiveModal;
             trx.total = newTotal;
-            trx.profit = newTotal - newModal;
+            trx.profit = newTotal - effectiveModal;
             trx.paymentMethod = newDstWallet;
             if (isLoket) {
                 trx.sourceWallet = newSrcWallet;
@@ -53627,7 +53987,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (activeWalletHistoryId && !document.getElementById('wallet-history-modal')?.classList.contains('hidden')) {
                 openWalletHistoryModal(activeWalletHistoryId);
             }
-            showToast('Perubahan transaksi disimpan; stok, saldo & status pesanan diperbarui.', 'success');
+            showToast('Perubahan transaksi disimpan; stok, FIFO, saldo & status pesanan diperbarui.', 'success');
         }
 
         function openDeleteTransactionModal(id) {
@@ -53646,16 +54006,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isLoket = targetTrx && (targetTrx.module === 'PPOB' || targetTrx.module === 'BRILINK' || targetTrx.module === 'TRANSFER');
             if (!requirePermission(isLoket ? 'ppob.delete_edit' : 'sales.delete', isLoket ? 'Menghapus transaksi PPOB / BRILink' : 'Menghapus transaksi penjualan')) { closeModal('delete-trx-modal'); return; }
             closeModal('delete-trx-modal');
-            if (idx < 0) return;
+            if (idx < 0 || !targetTrx) return;
+            if (window.FifoEngine && (targetTrx.module === 'POS' || targetTrx.module === 'SERVICE')) {
+                if (!(await guardOpenPeriod(targetTrx.date))) return;
+                try {
+                    await window.FifoEngine.reverseFifoDoc(targetTrx.id, 'OUT');
+                } catch (fifoErr) {
+                    showToast('Gagal mengembalikan alokasi FIFO transaksi: ' + (fifoErr?.message || fifoErr), 'error');
+                    return;
+                }
+            }
             const trx = appState.transactions.splice(idx, 1)[0]; // hanya satu transaksi, bukan semua ber-ID sama
             const notes = reverseTransactionEffects(trx);
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function' && (trx.module === 'POS' || trx.module === 'SERVICE')) {
+                const refs = Array.isArray(trx.stockOut) ? trx.stockOut : (trx.items || []);
+                const codes = refs.map(r => r?.code).filter(Boolean);
+                if (codes.length > 0) syncMasterItemsFromFifoMirror(codes);
+            }
             let soNote = '';
             if (trx?.module === 'POS' && trx.soRef) {
                 const updatedSo = recomputeOrderFulfillment('so', trx.soRef);
                 if (updatedSo) soNote = ` Status ${updatedSo.id}: ${getOrderStatusMeta(updatedSo.status).label}.`;
             }
             await saveAppState();
-            showToast(`Transaksi ${id} dihapus; stok & saldo dikembalikan.${soNote}${notes.length ? ' Catatan: ' + notes.join('; ') + '.' : ''}`, 'info');
+            showToast(`Transaksi ${id} dihapus; stok, FIFO & saldo dikembalikan.${soNote}${notes.length ? ' Catatan: ' + notes.join('; ') + '.' : ''}`, 'info');
         }
 
         function exportTransactionsCSV() {
@@ -55307,40 +55681,87 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     };
                 });
 
-            // 3. Jadikan stok akhir barang saat ini sebagai saldo awal baru di Kartu Stok & Saldo Awal Item
-            appState.stockLedger = (appState.items || []).map(it => {
-                const currentStock = Number(it.stock) || 0;
-                return {
-                    date: nowIso,
-                    ref: 'SALDO-AWAL',
-                    code: it.code,
-                    name: it.name,
-                    type: 'STOK AWAL',
-                    inQty: currentStock,
-                    outQty: 0,
-                    balance: currentStock
-                };
-            });
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                syncMasterItemsFromFifoMirror();
+            }
 
+            // 3. Jadikan stok akhir barang saat ini (per gudang) sebagai saldo awal baru di Kartu Stok, Saldo Awal Item, dan FIFO
+            const defWhClose = (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+            const nextLedger = [];
             const nextSaldoAwal = [];
             (appState.items || []).forEach(it => {
                 const ck = String(it?.code || '').trim().toUpperCase();
-                const currentStock = Number(it?.stock) || 0;
+                if (!ck) return;
                 const prevEntry = prevSaldoMap.get(ck);
-                if (currentStock > 0 || prevEntry) {
-                    nextSaldoAwal.push({
-                        code: ck,
-                        name: it?.name || prevEntry?.name || '',
-                        warehouse: prevEntry?.warehouse || 'UTM',
-                        qty: currentStock,
-                        unit: it?.unit || prevEntry?.unit || 'PCS',
-                        cost: Number(it?.cost) || 0,
-                        price: Number(it?.price) || 0,
-                        updatedAt: nowIso
+                const locObj = (it.stockByLoc && typeof it.stockByLoc === 'object' && Object.keys(it.stockByLoc).length > 0)
+                    ? it.stockByLoc
+                    : { [String(prevEntry?.warehouse || defWhClose || 'UTM').trim().toUpperCase() || 'UTM']: Number(it?.stock) || 0 };
+                let hasAnyPositiveWh = false;
+                Object.entries(locObj).forEach(([whRaw, rawQty]) => {
+                    const wh = String(whRaw || 'UTM').trim().toUpperCase() || 'UTM';
+                    const q = Math.round((Number(rawQty) || 0) * 10000) / 10000;
+                    if (q > 0) {
+                        hasAnyPositiveWh = true;
+                        nextLedger.push({
+                            date: nowIso,
+                            ref: 'SALDO-AWAL',
+                            warehouse: wh,
+                            location: wh,
+                            code: it.code,
+                            name: it.name,
+                            type: 'STOK AWAL',
+                            inQty: q,
+                            outQty: 0,
+                            balance: q
+                        });
+                        nextSaldoAwal.push({
+                            code: ck,
+                            name: it?.name || prevEntry?.name || '',
+                            warehouse: wh,
+                            qty: q,
+                            unit: it?.unit || prevEntry?.unit || 'PCS',
+                            cost: Number(it?.cost) || 0,
+                            price: Number(it?.price) || 0,
+                            updatedAt: nowIso
+                        });
+                    }
+                });
+                if (!hasAnyPositiveWh) {
+                    const wh = String(prevEntry?.warehouse || defWhClose || 'UTM').trim().toUpperCase() || 'UTM';
+                    nextLedger.push({
+                        date: nowIso,
+                        ref: 'SALDO-AWAL',
+                        warehouse: wh,
+                        location: wh,
+                        code: it.code,
+                        name: it.name,
+                        type: 'STOK AWAL',
+                        inQty: 0,
+                        outQty: 0,
+                        balance: 0
                     });
+                    if (prevEntry) {
+                        nextSaldoAwal.push({
+                            code: ck,
+                            name: it?.name || prevEntry?.name || '',
+                            warehouse: wh,
+                            qty: 0,
+                            unit: it?.unit || prevEntry?.unit || 'PCS',
+                            cost: Number(it?.cost) || 0,
+                            price: Number(it?.price) || 0,
+                            updatedAt: nowIso
+                        });
+                    }
                 }
             });
+            appState.stockLedger = nextLedger;
             appState.saldoAwalItems = nextSaldoAwal;
+            if (window.FifoEngine && typeof window.FifoEngine.resetFifoForBookClosing === 'function') {
+                await window.FifoEngine.resetFifoForBookClosing({
+                    entries: nextSaldoAwal.filter(r => (Number(r.qty) || 0) > 0),
+                    trxTimestamp: nowIso
+                });
+            }
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
 
             // 4. Saldo kas, rekening bank & server pulsa (appState.wallets) tetap dipertahankan tanpa perubahan
@@ -55418,25 +55839,61 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
             appState.wallets = zeroWallets;
 
-            // 4. Stok barang & Kartu Stok (nol-kan bila dicentang, atau pertahankan stok sebagai Saldo Awal)
+            // 4. Stok barang, Kartu Stok & FIFO (nol-kan bila dicentang, atau pertahankan stok sebagai Saldo Awal)
             if (resetStock) {
-                (appState.items || []).forEach(it => { it.stock = 0; });
+                (appState.items || []).forEach(it => { it.stock = 0; it.stockByLoc = {}; });
                 appState.stockLedger = [];
                 appState.saldoAwalItems = [];
+                if (window.FifoEngine && typeof window.FifoEngine.resetFifoForBookClosing === 'function') {
+                    await window.FifoEngine.resetFifoForBookClosing({ entries: [], trxTimestamp: nowIso });
+                }
             } else {
-                appState.stockLedger = (appState.items || []).map(it => {
-                    const currentStock = Number(it.stock) || 0;
-                    return {
-                        date: nowIso,
-                        ref: 'SALDO-AWAL',
-                        code: it.code,
-                        name: it.name,
-                        type: 'STOK AWAL',
-                        inQty: currentStock,
-                        outQty: 0,
-                        balance: currentStock
-                    };
+                if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                    syncMasterItemsFromFifoMirror();
+                }
+                const defWhEmpty = (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+                const keptLedger = [];
+                const keptSaldoAwal = [];
+                (appState.items || []).forEach(it => {
+                    const ck = String(it?.code || '').trim().toUpperCase();
+                    if (!ck) return;
+                    const locObj = (it.stockByLoc && typeof it.stockByLoc === 'object' && Object.keys(it.stockByLoc).length > 0)
+                        ? it.stockByLoc
+                        : { [String(defWhEmpty || 'UTM').trim().toUpperCase() || 'UTM']: Number(it?.stock) || 0 };
+                    Object.entries(locObj).forEach(([whRaw, rawQty]) => {
+                        const wh = String(whRaw || 'UTM').trim().toUpperCase() || 'UTM';
+                        const q = Math.round((Number(rawQty) || 0) * 10000) / 10000;
+                        keptLedger.push({
+                            date: nowIso,
+                            ref: 'SALDO-AWAL',
+                            warehouse: wh,
+                            location: wh,
+                            code: it.code,
+                            name: it.name,
+                            type: 'STOK AWAL',
+                            inQty: q,
+                            outQty: 0,
+                            balance: q
+                        });
+                        if (q > 0) {
+                            keptSaldoAwal.push({
+                                code: ck,
+                                name: it.name || '',
+                                warehouse: wh,
+                                qty: q,
+                                unit: it.unit || 'PCS',
+                                cost: Number(it.cost) || 0,
+                                price: Number(it.price) || 0,
+                                updatedAt: nowIso
+                            });
+                        }
+                    });
                 });
+                appState.stockLedger = keptLedger;
+                appState.saldoAwalItems = keptSaldoAwal;
+                if (window.FifoEngine && typeof window.FifoEngine.resetFifoForBookClosing === 'function') {
+                    await window.FifoEngine.resetFifoForBookClosing({ entries: keptSaldoAwal, trxTimestamp: nowIso });
+                }
             }
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
 
@@ -57247,12 +57704,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const dedupRes = typeof window.FifoEngine.deduplicateOpeningLayers === 'function'
                         ? await window.FifoEngine.deduplicateOpeningLayers(appState.saldoAwalItems, { silent: true, defaultTimestamp: appState.settings?.tanggal_saldo_awal })
                         : null;
-                    const fixedCodes = (dedupRes?.fixed_items || []).map(x => x.item_code).filter(Boolean);
-                    const saiCodes = (appState.saldoAwalItems || []).map(x => x?.code).filter(Boolean);
-                    const checkCodes = [...new Set([...fixedCodes, ...saiCodes])];
-                    if (checkCodes.length > 0 && typeof syncMasterItemsFromFifoMirror === 'function') {
-                        const changed = syncMasterItemsFromFifoMirror(checkCodes);
-                        if (changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0) {
+                    const repRes = typeof window.FifoEngine.repairInconsistentLayers === 'function'
+                        ? await window.FifoEngine.repairInconsistentLayers({ allowNegative: Boolean(window.FifoEngine.getAllowNegativeStock?.()) })
+                        : null;
+                    if (typeof syncMasterItemsFromFifoMirror === 'function') {
+                        const changed = syncMasterItemsFromFifoMirror();
+                        if (changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0 || Number(repRes?.repaired_pairs) > 0) {
                             try { await saveAppState(); } catch (_) {}
                             if (typeof refreshAllUI === 'function') {
                                 try { refreshAllUI(); } catch (_) {}
