@@ -23549,30 +23549,6 @@ END $$;</div>
             if (window.FifoEngine && typeof window.FifoEngine.isPeriodClosed === 'function' && window.FifoEngine.isPeriodClosed(rec.date)) {
                 return 'masuk periode Tutup Buku Bulanan';
             }
-            if (window.FifoEngine && typeof window.FifoEngine.getLayerUsageForDoc === 'function') {
-                const usage = window.FifoEngine.getLayerUsageForDoc(rec.id);
-                if (usage && usage.consumed > 0) {
-                    const hit = (usage.layers || []).find(l => (Number(l.qty_in) - Number(l.qty_remaining)) > 0);
-                    return `stok layer pembelian${hit ? ' ' + hit.item_code : ''} sudah terpakai ${formatNum(usage.consumed)} unit oleh transaksi keluar`;
-                }
-            }
-            const ledger = appState.stockLedger || [];
-            const liveRefs = new Set([]
-                .concat(appState.transactions || [], appState.purchaseReturns || [], appState.salesReturns || [])
-                .map(x => x && x.id));
-            for (const it of normalizeOrderItems(rec)) {
-                if (!it || !it.code || (Number(it.qty) || 0) <= 0) continue;
-                const ownIdx = ledger.findIndex(r => r && r.ref === rec.id && r.code === it.code);
-                const ownT = ownIdx >= 0 ? Date.parse(ledger[ownIdx].date) : NaN;
-                const newer = ownIdx >= 0 ? ledger.filter((r, i) => {
-                    if (i === ownIdx || !r) return false;
-                    const t = Date.parse(r.date);
-                    return (Number.isFinite(t) && Number.isFinite(ownT)) ? (t > ownT || (t === ownT && i < ownIdx)) : i < ownIdx;
-                }) : ledger;
-                const out = newer.find(r => r && r.code === it.code && (Number(r.outQty) || 0) > 0
-                    && r.ref !== rec.id && liveRefs.has(r.ref));
-                if (out) return `barang ${it.name || it.code} sudah ada transaksinya (${out.type} ${out.ref})`;
-            }
             return '';
         }
 
@@ -27702,8 +27678,8 @@ END $$;</div>
             }
             const usage = window.FifoEngine?.getLayerUsageForDoc?.(docNo, it.code, buyWh);
             const consumed = Math.max(0, Number(usage?.consumed) || 0);
-            const locked = consumed > 0 || periodClosed;
-            return { consumed, periodClosed, locked, canDelete: !locked, minQty: consumed };
+            const locked = periodClosed;
+            return { consumed, periodClosed, locked, canDelete: !periodClosed, minQty: 0 };
         }
 
         function recalcTxGridTotals(kind) {
@@ -27826,7 +27802,7 @@ END $$;</div>
 
                 const buyLockTitle = buyLock.periodClosed
                     ? 'Terkunci: Periode sudah Tutup Buku Bulanan'
-                    : (buyLock.consumed > 0 ? `Terkunci FIFO: ${formatNum(buyLock.consumed)} unit dari layer ini sudah terpakai transaksi keluar` : '');
+                    : (buyLock.consumed > 0 ? `${formatNum(buyLock.consumed)} unit dari layer ini sudah terpakai (Simpan [F11] akan menghitung ulang otomatis)` : '');
 
                 return `
                     <tr onclick="selectTxRow('${kind}', ${idx}, this)" data-grid-row="${idx}" class="${isSel ? 'ipos-grid-row-selected' : ''}">
@@ -27853,7 +27829,7 @@ END $$;</div>
                         ${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="jenis" class="text-center text-slate-700 cursor-default select-none">${esc(buyMasterJenis(it.code))}</td>` : ''}
                         ${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="pesanan" class="text-center font-mono tabular-nums text-[11px] text-slate-600 cursor-default select-none">${txOrderedQty(kind, it)}</td>` : ''}
                         <td class="text-center">
-                            <input type="text" inputmode="numeric" autocomplete="off" value="${q}" ${qtyReadOnly ? `readonly title="${esc(buyLockTitle)}"` : (buyFifoLocked ? `title="Minimal qty ${formatNum(buyLock.minQty)} unit (sudah terpakai)"` : '')}
+                            <input type="text" inputmode="numeric" autocomplete="off" value="${q}" ${qtyReadOnly ? `readonly title="${esc(buyLockTitle)}"` : (buyLock.consumed > 0 ? `title="${esc(buyLockTitle)}"` : '')}
                                 data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="qty"
                                 onmousedown="onGridInputMouseDown(this)"
                                 ondblclick="onGridInputDblClick(this)"
@@ -30744,10 +30720,6 @@ END $$;</div>
                 showToast('Detail pembelian tidak dapat dihapus karena masuk periode Tutup Buku Bulanan.', 'error');
                 return;
             }
-            if (buyLock.consumed > 0) {
-                showToast(`Baris ${item.name || item.code} terkunci FIFO karena ${formatNum(buyLock.consumed)} unit sudah terpakai transaksi keluar.`, 'error');
-                return;
-            }
             purchaseDraftItems.splice(idx, 1);
             const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
             if (editIdx < 0 && !purchaseDraftItems.some(di => di && di.fromOrder)) {
@@ -31089,214 +31061,55 @@ END $$;</div>
             const linkedPoId = document.getElementById('buy-linked-po-id').value;
             const isTempo = (srcWallet === 'UTANG_TEMPO' || Boolean(dueDate));
             const oldRecord = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx] : null;
-            const oldDocId = oldRecord ? oldRecord.id : docNo;
             const prevLinkedPoId = oldRecord?.poRef || '';
-
-            const oldQtyMap = new Map();
-            let oldTotal = 0;
-            if (oldRecord) {
-                const oldItems = normalizeOrderItems(oldRecord);
-                oldItems.forEach(oi => {
-                    const ck = normalizeOrderCodeKey(oi.code);
-                    const qOld = Math.max(0, Number(oi.qty) || 0);
-                    if (ck) oldQtyMap.set(ck, (oldQtyMap.get(ck) || 0) + qOld);
-                    oldTotal += Number(oi.subtotal) || (qOld * (Number(oi.cost) || 0));
-                });
-                if (!oldRecord.isTempo && oldRecord.sourceWallet && appState.wallets[oldRecord.sourceWallet] !== undefined) {
-                    appState.wallets[oldRecord.sourceWallet] += oldTotal;
-                }
-            }
 
             let totalQty = 0;
             let grandTotal = 0;
-            const newQtyMap = new Map();
-            const newCostMap = new Map();
             const savedItems = purchaseDraftItems.map(di => {
                 const qty = Math.max(0, Number(di.qty) || 0);
                 const cost = Math.max(0, Number(di.cost) || 0);
                 const potPct = Math.max(0, Math.min(100, Number(di.potPct) || 0));
                 const sub = Math.round(qty * cost * (1 - potPct / 100));
-                const netUnitCost = qty > 0 ? Math.round((sub / qty) * 10000) / 10000 : cost;
                 totalQty += qty;
                 grandTotal += sub;
-                const ck = normalizeOrderCodeKey(di.code);
-                if (ck) {
-                    newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + qty);
-                    newCostMap.set(ck, netUnitCost);
-                }
                 return { code: di.code, name: di.name, unit: di.unit || 'PCS', qty, cost, potPct, subtotal: sub, fromOrder: Boolean(di.fromOrder), orderedQty: di.fromOrder ? (Number(di.orderedQty) || 0) : 0 };
             });
 
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
             const buyTimeStr = normalizeTimeInputStr(document.getElementById('buy-form-time')?.value || '', oldRecord && oldRecord.date);
             const buyTrxIso = combineDateAndTimeToIso(buyDate, buyTimeStr, oldRecord && oldRecord.date);
-            if (window.FifoEngine) {
-                try {
-                    await window.FifoEngine.assertPeriodOpen(buyTrxIso);
-                    if (oldRecord) {
-                        const fifoItems = savedItems.filter(di => (Number(di.qty) || 0) > 0).map(di => {
-                            const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
-                            return { code: di.code, unit: di.unit || 'PCS', qty: di.qty, unitCost: netCost };
-                        });
-                        if (typeof window.FifoEngine.reconcileInDocLayers === 'function') {
-                            await window.FifoEngine.reconcileInDocLayers({
-                                docNo: oldDocId,
-                                warehouseCode: buyWh,
-                                sourceType: 'PEMBELIAN',
-                                trxTimestamp: buyTrxIso,
-                                items: fifoItems
-                            });
-                        } else {
-                            await window.FifoEngine.reverseFifoDoc(oldDocId, 'IN');
-                        }
-                    }
-                } catch (fifoErr) {
-                    if (oldRecord && !oldRecord.isTempo && oldRecord.sourceWallet && appState.wallets[oldRecord.sourceWallet] !== undefined) {
-                        appState.wallets[oldRecord.sourceWallet] -= oldTotal;
-                    }
-                    showIposDialog({
-                        type: 'warning',
-                        title: 'Pembelian Ditolak (FIFO)',
-                        message: fifoErr?.message || 'Faktur pembelian tidak dapat diubah/disimpan.'
-                    });
-                    return;
-                }
-            }
-
-            const nowIso = new Date().toISOString();
-            if (!oldRecord) {
-                savedItems.forEach(di => {
-                    const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === normalizeOrderCodeKey(di.code));
-                    if (!it) return;
-                    const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
-                    it.cost = netCost;
-                    if (di.qty > 0) {
-                        it.stock = (Number(it.stock) || 0) + di.qty;
-                        appState.stockLedger.unshift({
-                            date: buyTrxIso,
-                            ref: docNo,
-                            code: it.code,
-                            name: it.name,
-                            type: 'PEMBELIAN',
-                            inQty: di.qty,
-                            outQty: 0,
-                            balance: it.stock
-                        });
-                    }
-                });
-            } else {
-                const allCodes = new Set([...oldQtyMap.keys(), ...newQtyMap.keys()]);
-                allCodes.forEach(ck => {
-                    const oldQ = oldQtyMap.get(ck) || 0;
-                    const newQ = newQtyMap.get(ck) || 0;
-                    const delta = newQ - oldQ;
-                    const it = appState.items.find(i => normalizeOrderCodeKey(i.code) === ck);
-                    if (!it) return;
-                    if (newCostMap.has(ck) && newQ > 0) it.cost = newCostMap.get(ck);
-                    if (delta !== 0) {
-                        it.stock = Math.max(0, (Number(it.stock) || 0) + delta);
-                        appState.stockLedger.unshift({
-                            date: nowIso,
-                            ref: docNo,
-                            code: it.code,
-                            name: it.name,
-                            type: 'EDIT BELI',
-                            inQty: delta > 0 ? delta : 0,
-                            outQty: delta < 0 ? Math.abs(delta) : 0,
-                            balance: it.stock
-                        });
-                    }
-                });
-            }
-
-            const debtId = docNo.replace('BLI', 'UTG');
-            const debtDesc = `Kulakan Faktur ${docNo} (${savedItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
-            const existingDebt = appState.debtsReceivables.find(d => d.id === oldDocId.replace('BLI', 'UTG') && d.type === 'UTANG');
-            if (isTempo) {
-                if (existingDebt) {
-                    existingDebt.id = debtId;
-                    existingDebt.party = supplier;
-                    existingDebt.dueDate = dueDate || existingDebt.dueDate;
-                    existingDebt.description = debtDesc;
-                    existingDebt.totalAmount = grandTotal;
-                    if ((Number(existingDebt.paidAmount) || 0) >= grandTotal) {
-                        existingDebt.paidAmount = grandTotal;
-                        existingDebt.status = 'LUNAS';
-                    } else {
-                        existingDebt.status = 'BELUM_LUNAS';
-                    }
-                } else {
-                    appState.debtsReceivables.unshift({
-                        id: debtId,
-                        type: 'UTANG',
-                        date: buyTrxIso,
-                        dueDate: dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-                        party: supplier,
-                        description: debtDesc,
-                        totalAmount: grandTotal,
-                        paidAmount: 0,
-                        status: 'BELUM_LUNAS',
-                        payments: []
-                    });
-                }
-            } else {
-                if (existingDebt) removeLinkedDebt(existingDebt.id);
-                if (appState.wallets[srcWallet] !== undefined) appState.wallets[srcWallet] -= grandTotal;
-            }
-
             const noteText = (document.getElementById('buy-form-note')?.value || '').trim();
             const dpVal = Math.max(0, Number(document.getElementById('buy-pay-amount')?.value) || 0);
-            const record = {
-                id: docNo,
-                poRef: linkedPoId,
-                date: buyTrxIso,
-                time: buyTimeStr,
+            const dept = document.getElementById('buy-form-dept')?.value || 'GROSIRDONET';
+
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runPurchaseSaveCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
+                return false;
+            }
+
+            const cascadeRes = await window.CascadeEngine.runPurchaseSaveCascade({
+                editIdx: idx,
+                docNo,
+                buyDate,
+                buyTimeStr,
+                buyTrxIso,
                 supplier,
-                items: savedItems,
-                qty: totalQty,
-                total: grandTotal,
-                dp: dpVal,
-                sourceWallet: srcWallet,
+                srcWallet,
                 dueDate,
+                linkedPoId,
                 isTempo,
-                dept: document.getElementById('buy-form-dept')?.value || 'GROSIRDONET',
-                note: noteText,
-                createdBy: (oldRecord && (oldRecord.createdBy || oldRecord.user)) || getActiveUserLabel()
-            };
+                noteText,
+                dpVal,
+                dept,
+                savedItems,
+                totalQty,
+                grandTotal,
+                buyWh
+            });
 
-            if (idx >= 0) {
-                appState.purchaseRecords[idx] = record;
-                selectedPurchaseIndex = idx;
-            } else {
-                appState.purchaseRecords.unshift(record);
-                selectedPurchaseIndex = 0;
+            if (!cascadeRes || !cascadeRes.ok) {
+                return false;
             }
-
-            if (window.FifoEngine && (!oldRecord || typeof window.FifoEngine.reconcileInDocLayers !== 'function')) {
-                try {
-                    for (let rIdx = 0; rIdx < savedItems.length; rIdx++) {
-                        const di = savedItems[rIdx];
-                        if ((Number(di.qty) || 0) <= 0) continue;
-                        const netCost = di.qty > 0 ? Math.round((di.subtotal / di.qty) * 10000) / 10000 : di.cost;
-                        await window.FifoEngine.createStockLayer({
-                            itemCode: di.code,
-                            warehouseCode: buyWh,
-                            sourceType: 'PEMBELIAN',
-                            sourceDocNo: docNo,
-                            sourceDetailId: `${docNo}#${rIdx + 1}`,
-                            trxTimestamp: buyTrxIso,
-                            qty: di.qty,
-                            unit: di.unit || 'PCS',
-                            unitCost: netCost
-                        });
-                    }
-                } catch (fifoErr) {
-                    showToast('Peringatan layer FIFO pembelian: ' + (fifoErr?.message || fifoErr), 'error');
-                }
-            }
-
-            if (prevLinkedPoId && prevLinkedPoId !== linkedPoId) recomputeOrderFulfillment('po', prevLinkedPoId);
-            if (linkedPoId) recomputeOrderFulfillment('po', linkedPoId);
 
             // Jika form PO aktif sedang membuka PO yang terhubung, perbarui kunci & qtyTerproses otomatis
             const openPoNo = String(document.getElementById('po-form-no')?.value || '').trim().toUpperCase();
@@ -31309,10 +31122,10 @@ END $$;</div>
                 }
             }
 
-            await saveAppState();
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
             resetPurchaseFormForNew();
-            showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${savedItems.length} produk)`, 'success');
+            const cascadeInfo = cascadeRes.replayedCount > 0 ? ` · ${cascadeRes.replayedCount} transaksi terdampak diperbarui` : '';
+            showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${savedItems.length} produk${cascadeInfo})`, 'success');
             return true;
         }
 
@@ -31369,49 +31182,33 @@ END $$;</div>
             }
             const lockBuy = getPurchaseLockReason(appState.purchaseRecords[selectedPurchaseIndex]);
             if (lockBuy) {
-                showToast(`Pembelian ${appState.purchaseRecords[selectedPurchaseIndex].id} tidak bisa dihapus karena ${lockBuy} (sistem FIFO).`, 'error');
+                showToast(`Pembelian ${appState.purchaseRecords[selectedPurchaseIndex].id} tidak bisa dihapus karena ${lockBuy}.`, 'error');
                 return;
             }
-            const targetBuy = appState.purchaseRecords[selectedPurchaseIndex];
-            if (window.FifoEngine) {
-                try {
-                    await window.FifoEngine.reverseFifoDoc(targetBuy.id, 'IN');
-                } catch (fifoErr) {
-                    showToast(`Pembelian ${targetBuy.id} tidak bisa dihapus: ${fifoErr?.message || 'layer sudah terpakai.'}`, 'error');
-                    return;
-                }
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runPurchaseDeleteCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
+                return;
             }
-            const old = appState.purchaseRecords.splice(selectedPurchaseIndex, 1)[0];
-            const oldItems = normalizeOrderItems(old);
-            let oldTotal = 0;
-            oldItems.forEach(oi => {
-                oldTotal += Number(oi.subtotal) || (oi.qty * oi.cost);
-                const mOld = appState.items.find(i => i.code === oi.code);
-                if (mOld) mOld.stock = Math.max(0, (Number(mOld.stock) || 0) - (Number(oi.qty) || 0));
-            });
-            if (!old.isTempo && old.sourceWallet && appState.wallets[old.sourceWallet] !== undefined) {
-                appState.wallets[old.sourceWallet] += oldTotal;
-            }
-            let debtNote = '';
-            if (old.isTempo) {
-                const r = removeLinkedDebt(String(old.id).replace('BLI', 'UTG'));
-                if (r.found && r.unknownPaid > 0) debtNote = ` Catatan: cicilan lama Rp ${formatRp(r.unknownPaid)} tidak tercatat dompetnya, cek manual.`;
-            }
-            let poNote = '';
-            if (old.poRef) {
-                const updatedPo = recomputeOrderFulfillment('po', old.poRef);
-                if (updatedPo) poNote = ` Status ${updatedPo.id} diperbarui ke ${getOrderStatusMeta(updatedPo.status).label}.`;
+
+            const poRefBefore = appState.purchaseRecords[selectedPurchaseIndex]?.poRef || '';
+            const res = await window.CascadeEngine.runPurchaseDeleteCascade(selectedPurchaseIndex);
+            if (!res || !res.ok) return;
+
+            if (poRefBefore) {
+                const updatedPo = (appState.purchaseOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(poRefBefore).trim().toUpperCase());
                 const openPoNo = String(document.getElementById('po-form-no')?.value || '').trim().toUpperCase();
-                if (openPoNo && openPoNo === String(old.poRef || '').trim().toUpperCase() && updatedPo && Array.isArray(poDraftItems)) {
+                if (openPoNo && openPoNo === String(poRefBefore).trim().toUpperCase() && updatedPo && Array.isArray(poDraftItems)) {
                     const poInfo = computeOrderLinesFulfillment('po', updatedPo);
                     poDraftItems = JSON.parse(JSON.stringify(poInfo.lines));
                     renderPoDraftItemsTable();
                 }
             }
+
             selectedPurchaseIndex = -1;
-            document.getElementById('selected-beli-label').textContent = 'Belum ada yang dipilih';
-            await saveAppState();
-            showToast(`Transaksi Pembelian ${old.id} dihapus & stok/saldo/utang dikembalikan!${poNote}${debtNote}`, 'info');
+            const selLbl = document.getElementById('selected-beli-label');
+            if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
+            const cascadeInfo = res.replayedCount > 0 ? ` (${res.replayedCount} transaksi terdampak diperbarui)` : '';
+            showToast(`Transaksi Pembelian ${res.deletedId} dihapus & stok/saldo/utang diperbarui!${cascadeInfo}${res.poNote || ''}${res.debtNote || ''}`, 'info');
         }
 
         // --- PREVIEW & PRINT DOKUMEN PO / FAKTUR PEMBELIAN ---
@@ -41638,216 +41435,51 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const check = validateVoucherDraftRows(vfDraftItems);
             if (!check.ok) {
                 showToast(check.msg, 'error');
-                return;
+                return false;
             }
 
             const vfWh = getActiveVoucherWarehouse();
             const formDateVal = document.getElementById('vf-form-date')?.value;
             const nowIso = formDateVal ? dateInputToIso(formDateVal) : new Date().toISOString();
-            if (window.FifoEngine) {
-                try {
-                    await window.FifoEngine.assertPeriodOpen(nowIso);
-                } catch (err) {
-                    showToast(err?.message || 'Periode bulan ini sudah Tutup Buku.', 'error');
-                    return;
-                }
-            }
-
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const sim = previewMultiZeroFifoAllocation(check.rows);
             if (sim.totalInject > 0 && (!srcWallet || !walletExists(srcWallet))) {
                 showToast('Pilih Akun Keluar terlebih dahulu!', 'error');
                 document.getElementById('vf-source-wallet')?.focus();
-                return;
+                return false;
             }
-
-            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
-            for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
-                const zeroIt = (appState.items || []).find(i => i.code === zCode);
-                const avail = window.FifoEngine
-                    ? window.FifoEngine.getAvailableLayerStock(zCode, vfWh)
-                    : (Number(zeroIt?.stock) || 0);
-                if (!zeroIt || (avail < needQty && !allowNeg)) {
-                    showToast(`Stok Bahan Baku "${zeroIt?.name || zCode}" di gudang ${vfWh} tidak cukup (tersedia ${formatNum(avail)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
-                    return;
-                }
-            }
-            if (sim.totalInject > 0 && !confirmIfInsufficient(srcWallet, sim.totalInject)) return;
 
             const assemblyType = getActiveVoucherAssemblyType();
-            const isPerdana = assemblyType === 'PERDANA';
-            const ledgerType = isPerdana ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
             let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
             if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
                 rktId = generateRktNoteNo(assemblyType);
             }
-            if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
+            const dept = document.getElementById('vf-dept-display')?.value || 'GROSIRDONET';
 
-            const rowZeroCosts = [];
-            const consumedByZero = {};
-            if (window.FifoEngine) {
-                try {
-                    for (let rIdx = 0; rIdx < sim.allocated.length; rIdx++) {
-                        const row = sim.allocated[rIdx];
-                        if (row.zeroCode) {
-                            const resOut = await window.FifoEngine.consumeFifo({
-                                itemCode: row.zeroCode,
-                                warehouseCode: vfWh,
-                                outType: 'PERAKITAN_KELUAR',
-                                outDocNo: rktId,
-                                outDetailId: `${rktId}#${rIdx + 1}`,
-                                trxTimestamp: nowIso,
-                                qty: row.qty,
-                                unit: row.zeroIt?.unit || 'PCS',
-                                allowNegative: allowNeg,
-                                fallbackUnitCost: Number(row.zeroIt?.cost) || 0
-                            });
-                            const zc = Number(resOut?.total_hpp) || row.zeroCost || 0;
-                            rowZeroCosts[rIdx] = zc;
-                            consumedByZero[row.zeroCode] = (consumedByZero[row.zeroCode] || 0) + zc;
-                        } else {
-                            rowZeroCosts[rIdx] = 0;
-                        }
-                    }
-                } catch (fifoErr) {
-                    try { await window.FifoEngine.reverseFifoDoc(rktId, 'BOTH'); } catch (_) {}
-                    showToast(`Gagal memotong FIFO bahan baku: ${fifoErr?.message || fifoErr}`, 'error');
-                    return;
-                }
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runVoucherAssemblySaveCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
+                return false;
             }
 
-            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const adjustLocStock = (it, whCode, delta) => {
-                const prev = Number(it.stock) || 0;
-                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
-                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
-                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
-            };
-
-            const zeroMetaList = [];
-            for (const [zCode, usedQty] of Object.entries(sim.zeroUsageMap)) {
-                const zeroIt = (appState.items || []).find(i => i.code === zCode);
-                if (!zeroIt) continue;
-                adjustLocStock(zeroIt, vfWh, -usedQty);
-                const remLayers = window.FifoEngine
-                    ? (appState.stockLayers || []).filter(l => l && l.item_code === zeroIt.code && l.warehouse_code === vfWh && (Number(l.qty_remaining) || 0) > 0)
-                        .sort((a, b) => Date.parse(a.trx_timestamp || 0) - Date.parse(b.trx_timestamp || 0))
-                    : (sim.remainingLayersByZero[zCode] || []);
-                if (remLayers.length > 0) {
-                    zeroIt.cost = Math.round(Number(remLayers[0].unit_cost ?? remLayers[0].unitCost) || zeroIt.cost);
-                }
-                zeroMetaList.push({ code: zeroIt.code, name: zeroIt.name, qty: usedQty });
-                appState.stockLedger.unshift({
-                    date: nowIso,
-                    ref: rktId,
-                    code: zeroIt.code,
-                    name: zeroIt.name,
-                    type: ledgerType,
-                    warehouse: vfWh,
-                    location: vfWh,
-                    inQty: 0,
-                    outQty: usedQty,
-                    balance: zeroIt.stock
-                });
-            }
-
-            if (appState.wallets[srcWallet] !== undefined) {
-                appState.wallets[srcWallet] -= sim.totalInject;
-            }
-
-            let actualTotalZeroCost = 0;
-            let actualGrandTotal = 0;
-            const savedItems = [];
-            for (let rIdx = 0; rIdx < sim.allocated.length; rIdx++) {
-                const row = sim.allocated[rIdx];
-                const targetIt = (appState.items || []).find(i => i.code === row.targetCode);
-                if (!targetIt) continue;
-                const prevHpp = Number(targetIt.cost) || 0;
-                const actualZeroCost = rowZeroCosts[rIdx] !== undefined ? rowZeroCosts[rIdx] : (Number(row.zeroCost) || 0);
-                const actualZeroUnit = row.qty > 0 ? Math.round(actualZeroCost / row.qty) : row.zeroUnitCost;
-                const totalModalRow = Math.round(actualZeroCost + row.injectSub);
-                const exactNewHpp = row.qty > 0 ? Math.round(((actualZeroCost + row.injectSub) / row.qty) * 10000) / 10000 : row.newHpp;
-                const displayNewHpp = Math.round(exactNewHpp);
-
-                if (window.FifoEngine) {
-                    try {
-                        await window.FifoEngine.createStockLayer({
-                            itemCode: targetIt.code,
-                            warehouseCode: vfWh,
-                            sourceType: 'PERAKITAN_MASUK',
-                            sourceDocNo: rktId,
-                            sourceDetailId: `${rktId}#${rIdx + 1}`,
-                            trxTimestamp: nowIso,
-                            qty: row.qty,
-                            unit: targetIt.unit || 'PCS',
-                            unitCost: exactNewHpp
-                        });
-                    } catch (fifoInErr) {
-                        showToast(`Peringatan layer barang jadi: ${fifoInErr?.message || fifoInErr}`, 'error');
-                    }
-                }
-
-                adjustLocStock(targetIt, vfWh, row.qty);
-                targetIt.cost = displayNewHpp;
-                actualTotalZeroCost += Math.round(actualZeroCost);
-                actualGrandTotal += totalModalRow;
-                savedItems.push({
-                    zeroCode: row.zeroCode,
-                    zeroName: row.zeroName,
-                    targetCode: targetIt.code,
-                    targetName: targetIt.name,
-                    qty: row.qty,
-                    injectCost: row.effectiveInjectCost,
-                    grossInjectCost: row.injectCost,
-                    discPct: row.discPct,
-                    discNom: row.discNom,
-                    refInjectCost: row.refInjectCost,
-                    zeroUnitCost: actualZeroUnit,
-                    zeroCost: Math.round(actualZeroCost),
-                    prevHpp,
-                    newHpp: displayNewHpp,
-                    subtotalInject: row.injectSub,
-                    subtotalModal: totalModalRow
-                });
-                appState.stockLedger.unshift({
-                    date: nowIso,
-                    ref: rktId,
-                    code: targetIt.code,
-                    name: targetIt.name,
-                    type: ledgerType,
-                    warehouse: vfWh,
-                    location: vfWh,
-                    inQty: row.qty,
-                    outQty: 0,
-                    balance: targetIt.stock
-                });
-            }
-
-            if (!Array.isArray(appState.voucherProductions)) appState.voucherProductions = [];
-            appState.voucherProductions.unshift({
-                id: rktId,
+            const res = await window.CascadeEngine.runVoucherAssemblySaveCascade({
+                isEdit: false,
+                editIdx: -1,
+                docNo: rktId,
                 assemblyType,
-                warehouse: vfWh,
-                location: vfWh,
-                dept: document.getElementById('vf-dept-display')?.value || 'GROSIRDONET',
-                date: nowIso,
-                user: (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
-                zeroCode: zeroMetaList.map(z => z.code).join(', '),
-                zeroName: zeroMetaList.map(z => z.name).join(', '),
-                sourceWallet: srcWallet,
+                vfWh,
+                trxIso: nowIso,
+                srcWallet,
                 note,
-                totalQty: sim.totalQty,
-                totalInject: sim.totalInject,
-                totalZeroCost: actualTotalZeroCost || sim.totalZeroCost,
-                totalModal: actualGrandTotal || sim.grandTotal,
-                items: savedItems
+                dept,
+                rows: check.rows
             });
-            selectedVfIndex = 0;
 
-            await saveAppState();
+            if (!res || !res.ok) return false;
+
             resetVoucherFormForNew(assemblyType);
-            showToast(`Nota ${rktId} selesai (${vfWh})! ${savedItems.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit.`, 'success');
+            const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
+            showToast(`Nota ${res.docNo} selesai (${vfWh})! ${check.rows.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit${cascadeInfo}.`, 'success');
             return true;
         }
 
@@ -42148,283 +41780,59 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         async function saveVoucherAssemblyEdit(editIdx = null) {
-            if (!requirePermission('voucher.assemble', 'Menyimpan perubahan Perakitan Voucher')) return;
+            if (!requirePermission('voucher.assemble', 'Menyimpan perubahan Perakitan Voucher')) return false;
             const idx = editIdx !== null ? Number(editIdx) : Number(document.getElementById('vf-edit-index')?.value ?? -1);
             const rawOld = (appState.voucherProductions || [])[idx];
-            if (!rawOld) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
+            if (!rawOld) { showToast('Nota perakitan tidak ditemukan!', 'error'); return false; }
             const check = validateVoucherDraftRows(vfDraftItems);
-            if (!check.ok) { showToast(check.msg, 'error'); return; }
+            if (!check.ok) { showToast(check.msg, 'error'); return false; }
 
             const oldNote = normalizeVoucherNote(rawOld);
-            const oldWh = String(rawOld.warehouse || rawOld.location || getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM';
             const vfWh = getActiveVoucherWarehouse();
             const vfDateVal = document.getElementById('vf-form-date')?.value;
             const ledgerDate = vfDateVal ? dateInputToIso(vfDateVal, oldNote.date) : (oldNote.date || new Date().toISOString());
-
-            if (window.FifoEngine) {
-                try {
-                    if (oldNote.date) await window.FifoEngine.assertPeriodOpen(oldNote.date);
-                    await window.FifoEngine.assertPeriodOpen(ledgerDate);
-                } catch (err) {
-                    showToast(err?.message || 'Periode transaksi terkunci.', 'error');
-                    return;
-                }
-            }
-
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
+            const dept = document.getElementById('vf-dept-display')?.value || 'GROSIRDONET';
 
-            const oldByTarget = {};
-            const oldByZero = {};
-            oldNote.items.forEach(it => {
-                const c = it.targetCode || ((appState.items || []).find(x => x.name === it.targetName)?.code) || '';
-                if (c) oldByTarget[c] = (oldByTarget[c] || 0) + (Number(it.qty) || 0);
-                const zc = it.zeroCode || oldNote.zeroCode || '';
-                if (zc) oldByZero[zc] = (oldByZero[zc] || 0) + (Number(it.qty) || 0);
-            });
-            const newByTarget = {};
-            check.rows.forEach(it => {
-                if (it.targetCode) newByTarget[it.targetCode] = (newByTarget[it.targetCode] || 0) + (Number(it.qty) || 0);
-            });
-            for (const [code, oldQ] of Object.entries(oldByTarget)) {
-                const tIt = (appState.items || []).find(i => i.code === code);
-                const curS = Number(tIt?.stock) || 0;
-                const newQ = newByTarget[code] || 0;
-                if (curS - oldQ + newQ < 0) {
-                    showToast(`Tidak dapat menyimpan edit: stok "${tIt?.name || code}" tersisa ${formatNum(curS)} PCS sudah terjual/berkurang (butuh tarik ${formatNum(oldQ - newQ)} PCS).`, 'error');
-                    return;
-                }
-            }
-
-            const stockOverrides = {};
-            Object.entries(oldByZero).forEach(([zc, q]) => {
-                const zIt = (appState.items || []).find(i => i.code === zc);
-                if (zIt) stockOverrides[zc] = (Number(zIt.stock) || 0) + q;
-            });
-            const sim = previewMultiZeroFifoAllocation(check.rows, { excludeVoucherId: oldNote.id, stockOverrides });
-
-            if (sim.totalInject > 0 && (!srcWallet || !walletExists(srcWallet))) {
+            const simTotalInject = check.rows.reduce((s, r) => {
+                const qty = Math.max(0, Number(r.qty) || 0);
+                const g = Math.max(0, Number(r.injectCost) || 0);
+                const dp = Math.max(0, Math.min(100, Number(r.discPct) || 0));
+                const dn = Math.max(0, Number(r.discNom) || 0);
+                const eff = (r.discMode === 'pct' && dp > 0) ? Math.max(0, g * (1 - dp / 100)) : Math.max(0, g - dn);
+                return s + Math.round(qty * eff);
+            }, 0);
+            if (simTotalInject > 0 && (!srcWallet || !walletExists(srcWallet))) {
                 showToast('Pilih Akun Keluar terlebih dahulu!', 'error');
                 document.getElementById('vf-source-wallet')?.focus();
-                return;
-            }
-            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
-            for (const [zCode, needQty] of Object.entries(sim.zeroUsageMap)) {
-                const zIt = (appState.items || []).find(i => i.code === zCode);
-                const postRollbackZeroStock = stockOverrides[zCode] !== undefined ? stockOverrides[zCode] : (Number(zIt?.stock) || 0);
-                if (!zIt || (postRollbackZeroStock < needQty && !allowNeg)) {
-                    showToast(`Stok bahan baku ${zIt?.name || zCode} pasca-rollback tidak cukup (tersedia ${formatNum(postRollbackZeroStock)} PCS, butuh ${formatNum(needQty)} PCS)!`, 'error');
-                    return;
-                }
+                return false;
             }
 
-            const curWalletBal = (appState.wallets[srcWallet] !== undefined) ? (Number(appState.wallets[srcWallet]) || 0) : 0;
-            const postRollbackWalletBal = (oldNote.sourceWallet === srcWallet) ? curWalletBal + oldNote.totalInject : curWalletBal;
-            if (sim.totalInject > 0 && postRollbackWalletBal < sim.totalInject) {
-                if (!confirm(`Saldo "${getWalletNameById(srcWallet)}" pasca-rollback (Rp ${formatRp(postRollbackWalletBal)}) lebih kecil dari total inject Rp ${formatRp(sim.totalInject)}. Saldo akan menjadi minus.\n\nTetap lanjutkan?`)) {
-                    return;
-                }
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runVoucherAssemblySaveCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
+                return false;
             }
 
-            // Validasi & balikkan layer FIFO transaksi perakitan lama terlebih dahulu (menolak bila barang jadi sudah terpotong keluar)
-            if (window.FifoEngine) {
-                try {
-                    await window.FifoEngine.reverseFifoDoc(oldNote.id, 'BOTH');
-                } catch (fifoErr) {
-                    showToast(fifoErr?.message || `Nota ${oldNote.id} tidak bisa diubah karena hasil rakitannya sudah terjual/terpakai.`, 'error');
-                    return;
-                }
-            }
-
-            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const adjustLocStock = (it, whCode, delta) => {
-                const prev = Number(it.stock) || 0;
-                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
-                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
-                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
-            };
-
-            // 1. Rollback stok lokal nota versi lama
-            Object.entries(oldByZero).forEach(([zc, q]) => {
-                const zIt = (appState.items || []).find(i => i.code === zc);
-                if (zIt) adjustLocStock(zIt, oldWh, q);
-            });
-            if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
-                appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
-            }
-            for (const [code, oldQ] of Object.entries(oldByTarget)) {
-                const tIt = (appState.items || []).find(i => i.code === code);
-                if (tIt) {
-                    adjustLocStock(tIt, oldWh, -oldQ);
-                    const oldRow = oldNote.items.find(x => x.targetCode === code);
-                    if (oldRow && oldRow.prevHpp !== undefined && !(newByTarget[code] > 0)) {
-                        tIt.cost = Number(oldRow.prevHpp) || tIt.cost;
-                    }
-                }
-            }
-            appState.voucherProductions.splice(idx, 1);
-            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && (r.type === 'PERAKITAN VOUCHER' || r.type === 'PERAKITAN PERDANA')));
-
-            Object.keys(oldByZero).forEach(zc => {
-                const zIt = (appState.items || []).find(i => i.code === zc);
-                if (zIt) {
-                    const layers = buildZeroFifoLayers(zc, { warehouseCode: oldWh });
-                    if (layers.length > 0) zIt.cost = Math.round(layers[0].unitCost);
-                }
-            });
-
-            // 2. Terapkan hasil edit FIFO & saldo baru di atas state pasca-rollback
             const editAssemblyType = getVoucherAssemblyType(oldNote);
-            const editLedgerType = editAssemblyType === 'PERDANA' ? 'PERAKITAN PERDANA' : 'PERAKITAN VOUCHER';
-            const finalSim = previewMultiZeroFifoAllocation(check.rows);
-
-            const rowZeroCosts = [];
-            if (window.FifoEngine) {
-                try {
-                    for (let rIdx = 0; rIdx < finalSim.allocated.length; rIdx++) {
-                        const row = finalSim.allocated[rIdx];
-                        if (row.zeroCode) {
-                            const resOut = await window.FifoEngine.consumeFifo({
-                                itemCode: row.zeroCode,
-                                warehouseCode: vfWh,
-                                outType: 'PERAKITAN_KELUAR',
-                                outDocNo: oldNote.id,
-                                outDetailId: `${oldNote.id}#${rIdx + 1}`,
-                                trxTimestamp: ledgerDate,
-                                qty: row.qty,
-                                unit: row.zeroIt?.unit || 'PCS',
-                                allowNegative: allowNeg,
-                                fallbackUnitCost: Number(row.zeroIt?.cost) || 0
-                            });
-                            rowZeroCosts[rIdx] = Number(resOut?.total_hpp) || row.zeroCost || 0;
-                        } else {
-                            rowZeroCosts[rIdx] = 0;
-                        }
-                    }
-                } catch (fifoErr) {
-                    showToast(`Peringatan potong FIFO bahan baku edit: ${fifoErr?.message || fifoErr}`, 'error');
-                }
-            }
-
-            const zeroMetaList = [];
-            for (const [zCode, usedQty] of Object.entries(finalSim.zeroUsageMap)) {
-                const zIt = (appState.items || []).find(i => i.code === zCode);
-                if (!zIt) continue;
-                adjustLocStock(zIt, vfWh, -usedQty);
-                const remLayers = buildZeroFifoLayers(zCode, { warehouseCode: vfWh });
-                if (remLayers.length > 0) zIt.cost = Math.round(remLayers[0].unitCost);
-                zeroMetaList.push({ code: zIt.code, name: zIt.name, qty: usedQty });
-                appState.stockLedger.unshift({
-                    date: ledgerDate,
-                    ref: oldNote.id,
-                    code: zIt.code,
-                    name: zIt.name,
-                    type: editLedgerType,
-                    warehouse: vfWh,
-                    location: vfWh,
-                    inQty: 0,
-                    outQty: usedQty,
-                    balance: zIt.stock
-                });
-            }
-
-            if (appState.wallets[srcWallet] !== undefined) {
-                appState.wallets[srcWallet] -= finalSim.totalInject;
-            }
-
-            let actualTotalZeroCost = 0;
-            let actualGrandTotal = 0;
-            const savedItems = [];
-            for (let rIdx = 0; rIdx < finalSim.allocated.length; rIdx++) {
-                const row = finalSim.allocated[rIdx];
-                const targetIt = (appState.items || []).find(i => i.code === row.targetCode);
-                if (!targetIt) continue;
-                const oldRow = oldNote.items.find(x => x.targetCode === targetIt.code);
-                const prevHpp = (oldRow && oldRow.prevHpp !== undefined) ? Number(oldRow.prevHpp) : (Number(targetIt.cost) || 0);
-                const actualZeroCost = rowZeroCosts[rIdx] !== undefined ? rowZeroCosts[rIdx] : (Number(row.zeroCost) || 0);
-                const actualZeroUnit = row.qty > 0 ? Math.round(actualZeroCost / row.qty) : row.zeroUnitCost;
-                const totalModalRow = Math.round(actualZeroCost + row.injectSub);
-                const exactNewHpp = row.qty > 0 ? Math.round(((actualZeroCost + row.injectSub) / row.qty) * 10000) / 10000 : row.newHpp;
-                const displayNewHpp = Math.round(exactNewHpp);
-
-                if (window.FifoEngine) {
-                    try {
-                        await window.FifoEngine.createStockLayer({
-                            itemCode: targetIt.code,
-                            warehouseCode: vfWh,
-                            sourceType: 'PERAKITAN_MASUK',
-                            sourceDocNo: oldNote.id,
-                            sourceDetailId: `${oldNote.id}#${rIdx + 1}`,
-                            trxTimestamp: ledgerDate,
-                            qty: row.qty,
-                            unit: targetIt.unit || 'PCS',
-                            unitCost: exactNewHpp
-                        });
-                    } catch (fifoInErr) {
-                        showToast(`Peringatan layer barang jadi edit: ${fifoInErr?.message || fifoInErr}`, 'error');
-                    }
-                }
-
-                adjustLocStock(targetIt, vfWh, row.qty);
-                targetIt.cost = displayNewHpp;
-                actualTotalZeroCost += Math.round(actualZeroCost);
-                actualGrandTotal += totalModalRow;
-                savedItems.push({
-                    zeroCode: row.zeroCode,
-                    zeroName: row.zeroName,
-                    targetCode: targetIt.code,
-                    targetName: targetIt.name,
-                    qty: row.qty,
-                    injectCost: row.effectiveInjectCost,
-                    grossInjectCost: row.injectCost,
-                    discPct: row.discPct,
-                    discNom: row.discNom,
-                    refInjectCost: row.refInjectCost,
-                    zeroUnitCost: actualZeroUnit,
-                    zeroCost: Math.round(actualZeroCost),
-                    prevHpp,
-                    newHpp: displayNewHpp,
-                    subtotalInject: row.injectSub,
-                    subtotalModal: totalModalRow
-                });
-                appState.stockLedger.unshift({
-                    date: ledgerDate,
-                    ref: oldNote.id,
-                    code: targetIt.code,
-                    name: targetIt.name,
-                    type: editLedgerType,
-                    warehouse: vfWh,
-                    location: vfWh,
-                    inQty: row.qty,
-                    outQty: 0,
-                    balance: targetIt.stock
-                });
-            }
-
-            appState.voucherProductions.splice(idx, 0, {
-                id: oldNote.id,
+            const res = await window.CascadeEngine.runVoucherAssemblySaveCascade({
+                isEdit: true,
+                editIdx: idx,
+                docNo: oldNote.id,
                 assemblyType: editAssemblyType,
-                warehouse: vfWh,
-                location: vfWh,
-                dept: document.getElementById('vf-dept-display')?.value || 'GROSIRDONET',
-                date: ledgerDate,
-                updatedAt: new Date().toISOString(),
-                user: oldNote.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
-                zeroCode: zeroMetaList.map(z => z.code).join(', '),
-                zeroName: zeroMetaList.map(z => z.name).join(', '),
-                sourceWallet: srcWallet,
+                vfWh,
+                trxIso: ledgerDate,
+                srcWallet,
                 note,
-                totalQty: finalSim.totalQty,
-                totalInject: finalSim.totalInject,
-                totalZeroCost: actualTotalZeroCost || finalSim.totalZeroCost,
-                totalModal: actualGrandTotal || finalSim.grandTotal,
-                items: savedItems
+                dept,
+                rows: check.rows
             });
-            selectedVfIndex = idx;
 
-            await saveAppState();
+            if (!res || !res.ok) return false;
+
             resetVoucherFormForNew(editAssemblyType);
-            showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui)!`, 'success');
+            const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
+            showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui${cascadeInfo})!`, 'success');
             return true;
         }
 
@@ -42433,95 +41841,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const raw = (appState.voucherProductions || [])[idx];
             if (!raw) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
             const oldNote = normalizeVoucherNote(raw);
-            const oldWh = String(raw.warehouse || raw.location || getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM';
             const delTypeTitle = getVoucherAssemblyType(oldNote) === 'PERDANA' ? 'Perdana' : 'Voucher';
 
-            if (window.FifoEngine && oldNote.date) {
-                try {
-                    await window.FifoEngine.assertPeriodOpen(oldNote.date);
-                } catch (err) {
-                    showToast(err?.message || 'Periode transaksi sudah Tutup Buku.', 'error');
-                    return;
-                }
-            }
-
-            const rollbackByTarget = {};
-            const rollbackByZero = {};
-            oldNote.items.forEach(it => {
-                const c = it.targetCode || ((appState.items || []).find(x => x.name === it.targetName)?.code) || '';
-                if (!rollbackByTarget[c || it.targetName]) {
-                    rollbackByTarget[c || it.targetName] = { code: c, name: it.targetName || c, qty: 0, prevHpp: it.prevHpp };
-                }
-                rollbackByTarget[c || it.targetName].qty += (Number(it.qty) || 0);
-                const zc = it.zeroCode || oldNote.zeroCode || '';
-                if (zc) rollbackByZero[zc] = (rollbackByZero[zc] || 0) + (Number(it.qty) || 0);
-            });
-
-            for (const req of Object.values(rollbackByTarget)) {
-                const tIt = req.code
-                    ? (appState.items || []).find(i => i.code === req.code)
-                    : (appState.items || []).find(i => i.name === req.name);
-                const curStock = Number(tIt?.stock) || 0;
-                if (!tIt || curStock < req.qty) {
-                    showToast(`Nota ${oldNote.id} tidak dapat dihapus: stok "${req.name}" tersisa ${formatNum(curStock)} PCS, tidak mencukupi untuk ditarik ${formatNum(req.qty)} PCS (sudah terjual/berkurang agar FIFO tidak minus).`, 'error');
-                    return;
-                }
-            }
-
-            if (!confirm(`Hapus Nota Perakitan ${delTypeTitle} ${oldNote.id}?\n\n• Mengembalikan ${formatNum(oldNote.totalQty)} PCS Bahan Baku ${delTypeTitle} Zero (${oldNote.zeroName || oldNote.zeroCode})\n• Mengembalikan saldo inject Rp ${formatRp(oldNote.totalInject)}\n• Menarik kembali stok ${delTypeTitle} Jadi hasil nota ini.`)) {
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runVoucherAssemblyDeleteCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
                 return;
             }
 
-            if (window.FifoEngine) {
-                try {
-                    await window.FifoEngine.reverseFifoDoc(oldNote.id, 'BOTH');
-                } catch (fifoErr) {
-                    showToast(fifoErr?.message || `Nota ${oldNote.id} tidak dapat dihapus karena hasil rakitan sudah terjual/terpakai.`, 'error');
-                    return;
-                }
-            }
-
-            const defWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const adjustLocStock = (it, whCode, delta) => {
-                const prev = Number(it.stock) || 0;
-                if (!it.stockByLoc || typeof it.stockByLoc !== 'object') it.stockByLoc = { [defWh || 'UTM']: prev };
-                it.stockByLoc[whCode] = Math.max(0, (Number(it.stockByLoc[whCode]) || 0) + delta);
-                it.stock = Object.values(it.stockByLoc).reduce((s, v) => s + (Number(v) || 0), 0);
-            };
-
-            appState.voucherProductions.splice(idx, 1);
-            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.ref === oldNote.id && (r.type === 'PERAKITAN VOUCHER' || r.type === 'PERAKITAN PERDANA')));
-
-            Object.entries(rollbackByZero).forEach(([zc, q]) => {
-                const zeroIt = (appState.items || []).find(i => i.code === zc);
-                if (zeroIt) {
-                    adjustLocStock(zeroIt, oldWh, q);
-                    const restoredLayers = buildZeroFifoLayers(zeroIt.code, { warehouseCode: oldWh });
-                    if (restoredLayers.length > 0) zeroIt.cost = Math.round(restoredLayers[0].unitCost);
-                }
-            });
-
-            if (oldNote.sourceWallet && appState.wallets[oldNote.sourceWallet] !== undefined) {
-                appState.wallets[oldNote.sourceWallet] += oldNote.totalInject;
-            }
-
-            for (const req of Object.values(rollbackByTarget)) {
-                const tIt = req.code
-                    ? (appState.items || []).find(i => i.code === req.code)
-                    : (appState.items || []).find(i => i.name === req.name);
-                if (tIt) {
-                    adjustLocStock(tIt, oldWh, -req.qty);
-                    const tLayers = buildZeroFifoLayers(tIt.code, { warehouseCode: oldWh });
-                    if (tLayers.length > 0) tIt.cost = Math.round(tLayers[0].unitCost);
-                    else if (req.prevHpp !== undefined) tIt.cost = Number(req.prevHpp) || tIt.cost;
-                }
-            }
+            const res = await window.CascadeEngine.runVoucherAssemblyDeleteCascade(idx);
+            if (!res || !res.ok) return;
 
             selectedVfIndex = -1;
             if (fromFormTab) closeModal('vf-form-modal', { force: true });
             closeModal('vf-detail-modal');
-            await saveAppState();
-            showToast(`Nota ${oldNote.id} dihapus. Stok ${delTypeTitle} Zero, ${delTypeTitle} Jadi, dan saldo inject telah dikembalikan!`, 'info');
+            const cascadeInfo = res.replayedCount > 0 ? ` (${res.replayedCount} transaksi terdampak diperbarui)` : '';
+            showToast(`Nota Perakitan ${delTypeTitle} ${oldNote.id} dihapus & FIFO/saldo diperbarui!${cascadeInfo}`, 'info');
         }
 
         function previewVoucherFromForm() {
@@ -58001,6 +57335,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/akuntansi/OpnameDana.js"></script>
     <script src="src/components/akuntansi/AkuntansiModule.js"></script>
     <script src="src/components/persediaan/FifoEngine.js"></script>
+    <script src="src/components/persediaan/CascadeEngine.js"></script>
     <script src="src/components/persediaan/PersediaanStore.js"></script>
     <script src="src/components/persediaan/PersediaanRibbon.js"></script>
     <script src="src/components/persediaan/PersediaanModule.js"></script>

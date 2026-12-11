@@ -1597,6 +1597,42 @@
         return { ok: true, doc_no: docNo };
     }
 
+    async function createFifoSnapshot() {
+        const fifo = ensureFifoState();
+        const mirrorClone = fifo ? JSON.parse(JSON.stringify(fifo)) : null;
+        let snapshotId = null;
+        try {
+            const res = await callLocalServerFifo('snapshot', {});
+            if (res && res.snapshot_id) snapshotId = res.snapshot_id;
+        } catch (_) {
+            snapshotId = null;
+        }
+        return { snapshotId, mirrorClone };
+    }
+
+    async function restoreFifoSnapshot(snapshotToken) {
+        if (!snapshotToken) return { ok: false };
+        if (snapshotToken.snapshotId) {
+            try {
+                await callLocalServerFifo('restore-snapshot', { snapshot_id: snapshotToken.snapshotId });
+                await refreshMirrorFromLocalServer();
+                return { ok: true, serverRestored: true };
+            } catch (_) {}
+        }
+        if (snapshotToken.mirrorClone && global.appState) {
+            global.appState.fifo = JSON.parse(JSON.stringify(snapshotToken.mirrorClone));
+        }
+        return { ok: true, serverRestored: false };
+    }
+
+    async function discardFifoSnapshot(snapshotToken) {
+        if (!snapshotToken || !snapshotToken.snapshotId) return { ok: true };
+        try {
+            await callLocalServerFifo('discard-snapshot', { snapshot_id: snapshotToken.snapshotId });
+        } catch (_) {}
+        return { ok: true };
+    }
+
     global.FifoEngine = {
         ensureFifoState,
         getTenantId,
@@ -1621,6 +1657,10 @@
         flushPendingSyncOps,
         migrateExistingStockToFifo,
         setAccountingPeriodStatus,
-        refreshMirrorFromLocalServer
+        refreshMirrorFromLocalServer,
+        createFifoSnapshot,
+        restoreFifoSnapshot,
+        discardFifoSnapshot
     };
 })(window);
+

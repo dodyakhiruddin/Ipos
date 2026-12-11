@@ -1142,3 +1142,66 @@ export async function syncFifoToSupabase(rawTid, config = {}) {
   });
 }
 
+const fifoSnapshots = new Map();
+
+export async function createFifoSnapshot(rawTid) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+
+  return withFifoLock(`${tid}::SNAPSHOT`, async () => {
+    const now = Date.now();
+    for (const [k, entry] of fifoSnapshots.entries()) {
+      if (now - entry.createdAtMs > 30 * 60 * 1000) {
+        fifoSnapshots.delete(k);
+      }
+    }
+    const store = readFifoStore(tid);
+    const cloned = JSON.parse(JSON.stringify(store));
+    const snapshotId = `${tid}-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    fifoSnapshots.set(snapshotId, {
+      tenantId: tid,
+      createdAtMs: now,
+      store: cloned
+    });
+    return {
+      ok: true,
+      tenant_id: tid,
+      snapshot_id: snapshotId
+    };
+  });
+}
+
+export async function restoreFifoSnapshot(rawTid, snapshotId) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const sid = String(snapshotId || '').trim();
+  if (!sid) throw makeFifoError('Snapshot ID wajib diisi.', '400');
+
+  return withFifoLock(`${tid}::SNAPSHOT`, async () => {
+    const entry = fifoSnapshots.get(sid);
+    if (!entry || entry.tenantId !== tid || !entry.store) {
+      throw makeFifoError('Snapshot FIFO tidak ditemukan atau sudah kedaluwarsa.', '400');
+    }
+    const restored = JSON.parse(JSON.stringify(entry.store));
+    writeFifoStore(tid, restored);
+    fifoSnapshots.delete(sid);
+    return {
+      ok: true,
+      tenant_id: tid,
+      restored: true
+    };
+  });
+}
+
+export async function discardFifoSnapshot(rawTid, snapshotId) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const sid = String(snapshotId || '').trim();
+  if (sid && fifoSnapshots.has(sid)) {
+    const entry = fifoSnapshots.get(sid);
+    if (!entry || entry.tenantId === tid) {
+      fifoSnapshots.delete(sid);
+    }
+  }
+  return { ok: true };
+}

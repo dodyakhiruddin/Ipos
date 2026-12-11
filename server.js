@@ -13,7 +13,10 @@ import {
   migrateExistingStockToFifo,
   setAccountingPeriodStatus,
   syncFifoToSupabase,
-  listAllTenantIds
+  listAllTenantIds,
+  createFifoSnapshot,
+  restoreFifoSnapshot,
+  discardFifoSnapshot
 } from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -384,6 +387,36 @@ app.post('/api/fifo/:tenantId/recalculate-all', async (req, res) => {
   try {
     const result = await recalculateAllFifo(tid, req.body || {});
     return res.json(result);
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/snapshot', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await createFifoSnapshot(tid));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/restore-snapshot', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await restoreFifoSnapshot(tid, req.body?.snapshot_id));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/discard-snapshot', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await discardFifoSnapshot(tid, req.body?.snapshot_id));
   } catch (err) {
     return sendFifoError(res, err);
   }
