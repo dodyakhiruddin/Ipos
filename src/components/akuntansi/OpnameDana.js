@@ -2,9 +2,9 @@
  * OpnameDana - Modul Rekonsiliasi / Opname Sumber Dana (Kas Tunai, Bank / M-Banking, Server Pulsa & PPOB)
  * - Mendukung grid spreadsheet dengan lebar kolom dapat diubah (resizable)
  * - Navigasi keyboard cepat (Enter, Panah Atas/Bawah, Tab)
- * - Validasi wajib isi Keterangan saat Selisih != 0
+ * - Keterangan bersifat opsional (otomatis terisi default bila dikosongkan)
  * - Posting Jurnal Penyesuaian Otomatis (4-900 / 5-900) dan pembaruan saldo perkiraan terkait
- * - Riwayat Read-Only (audit-safe) lengkap dengan Cetak & Unduh Laporan PDF
+ * - Riwayat Opname Dana mendukung Detail, Edit, Hapus (pemulihan saldo & jurnal otomatis), Cetak & Unduh PDF
  * - 100% terisolasi dari modul FIFO, Layer Stok, HPP, Kartu Stok, Stock Opname Barang, dan Transaksi Kasir
  */
 (function (global) {
@@ -28,6 +28,7 @@
         dateTime: '',
         refNo: '',
         refManuallyEdited: false,
+        editingRecordId: '',
         categoryFilter: 'SEMUA',
         search: '',
         drafts: {}, // { [accountCode]: { actualRaw: string, note: string } }
@@ -42,6 +43,7 @@
         confirmOpen: false,
         confirmPayload: null,
         detailRecordId: '',
+        deleteRecordId: '',
         historySearch: '',
         busy: false
     };
@@ -127,6 +129,33 @@
         });
     }
 
+    function getEditingRecord() {
+        if (!state.editingRecordId) return null;
+        const key = String(state.editingRecordId).trim().toUpperCase();
+        return global.AccountingStore.getFundOpnameHistory().find(r =>
+            String(r.id || '').trim().toUpperCase() === key ||
+            String(r.refNo || '').trim().toUpperCase() === key
+        ) || null;
+    }
+
+    function getOldDiffForAccount(accountCode) {
+        const rec = getEditingRecord();
+        if (!rec) return 0;
+        const ck = String(accountCode || '').trim().toUpperCase();
+        return (rec.lines || []).reduce((sum, l) => {
+            if (String(l?.accountCode || '').trim().toUpperCase() !== ck) return sum;
+            return sum + Math.round(Number(l.difference) || 0);
+        }, 0);
+    }
+
+    function getEffectiveSystemBalance(acc) {
+        return Math.round(Number(acc?.balance) || 0) - getOldDiffForAccount(acc?.code);
+    }
+
+    function formatDefaultOpnameNote(accountName) {
+        return `Penyesuaian Opname Harian - ${String(accountName || 'Sumber Dana').trim()}`;
+    }
+
     function getDraft(code) {
         const key = String(code || '').toUpperCase();
         if (!state.drafts[key]) {
@@ -139,9 +168,11 @@
         const d = getDraft(acc.code);
         const parsed = parseFormattedInteger(d.actualRaw);
         const hasInput = parsed !== null;
-        const diff = hasInput ? (parsed - acc.balance) : 0;
+        const sysBal = getEffectiveSystemBalance(acc);
+        const diff = hasInput ? (parsed - sysBal) : 0;
         return {
             hasInput,
+            systemBalance: sysBal,
             actualValue: hasInput ? parsed : null,
             diff,
             note: d.note || ''
@@ -154,18 +185,16 @@
         let totalActualChecked = 0;
         let checkedCount = 0;
         let adjustedCount = 0;
-        let missingNoteCount = 0;
 
         accountsList.forEach(acc => {
-            totalSystemAll += acc.balance;
             const st = computeRowStatus(acc);
+            totalSystemAll += st.systemBalance;
             if (st.hasInput) {
                 checkedCount++;
-                totalSystemChecked += acc.balance;
+                totalSystemChecked += st.systemBalance;
                 totalActualChecked += st.actualValue;
                 if (st.diff !== 0) {
                     adjustedCount++;
-                    if (!st.note.trim()) missingNoteCount++;
                 }
             }
         });
@@ -176,8 +205,7 @@
             totalActualChecked,
             netDifference: totalActualChecked - totalSystemChecked,
             checkedCount,
-            adjustedCount,
-            missingNoteCount
+            adjustedCount
         };
     }
 
@@ -224,8 +252,7 @@
             }
         }
         if (elMeta) {
-            elMeta.textContent = `${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih`
-                + (allTotals.missingNoteCount > 0 ? ` · ${allTotals.missingNoteCount} keterangan belum diisi` : '');
+            elMeta.textContent = `${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih`;
         }
     }
 
@@ -240,11 +267,8 @@
 
         const noteInp = document.querySelector(`input[data-opd-note="${CSS.escape(acc.code)}"]`);
         if (noteInp) {
-            const needNote = st.hasInput && st.diff !== 0;
-            const missing = needNote && !st.note.trim();
-            noteInp.placeholder = needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)';
-            noteInp.classList.toggle('border-red-500', missing);
-            noteInp.classList.toggle('bg-red-50/60', missing);
+            noteInp.placeholder = 'Catatan (opsional)';
+            noteInp.classList.remove('border-red-500', 'bg-red-50/60');
         }
 
         const rowEl = document.querySelector(`tr[data-opd-row="${CSS.escape(acc.code)}"]`);
@@ -331,13 +355,14 @@
 
     function setDateTime(val) {
         state.dateTime = val || getLocalDateTimeValue();
-        if (!state.refManuallyEdited) {
+        if (!state.refManuallyEdited && !state.editingRecordId) {
             state.refNo = global.AccountingStore.generateNextFundOpnameRef(state.dateTime);
         }
         rerender();
     }
 
     function setRefNo(val) {
+        if (state.editingRecordId) return;
         state.refNo = val;
         state.refManuallyEdited = Boolean(String(val || '').trim());
     }
@@ -360,9 +385,61 @@
 
     function clearDrafts() {
         state.drafts = {};
-        ensureSessionHeader(true);
+        if (!state.editingRecordId) {
+            ensureSessionHeader(true);
+        }
         rerender();
         notify('Seluruh input opname pada lembar kerja telah dikosongkan.', 'info');
+    }
+
+    function cancelEditMode() {
+        state.editingRecordId = '';
+        state.drafts = {};
+        state.confirmOpen = false;
+        state.confirmPayload = null;
+        ensureSessionHeader(true);
+        rerender();
+        notify('Mode Edit dibatalkan. Lembar kerja kembali ke sesi opname baru.', 'info');
+    }
+
+    function startEditHistory(recordId) {
+        if (!canExecuteAdjustment()) {
+            notify('Akses ditolak: Anda tidak memiliki izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
+            return;
+        }
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === recordId || r.refNo === recordId);
+        if (!rec) {
+            notify('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        state.editingRecordId = rec.id || rec.refNo;
+        state.dateTime = getLocalDateTimeValue(new Date(rec.dateTime || rec.date));
+        state.refNo = rec.refNo || rec.id;
+        state.refManuallyEdited = true;
+        state.categoryFilter = 'SEMUA';
+        state.search = '';
+        state.detailRecordId = '';
+        state.deleteRecordId = '';
+        state.confirmOpen = false;
+        state.confirmPayload = null;
+        state.drafts = {};
+
+        const sourceRows = Array.isArray(rec.checkedLines) && rec.checkedLines.length
+            ? rec.checkedLines
+            : (Array.isArray(rec.lines) ? rec.lines : []);
+        sourceRows.forEach(r => {
+            const key = String(r?.accountCode || '').trim().toUpperCase();
+            if (!key) return;
+            const rawNum = Math.round(Number(r.actualBalance) || 0);
+            state.drafts[key] = {
+                actualRaw: formatLiveInteger(String(rawNum)),
+                note: String(r.note || '')
+            };
+        });
+
+        state.subTab = 'lembar';
+        rerender();
+        notify(`Mode Edit aktif untuk ${rec.refNo || rec.id}. Silakan ubah Saldo Aktual atau Keterangan lalu simpan.`, 'info');
     }
 
     function refreshBalances() {
@@ -381,34 +458,34 @@
         const allAccounts = S.getFundOpnameAccounts();
         const entries = [];
         const adjusted = [];
-        let missingNoteCode = '';
 
         allAccounts.forEach(acc => {
             const d = getDraft(acc.code);
             const parsed = parseFormattedInteger(d.actualRaw);
             if (parsed === null) return;
-            const diff = parsed - acc.balance;
-            const note = String(d.note || '').trim();
+            const sysBal = getEffectiveSystemBalance(acc);
+            const diff = parsed - sysBal;
+            const rawNote = String(d.note || '').trim();
+            const effectiveNote = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
             entries.push({
                 accountCode: acc.code,
                 accountName: acc.name,
                 category: acc.category,
                 actualRaw: d.actualRaw,
                 actualBalance: parsed,
-                systemBalance: acc.balance,
+                systemBalance: sysBal,
                 difference: diff,
-                note
+                note: rawNote
             });
             if (diff !== 0) {
-                if (!note && !missingNoteCode) missingNoteCode = acc.code;
                 adjusted.push({
                     accountCode: acc.code,
                     accountName: acc.name,
                     category: acc.category,
-                    systemBalance: acc.balance,
+                    systemBalance: sysBal,
                     actualBalance: parsed,
                     difference: diff,
-                    note
+                    note: effectiveNote
                 });
             }
         });
@@ -418,23 +495,12 @@
             return;
         }
 
-        if (missingNoteCode) {
-            notify(`Keterangan wajib diisi untuk akun ${missingNoteCode} karena terdapat selisih!`, 'error');
-            const inp = document.querySelector(`input[data-opd-note="${CSS.escape(missingNoteCode)}"]`);
-            if (inp) {
-                inp.focus();
-                inp.classList.add('border-red-500', 'bg-red-50/60');
-            } else {
-                state.categoryFilter = 'SEMUA';
-                state.search = '';
-                rerender();
-            }
-            return;
-        }
-
+        const editingRec = getEditingRecord();
         state.confirmPayload = {
+            editingRecordId: editingRec ? (editingRec.id || editingRec.refNo) : '',
+            isEdit: Boolean(editingRec),
             dateTime: state.dateTime,
-            refNo: String(state.refNo || '').trim() || S.generateNextFundOpnameRef(state.dateTime),
+            refNo: editingRec ? (editingRec.refNo || editingRec.id) : (String(state.refNo || '').trim() || S.generateNextFundOpnameRef(state.dateTime)),
             categoryFilterSnapshot: state.categoryFilter,
             entries,
             adjusted
@@ -458,7 +524,8 @@
                 dateTime: payload.dateTime,
                 refNo: payload.refNo,
                 categoryFilterSnapshot: payload.categoryFilterSnapshot,
-                entries: payload.entries
+                entries: payload.entries,
+                editingRecordId: payload.editingRecordId || ''
             });
             if (!res.ok) {
                 notify(res.error || 'Gagal menyimpan opname sumber dana.', 'error');
@@ -469,12 +536,18 @@
             }
             state.confirmOpen = false;
             state.confirmPayload = null;
+            state.editingRecordId = '';
             state.drafts = {};
             state.busy = false;
             ensureSessionHeader(true);
             state.detailRecordId = res.record.id;
             state.subTab = 'riwayat';
-            notify(`Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah dibuat.`, 'success');
+            notify(
+                res.isEdit
+                    ? `Perubahan Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah diperbarui.`
+                    : `Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah dibuat.`,
+                'success'
+            );
             rerender();
         } catch (err) {
             state.busy = false;
@@ -491,6 +564,58 @@
     function closeHistoryDetail() {
         state.detailRecordId = '';
         rerender();
+    }
+
+    function requestDeleteHistory(recordId) {
+        if (!canExecuteAdjustment()) {
+            notify('Akses ditolak: Anda tidak memiliki izin Kelola Dompet untuk menghapus riwayat opname.', 'error');
+            return;
+        }
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === recordId || r.refNo === recordId);
+        if (!rec) {
+            notify('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        state.deleteRecordId = rec.id || rec.refNo;
+        rerender();
+    }
+
+    function closeDeleteConfirm() {
+        if (state.busy) return;
+        state.deleteRecordId = '';
+        rerender();
+    }
+
+    async function executeConfirmedDelete() {
+        if (!state.deleteRecordId || state.busy) return;
+        state.busy = true;
+        const targetId = state.deleteRecordId;
+        try {
+            const res = await global.AccountingStore.deleteFundOpname(targetId);
+            state.busy = false;
+            state.deleteRecordId = '';
+            if (!res.ok) {
+                notify(res.error || 'Gagal menghapus riwayat opname sumber dana.', 'error');
+                rerender();
+                return;
+            }
+            const delRef = res.deletedRecord?.refNo || res.deletedRecord?.id || targetId;
+            const delJrn = res.deletedRecord?.journalRef || `JRN-${delRef}`;
+            if (state.detailRecordId === targetId || state.detailRecordId === res.deletedRecord?.id) {
+                state.detailRecordId = '';
+            }
+            if (state.editingRecordId && (state.editingRecordId === targetId || state.editingRecordId === res.deletedRecord?.id)) {
+                state.editingRecordId = '';
+                state.drafts = {};
+                ensureSessionHeader(true);
+            }
+            notify(`Riwayat opname ${delRef} & jurnal ${delJrn} berhasil dihapus, saldo sumber dana dipulihkan.`, 'success');
+            rerender();
+        } catch (err) {
+            state.busy = false;
+            notify(err?.message || 'Terjadi kesalahan saat menghapus riwayat opname.', 'error');
+            rerender();
+        }
     }
 
     function setHistorySearch(val) {
@@ -755,8 +880,6 @@
         return accounts.map((acc, idx) => {
             const d = getDraft(acc.code);
             const st = computeRowStatus(acc);
-            const needNote = st.hasInput && st.diff !== 0;
-            const missingNote = needNote && !st.note.trim();
             const rowBg = st.hasInput && st.diff < 0
                 ? 'bg-red-50/40'
                 : (st.hasInput && st.diff > 0 ? 'bg-emerald-50/40' : '');
@@ -770,7 +893,7 @@
                         <div class="text-[10px] text-slate-500">${esc(catLabel)}</div>
                     </td>
                     <td class="text-right font-mono tabular-nums font-semibold text-slate-800 bg-slate-50/80 whitespace-nowrap">
-                        ${fmtRp(acc.balance)}
+                        ${fmtRp(st.systemBalance)}
                     </td>
                     <td class="p-1">
                         <input type="text"
@@ -790,10 +913,10 @@
                         <input type="text"
                             data-opd-note="${esc(acc.code)}"
                             value="${esc(d.note)}"
-                            placeholder="${needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)'}"
+                            placeholder="Catatan (opsional)"
                             oninput="AkuntansiOpnameDana.onNoteInput(this)"
                             onkeydown="AkuntansiOpnameDana.handleGridKeydown(event, 'note', ${idx})"
-                            class="ipos5-input w-full ${missingNote ? 'border-red-500 bg-red-50/60' : ''}">
+                            class="ipos5-input w-full">
                     </td>
                 </tr>
             `;
@@ -811,12 +934,14 @@
             <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiOpnameDana.closeConfirmation()">
                 <div class="ipos5-modal-card w-full max-w-3xl">
                     <div class="ipos5-modal-head">
-                        <span><i class="fas fa-clipboard-check mr-1.5"></i>Konfirmasi Simpan &amp; Sesuaikan Saldo</span>
+                        <span><i class="fas fa-clipboard-check mr-1.5"></i>${p.isEdit ? 'Konfirmasi Simpan Perubahan Opname' : 'Konfirmasi Simpan &amp; Sesuaikan Saldo'}</span>
                         <button type="button" onclick="AkuntansiOpnameDana.closeConfirmation()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
                     </div>
                     <div class="p-3 space-y-2.5 bg-white">
-                        <div class="text-[11px] text-slate-700 bg-[#ecfdf5] border border-[#bbf7d0] rounded-[2px] px-2.5 py-2">
-                            Sistem akan memperbarui saldo akhir <b>${p.adjusted.length} akun sumber dana</b> menjadi sama dengan Saldo Aktual dan membuat Jurnal Penyesuaian Umum otomatis (<b>JRN-${esc(p.refNo)}</b>). Data yang tersimpan ke riwayat bersifat permanen (<i>Read-Only</i>).
+                        <div class="text-[11px] ${p.isEdit ? 'text-amber-900 bg-amber-50 border-amber-200' : 'text-slate-700 bg-[#ecfdf5] border-[#bbf7d0]'} border rounded-[2px] px-2.5 py-2">
+                            ${p.isEdit
+                                ? `Mode Edit <b>${esc(p.refNo)}</b>: Sistem akan membatalkan terlebih dahulu jurnal penyesuaian (<b>JRN-${esc(p.refNo)}</b>) dan mutasi Riwayat Sumber Dana lama, lalu menggantinya dengan saldo aktual dan jurnal baru untuk <b>${p.adjusted.length} akun</b>.`
+                                : `Sistem akan memperbarui saldo akhir <b>${p.adjusted.length} akun sumber dana</b> menjadi sama dengan Saldo Aktual dan membuat Jurnal Penyesuaian Umum otomatis (<b>JRN-${esc(p.refNo)}</b>).`}
                         </div>
 
                         <div class="ipos5-table-box max-h-60">
@@ -886,11 +1011,12 @@
         const sum = rec.summary || {};
         const net = Number(sum.netDifference) || 0;
 
+        const canManage = canExecuteAdjustment();
         return `
             <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiOpnameDana.closeHistoryDetail()">
                 <div class="ipos5-modal-card w-full max-w-4xl">
                     <div class="ipos5-modal-head">
-                        <span><i class="fas fa-lock mr-1.5"></i>Detail Riwayat Opname Dana (Read-Only) · ${esc(rec.refNo || rec.id)}</span>
+                        <span><i class="fas fa-clipboard-list mr-1.5"></i>Detail Riwayat Opname Dana · ${esc(rec.refNo || rec.id)}</span>
                         <button type="button" onclick="AkuntansiOpnameDana.closeHistoryDetail()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
                     </div>
                     <div class="p-3 space-y-2.5 bg-white">
@@ -938,25 +1064,100 @@
                                         <td class="text-right font-mono tabular-nums ${net < 0 ? 'text-red-700' : (net > 0 ? 'text-emerald-700' : '')}">
                                             ${net < 0 ? `-${fmtRp(Math.abs(net))}` : (net > 0 ? `+${fmtRp(net)}` : '0')}
                                         </td>
-                                        <td class="text-[10px] text-slate-600">Terkunci permanen untuk jejak audit</td>
+                                        <td class="text-[10px] text-slate-600">${rec.updatedAt ? `Diperbarui: ${esc(formatDateTimeDisplay(rec.updatedAt))}` : 'Tersinkron dengan Jurnal & Sumber Dana'}</td>
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <div class="text-[10.5px] text-slate-500">
-                                <i class="fas fa-shield-alt mr-1 text-[#14532d]"></i>Riwayat opname bersifat <b>Read-Only</b> dan tidak dapat diubah ulang.
+                            <div class="flex items-center gap-1.5">
+                                ${canManage ? `
+                                    <button type="button" onclick="AkuntansiOpnameDana.startEditHistory('${esc(rec.id)}')" class="ipos5-btn border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 whitespace-nowrap shrink-0">
+                                        <i class="fas fa-edit mr-1"></i>Edit Opname
+                                    </button>
+                                    <button type="button" onclick="AkuntansiOpnameDana.requestDeleteHistory('${esc(rec.id)}')" class="ipos5-btn border-red-300 bg-red-50 text-red-700 hover:bg-red-100 whitespace-nowrap shrink-0">
+                                        <i class="fas fa-trash-alt mr-1"></i>Hapus
+                                    </button>
+                                ` : ''}
                             </div>
                             <div class="flex items-center gap-2">
-                                <button type="button" onclick="AkuntansiOpnameDana.printRecordPdf('${esc(rec.id)}')" class="ipos5-btn">
+                                <button type="button" onclick="AkuntansiOpnameDana.printRecordPdf('${esc(rec.id)}')" class="ipos5-btn whitespace-nowrap shrink-0">
                                     <i class="fas fa-print mr-1"></i>Cetak PDF
                                 </button>
-                                <button type="button" onclick="AkuntansiOpnameDana.downloadRecordPdf('${esc(rec.id)}')" class="ipos5-btn-primary">
+                                <button type="button" onclick="AkuntansiOpnameDana.downloadRecordPdf('${esc(rec.id)}')" class="ipos5-btn-primary whitespace-nowrap shrink-0">
                                     <i class="fas fa-file-pdf mr-1"></i>Unduh PDF
                                 </button>
-                                <button type="button" onclick="AkuntansiOpnameDana.closeHistoryDetail()" class="ipos5-btn">Tutup</button>
+                                <button type="button" onclick="AkuntansiOpnameDana.closeHistoryDetail()" class="ipos5-btn whitespace-nowrap shrink-0">Tutup</button>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderDeleteConfirmModal() {
+        if (!state.deleteRecordId) return '';
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === state.deleteRecordId || r.refNo === state.deleteRecordId);
+        if (!rec) return '';
+        const lines = Array.isArray(rec.lines) ? rec.lines : [];
+        const jrnRef = rec.journalRef || `JRN-${rec.refNo || rec.id}`;
+
+        return `
+            <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiOpnameDana.closeDeleteConfirm()">
+                <div class="ipos5-modal-card w-full max-w-2xl">
+                    <div class="ipos5-modal-head bg-red-800">
+                        <span><i class="fas fa-exclamation-triangle mr-1.5"></i>Konfirmasi Hapus Riwayat Opname Dana</span>
+                        <button type="button" onclick="AkuntansiOpnameDana.closeDeleteConfirm()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
+                    </div>
+                    <div class="p-3 space-y-2.5 bg-white">
+                        <div class="text-[11px] text-red-900 bg-red-50 border border-red-200 rounded-[2px] px-2.5 py-2">
+                            Menghapus sesi <b>${esc(rec.refNo || rec.id)}</b> akan membatalkan serta menghapus jurnal penyesuaian <b>${esc(jrnRef)}</b> (4-900 / 5-900), menghapus entri mutasinya di <b>Riwayat Sumber Dana</b>, dan memulihkan saldo sumber dana di bawah ini:
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] bg-slate-50 border border-slate-200 p-2 rounded-[2px]">
+                            <div><span class="text-slate-500">No. Referensi:</span> <b class="font-mono text-[#14532d]">${esc(rec.refNo || rec.id)}</b></div>
+                            <div><span class="text-slate-500">Tanggal:</span> <b>${esc(formatDateTimeDisplay(rec.dateTime || rec.date))}</b></div>
+                            <div><span class="text-slate-500">No. Jurnal:</span> <b class="font-mono">${esc(jrnRef)}</b></div>
+                        </div>
+
+                        <div class="ipos5-table-box max-h-56">
+                            <table class="ipos5-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-left">Kode</th>
+                                        <th class="text-left">Nama Sumber Dana</th>
+                                        <th class="text-right">Selisih Lama</th>
+                                        <th class="text-right">Pemulihan Saldo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${lines.map(r => {
+                                        const d = Math.round(Number(r.difference) || 0);
+                                        const restore = -d;
+                                        return `
+                                            <tr>
+                                                <td class="font-mono font-bold text-[#14532d]">${esc(r.accountCode)}</td>
+                                                <td>${esc(r.accountName)}</td>
+                                                <td class="text-right font-mono tabular-nums ${d < 0 ? 'text-red-700' : 'text-emerald-700'}">
+                                                    ${d < 0 ? `-${fmtRp(Math.abs(d))}` : `+${fmtRp(d)}`}
+                                                </td>
+                                                <td class="text-right font-mono tabular-nums font-bold ${restore >= 0 ? 'text-emerald-700' : 'text-red-700'}">
+                                                    ${restore >= 0 ? `+Rp ${fmtRp(restore)}` : `-Rp ${fmtRp(Math.abs(restore))}`}
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-1">
+                            <button type="button" onclick="AkuntansiOpnameDana.closeDeleteConfirm()" class="ipos5-btn px-3" ${state.busy ? 'disabled' : ''}>Batal</button>
+                            <button type="button" onclick="AkuntansiOpnameDana.executeConfirmedDelete()" class="ipos5-btn bg-red-700 hover:bg-red-800 text-white border-red-800 px-4 font-bold" ${state.busy ? 'disabled' : ''}>
+                                <i class="fas fa-trash-alt mr-1"></i>${state.busy ? 'Menghapus...' : 'Ya, Hapus &amp; Pulihkan Saldo'}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -967,6 +1168,8 @@
     function renderWorksheetTab() {
         ensureSessionHeader(false);
         const S = global.AccountingStore;
+        const editingRec = getEditingRecord();
+        const isEditMode = Boolean(editingRec);
         const visibleAccounts = getFilteredAccounts();
         const allAccounts = S.getFundOpnameAccounts();
         const visTotals = computeSummaryTotals(visibleAccounts);
@@ -988,6 +1191,18 @@
             : (net < 0 ? `-Rp ${fmtRp(Math.abs(net))} (Tekor)` : (net > 0 ? `+Rp ${fmtRp(net)} (Lebih)` : 'Rp 0 (Sesuai)'));
 
         return `
+            ${isEditMode ? `
+                <div class="bg-amber-50 border border-amber-300 rounded-[2px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
+                    <div>
+                        <i class="fas fa-edit mr-1 text-amber-700"></i>
+                        <b>Mode Edit Riwayat Opname (${esc(editingRec.refNo || editingRec.id)})</b> — Saldo Sistem menampilkan saldo sebelum sesi ini. Saat disimpan, jurnal (<b>${esc(editingRec.journalRef || `JRN-${editingRec.refNo}`)}</b>) dan mutasi lama dibatalkan lalu diganti hasil baru.
+                    </div>
+                    <button type="button" onclick="AkuntansiOpnameDana.cancelEditMode()" class="ipos5-btn border-amber-400 bg-white text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0">
+                        <i class="fas fa-times mr-1"></i>Batal Edit
+                    </button>
+                </div>
+            ` : ''}
+
             <div class="ipos5-card p-2 space-y-2">
                 <!-- Header Sesi: Tanggal/Jam & No Referensi -->
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
@@ -999,12 +1214,12 @@
                             class="ipos5-input w-full font-mono">
                     </div>
                     <div class="md:col-span-3">
-                        <label class="ipos5-lbl">Nomor Referensi Opname</label>
+                        <label class="ipos5-lbl">Nomor Referensi Opname ${isEditMode ? '<span class="text-[10px] text-amber-700 font-normal">(Terkunci saat Edit)</span>' : ''}</label>
                         <input type="text"
                             value="${esc(state.refNo)}"
-                            oninput="AkuntansiOpnameDana.setRefNo(this.value)"
+                            ${isEditMode ? 'readonly' : 'oninput="AkuntansiOpnameDana.setRefNo(this.value)"'}
                             placeholder="OPD-YYYYMMDD-XXX"
-                            class="ipos5-input w-full font-mono font-bold text-[#14532d]">
+                            class="ipos5-input w-full font-mono font-bold ${isEditMode ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'text-[#14532d]'}">
                     </div>
                     <div class="md:col-span-6">
                         <label class="ipos5-lbl">Cari Akun Sumber Dana</label>
@@ -1015,10 +1230,10 @@
                                 oninput="AkuntansiOpnameDana.setSearch(this.value)"
                                 placeholder="Ketik kode atau nama akun (Kas, BCA, BRI, SeaBank, Order Kuota, Dflash...)"
                                 class="ipos5-input flex-1">
-                            <button type="button" onclick="AkuntansiOpnameDana.refreshBalances()" class="ipos5-btn" title="Muat ulang saldo sistem terbaru">
+                            <button type="button" onclick="AkuntansiOpnameDana.refreshBalances()" class="ipos5-btn whitespace-nowrap shrink-0" title="Muat ulang saldo sistem terbaru">
                                 <i class="fas fa-sync-alt mr-1"></i>Refresh
                             </button>
-                            <button type="button" onclick="AkuntansiOpnameDana.clearDrafts()" class="ipos5-btn" title="Kosongkan semua isian saldo aktual">
+                            <button type="button" onclick="AkuntansiOpnameDana.clearDrafts()" class="ipos5-btn whitespace-nowrap shrink-0" title="Kosongkan semua isian saldo aktual">
                                 <i class="fas fa-eraser mr-1"></i>Reset Input
                             </button>
                         </div>
@@ -1064,7 +1279,7 @@
                             <th class="text-right relative">Saldo Sistem${resizeHandle('system')}</th>
                             <th class="text-right relative">Saldo Aktual (Input)${resizeHandle('actual')}</th>
                             <th class="text-right relative">Selisih${resizeHandle('diff')}</th>
-                            <th class="text-left relative">Keterangan (Wajib jika Selisih ≠ 0)${resizeHandle('note')}</th>
+                            <th class="text-left relative">Keterangan (Opsional)${resizeHandle('note')}</th>
                         </tr>
                     </thead>
                     <tbody id="opd-grid-tbody">
@@ -1093,13 +1308,13 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-2">
                     <span id="opd-sum-meta" class="text-[10.5px] text-slate-600">
-                        ${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih${allTotals.missingNoteCount > 0 ? ` · ${allTotals.missingNoteCount} keterangan belum diisi` : ''}
+                        ${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih
                     </span>
                     <button type="button"
                         onclick="AkuntansiOpnameDana.requestSaveConfirmation()"
                         ${canSave ? '' : 'disabled title="Butuh izin Kelola Dompet untuk menyesuaikan saldo"'}
-                        class="${canSave ? 'ipos5-btn-primary px-4 h-7' : 'ipos5-btn opacity-50 cursor-not-allowed px-4 h-7'}">
-                        <i class="fas fa-save mr-1.5"></i>Simpan &amp; Sesuaikan Saldo
+                        class="${canSave ? 'ipos5-btn-primary px-4 h-7 whitespace-nowrap shrink-0' : 'ipos5-btn opacity-50 cursor-not-allowed px-4 h-7 whitespace-nowrap shrink-0'}">
+                        <i class="fas fa-save mr-1.5"></i>${isEditMode ? 'Simpan Perubahan Opname' : 'Simpan &amp; Sesuaikan Saldo'}
                     </button>
                 </div>
             </div>
@@ -1109,6 +1324,7 @@
     function renderHistoryTab() {
         const S = global.AccountingStore;
         const all = S.getFundOpnameHistory();
+        const canManage = canExecuteAdjustment();
         const q = state.historySearch.trim().toLowerCase();
         const list = all.filter(rec => {
             if (!q) return true;
@@ -1120,7 +1336,7 @@
         return `
             <div class="ipos5-toolbar">
                 <div class="ipos5-toolbar-left">
-                    <span class="font-bold text-[#14532d]"><i class="fas fa-history mr-1"></i>Riwayat Opname Sumber Dana (Read-Only)</span>
+                    <span class="font-bold text-[#14532d]"><i class="fas fa-history mr-1"></i>Riwayat Opname Sumber Dana</span>
                     <input type="text"
                         value="${esc(state.historySearch)}"
                         oninput="AkuntansiOpnameDana.setHistorySearch(this.value)"
@@ -1128,7 +1344,7 @@
                         class="ipos5-input w-56">
                 </div>
                 <div class="ipos5-toolbar-right text-[10.5px] text-slate-600">
-                    <span><i class="fas fa-lock text-[#14532d] mr-1"></i>Jejak audit terkunci permanen</span>
+                    <span><i class="fas fa-sync-alt text-[#14532d] mr-1"></i>Edit/Hapus otomatis menyelaraskan Jurnal &amp; Riwayat Sumber Dana</span>
                 </div>
             </div>
 
@@ -1144,7 +1360,7 @@
                             <th class="text-right w-36">Total Aktual</th>
                             <th class="text-right w-36">Selisih Bersih</th>
                             <th class="text-left w-36">No. Jurnal</th>
-                            <th class="text-center w-44">Aksi &amp; PDF</th>
+                            <th class="text-center w-64">Aksi &amp; PDF</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1164,8 +1380,14 @@
                                     <td class="text-right font-mono tabular-nums font-bold ${netCls}">${netStr}</td>
                                     <td class="font-mono text-slate-700">${esc(rec.journalRef || '-')}</td>
                                     <td class="text-center whitespace-nowrap">
-                                        <button type="button" onclick="AkuntansiOpnameDana.openHistoryDetail('${esc(rec.id)}')" class="ipos5-btn-xs mr-1" title="Lihat rincian audit">
+                                        <button type="button" onclick="AkuntansiOpnameDana.openHistoryDetail('${esc(rec.id)}')" class="ipos5-btn-xs mr-1 whitespace-nowrap" title="Lihat rincian opname">
                                             <i class="fas fa-eye mr-0.5"></i>Detail
+                                        </button>
+                                        <button type="button" onclick="AkuntansiOpnameDana.startEditHistory('${esc(rec.id)}')" ${canManage ? '' : 'disabled'} class="ipos5-btn-xs mr-1 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 whitespace-nowrap ${canManage ? '' : 'opacity-40 cursor-not-allowed'}" title="Edit sesi opname ini">
+                                            <i class="fas fa-edit mr-0.5"></i>Edit
+                                        </button>
+                                        <button type="button" onclick="AkuntansiOpnameDana.requestDeleteHistory('${esc(rec.id)}')" ${canManage ? '' : 'disabled'} class="ipos5-btn-xs mr-1 border-red-300 bg-red-50 text-red-700 hover:bg-red-100 whitespace-nowrap ${canManage ? '' : 'opacity-40 cursor-not-allowed'}" title="Hapus sesi opname &amp; pulihkan saldo">
+                                            <i class="fas fa-trash-alt mr-0.5"></i>Hapus
                                         </button>
                                         <button type="button" onclick="AkuntansiOpnameDana.printRecordPdf('${esc(rec.id)}')" class="ipos5-btn-xs mr-1" title="Cetak laporan">
                                             <i class="fas fa-print"></i>
@@ -1206,7 +1428,7 @@
                     <button type="button"
                         onclick="AkuntansiOpnameDana.setSubTab('lembar')"
                         class="ipos5-subtab ${state.subTab === 'lembar' ? 'active' : ''}">
-                        <i class="fas fa-table mr-1"></i>Lembar Kerja Opname
+                        <i class="fas fa-table mr-1"></i>Lembar Kerja Opname${state.editingRecordId ? ' (Edit)' : ''}
                     </button>
                     <button type="button"
                         onclick="AkuntansiOpnameDana.setSubTab('riwayat')"
@@ -1218,6 +1440,7 @@
                 ${state.subTab === 'riwayat' ? renderHistoryTab() : renderWorksheetTab()}
                 ${renderConfirmationModal()}
                 ${renderHistoryDetailModal()}
+                ${renderDeleteConfirmModal()}
             </div>
         `;
     }
@@ -1241,6 +1464,8 @@
         setSearch,
         setHistorySearch,
         clearDrafts,
+        cancelEditMode,
+        startEditHistory,
         refreshBalances,
         onActualInput,
         onNoteInput,
@@ -1251,6 +1476,9 @@
         executeConfirmedSave,
         openHistoryDetail,
         closeHistoryDetail,
+        requestDeleteHistory,
+        closeDeleteConfirm,
+        executeConfirmedDelete,
         printRecordPdf,
         downloadRecordPdf
     };

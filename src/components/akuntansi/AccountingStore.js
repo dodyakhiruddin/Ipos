@@ -1667,12 +1667,69 @@
         };
     }
 
-    async function saveFundOpname({ dateTime, refNo, categoryFilterSnapshot = 'SEMUA', entries = [] }) {
+    function formatDefaultOpnameNote(accountName) {
+        return `Penyesuaian Opname Harian - ${String(accountName || 'Sumber Dana').trim()}`;
+    }
+
+    function findFundOpnameIndex(app, idOrRef) {
+        const key = String(idOrRef || '').trim().toUpperCase();
+        if (!key || !app || !Array.isArray(app.fundOpnames)) return -1;
+        return app.fundOpnames.findIndex(o =>
+            String(o?.id || '').trim().toUpperCase() === key ||
+            String(o?.refNo || '').trim().toUpperCase() === key
+        );
+    }
+
+    function reverseOpnameRecordEffects(app, oldRecord) {
+        if (!app || !oldRecord) return;
+        if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
+
+        (oldRecord.lines || []).forEach(line => {
+            const diff = Math.round(Number(line?.difference) || 0);
+            if (!diff) return;
+            let wid = line.walletId;
+            if (!wid && line.accountCode) {
+                const coaAcc = getAccountByCode(line.accountCode);
+                if (coaAcc) wid = getWalletIdForCoa(coaAcc);
+            }
+            if (wid) {
+                app.wallets[wid] = Math.round(Number(app.wallets[wid]) || 0) - diff;
+            }
+        });
+
+        const oldRef = String(oldRecord.refNo || oldRecord.id || '').trim().toUpperCase();
+        const oldJrnRef = String(oldRecord.journalRef || (oldRef ? `JRN-${oldRef}` : '')).trim().toUpperCase();
+        app.accountingJournals = (app.accountingJournals || []).filter(j => {
+            if (!j) return false;
+            const isOpnameJrn = Boolean(j.isOpnameAdjustment || j.subType === 'OPNAME_SUMBER_DANA');
+            if (!isOpnameJrn) return true;
+            const jSource = String(j.sourceRef || '').trim().toUpperCase();
+            const jNo = String(j.noTransaksi || '').trim().toUpperCase();
+            if (oldRef && jSource === oldRef) return false;
+            if (oldJrnRef && jNo === oldJrnRef) return false;
+            return true;
+        });
+    }
+
+    async function saveFundOpname({ dateTime, refNo, categoryFilterSnapshot = 'SEMUA', entries = [], editingRecordId = '' }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State aplikasi tidak siap.' };
 
-        const cleanRef = String(refNo || '').trim() || generateNextFundOpnameRef(dateTime);
-        if ((app.fundOpnames || []).some(o => String(o.refNo || o.id).toUpperCase() === cleanRef.toUpperCase())) {
+        let oldIdx = -1;
+        let oldRecord = null;
+        if (editingRecordId) {
+            oldIdx = findFundOpnameIndex(app, editingRecordId);
+            if (oldIdx < 0) {
+                return { ok: false, error: 'Sesi opname yang akan diedit tidak ditemukan di riwayat.' };
+            }
+            oldRecord = app.fundOpnames[oldIdx];
+        }
+
+        const cleanRef = oldRecord
+            ? (String(oldRecord.refNo || oldRecord.id).trim() || generateNextFundOpnameRef(dateTime))
+            : (String(refNo || '').trim() || generateNextFundOpnameRef(dateTime));
+
+        if ((app.fundOpnames || []).some((o, i) => i !== oldIdx && String(o.refNo || o.id).toUpperCase() === cleanRef.toUpperCase())) {
             return { ok: false, error: `Nomor referensi ${cleanRef} sudah pernah digunakan.` };
         }
 
@@ -1681,6 +1738,9 @@
         const isoDay = toIsoDay(isoDateTime);
 
         try {
+            if (oldRecord) {
+                await assertAccountingPeriodOpen(oldRecord.dateTime || oldRecord.date);
+            }
             await assertAccountingPeriodOpen(isoDateTime);
         } catch (err) {
             return { ok: false, error: err?.message || 'Periode akuntansi untuk tanggal tersebut sudah Tutup Buku.' };
@@ -1688,6 +1748,15 @@
 
         const liveAccounts = getFundOpnameAccounts();
         const liveByCode = new Map(liveAccounts.map(a => [String(a.code).toUpperCase(), a]));
+
+        const oldDiffByCode = new Map();
+        if (oldRecord) {
+            (oldRecord.lines || []).forEach(l => {
+                const ck = String(l?.accountCode || '').trim().toUpperCase();
+                if (!ck) return;
+                oldDiffByCode.set(ck, (oldDiffByCode.get(ck) || 0) + Math.round(Number(l.difference) || 0));
+            });
+        }
 
         const checkedRows = [];
         const adjustedRows = [];
@@ -1698,9 +1767,12 @@
             if (!acc) continue;
             if (raw.actualRaw === '' || raw.actualRaw === null || raw.actualRaw === undefined) continue;
             const actualBal = Math.round(Number(raw.actualBalance) || 0);
-            const sysBal = Math.round(Number(acc.balance) || 0);
+            const liveBal = Math.round(Number(acc.balance) || 0);
+            const oldDiff = oldDiffByCode.get(codeKey) || 0;
+            const sysBal = liveBal - oldDiff;
             const diff = actualBal - sysBal;
-            const note = String(raw.note || '').trim();
+            const rawNote = String(raw.note || '').trim();
+            const note = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
             const rowObj = {
                 accountCode: acc.code,
                 accountName: acc.name,
@@ -1713,13 +1785,6 @@
             };
             checkedRows.push(rowObj);
             if (diff !== 0) {
-                if (!note) {
-                    return {
-                        ok: false,
-                        missingNoteCode: acc.code,
-                        error: `Keterangan wajib diisi untuk akun ${acc.code} (${acc.name}) karena terdapat selisih.`
-                    };
-                }
                 adjustedRows.push(rowObj);
             }
         }
@@ -1734,6 +1799,9 @@
         const journalLines = [];
         adjustedRows.forEach(r => {
             const absDiff = Math.abs(r.difference);
+            const contraMemo = r.note.startsWith('Penyesuaian Opname Harian - ')
+                ? r.note
+                : `${r.accountName} (${r.note})`;
             if (r.difference < 0) {
                 // Tekor: Debet 5-900 Beban Selisih Kas & Bank, Kredit Akun Sumber Dana
                 journalLines.push({
@@ -1741,7 +1809,7 @@
                     accountName: getAccountName('5-900'),
                     debit: absDiff,
                     kredit: 0,
-                    memo: `${r.accountName} (${r.note})`
+                    memo: contraMemo
                 });
                 journalLines.push({
                     accountCode: r.accountCode,
@@ -1764,7 +1832,7 @@
                     accountName: getAccountName('4-900'),
                     debit: 0,
                     kredit: absDiff,
-                    memo: `${r.accountName} (${r.note})`
+                    memo: contraMemo
                 });
             }
         });
@@ -1773,6 +1841,11 @@
         const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
         if (totD !== totK || totD <= 0) {
             return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+        }
+
+        // Bila mode Edit, batalkan saldo & jurnal penyesuaian opname lama terlebih dahulu agar tidak double
+        if (oldRecord) {
+            reverseOpnameRecordEffects(app, oldRecord);
         }
 
         // Perbarui saldo akhir sumber dana menjadi sama persis dengan Saldo Aktual
@@ -1800,8 +1873,9 @@
         const totalActualBalance = checkedRows.reduce((s, r) => s + r.actualBalance, 0);
         const netDifference = totalActualBalance - totalSystemBalance;
 
+        const nowIso = new Date().toISOString();
         const record = {
-            id: cleanRef,
+            id: oldRecord ? (oldRecord.id || cleanRef) : cleanRef,
             refNo: cleanRef,
             dateTime: isoDateTime,
             date: isoDay,
@@ -1818,12 +1892,44 @@
             lines: adjustedRows,
             checkedLines: checkedRows,
             locked: true,
-            createdAt: new Date().toISOString()
+            createdAt: oldRecord?.createdAt || nowIso,
+            ...(oldRecord ? { updatedAt: nowIso, updatedBy: getActiveUser() } : {})
         };
 
-        app.fundOpnames.unshift(record);
+        if (oldRecord) {
+            const targetIdx = findFundOpnameIndex(app, editingRecordId);
+            if (targetIdx >= 0) {
+                app.fundOpnames[targetIdx] = record;
+            } else {
+                app.fundOpnames.unshift(record);
+            }
+        } else {
+            app.fundOpnames.unshift(record);
+        }
         await persistAndSyncModules();
-        return { ok: true, record, journalNo };
+        return { ok: true, record, journalNo, isEdit: Boolean(oldRecord) };
+    }
+
+    async function deleteFundOpname(recordId) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak siap.' };
+
+        const idx = findFundOpnameIndex(app, recordId);
+        if (idx < 0) {
+            return { ok: false, error: 'Data riwayat opname sumber dana tidak ditemukan.' };
+        }
+        const oldRecord = app.fundOpnames[idx];
+
+        try {
+            await assertAccountingPeriodOpen(oldRecord.dateTime || oldRecord.date);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi untuk tanggal opname ini sudah Tutup Buku.' };
+        }
+
+        reverseOpnameRecordEffects(app, oldRecord);
+        app.fundOpnames.splice(idx, 1);
+        await persistAndSyncModules();
+        return { ok: true, deletedRecord: oldRecord };
     }
 
     global.AccountingStore = {
@@ -1853,6 +1959,7 @@
         getFundOpnameHistory,
         getCashOpnameVarianceTotals,
         saveFundOpname,
+        deleteFundOpname,
         saveCoaAccount,
         deleteCoaAccount,
         saveManualJournal,

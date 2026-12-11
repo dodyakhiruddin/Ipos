@@ -100,6 +100,7 @@
             dateTime: '',
             refNo: '',
             refManuallyEdited: false,
+            editingRecordId: '',
             categoryFilter: 'SEMUA',
             search: '',
             historySearch: '',
@@ -107,6 +108,7 @@
             confirmOpen: false,
             confirmPayload: null,
             detailRecordId: '',
+            deleteRecordId: '',
             busy: false
         }
     };
@@ -319,6 +321,7 @@
         return Boolean(
             state.modal.open ||
             state.deleteConfirmId ||
+            state.mobileOpname.deleteRecordId ||
             state.mobileOpname.confirmOpen ||
             state.mobileOpname.detailRecordId
         );
@@ -327,6 +330,10 @@
     function closeTopModal() {
         if (state.deleteConfirmId) {
             cancelDeleteRow();
+            return true;
+        }
+        if (state.mobileOpname.deleteRecordId) {
+            closeMobileOpnameDelete();
             return true;
         }
         if (state.mobileOpname.detailRecordId) {
@@ -2107,6 +2114,34 @@
         }
     }
 
+    function getMobileEditingRecord() {
+        const eid = state.mobileOpname.editingRecordId;
+        if (!eid || !global.AccountingStore?.getFundOpnameHistory) return null;
+        const key = String(eid).trim().toUpperCase();
+        return global.AccountingStore.getFundOpnameHistory().find(r =>
+            String(r.id || '').trim().toUpperCase() === key ||
+            String(r.refNo || '').trim().toUpperCase() === key
+        ) || null;
+    }
+
+    function getMobileOldDiffForAccount(accountCode) {
+        const rec = getMobileEditingRecord();
+        if (!rec) return 0;
+        const ck = String(accountCode || '').trim().toUpperCase();
+        return (rec.lines || []).reduce((sum, l) => {
+            if (String(l?.accountCode || '').trim().toUpperCase() !== ck) return sum;
+            return sum + Math.round(Number(l.difference) || 0);
+        }, 0);
+    }
+
+    function getMobileEffectiveSystemBalance(acc) {
+        return Math.round(Number(acc?.balance) || 0) - getMobileOldDiffForAccount(acc?.code);
+    }
+
+    function formatDefaultOpnameNote(accountName) {
+        return `Penyesuaian Opname Harian - ${String(accountName || 'Sumber Dana').trim()}`;
+    }
+
     function getMobileOpnameDraft(code) {
         const key = String(code || '').toUpperCase();
         if (!state.mobileOpname.drafts[key]) {
@@ -2134,8 +2169,9 @@
         const d = getMobileOpnameDraft(acc.code);
         const parsed = parseSignedInt(d.actualRaw);
         const hasInput = parsed !== null;
-        const diff = hasInput ? (parsed - acc.balance) : 0;
-        return { hasInput, actualValue: hasInput ? parsed : null, diff, note: d.note || '' };
+        const sysBal = getMobileEffectiveSystemBalance(acc);
+        const diff = hasInput ? (parsed - sysBal) : 0;
+        return { hasInput, systemBalance: sysBal, actualValue: hasInput ? parsed : null, diff, note: d.note || '' };
     }
 
     function computeMobileOpnameTotals(accountsList) {
@@ -2144,18 +2180,16 @@
         let totalActualChecked = 0;
         let checkedCount = 0;
         let adjustedCount = 0;
-        let missingNoteCount = 0;
 
         accountsList.forEach(acc => {
-            totalSystemAll += acc.balance;
             const st = computeMobileOpnameStatus(acc);
+            totalSystemAll += st.systemBalance;
             if (st.hasInput) {
                 checkedCount++;
-                totalSystemChecked += acc.balance;
+                totalSystemChecked += st.systemBalance;
                 totalActualChecked += st.actualValue;
                 if (st.diff !== 0) {
                     adjustedCount++;
-                    if (!st.note.trim()) missingNoteCount++;
                 }
             }
         });
@@ -2166,8 +2200,7 @@
             totalActualChecked,
             netDifference: totalActualChecked - totalSystemChecked,
             checkedCount,
-            adjustedCount,
-            missingNoteCount
+            adjustedCount
         };
     }
 
@@ -2216,8 +2249,7 @@
             }
         }
         if (elMeta) {
-            elMeta.textContent = `${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih`
-                + (allTotals.missingNoteCount > 0 ? ` · ${allTotals.missingNoteCount} catatan wajib belum diisi` : '');
+            elMeta.textContent = `${allTotals.checkedCount} akun diisi · ${allTotals.adjustedCount} akun berselisih`;
         }
     }
 
@@ -2233,11 +2265,9 @@
 
         const noteInp = document.querySelector(`input[data-ppob-opd-note="${CSS.escape(acc.code)}"]`);
         if (noteInp) {
-            const needNote = st.hasInput && st.diff !== 0;
-            const missing = needNote && !st.note.trim();
-            noteInp.placeholder = needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)';
-            noteInp.classList.toggle('border-red-500', missing);
-            noteInp.classList.toggle('bg-red-50/60', missing);
+            noteInp.placeholder = 'Catatan (opsional)';
+            noteInp.classList.remove('border-red-500', 'bg-red-50/60');
+            noteInp.classList.add('border-slate-300', 'bg-white');
         }
 
         const cardEl = document.querySelector(`[data-ppob-opd-card="${CSS.escape(acc.code)}"]`);
@@ -2277,7 +2307,7 @@
         if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
         const acc = S.getFundOpnameAccounts().find(a => String(a.code).toUpperCase() === String(code).toUpperCase());
         if (!acc) return;
-        const formatted = fmtComma(acc.balance);
+        const formatted = fmtComma(getMobileEffectiveSystemBalance(acc));
         const d = getMobileOpnameDraft(code);
         d.actualRaw = formatted;
         const inp = document.querySelector(`input[data-ppob-opd-actual="${CSS.escape(acc.code)}"]`);
@@ -2313,13 +2343,14 @@
 
     function setMobileOpnameDateTime(val) {
         state.mobileOpname.dateTime = val || getLocalDateTimeValue();
-        if (!state.mobileOpname.refManuallyEdited && global.AccountingStore?.generateNextFundOpnameRef) {
+        if (!state.mobileOpname.refManuallyEdited && !state.mobileOpname.editingRecordId && global.AccountingStore?.generateNextFundOpnameRef) {
             state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
         }
         render();
     }
 
     function setMobileOpnameRef(val) {
+        if (state.mobileOpname.editingRecordId) return;
         state.mobileOpname.refNo = String(val ?? '');
         state.mobileOpname.refManuallyEdited = Boolean(state.mobileOpname.refNo.trim());
     }
@@ -2336,10 +2367,70 @@
 
     function clearMobileOpnameDrafts() {
         state.mobileOpname.drafts = {};
-        ensureMobileOpnameSession(true);
+        if (!state.mobileOpname.editingRecordId) {
+            ensureMobileOpnameSession(true);
+        }
         render();
         if (typeof global.showToast === 'function') {
             global.showToast('Seluruh input opname dikosongkan.', 'info');
+        }
+    }
+
+    function cancelMobileOpnameEdit() {
+        const m = state.mobileOpname;
+        m.editingRecordId = '';
+        m.drafts = {};
+        m.confirmOpen = false;
+        m.confirmPayload = null;
+        ensureMobileOpnameSession(true);
+        render();
+        if (typeof global.showToast === 'function') {
+            global.showToast('Mode Edit dibatalkan. Lembar kerja kembali ke sesi opname baru.', 'info');
+        }
+    }
+
+    function startMobileOpnameEdit(recordId) {
+        if (!canExecuteOpnameAdjustment()) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Akses ditolak: butuh izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
+            }
+            return;
+        }
+        const rec = global.AccountingStore?.getFundOpnameHistory?.().find(r => r.id === recordId || r.refNo === recordId);
+        if (!rec) {
+            if (typeof global.showToast === 'function') global.showToast('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        const m = state.mobileOpname;
+        m.editingRecordId = rec.id || rec.refNo;
+        m.dateTime = getLocalDateTimeValue(new Date(rec.dateTime || rec.date));
+        m.refNo = rec.refNo || rec.id;
+        m.refManuallyEdited = true;
+        m.categoryFilter = 'SEMUA';
+        m.search = '';
+        m.detailRecordId = '';
+        m.deleteRecordId = '';
+        m.confirmOpen = false;
+        m.confirmPayload = null;
+        m.drafts = {};
+
+        const sourceRows = Array.isArray(rec.checkedLines) && rec.checkedLines.length
+            ? rec.checkedLines
+            : (Array.isArray(rec.lines) ? rec.lines : []);
+        sourceRows.forEach(r => {
+            const key = String(r?.accountCode || '').trim().toUpperCase();
+            if (!key) return;
+            const rawNum = Math.round(Number(r.actualBalance) || 0);
+            m.drafts[key] = {
+                actualRaw: fmtComma(rawNum),
+                note: String(r.note || '')
+            };
+        });
+
+        m.subTab = 'lembar';
+        render();
+        if (typeof global.showToast === 'function') {
+            global.showToast(`Mode Edit aktif untuk ${rec.refNo || rec.id}.`, 'info');
         }
     }
 
@@ -2361,34 +2452,34 @@
         const allAccounts = S.getFundOpnameAccounts();
         const entries = [];
         const adjusted = [];
-        let missingNoteCode = '';
 
         allAccounts.forEach(acc => {
             const d = getMobileOpnameDraft(acc.code);
             const parsed = parseSignedInt(d.actualRaw);
             if (parsed === null) return;
-            const diff = parsed - acc.balance;
-            const note = String(d.note || '').trim();
+            const sysBal = getMobileEffectiveSystemBalance(acc);
+            const diff = parsed - sysBal;
+            const rawNote = String(d.note || '').trim();
+            const effectiveNote = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
             entries.push({
                 accountCode: acc.code,
                 accountName: acc.name,
                 category: acc.category,
                 actualRaw: d.actualRaw,
                 actualBalance: parsed,
-                systemBalance: acc.balance,
+                systemBalance: sysBal,
                 difference: diff,
-                note
+                note: rawNote
             });
             if (diff !== 0) {
-                if (!note && !missingNoteCode) missingNoteCode = acc.code;
                 adjusted.push({
                     accountCode: acc.code,
                     accountName: acc.name,
                     category: acc.category,
-                    systemBalance: acc.balance,
+                    systemBalance: sysBal,
                     actualBalance: parsed,
                     difference: diff,
-                    note
+                    note: effectiveNote
                 });
             }
         });
@@ -2399,21 +2490,13 @@
             }
             return;
         }
-        if (missingNoteCode) {
-            if (typeof global.showToast === 'function') {
-                global.showToast(`Keterangan wajib diisi untuk akun ${missingNoteCode} karena terdapat selisih!`, 'error');
-            }
-            const inp = document.querySelector(`input[data-ppob-opd-note="${CSS.escape(missingNoteCode)}"]`);
-            if (inp) {
-                inp.focus();
-                inp.classList.add('border-red-500', 'bg-red-50/60');
-            }
-            return;
-        }
 
+        const editingRec = getMobileEditingRecord();
         state.mobileOpname.confirmPayload = {
+            editingRecordId: editingRec ? (editingRec.id || editingRec.refNo) : '',
+            isEdit: Boolean(editingRec),
             dateTime: state.mobileOpname.dateTime,
-            refNo: String(state.mobileOpname.refNo || '').trim() || S.generateNextFundOpnameRef(state.mobileOpname.dateTime),
+            refNo: editingRec ? (editingRec.refNo || editingRec.id) : (String(state.mobileOpname.refNo || '').trim() || S.generateNextFundOpnameRef(state.mobileOpname.dateTime)),
             categoryFilterSnapshot: state.mobileOpname.categoryFilter,
             entries,
             adjusted
@@ -2440,7 +2523,8 @@
                 dateTime: payload.dateTime,
                 refNo: payload.refNo,
                 categoryFilterSnapshot: payload.categoryFilterSnapshot,
-                entries: payload.entries
+                entries: payload.entries,
+                editingRecordId: payload.editingRecordId || ''
             });
             if (!res.ok) {
                 if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menyimpan opname saldo.', 'error');
@@ -2451,6 +2535,7 @@
             }
             m.confirmOpen = false;
             m.confirmPayload = null;
+            m.editingRecordId = '';
             m.drafts = {};
             m.busy = false;
             ensureMobileOpnameSession(true);
@@ -2458,7 +2543,12 @@
             m.subTab = 'riwayat';
             notifyMobileBackGuard();
             if (typeof global.showToast === 'function') {
-                global.showToast(`Opname ${res.record.refNo} berhasil disimpan! Jurnal ${res.journalNo} dibuat.`, 'success');
+                global.showToast(
+                    res.isEdit
+                        ? `Opname ${res.record.refNo} diperbarui! Jurnal ${res.journalNo} diselaraskan.`
+                        : `Opname ${res.record.refNo} berhasil disimpan! Jurnal ${res.journalNo} dibuat.`,
+                    'success'
+                );
             }
             render();
         } catch (err) {
@@ -2481,6 +2571,65 @@
         render();
     }
 
+    function requestMobileOpnameDelete(id) {
+        if (!canExecuteOpnameAdjustment()) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Akses ditolak: butuh izin Kelola Dompet untuk menghapus riwayat opname.', 'error');
+            }
+            return;
+        }
+        const rec = global.AccountingStore?.getFundOpnameHistory?.().find(r => r.id === id || r.refNo === id);
+        if (!rec) {
+            if (typeof global.showToast === 'function') global.showToast('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        state.mobileOpname.deleteRecordId = rec.id || rec.refNo;
+        notifyMobileBackGuard();
+        render();
+    }
+
+    function closeMobileOpnameDelete() {
+        if (state.mobileOpname.busy) return;
+        state.mobileOpname.deleteRecordId = '';
+        render();
+    }
+
+    async function executeMobileOpnameDelete() {
+        const m = state.mobileOpname;
+        if (!m.deleteRecordId || m.busy) return;
+        m.busy = true;
+        const targetId = m.deleteRecordId;
+        try {
+            const res = await global.AccountingStore.deleteFundOpname(targetId);
+            m.busy = false;
+            m.deleteRecordId = '';
+            if (!res.ok) {
+                if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menghapus riwayat opname.', 'error');
+                render();
+                return;
+            }
+            const delRef = res.deletedRecord?.refNo || res.deletedRecord?.id || targetId;
+            if (m.detailRecordId === targetId || m.detailRecordId === res.deletedRecord?.id) {
+                m.detailRecordId = '';
+            }
+            if (m.editingRecordId && (m.editingRecordId === targetId || m.editingRecordId === res.deletedRecord?.id)) {
+                m.editingRecordId = '';
+                m.drafts = {};
+                ensureMobileOpnameSession(true);
+            }
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Opname ${delRef} & jurnalnya dihapus, saldo sumber dana dipulihkan.`, 'success');
+            }
+            render();
+        } catch (err) {
+            m.busy = false;
+            if (typeof global.showToast === 'function') {
+                global.showToast(err?.message || 'Terjadi kesalahan saat menghapus riwayat opname.', 'error');
+            }
+            render();
+        }
+    }
+
     function renderMobileOpnameCardsHtml() {
         const accounts = getMobileOpnameAccounts();
         if (!accounts.length) {
@@ -2493,8 +2642,6 @@
         return accounts.map(acc => {
             const d = getMobileOpnameDraft(acc.code);
             const st = computeMobileOpnameStatus(acc);
-            const needNote = st.hasInput && st.diff !== 0;
-            const missingNote = needNote && !st.note.trim();
             const catLabel = OPNAME_CATEGORY_LABELS[acc.category] || acc.category;
             const borderCls = st.hasInput && st.diff < 0
                 ? 'border-red-300'
@@ -2519,7 +2666,7 @@
 
                     <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
                         <span class="text-slate-500">Saldo Sistem</span>
-                        <span class="font-mono tabular-nums font-bold text-slate-800">Rp ${fmtComma(acc.balance)}</span>
+                        <span class="font-mono tabular-nums font-bold text-slate-800">Rp ${fmtComma(st.systemBalance)}</span>
                     </div>
 
                     <div>
@@ -2546,11 +2693,9 @@
                         <input type="text"
                             data-ppob-opd-note="${escHtml(acc.code)}"
                             value="${escHtml(d.note)}"
-                            placeholder="${needNote ? 'Wajib isi penyebab selisih...' : 'Catatan (opsional jika sesuai)'}"
+                            placeholder="Catatan (opsional)"
                             oninput="PpobTransferModule.onMobileOpnameNoteInput(this)"
-                            class="w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs outline-none ${missingNote
-                                ? 'border-red-500 bg-red-50/60'
-                                : 'border-slate-300 bg-white focus:border-[#113f22]'}">
+                            class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-[#113f22] text-xs outline-none">
                     </div>
                 </div>
             `;
@@ -2572,13 +2717,15 @@
                         <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
                     </div>
                     <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-[#113f22]">Konfirmasi Sesuaikan Saldo</h3>
+                        <h3 class="text-sm font-bold text-[#113f22]">${p.isEdit ? 'Konfirmasi Simpan Perubahan' : 'Konfirmasi Sesuaikan Saldo'}</h3>
                         <button type="button" onclick="PpobTransferModule.closeMobileOpnameConfirm()"
                             class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 text-slate-600 font-bold text-lg">&times;</button>
                     </div>
                     <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
-                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-slate-700 leading-relaxed">
-                            Sistem akan menyesuaikan saldo <b>${p.adjusted.length} akun</b> dan membuat Jurnal Penyesuaian otomatis (<b>JRN-${escHtml(p.refNo)}</b>).
+                        <div class="${p.isEdit ? 'bg-amber-50 border-amber-200 text-amber-950' : 'bg-emerald-50 border-emerald-200 text-slate-700'} border rounded-xl p-3 leading-relaxed">
+                            ${p.isEdit
+                                ? `Mode Edit <b>${escHtml(p.refNo)}</b>: Jurnal (<b>JRN-${escHtml(p.refNo)}</b>) dan mutasi lama dibatalkan terlebih dahulu, lalu diganti penyesuaian baru untuk <b>${p.adjusted.length} akun</b>.`
+                                : `Sistem akan menyesuaikan saldo <b>${p.adjusted.length} akun</b> dan membuat Jurnal Penyesuaian otomatis (<b>JRN-${escHtml(p.refNo)}</b>).`}
                         </div>
                         <div class="space-y-2">
                             ${p.adjusted.map(r => `
@@ -2588,9 +2735,9 @@
                                         <span>Sistem: <b class="font-mono tabular-nums">Rp ${fmtComma(r.systemBalance)}</b></span>
                                         <span>Aktual: <b class="font-mono tabular-nums">Rp ${fmtComma(r.actualBalance)}</b></span>
                                     </div>
-                                    <div class="flex justify-between text-[11px]">
-                                        <span class="text-slate-500">Ket: ${escHtml(r.note)}</span>
-                                        <b class="font-mono tabular-nums ${r.difference < 0 ? 'text-red-700' : 'text-emerald-700'}">
+                                    <div class="flex justify-between text-[11px] gap-2">
+                                        <span class="text-slate-500 truncate">Ket: ${escHtml(r.note)}</span>
+                                        <b class="font-mono tabular-nums shrink-0 ${r.difference < 0 ? 'text-red-700' : 'text-emerald-700'}">
                                             ${r.difference < 0 ? `-Rp ${fmtComma(Math.abs(r.difference))}` : `+Rp ${fmtComma(r.difference)}`}
                                         </b>
                                     </div>
@@ -2610,7 +2757,7 @@
                                 class="min-h-[44px] rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">Batal</button>
                             <button type="button" onclick="PpobTransferModule.executeMobileOpnameSave()" ${state.mobileOpname.busy ? 'disabled' : ''}
                                 class="col-span-2 min-h-[44px] rounded-xl bg-[#113f22] text-white font-bold text-xs">
-                                ${state.mobileOpname.busy ? 'Memproses...' : 'Ya, Proses & Simpan Saldo'}
+                                ${state.mobileOpname.busy ? 'Memproses...' : (p.isEdit ? 'Ya, Simpan Perubahan' : 'Ya, Proses & Simpan Saldo')}
                             </button>
                         </div>
                     </div>
@@ -2627,6 +2774,7 @@
         const lines = Array.isArray(rec.lines) ? rec.lines : [];
         const sum = rec.summary || {};
         const net = Number(sum.netDifference) || 0;
+        const canManage = canExecuteOpnameAdjustment();
 
         return `
             <div class="fixed inset-0 z-[9993] bg-black/55 flex items-end justify-center"
@@ -2658,9 +2806,9 @@
                                         <span>Sistem: <b class="font-mono tabular-nums">Rp ${fmtComma(r.systemBalance)}</b></span>
                                         <span>Aktual: <b class="font-mono tabular-nums">Rp ${fmtComma(r.actualBalance)}</b></span>
                                     </div>
-                                    <div class="flex justify-between text-[11px]">
+                                    <div class="flex justify-between text-[11px] gap-2">
                                         <span class="text-slate-500">${escHtml(r.note || '-')}</span>
-                                        <b class="font-mono tabular-nums ${d < 0 ? 'text-red-700' : (d > 0 ? 'text-emerald-700' : '')}">
+                                        <b class="font-mono tabular-nums shrink-0 ${d < 0 ? 'text-red-700' : (d > 0 ? 'text-emerald-700' : '')}">
                                             ${d < 0 ? `-Rp ${fmtComma(Math.abs(d))}` : (d > 0 ? `+Rp ${fmtComma(d)}` : 'Rp 0')}
                                         </b>
                                     </div>
@@ -2672,18 +2820,87 @@
                             <span class="font-mono tabular-nums">${net < 0 ? `-Rp ${fmtComma(Math.abs(net))}` : (net > 0 ? `+Rp ${fmtComma(net)}` : 'Rp 0')}</span>
                         </div>
                     </div>
+                    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2">
+                        ${canManage ? `
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="PpobTransferModule.startMobileOpnameEdit('${escHtml(rec.id)}')"
+                                    class="min-h-[42px] rounded-xl border border-amber-300 bg-amber-50 font-bold text-xs text-amber-900">
+                                    <i class="fas fa-edit mr-1"></i>Edit
+                                </button>
+                                <button type="button" onclick="PpobTransferModule.requestMobileOpnameDelete('${escHtml(rec.id)}')"
+                                    class="min-h-[42px] rounded-xl border border-red-300 bg-red-50 font-bold text-xs text-red-700">
+                                    <i class="fas fa-trash-alt mr-1"></i>Hapus
+                                </button>
+                            </div>
+                        ` : ''}
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.printRecordPdf('${escHtml(rec.id)}')"
+                                class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
+                                <i class="fas fa-print mr-1"></i>Cetak
+                            </button>
+                            <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.downloadRecordPdf('${escHtml(rec.id)}')"
+                                class="min-h-[42px] rounded-xl bg-[#113f22] font-bold text-xs text-white">
+                                <i class="fas fa-file-pdf mr-1"></i>PDF
+                            </button>
+                            <button type="button" onclick="PpobTransferModule.closeMobileOpnameDetail()"
+                                class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
+                                Tutup
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMobileOpnameDeleteModal() {
+        const id = state.mobileOpname.deleteRecordId;
+        if (!id || !global.AccountingStore?.getFundOpnameHistory) return '';
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === id || r.refNo === id);
+        if (!rec) return '';
+        const lines = Array.isArray(rec.lines) ? rec.lines : [];
+        const jrnRef = rec.journalRef || `JRN-${rec.refNo || rec.id}`;
+
+        return `
+            <div class="fixed inset-0 z-[9994] bg-black/60 flex items-end justify-center"
+                onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameDelete()">
+                <div class="w-full bg-white rounded-t-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+                        <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
+                    </div>
+                    <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-red-700"><i class="fas fa-exclamation-triangle mr-1.5"></i>Hapus Riwayat Opname</h3>
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameDelete()"
+                            class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 text-slate-600 font-bold text-lg">&times;</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
+                        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-red-900 leading-relaxed">
+                            Sesi <b>${escHtml(rec.refNo || rec.id)}</b> &amp; jurnal <b>${escHtml(jrnRef)}</b> (4-900 / 5-900) beserta mutasi Riwayat Sumber Dana akan dihapus, dan saldo sumber dana dipulihkan:
+                        </div>
+                        <div class="space-y-2">
+                            ${lines.map(r => {
+                                const d = Math.round(Number(r.difference) || 0);
+                                const restore = -d;
+                                return `
+                                    <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-slate-900 truncate">${escHtml(r.accountCode)} - ${escHtml(r.accountName)}</div>
+                                            <div class="text-[11px] text-slate-500">Selisih lama: ${d < 0 ? `-Rp ${fmtComma(Math.abs(d))}` : `+Rp ${fmtComma(d)}`}</div>
+                                        </div>
+                                        <div class="text-right font-mono tabular-nums font-bold shrink-0 ${restore >= 0 ? 'text-emerald-700' : 'text-red-700'}">
+                                            ${restore >= 0 ? `+Rp ${fmtComma(restore)}` : `-Rp ${fmtComma(Math.abs(restore))}`}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
                     <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 grid grid-cols-3 gap-2">
-                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.printRecordPdf('${escHtml(rec.id)}')"
-                            class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
-                            <i class="fas fa-print mr-1"></i>Cetak
-                        </button>
-                        <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.downloadRecordPdf('${escHtml(rec.id)}')"
-                            class="min-h-[42px] rounded-xl bg-[#113f22] font-bold text-xs text-white">
-                            <i class="fas fa-file-pdf mr-1"></i>PDF
-                        </button>
-                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameDetail()"
-                            class="min-h-[42px] rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-700">
-                            Tutup
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameDelete()" ${state.mobileOpname.busy ? 'disabled' : ''}
+                            class="min-h-[44px] rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">Batal</button>
+                        <button type="button" onclick="PpobTransferModule.executeMobileOpnameDelete()" ${state.mobileOpname.busy ? 'disabled' : ''}
+                            class="col-span-2 min-h-[44px] rounded-xl bg-red-700 text-white font-bold text-xs">
+                            ${state.mobileOpname.busy ? 'Menghapus...' : 'Ya, Hapus & Pulihkan'}
                         </button>
                     </div>
                 </div>
@@ -2700,6 +2917,8 @@
         const m = state.mobileOpname;
         const histList = S.getFundOpnameHistory ? S.getFundOpnameHistory() : [];
         const canSave = canExecuteOpnameAdjustment();
+        const editingRec = getMobileEditingRecord();
+        const isEditMode = Boolean(editingRec);
 
         if (m.subTab === 'riwayat') {
             const q = String(m.historySearch || '').trim().toLowerCase();
@@ -2715,7 +2934,7 @@
                     <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                         <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
                             class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
-                            Lembar Kerja
+                            Lembar Kerja${isEditMode ? ' (Edit)' : ''}
                         </button>
                         <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('riwayat')"
                             class="min-h-[40px] rounded-lg text-xs font-bold bg-[#113f22] text-white">
@@ -2754,13 +2973,19 @@
                                             <div class="font-mono tabular-nums font-bold ${netCls}">${netStr}</div>
                                         </div>
                                     </div>
-                                    <div class="grid grid-cols-3 gap-2 pt-1">
+                                    <div class="grid ${canSave ? 'grid-cols-5' : 'grid-cols-3'} gap-1.5 pt-1">
                                         <button type="button" onclick="PpobTransferModule.openMobileOpnameDetail('${escHtml(rec.id)}')"
-                                            class="min-h-[40px] rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800">Detail</button>
+                                            class="min-h-[40px] rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-bold text-slate-800">Detail</button>
+                                        ${canSave ? `
+                                            <button type="button" onclick="PpobTransferModule.startMobileOpnameEdit('${escHtml(rec.id)}')"
+                                                class="min-h-[40px] rounded-xl border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-900">Edit</button>
+                                            <button type="button" onclick="PpobTransferModule.requestMobileOpnameDelete('${escHtml(rec.id)}')"
+                                                class="min-h-[40px] rounded-xl border border-red-300 bg-red-50 text-[11px] font-bold text-red-700">Hapus</button>
+                                        ` : ''}
                                         <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.printRecordPdf('${escHtml(rec.id)}')"
-                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-[#113f22]">Cetak</button>
+                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-[11px] font-bold text-[#113f22]">Cetak</button>
                                         <button type="button" onclick="AkuntansiOpnameDana && AkuntansiOpnameDana.downloadRecordPdf('${escHtml(rec.id)}')"
-                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-[#113f22]">PDF</button>
+                                            class="min-h-[40px] rounded-xl border border-emerald-200 bg-emerald-50 text-[11px] font-bold text-[#113f22]">PDF</button>
                                     </div>
                                 </div>
                             `;
@@ -2772,6 +2997,7 @@
                     </div>
                 </div>
                 ${renderMobileOpnameDetailModal()}
+                ${renderMobileOpnameDeleteModal()}
             `;
         }
 
@@ -2793,13 +3019,26 @@
                 <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                     <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
                         class="min-h-[40px] rounded-lg text-xs font-bold bg-[#113f22] text-white">
-                        Lembar Kerja
+                        Lembar Kerja${isEditMode ? ' (Edit)' : ''}
                     </button>
                     <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('riwayat')"
                         class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
                         Riwayat (${histList.length})
                     </button>
                 </div>
+
+                ${isEditMode ? `
+                    <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-950 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold"><i class="fas fa-edit mr-1 text-amber-700"></i>Mode Edit: ${escHtml(editingRec.refNo || editingRec.id)}</div>
+                            <div class="text-[11px] text-amber-900">Jurnal &amp; mutasi lama diganti otomatis saat disimpan.</div>
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.cancelMobileOpnameEdit()"
+                            class="shrink-0 min-h-[36px] px-3 rounded-xl border border-amber-400 bg-white text-amber-900 font-bold text-[11px]">
+                            Batal
+                        </button>
+                    </div>
+                ` : ''}
 
                 <!-- Sesi & Pencarian -->
                 <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
@@ -2811,10 +3050,10 @@
                                 class="w-full min-h-[40px] px-2 rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-mono outline-none">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">No. Referensi</label>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">No. Referensi ${isEditMode ? '(Terkunci)' : ''}</label>
                             <input type="text" value="${escHtml(m.refNo)}"
-                                oninput="PpobTransferModule.setMobileOpnameRef(this.value)"
-                                class="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono font-bold text-[#113f22] outline-none">
+                                ${isEditMode ? 'readonly' : 'oninput="PpobTransferModule.setMobileOpnameRef(this.value)"'}
+                                class="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-300 ${isEditMode ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-[#113f22]'} text-xs font-mono font-bold outline-none">
                         </div>
                     </div>
 
@@ -2870,7 +3109,7 @@
                         <span id="ppob-mob-opd-diff" class="font-mono tabular-nums font-bold text-sm ${netClass}">${netLabel}</span>
                     </div>
                     <div id="ppob-mob-opd-meta" class="text-[11px] text-slate-500">
-                        ${allTotals.checkedCount} akun diisi &middot; ${allTotals.adjustedCount} akun berselisih${allTotals.missingNoteCount > 0 ? ` &middot; ${allTotals.missingNoteCount} catatan wajib belum diisi` : ''}
+                        ${allTotals.checkedCount} akun diisi &middot; ${allTotals.adjustedCount} akun berselisih
                     </div>
                 </div>
 
@@ -2886,11 +3125,12 @@
                         ? 'bg-[#113f22] text-white'
                         : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
                     <i class="fas fa-save text-amber-300"></i>
-                    <span>Simpan &amp; Sesuaikan Saldo</span>
+                    <span>${isEditMode ? 'Simpan Perubahan Opname' : 'Simpan &amp; Sesuaikan Saldo'}</span>
                 </button>
             </div>
             ${renderMobileOpnameConfirmModal()}
             ${renderMobileOpnameDetailModal()}
+            ${renderMobileOpnameDeleteModal()}
         `;
     }
 
@@ -3738,6 +3978,8 @@
         setMobileOpnameRef,
         refreshMobileOpnameBalances,
         clearMobileOpnameDrafts,
+        cancelMobileOpnameEdit,
+        startMobileOpnameEdit,
         onMobileOpnameActualInput,
         onMobileOpnameNoteInput,
         matchMobileOpnameSystem,
@@ -3746,6 +3988,9 @@
         executeMobileOpnameSave,
         openMobileOpnameDetail,
         closeMobileOpnameDetail,
+        requestMobileOpnameDelete,
+        closeMobileOpnameDelete,
+        executeMobileOpnameDelete,
         applyOcr,
         hasOpenModal,
         closeTopModal,
