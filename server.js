@@ -20,7 +20,9 @@ import {
   restoreFifoSnapshot,
   discardFifoSnapshot,
   repairInconsistentFifoLayers,
-  resetOpeningLayers
+  resetOpeningLayers,
+  hydrateFifoStore,
+  rebuildPairsFromDocuments
 } from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -141,7 +143,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname, {
   extensions: ['html'],
   setHeaders(res, filePath) {
-    if (filePath.endsWith('sw.js') || filePath.endsWith('.html') || filePath.endsWith('.webmanifest')) {
+    if (filePath.endsWith('sw.js') || filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.webmanifest')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -278,13 +280,22 @@ app.put('/api/sync/:tenantId', (req, res) => {
 
   const allowNegative = Boolean(nextRec.payload?.settings?.allowNegativeStock);
   const runRecalc = Boolean(body.runFifoRecalc);
+  const fifoPayload = nextRec.payload?.fifo;
   setImmediate(async () => {
     try {
+      const fifoTid = tid.toLowerCase().startsWith('tenant_') ? tid.slice(7) : tid;
+      if (fifoPayload && ((Array.isArray(fifoPayload.stockLayers) && fifoPayload.stockLayers.length > 0) || (Array.isArray(fifoPayload.stockLayerAllocations) && fifoPayload.stockLayerAllocations.length > 0))) {
+        await hydrateFifoStore(fifoTid, {
+          stock_layers: fifoPayload.stockLayers || [],
+          stock_layer_allocations: fifoPayload.stockLayerAllocations || [],
+          accounting_periods: fifoPayload.accountingPeriods || []
+        });
+      }
       if (runRecalc) {
-        await recalculateAllFifo(tid, { allowNegative });
+        await recalculateAllFifo(fifoTid, { allowNegative });
       }
       if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
-        await syncFifoToSupabase(tid, { allowNegative, forceRecalcAll: runRecalc });
+        await syncFifoToSupabase(fifoTid, { allowNegative, forceRecalcAll: runRecalc });
       }
     } catch (err) {
       console.warn(`Auto FIFO sync error (${tid}):`, err?.message || err);
@@ -461,6 +472,26 @@ app.post('/api/fifo/:tenantId/reset-opening', async (req, res) => {
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
   try {
     return res.json(await resetOpeningLayers(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/hydrate', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await hydrateFifoStore(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/rebuild-pairs', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await rebuildPairsFromDocuments(tid, req.body || {}));
   } catch (err) {
     return sendFifoError(res, err);
   }

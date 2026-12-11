@@ -1663,3 +1663,269 @@ export async function resetOpeningLayers(rawTid, params = {}) {
     };
   });
 }
+
+export async function hydrateFifoStore(rawTid, params = {}) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const force = Boolean(params.force);
+  const layersIn = Array.isArray(params.stock_layers || params.stockLayers) ? (params.stock_layers || params.stockLayers) : [];
+  const allocsIn = Array.isArray(params.stock_layer_allocations || params.stockLayerAllocations) ? (params.stock_layer_allocations || params.stockLayerAllocations) : [];
+  const periodsIn = Array.isArray(params.accounting_periods || params.accountingPeriods) ? (params.accounting_periods || params.accountingPeriods) : [];
+
+  return withFifoLock(`${tid}::HYDRATE`, async () => {
+    const store = readFifoStore(tid);
+    const hasServerData = (store.stock_layers || []).some(sl => sl && sl.tenant_id === tid)
+      || (store.stock_layer_allocations || []).some(al => al && al.tenant_id === tid);
+    if (hasServerData && !force) {
+      return {
+        ok: true,
+        tenant_id: tid,
+        hydrated: false,
+        skipped_reason: 'already_has_data',
+        layer_count: (store.stock_layers || []).length,
+        alloc_count: (store.stock_layer_allocations || []).length
+      };
+    }
+
+    const next = createEmptyStore(tid);
+    let maxLayerId = 0;
+    for (const raw of layersIn) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = normCode(raw.item_code);
+      if (!item) continue;
+      const lid = Number(raw.id) > 0 ? Number(raw.id) : (++maxLayerId);
+      if (lid > maxLayerId) maxLayerId = lid;
+      next.stock_layers.push({
+        id: lid,
+        tenant_id: tid,
+        item_code: item,
+        warehouse_code: normWarehouse(raw.warehouse_code),
+        source_type: normCode(raw.source_type || 'SALDO_AWAL'),
+        source_doc_no: String(raw.source_doc_no || '').trim(),
+        source_detail_id: String(raw.source_detail_id || '').trim(),
+        trx_timestamp: parseTimestampIso(raw.trx_timestamp),
+        qty_in: roundQty(raw.qty_in),
+        qty_remaining: roundQty(raw.qty_remaining),
+        unit_cost: roundCost(raw.unit_cost),
+        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : new Date().toISOString()
+      });
+    }
+    let maxAllocId = 0;
+    for (const raw of allocsIn) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = normCode(raw.item_code);
+      if (!item) continue;
+      const aid = Number(raw.id) > 0 ? Number(raw.id) : (++maxAllocId);
+      if (aid > maxAllocId) maxAllocId = aid;
+      const isDeficit = Boolean(raw.is_deficit);
+      next.stock_layer_allocations.push({
+        id: aid,
+        tenant_id: tid,
+        layer_id: isDeficit || raw.layer_id === null || raw.layer_id === undefined ? null : Number(raw.layer_id),
+        item_code: item,
+        warehouse_code: normWarehouse(raw.warehouse_code),
+        out_type: normCode(raw.out_type || 'PENJUALAN'),
+        out_doc_no: String(raw.out_doc_no || '').trim(),
+        out_detail_id: String(raw.out_detail_id || '').trim(),
+        trx_timestamp: parseTimestampIso(raw.trx_timestamp),
+        qty_taken: roundQty(raw.qty_taken),
+        unit_cost: roundCost(raw.unit_cost),
+        subtotal_hpp: roundCost(raw.subtotal_hpp),
+        is_deficit: isDeficit,
+        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : new Date().toISOString()
+      });
+    }
+    let maxPeriodId = 0;
+    for (const raw of periodsIn) {
+      if (!raw || typeof raw !== 'object') continue;
+      const pid = Number(raw.id) > 0 ? Number(raw.id) : (++maxPeriodId);
+      if (pid > maxPeriodId) maxPeriodId = pid;
+      next.accounting_periods.push({
+        id: pid,
+        tenant_id: tid,
+        period_year: Number(raw.period_year),
+        period_month: Number(raw.period_month),
+        is_closed: Boolean(raw.is_closed),
+        closed_at: raw.closed_at || null,
+        closed_by: raw.closed_by || null
+      });
+    }
+    next.nextLayerId = maxLayerId + 1;
+    next.nextAllocId = maxAllocId + 1;
+    next.nextPeriodId = maxPeriodId + 1;
+    writeFifoStore(tid, next);
+    return {
+      ok: true,
+      tenant_id: tid,
+      hydrated: true,
+      layer_count: next.stock_layers.length,
+      alloc_count: next.stock_layer_allocations.length
+    };
+  });
+}
+
+export async function rebuildPairsFromDocuments(rawTid, params = {}) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const pairs = Array.isArray(params.pairs) ? params.pairs : [];
+  const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
+
+  if (pairs.length === 0) {
+    return { ok: true, tenant_id: tid, rebuilt_pairs: 0, item_codes: [], doc_hpp_map: {} };
+  }
+
+  return withFifoLock(`${tid}::REBUILD_PAIRS`, async () => {
+    const store = readFifoStore(tid);
+    const clone = JSON.parse(JSON.stringify(store));
+    const docHppMap = {};
+    const rebuiltItems = new Set();
+    let rebuiltCount = 0;
+
+    for (const pair of pairs) {
+      const item = normCode(pair?.item_code || pair?.itemCode);
+      const wh = normWarehouse(pair?.warehouse_code || pair?.warehouseCode || 'UTM');
+      if (!item) continue;
+
+      const inEvents = Array.isArray(pair.in_events) ? pair.in_events : [];
+      const outEvents = Array.isArray(pair.out_events) ? pair.out_events : [];
+      const fallbackCost = roundCost(pair.fallback_unit_cost ?? 0);
+
+      // Pastikan seluruh layer/alokasi lama dan dokumen baru tidak berada di periode Tutup Buku
+      let periodLocked = false;
+      try {
+        for (const sl of (clone.stock_layers || [])) {
+          if (sl.tenant_id === tid && normCode(sl.item_code) === item && normWarehouse(sl.warehouse_code) === wh) {
+            assertPeriodOpen(clone, tid, sl.trx_timestamp);
+          }
+        }
+        for (const al of (clone.stock_layer_allocations || [])) {
+          if (al.tenant_id === tid && normCode(al.item_code) === item && normWarehouse(al.warehouse_code) === wh) {
+            assertPeriodOpen(clone, tid, al.trx_timestamp);
+          }
+        }
+        for (const ev of inEvents) {
+          assertPeriodOpen(clone, tid, ev.trx_timestamp);
+        }
+        for (const ev of outEvents) {
+          assertPeriodOpen(clone, tid, ev.trx_timestamp);
+        }
+      } catch (e) {
+        if (e?.code === 'P0001' || e?.isFifoRuleError) periodLocked = true;
+      }
+      if (periodLocked) continue;
+
+      const backupLayers = JSON.parse(JSON.stringify(clone.stock_layers));
+      const backupAllocs = JSON.parse(JSON.stringify(clone.stock_layer_allocations));
+      const backupNextL = clone.nextLayerId;
+      const backupNextA = clone.nextAllocId;
+
+      try {
+        clone.stock_layers = (clone.stock_layers || []).filter(sl =>
+          !(sl.tenant_id === tid && normCode(sl.item_code) === item && normWarehouse(sl.warehouse_code) === wh)
+        );
+        clone.stock_layer_allocations = (clone.stock_layer_allocations || []).filter(al =>
+          !(al.tenant_id === tid && normCode(al.item_code) === item && normWarehouse(al.warehouse_code) === wh)
+        );
+
+        const sortedIns = inEvents
+          .map((ev, idx) => ({
+            idx,
+            source_type: normCode(ev.source_type || 'PEMBELIAN'),
+            source_doc_no: String(ev.source_doc_no || '').trim(),
+            source_detail_id: String(ev.source_detail_id || `${ev.source_doc_no || ''}#${item}`).trim(),
+            trx_timestamp: parseTimestampIso(ev.trx_timestamp),
+            qty_in: roundQty(ev.qty_in),
+            unit_cost: roundCost(ev.unit_cost)
+          }))
+          .filter(ev => ev.qty_in > 0)
+          .sort((a, b) => {
+            const ta = Date.parse(a.trx_timestamp) || 0;
+            const tb = Date.parse(b.trx_timestamp) || 0;
+            if (ta !== tb) return ta - tb;
+            const aOpen = isOpeningDocNo(a.source_doc_no) ? 0 : 1;
+            const bOpen = isOpeningDocNo(b.source_doc_no) ? 0 : 1;
+            if (aOpen !== bOpen) return aOpen - bOpen;
+            return a.idx - b.idx;
+          });
+
+        for (const ev of sortedIns) {
+          clone.stock_layers.push({
+            id: clone.nextLayerId++,
+            tenant_id: tid,
+            item_code: item,
+            warehouse_code: wh,
+            source_type: ev.source_type,
+            source_doc_no: ev.source_doc_no,
+            source_detail_id: ev.source_detail_id,
+            trx_timestamp: ev.trx_timestamp,
+            qty_in: ev.qty_in,
+            qty_remaining: ev.qty_in,
+            unit_cost: ev.unit_cost,
+            created_at: new Date().toISOString()
+          });
+        }
+
+        const sortedOuts = outEvents
+          .map((ev, idx) => ({
+            idx,
+            out_type: normCode(ev.out_type || 'PENJUALAN'),
+            out_doc_no: String(ev.out_doc_no || '').trim(),
+            out_detail_id: String(ev.out_detail_id || `${ev.out_doc_no || ''}#${item}`).trim(),
+            trx_timestamp: parseTimestampIso(ev.trx_timestamp),
+            qty_out: roundQty(ev.qty_out),
+            fallback_unit_cost: roundCost(ev.fallback_unit_cost ?? fallbackCost)
+          }))
+          .filter(ev => ev.qty_out > 0)
+          .sort((a, b) => {
+            const ta = Date.parse(a.trx_timestamp) || 0;
+            const tb = Date.parse(b.trx_timestamp) || 0;
+            if (ta !== tb) return ta - tb;
+            return a.idx - b.idx;
+          });
+
+        for (const ev of sortedOuts) {
+          clone.stock_layer_allocations.push({
+            id: clone.nextAllocId++,
+            tenant_id: tid,
+            layer_id: null,
+            item_code: item,
+            warehouse_code: wh,
+            out_type: ev.out_type,
+            out_doc_no: ev.out_doc_no,
+            out_detail_id: ev.out_detail_id,
+            trx_timestamp: ev.trx_timestamp,
+            qty_taken: ev.qty_out,
+            unit_cost: ev.fallback_unit_cost,
+            subtotal_hpp: roundCost(ev.qty_out * ev.fallback_unit_cost),
+            is_deficit: true,
+            created_at: new Date().toISOString()
+          });
+        }
+
+        const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost);
+        rebuiltCount++;
+        rebuiltItems.add(item);
+        for (const [docNo, hppVal] of Object.entries(r?.doc_hpp_map || {})) {
+          docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
+        }
+      } catch (_) {
+        clone.stock_layers = backupLayers;
+        clone.stock_layer_allocations = backupAllocs;
+        clone.nextLayerId = backupNextL;
+        clone.nextAllocId = backupNextA;
+      }
+    }
+
+    if (rebuiltCount > 0) {
+      writeFifoStore(tid, clone);
+    }
+    return {
+      ok: true,
+      tenant_id: tid,
+      rebuilt_pairs: rebuiltCount,
+      item_codes: Array.from(rebuiltItems),
+      doc_hpp_map: docHppMap
+    };
+  });
+}
+

@@ -587,6 +587,11 @@
                 if (typeof global.FifoEngine.migrateExistingStockToFifo === 'function') {
                     await global.FifoEngine.migrateExistingStockToFifo({ silent: true, skipSave: true });
                 }
+                if (typeof global.FifoEngine.repairInconsistentLayers === 'function') {
+                    await global.FifoEngine.repairInconsistentLayers({
+                        allowNegative: Boolean(global.FifoEngine.getAllowNegativeStock?.())
+                    });
+                }
                 if (typeof global.FifoEngine.recalculateAllItemsFifo === 'function') {
                     fifoRes = await global.FifoEngine.recalculateAllItemsFifo(isAllWh ? 'ALL' : targetWh);
                 }

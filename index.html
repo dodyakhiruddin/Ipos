@@ -16550,6 +16550,20 @@ END $$;</div>
             const merged = Object.assign(d, saved);
             normalizeItemsBarcodeState(merged.items);
             ensureAccessControlState(merged);
+            if (merged.fifo && typeof merged.fifo === 'object' && activeDatabaseName) {
+                const cleanTid = String(activeDatabaseName || 'DEFAULT').trim().replace(/[^A-Za-z0-9_-]/g, '_') || 'DEFAULT';
+                const normTenant = (arr) => {
+                    if (!Array.isArray(arr)) return;
+                    for (const row of arr) {
+                        if (row && typeof row === 'object' && row.tenant_id !== cleanTid) {
+                            row.tenant_id = cleanTid;
+                        }
+                    }
+                };
+                normTenant(merged.fifo.stockLayers);
+                normTenant(merged.fifo.stockLayerAllocations);
+                normTenant(merged.fifo.accountingPeriods);
+            }
             return merged;
         }
         function isPristineSeed(st) { // true bila isinya masih data demo bawaan HTML (belum ada data asli / belum tutup buku)
@@ -16683,7 +16697,11 @@ END $$;</div>
                         ? await window.FifoEngine.repairInconsistentLayers({ allowNegative: Boolean(window.FifoEngine.getAllowNegativeStock?.()) })
                         : null;
                     if (typeof syncMasterItemsFromFifoMirror === 'function') {
-                        const changed = syncMasterItemsFromFifoMirror();
+                        let changed = false;
+                        if (repRes?.item_codes?.length) {
+                            changed = syncMasterItemsFromFifoMirror(repRes.item_codes, { zeroMissing: true }) || changed;
+                        }
+                        changed = syncMasterItemsFromFifoMirror() || changed;
                         if ((changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0 || Number(repRes?.repaired_pairs) > 0) && typeof saveAppState === 'function') {
                             try { await saveAppState(); } catch (_) {}
                         }
@@ -16850,6 +16868,7 @@ END $$;</div>
             new Set([...Object.keys(ls), ...Object.keys(rs)]).forEach(k => { out.settings[k] = pick(bs[k], ls[k], rs[k]); });
             return out;
         }
+        let _postSyncFifoTimer = null;
         function syncApplyState(st) {
             takeSnapshot('sebelum-sinkron');
             const keep = { url: appState.settings?.supabaseUrl || '', key: appState.settings?.supabaseKey || '' };
@@ -16864,6 +16883,31 @@ END $$;</div>
             saveStateToIndexedDBForDb(activeDatabaseName, appState).catch(() => {});
             if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
             try { updateDatabaseIdentityUI(); refreshAllUI(); } catch (e) {}
+            if (window.FifoEngine && typeof window.FifoEngine.repairInconsistentLayers === 'function') {
+                if (_postSyncFifoTimer) clearTimeout(_postSyncFifoTimer);
+                _postSyncFifoTimer = setTimeout(async () => {
+                    _postSyncFifoTimer = null;
+                    try {
+                        if (typeof window.FifoEngine.deduplicateOpeningLayers === 'function') {
+                            await window.FifoEngine.deduplicateOpeningLayers(appState.saldoAwalItems, { silent: true, defaultTimestamp: appState.settings?.tanggal_saldo_awal });
+                        }
+                        const repRes = await window.FifoEngine.repairInconsistentLayers({ allowNegative: Boolean(window.FifoEngine.getAllowNegativeStock?.()) });
+                        let changed = false;
+                        if (typeof syncMasterItemsFromFifoMirror === 'function') {
+                            changed = syncMasterItemsFromFifoMirror(
+                                repRes?.item_codes?.length ? repRes.item_codes : null,
+                                { zeroMissing: Boolean(repRes?.item_codes?.length) }
+                            ) || changed;
+                            changed = syncMasterItemsFromFifoMirror() || changed;
+                        }
+                        if (changed || Number(repRes?.repaired_pairs) > 0) {
+                            await saveStateToIndexedDBForDb(activeDatabaseName, appState).catch(() => {});
+                            if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
+                            try { refreshAllUI(); } catch (_) {}
+                        }
+                    } catch (_) {}
+                }, 150);
+            }
         }
         const syncMetaKey = () => '__sync_' + getSyncMode() + '_' + activeDatabaseName;
         const syncPersistMeta = () => saveStateToIndexedDBForDb(syncMetaKey(), { version: syncVersion, base: syncBase }).catch(() => {});
@@ -25385,7 +25429,7 @@ END $$;</div>
             return { allowed: true, code: codeKey, reason: '' };
         }
 
-        function syncMasterItemsFromFifoMirror(itemCodes = null) {
+        function syncMasterItemsFromFifoMirror(itemCodes = null, opts = {}) {
             const fifo = appState?.fifo;
             if (!appState || !fifo || !Array.isArray(appState.items)) return false;
             const tid = window.FifoEngine?.getTenantId?.() || 'DEFAULT';
@@ -25417,7 +25461,7 @@ END $$;</div>
                     .filter(sl => String(sl.item_code || '').trim().toUpperCase() === ck)
                     .sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
                 const itemDeficits = allDeficitAllocs.filter(al => String(al.item_code || '').trim().toUpperCase() === ck);
-                if (itemLayers.length === 0 && itemDeficits.length === 0) continue;
+                if (itemLayers.length === 0 && itemDeficits.length === 0 && !(opts && opts.zeroMissing && targetSet && targetSet.has(ck))) continue;
 
                 const whTotals = new Map();
                 for (const sl of itemLayers) {
@@ -57708,7 +57752,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         ? await window.FifoEngine.repairInconsistentLayers({ allowNegative: Boolean(window.FifoEngine.getAllowNegativeStock?.()) })
                         : null;
                     if (typeof syncMasterItemsFromFifoMirror === 'function') {
-                        const changed = syncMasterItemsFromFifoMirror();
+                        let changed = false;
+                        if (repRes?.item_codes?.length) {
+                            changed = syncMasterItemsFromFifoMirror(repRes.item_codes, { zeroMissing: true }) || changed;
+                        }
+                        changed = syncMasterItemsFromFifoMirror() || changed;
                         if (changed || Number(migRes?.migrated_count) > 0 || Number(dedupRes?.deduped_count) > 0 || Number(repRes?.repaired_pairs) > 0) {
                             try { await saveAppState(); } catch (_) {}
                             if (typeof refreshAllUI === 'function') {
@@ -57999,11 +58047,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/akuntansi/TutupBukuBulanan.js"></script>
     <script src="src/components/akuntansi/OpnameDana.js"></script>
     <script src="src/components/akuntansi/AkuntansiModule.js"></script>
-    <script src="src/components/persediaan/FifoEngine.js"></script>
-    <script src="src/components/persediaan/CascadeEngine.js"></script>
-    <script src="src/components/persediaan/PersediaanStore.js"></script>
-    <script src="src/components/persediaan/PersediaanRibbon.js"></script>
-    <script src="src/components/persediaan/PersediaanModule.js"></script>
+    <script src="src/components/persediaan/FifoEngine.js?v=31"></script>
+    <script src="src/components/persediaan/CascadeEngine.js?v=31"></script>
+    <script src="src/components/persediaan/PersediaanStore.js?v=31"></script>
+    <script src="src/components/persediaan/PersediaanRibbon.js?v=31"></script>
+    <script src="src/components/persediaan/PersediaanModule.js?v=31"></script>
     <script src="src/components/pengaturan/PengaturanStore.js"></script>
     <script src="src/components/pengaturan/PengaturanRibbon.js"></script>
     <script src="src/components/pengaturan/PengaturanCoreModules.js"></script>
