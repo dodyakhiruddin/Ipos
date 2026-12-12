@@ -10558,6 +10558,51 @@ END $$;</div>
         </div>
     </div>
 
+    <!-- ==================== MODAL: CARI & PILIH PART / JASA (DETAIL PEKERJAAN SERVICE) ==================== -->
+    <div id="sd-item-picker-modal" onclick="if(event.target===this) closeServiceDetailItemPicker()"
+        class="fixed inset-0 bg-slate-900/50 z-[72] hidden flex items-center justify-center p-3">
+        <div class="ipos-panel rounded w-full max-w-3xl overflow-hidden shadow-2xl border border-slate-400">
+            <div class="ipos-panel-header px-3 py-2 flex items-center justify-between">
+                <span class="font-bold text-xs text-slate-800"><i class="fas fa-search mr-1.5 text-[#18492b]"></i> Cari &amp; Pilih Part / Jasa (Detail Pekerjaan)</span>
+                <button type="button" onclick="closeServiceDetailItemPicker()" class="text-slate-500 hover:text-red-600 font-bold px-1.5 text-base leading-none">&times;</button>
+            </div>
+            <div class="p-3 space-y-2.5 bg-white text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="sd-picker-search" autocomplete="off"
+                        oninput="renderServiceDetailItemPickerList()"
+                        onkeydown="handleServiceDetailPickerKeydown(event)"
+                        placeholder="Ketik kode, barcode, nama part/jasa, kategori, atau merk..."
+                        class="flex-1 min-w-[200px] h-7 bg-white border border-slate-400 rounded-sm px-2.5 text-xs focus:outline-none focus:border-[#18492b]">
+                    <select id="sd-picker-category" onchange="renderServiceDetailItemPickerList()"
+                        class="h-7 bg-white border border-slate-400 rounded-sm px-2 text-xs text-slate-800">
+                        <option value="">Semua Kategori</option>
+                    </select>
+                    <span id="sd-picker-count" class="text-[11px] text-slate-500 font-mono shrink-0"></span>
+                </div>
+                <div class="max-h-80 overflow-y-auto border border-slate-300 rounded-sm">
+                    <table class="w-full table-grid border-collapse text-xs">
+                        <thead class="sticky top-0 z-10">
+                            <tr>
+                                <th class="w-32 text-left">Kode / Barcode</th>
+                                <th class="text-left">Nama Part / Jasa</th>
+                                <th class="w-24 text-left">Kategori</th>
+                                <th class="w-16 text-right">Stok</th>
+                                <th class="w-24 text-right">HPP</th>
+                                <th class="w-24 text-right">Tarif / Harga</th>
+                                <th class="w-16 text-center">Pilih</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sd-picker-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                    <span>Gunakan &uarr;&darr; + Enter, atau klik ganda baris untuk memilih item.</span>
+                    <button type="button" onclick="closeServiceDetailItemPicker()" class="ipos-btn px-3 py-1 rounded-sm font-semibold text-slate-700">Batal</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: PILIH ITEM KHUSUS LAPORAN DATA ITEM ==================== -->
     <div id="rmi-item-picker-modal" onclick="if(event.target===this) closeRmiItemPicker()" class="fixed inset-0 bg-slate-900/50 z-[70] hidden flex items-center justify-center p-3">
         <div class="ipos-panel rounded w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-400">
@@ -12117,14 +12162,14 @@ END $$;</div>
                         <colgroup>
                             <col class="w-[26px]">
                             <col class="w-[38px]">
-                            <col class="w-[125px]">
+                            <col class="w-[165px]">
                             <col class="w-[95px]">
                             <col>
                             <col class="w-[65px]">
                             <col class="w-[105px]">
                             <col class="w-[105px]">
                             <col class="w-[115px]">
-                            <col class="w-[175px]">
+                            <col class="w-[160px]">
                         </colgroup>
                         <thead>
                             <tr>
@@ -12151,6 +12196,7 @@ END $$;</div>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" onclick="addServiceDetailRow('JASA')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors">+ Tambah Tindakan Jasa</button>
                                 <button type="button" onclick="addServiceDetailRow('PART')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-sky-300 bg-white text-sky-900 hover:bg-sky-50 transition-colors">+ Tambah Sparepart</button>
+                                <button type="button" onclick="openServiceDetailItemPickerForActiveRow()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-emerald-300 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Cari & Pilih Part/Jasa (F3)"><i class="fas fa-search mr-1 text-[#18492b]"></i>Cari Item (F3)</button>
                                 <button type="button" onclick="removeSelectedServiceDetailRow()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Baris</button>
                                 <button type="button" onclick="proceedServiceDetailToKwitansi()" class="h-[24px] px-2.5 text-[11px] font-semibold rounded border border-emerald-400 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 transition-colors">Lanjut ke Kwitansi &rarr;</button>
                             </div>
@@ -38968,6 +39014,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             loadServiceDetailForTicket(id);
         }
 
+        const sdItemPickerState = { rowIdx: -1, activeIdx: 0, rows: [] };
+
         function renderServiceDetailRows() {
             const tbody = document.getElementById('sd-work-items-tbody');
             if (!tbody) return;
@@ -38975,17 +39023,30 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tbody.innerHTML = `<tr><td colspan="10" class="text-center text-slate-400 py-4">Belum ada rincian pekerjaan. Klik <b>+ Tambah</b> untuk menambah tindakan jasa atau sparepart.</td></tr>`;
                 return;
             }
-            const itemOptions = (appState.items || []).map(it =>
-                `<option value="${esc(it.code)}">${esc(it.code)} - ${esc(it.name)} (Stok:${it.stock})</option>`
-            ).join('');
             tbody.innerHTML = serviceDetailDraftItems.map((row, idx) => {
                 const isSel = idx === serviceDetailSelectedRowIdx;
                 const q = Math.max(0, Number(row.qty) || 0);
                 const p = Math.max(0, Number(row.price) || 0);
                 const sub = q * p;
-                const codeCell = row.category === 'PART'
-                    ? `<select onchange="onServiceDetailSparepartSelected(${idx}, this.value)" class="po-cell-input w-full bg-white text-[11px] font-mono"><option value="">-- Pilih Part --</option>${itemOptions}</select>`
-                    : `<input type="text" value="${esc(row.code)}" oninput="onServiceDetailFieldChange(${idx}, 'code', this.value)" class="po-cell-input w-full bg-transparent text-[11px] font-mono">`;
+                const codePlaceholder = row.category === 'PART' ? 'Ketik kode / nama part...' : 'Kode jasa / cari item...';
+                const codeCell = `
+                    <div class="flex items-center gap-0.5 w-full">
+                        <input type="text" autocomplete="off" value="${esc(row.code || '')}"
+                            data-sd-row="${idx}" data-sd-col="code"
+                            placeholder="${codePlaceholder}"
+                            oninput="onServiceDetailCodeTyping(${idx}, this.value)"
+                            onblur="onServiceDetailCodeBlur(${idx}, this)"
+                            onkeydown="handleServiceDetailCodeKeydown(event, ${idx}, this)"
+                            onfocus="selectServiceDetailRow(${idx})"
+                            class="po-cell-input flex-1 min-w-0 bg-transparent text-[11px] font-mono font-bold uppercase text-[#133b22]">
+                        <button type="button" tabindex="-1"
+                            onmousedown="event.preventDefault()"
+                            onclick="event.stopPropagation(); openServiceDetailItemPicker(${idx})"
+                            title="Cari & Pilih Part / Jasa (F3)"
+                            class="h-[18px] w-[18px] shrink-0 rounded border border-slate-300 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-500 text-[#18492b] flex items-center justify-center text-[9.5px] leading-none transition-colors">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>`;
                 return `
                     <tr onclick="selectServiceDetailRow(${idx})" class="cursor-pointer ${isSel ? 'po-row-selected ipos-grid-row-selected' : ''}">
                         <td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : ''}</td>
@@ -38997,8 +39058,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 <option value="PART" ${row.category === 'PART' ? 'selected' : ''}>SPAREPART</option>
                             </select>
                         </td>
-                        <td><input type="text" value="${esc(row.name)}" oninput="onServiceDetailFieldChange(${idx}, 'name', this.value)" placeholder="Uraian pekerjaan / part..." class="po-cell-input w-full bg-transparent text-[11px] font-medium"></td>
-                        <td><input type="number" min="0" step="1" value="${q}" oninput="onServiceDetailFieldChange(${idx}, 'qty', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold"></td>
+                        <td><input type="text" data-sd-row="${idx}" data-sd-col="name" value="${esc(row.name)}" oninput="onServiceDetailFieldChange(${idx}, 'name', this.value)" placeholder="Uraian pekerjaan / part..." class="po-cell-input w-full bg-transparent text-[11px] font-medium"></td>
+                        <td><input type="number" min="0" step="1" data-sd-row="${idx}" data-sd-col="qty" value="${q}" oninput="onServiceDetailFieldChange(${idx}, 'qty', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold"></td>
                         <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(Math.max(0, Number(row.modal) || 0))}" oninput="onServiceDetailFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
                         <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(p)}" oninput="onServiceDetailFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
                         <td class="text-right font-bold text-[#133b22]" id="sd-row-sub-${idx}">${formatRp(sub)}</td>
@@ -39006,13 +39067,266 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     </tr>
                 `;
             }).join('');
-            serviceDetailDraftItems.forEach((row, idx) => {
-                if (row.category === 'PART' && row.code) {
-                    const tr = tbody.children[idx];
-                    const sel = tr?.querySelector('td:nth-child(3) select');
-                    if (sel) sel.value = row.code;
-                }
+            attachServiceDetailCodeLiveSearch();
+        }
+
+        function focusServiceDetailCell(idx, col = 'name') {
+            const tbody = document.getElementById('sd-work-items-tbody');
+            if (!tbody || idx < 0 || idx >= serviceDetailDraftItems.length) return;
+            selectServiceDetailRow(idx);
+            const tr = tbody.children[idx];
+            if (!tr) return;
+            const target = col === 'code'
+                ? tr.querySelector('input[data-sd-col="code"]')
+                : (col === 'qty'
+                    ? tr.querySelector('input[data-sd-col="qty"]')
+                    : tr.querySelector('input[data-sd-col="name"]'));
+            if (target) {
+                setTimeout(() => {
+                    target.focus();
+                    if (col === 'qty' || col === 'code') try { target.select(); } catch (_) {}
+                }, 15);
+            }
+        }
+
+        function applyMasterItemToServiceDetailRow(idx, matched, nextFocusCol = 'qty') {
+            const row = serviceDetailDraftItems[idx];
+            if (!row || !matched) return;
+            onServiceDetailSparepartSelected(idx, matched.code);
+            if (nextFocusCol) focusServiceDetailCell(idx, nextFocusCol);
+        }
+
+        function attachServiceDetailCodeLiveSearch() {
+            if (typeof attachItemCodeLiveSearch !== 'function') return;
+            const tbody = document.getElementById('sd-work-items-tbody');
+            if (!tbody) return;
+            tbody.querySelectorAll('input[data-sd-col="code"]').forEach(codeInp => {
+                const rIdx = Number(codeInp.dataset.sdRow);
+                attachItemCodeLiveSearch(codeInp, {
+                    priceLabel: 'Harga',
+                    getPrice: (it) => Number(it?.price) || 0,
+                    onSelect: (matched) => applyMasterItemToServiceDetailRow(rIdx, matched, 'qty'),
+                    onExactEnter: (matched) => applyMasterItemToServiceDetailRow(rIdx, matched, 'qty'),
+                    onEmptyEnter: () => focusServiceDetailCell(rIdx, 'name'),
+                    onNotFound: (rawUpper) => {
+                        const row = serviceDetailDraftItems[rIdx];
+                        if (row && row.category === 'JASA') {
+                            row.code = String(codeInp.value || '').trim();
+                            focusServiceDetailCell(rIdx, 'name');
+                            return;
+                        }
+                        openServiceDetailItemPicker(rIdx, rawUpper);
+                    },
+                    onTab: (ev, meta) => {
+                        if (ev.shiftKey) return;
+                        const row = serviceDetailDraftItems[rIdx];
+                        if (!row) return;
+                        const raw = String(codeInp.value || '').trim();
+                        const rawUpper = raw.toUpperCase();
+                        if (meta?.activeMatch) {
+                            ev.preventDefault();
+                            applyMasterItemToServiceDetailRow(rIdx, meta.activeMatch, 'qty');
+                            return;
+                        }
+                        if (!raw) return;
+                        if (row.category === 'PART') {
+                            const exactBc = typeof findItemByExactBarcode === 'function' ? findItemByExactBarcode(rawUpper) : null;
+                            const exactCode = !exactBc ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === rawUpper) : null;
+                            const picked = exactBc || exactCode;
+                            if (picked) {
+                                ev.preventDefault();
+                                applyMasterItemToServiceDetailRow(rIdx, picked, 'qty');
+                            }
+                        } else {
+                            row.code = raw;
+                        }
+                    },
+                    onFallbackArrow: (ev) => {
+                        if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+                            ev.preventDefault();
+                            const maxRow = Math.max(0, serviceDetailDraftItems.length - 1);
+                            const nextRow = ev.key === 'ArrowUp' ? Math.max(0, rIdx - 1) : Math.min(maxRow, rIdx + 1);
+                            focusServiceDetailCell(nextRow, 'code');
+                        }
+                    }
+                });
             });
+        }
+
+        function onServiceDetailCodeTyping(idx, val) {
+            const row = serviceDetailDraftItems[idx];
+            if (!row) return;
+            if (row.category === 'JASA') {
+                row.code = String(val ?? '');
+            }
+        }
+
+        function onServiceDetailCodeBlur(idx, inputEl) {
+            if (!inputEl || inputEl._iclsOpen || inputEl._iclsJustSelected) return;
+            const pickerModal = document.getElementById('sd-item-picker-modal');
+            if (pickerModal && !pickerModal.classList.contains('hidden')) return;
+            const row = serviceDetailDraftItems[idx];
+            if (!row) return;
+            const raw = String(inputEl.value || '').trim();
+            if (row.category === 'JASA') {
+                row.code = raw;
+                return;
+            }
+            if (!raw) {
+                row.code = '';
+                return;
+            }
+            const rawUpper = raw.toUpperCase();
+            if (String(row.code || '').trim().toUpperCase() === rawUpper) return;
+            const exactBc = typeof findItemByExactBarcode === 'function' ? findItemByExactBarcode(rawUpper) : null;
+            const exactCode = !exactBc ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === rawUpper) : null;
+            const matched = exactBc || exactCode;
+            if (matched) {
+                onServiceDetailSparepartSelected(idx, matched.code);
+            } else {
+                inputEl.value = row.code || '';
+            }
+        }
+
+        function handleServiceDetailCodeKeydown(ev, idx, inputEl) {
+            if (!ev) return;
+            if (ev.key === 'F3') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openServiceDetailItemPicker(idx, inputEl?.value || '');
+            }
+        }
+
+        function openServiceDetailItemPickerForActiveRow() {
+            if (!serviceDetailDraftItems.length) {
+                addServiceDetailRow('PART');
+                openServiceDetailItemPicker(0, '');
+                return;
+            }
+            const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx < serviceDetailDraftItems.length)
+                ? serviceDetailSelectedRowIdx
+                : 0;
+            openServiceDetailItemPicker(idx, '');
+        }
+
+        function openServiceDetailItemPicker(rowIdx, initialQuery = '') {
+            if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+            sdItemPickerState.rowIdx = rowIdx;
+            sdItemPickerState.activeIdx = 0;
+            const modal = document.getElementById('sd-item-picker-modal');
+            const searchEl = document.getElementById('sd-picker-search');
+            const catEl = document.getElementById('sd-picker-category');
+            if (!modal) return;
+            if (catEl) {
+                const cats = [...new Set((appState.items || []).map(it => String(it?.category || '').trim()).filter(Boolean))].sort();
+                catEl.innerHTML = `<option value="">Semua Kategori</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+                catEl.value = '';
+            }
+            modal.classList.remove('hidden');
+            if (searchEl) {
+                searchEl.value = String(initialQuery || '').trim();
+                renderServiceDetailItemPickerList();
+                setTimeout(() => {
+                    searchEl.focus();
+                    if (searchEl.value) {
+                        try { searchEl.setSelectionRange(searchEl.value.length, searchEl.value.length); } catch (_) {}
+                    }
+                }, 20);
+            }
+        }
+
+        function closeServiceDetailItemPicker(restoreFocus = true) {
+            const modal = document.getElementById('sd-item-picker-modal');
+            if (modal) modal.classList.add('hidden');
+            if (restoreFocus && sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx < serviceDetailDraftItems.length) {
+                focusServiceDetailCell(sdItemPickerState.rowIdx, 'code');
+            }
+        }
+
+        function renderServiceDetailItemPickerList() {
+            const tbody = document.getElementById('sd-picker-tbody');
+            const countEl = document.getElementById('sd-picker-count');
+            const q = String(document.getElementById('sd-picker-search')?.value || '').trim().toLowerCase();
+            const catFilter = String(document.getElementById('sd-picker-category')?.value || '').trim().toLowerCase();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const allItems = [...(appState.items || [])].sort((a, b) => String(a?.name || a?.code || '').localeCompare(String(b?.name || b?.code || '')));
+            const filtered = allItems.filter(it => {
+                if (!it) return false;
+                if (catFilter && String(it.category || '').trim().toLowerCase() !== catFilter) return false;
+                if (!tokens.length) return true;
+                const hay = `${it.code || ''} ${it.barcode || ''} ${it.name || ''} ${it.category || ''} ${it.brand || it.merek || ''}`.toLowerCase();
+                return tokens.every(t => hay.includes(t));
+            });
+            sdItemPickerState.rows = filtered.slice(0, 150);
+            if (sdItemPickerState.activeIdx >= sdItemPickerState.rows.length) {
+                sdItemPickerState.activeIdx = Math.max(0, sdItemPickerState.rows.length - 1);
+            }
+            if (countEl) countEl.textContent = `${filtered.length} item`;
+            if (!tbody) return;
+            if (!sdItemPickerState.rows.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-400">Item tidak ditemukan. Coba ubah kata kunci atau kategori.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = sdItemPickerState.rows.map((it, idx) => {
+                const isAct = idx === sdItemPickerState.activeIdx;
+                const stk = Number(it.stock) || 0;
+                const stkCls = stk <= 0 ? 'text-red-700' : (stk <= 5 ? 'text-amber-700' : 'text-emerald-700');
+                const bcText = it.barcode ? `<div class="text-[10px] text-slate-500 font-normal">${esc(it.barcode)}</div>` : '';
+                const brandText = (it.brand || it.merek) ? `<span class="ml-1 text-[10px] px-1 rounded bg-slate-100 text-slate-600">${esc(it.brand || it.merek)}</span>` : '';
+                return `
+                    <tr onclick="sdItemPickerState.activeIdx=${idx};renderServiceDetailItemPickerList();"
+                        ondblclick="chooseServiceDetailPickerItem(${idx})"
+                        class="cursor-pointer ${isAct ? 'bg-[#dcfce7] font-semibold' : 'hover:bg-emerald-50/70'}">
+                        <td class="font-mono font-bold text-[#133b22] whitespace-nowrap">${esc(it.code)}${bcText}</td>
+                        <td class="text-slate-800">${esc(it.name)}${brandText}</td>
+                        <td class="text-slate-600">${esc(it.category || '-')}</td>
+                        <td class="text-right font-mono font-bold tabular-nums ${stkCls}">${formatNum(stk)}</td>
+                        <td class="text-right font-mono tabular-nums text-slate-700">${formatRp(Number(it.cost) || 0)}</td>
+                        <td class="text-right font-mono font-bold tabular-nums text-blue-900">${formatRp(Number(it.price) || 0)}</td>
+                        <td class="text-center">
+                            <button type="button" onclick="event.stopPropagation(); chooseServiceDetailPickerItem(${idx})"
+                                class="ipos-btn-primary px-2 py-0.5 rounded-sm text-[11px] font-bold">Pilih</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function chooseServiceDetailPickerItem(idx) {
+            const it = sdItemPickerState.rows[idx];
+            if (!it) return;
+            const targetRow = (sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx < serviceDetailDraftItems.length)
+                ? sdItemPickerState.rowIdx
+                : 0;
+            closeServiceDetailItemPicker(false);
+            if (!serviceDetailDraftItems.length) {
+                addServiceDetailRow('PART');
+            }
+            applyMasterItemToServiceDetailRow(targetRow, it, 'qty');
+        }
+
+        function handleServiceDetailPickerKeydown(ev) {
+            if (!ev) return;
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeServiceDetailItemPicker(true);
+                return;
+            }
+            if (!sdItemPickerState.rows.length) return;
+            if (ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                sdItemPickerState.activeIdx = (sdItemPickerState.activeIdx + 1) % sdItemPickerState.rows.length;
+                renderServiceDetailItemPickerList();
+                document.querySelector('#sd-picker-tbody tr.bg-\\[\\#dcfce7\\]')?.scrollIntoView({ block: 'nearest' });
+            } else if (ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                sdItemPickerState.activeIdx = (sdItemPickerState.activeIdx - 1 + sdItemPickerState.rows.length) % sdItemPickerState.rows.length;
+                renderServiceDetailItemPickerList();
+                document.querySelector('#sd-picker-tbody tr.bg-\\[\\#dcfce7\\]')?.scrollIntoView({ block: 'nearest' });
+            } else if (ev.key === 'Enter') {
+                ev.preventDefault();
+                chooseServiceDetailPickerItem(sdItemPickerState.activeIdx);
+            }
         }
 
         function selectServiceDetailRow(idx) {
@@ -39030,10 +39344,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function addServiceDetailRow(kind = 'JASA') {
+            const isPart = kind === 'PART';
             serviceDetailDraftItems.push({
-                code: kind === 'JASA' ? `JASA-${serviceDetailDraftItems.length + 1}` : '',
-                category: kind === 'PART' ? 'PART' : 'JASA',
-                name: kind === 'JASA' ? '' : '',
+                code: isPart ? '' : `JASA-${serviceDetailDraftItems.length + 1}`,
+                category: isPart ? 'PART' : 'JASA',
+                name: '',
                 qty: 1,
                 modal: 0,
                 price: 0,
@@ -39042,16 +39357,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             serviceDetailSelectedRowIdx = serviceDetailDraftItems.length - 1;
             renderServiceDetailRows();
             recalcServiceDetailSummary();
-            focusSelectedServiceDetailRow();
+            focusServiceDetailCell(serviceDetailSelectedRowIdx, isPart ? 'code' : 'name');
         }
 
         function focusSelectedServiceDetailRow() {
             const tbody = document.getElementById('sd-work-items-tbody');
             if (!tbody || !serviceDetailDraftItems.length) return;
             const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx < serviceDetailDraftItems.length) ? serviceDetailSelectedRowIdx : 0;
-            selectServiceDetailRow(idx);
-            const inp = tbody.children[idx]?.querySelector('td:nth-child(5) input');
-            setTimeout(() => inp?.focus(), 20);
+            const row = serviceDetailDraftItems[idx];
+            focusServiceDetailCell(idx, (row && row.category === 'PART' && !row.code) ? 'code' : 'name');
         }
 
         function removeSelectedServiceDetailRow() {
@@ -39068,6 +39382,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function onServiceDetailSparepartSelected(idx, code) {
             const row = serviceDetailDraftItems[idx];
             if (!row) return;
+            const prevCode = row.code || '';
             row.code = code || '';
             const it = (appState.items || []).find(i => i.code === code);
             if (it) {
@@ -39076,7 +39391,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 row.qty = q;
                 const fifo = computeServiceSparepartFifoCost(code, 1);
                 row.modal = fifo.totalCost || Math.max(0, Number(it.cost) || 0);
-                if (!row.price) row.price = Math.max(0, Number(it.price) || 0);
+                if (!row.price || prevCode !== code) row.price = Math.max(0, Number(it.price) || 0);
             }
             renderServiceDetailRows();
             recalcServiceDetailSummary();
@@ -56813,6 +57128,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'bp-form-modal') {
                 if (e.key === 'F9') { e.preventDefault(); openBpFormTab(-1); return; }
                 if (e.key === 'F11') { e.preventDefault(); document.getElementById('bp-form-submit-btn')?.click(); return; }
+            }
+            const sdPickerOpen = !document.getElementById('sd-item-picker-modal')?.classList.contains('hidden');
+            if (sdPickerOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    if (typeof closeServiceDetailItemPicker === 'function') closeServiceDetailItemPicker(true);
+                }
+                return;
+            }
+            if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'service-detail-modal') {
+                if (e.key === 'F3') {
+                    e.preventDefault();
+                    if (typeof openServiceDetailItemPickerForActiveRow === 'function') openServiceDetailItemPickerForActiveRow();
+                    return;
+                }
             }
             if (e.key === 'F2') {
                 e.preventDefault();
