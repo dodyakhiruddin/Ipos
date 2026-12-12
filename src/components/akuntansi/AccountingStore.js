@@ -797,6 +797,119 @@
         };
     }
 
+    function getPrevIsoDay(isoDay) {
+        const clean = toIsoDay(isoDay || todayIso());
+        const parts = clean.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return clean;
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        d.setDate(d.getDate() - 1);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function getNeracaSnapshot(cutoffDate = '') {
+        ensureAccountingState();
+        const cutoffDay = toIsoDay(cutoffDate || todayIso());
+        const coa = getCoaList().filter(a => !a.isHeader);
+        const coaByCode = new Map(coa.map(a => [String(a.code || '').trim(), a]));
+
+        const allJournals = getAllJournals();
+        const hasOpeningJournal = allJournals.some(j => j && j.noTransaksi === '0001/SA/UTM');
+
+        const totalsByCode = new Map();
+        const addAmt = (code, debit, kredit) => {
+            const key = String(code || '').trim();
+            if (!key) return;
+            let cur = totalsByCode.get(key);
+            if (!cur) {
+                cur = { debit: 0, kredit: 0 };
+                totalsByCode.set(key, cur);
+            }
+            cur.debit += Number(debit) || 0;
+            cur.kredit += Number(kredit) || 0;
+        };
+
+        if (!hasOpeningJournal) {
+            coa.forEach(acc => {
+                const ob = Number(acc.openingBalance) || 0;
+                if (!ob) return;
+                if (acc.normalBalance === 'KREDIT') {
+                    addAmt(acc.code, ob < 0 ? Math.abs(ob) : 0, ob > 0 ? ob : 0);
+                } else {
+                    addAmt(acc.code, ob > 0 ? ob : 0, ob < 0 ? Math.abs(ob) : 0);
+                }
+            });
+        }
+
+        allJournals.forEach(j => {
+            if (!j) return;
+            const day = toIsoDay(j.date);
+            if (cutoffDay && day > cutoffDay) return;
+            (j.lines || []).forEach(l => {
+                addAmt(l.accountCode, l.debit, l.kredit);
+            });
+        });
+
+        const aktivaRows = coa
+            .filter(a => a.type === 'AKTIVA')
+            .map(a => {
+                const sums = totalsByCode.get(String(a.code || '').trim()) || { debit: 0, kredit: 0 };
+                const val = sums.debit - sums.kredit;
+                return { code: a.code, name: a.name, normalBalance: a.normalBalance, val };
+            });
+
+        const pasivaRows = coa
+            .filter(a => a.type === 'KEWAJIBAN' || a.type === 'MODAL')
+            .map(a => {
+                const sums = totalsByCode.get(String(a.code || '').trim()) || { debit: 0, kredit: 0 };
+                const val = sums.kredit - sums.debit;
+                return { code: a.code, name: a.name, type: a.type, normalBalance: a.normalBalance, val };
+            });
+
+        let pendapatan = 0;
+        let hpp = 0;
+        let beban = 0;
+        totalsByCode.forEach((sums, code) => {
+            const acc = coaByCode.get(code);
+            let accType = acc ? acc.type : '';
+            if (!accType) {
+                if (code.startsWith('4-')) accType = 'PENDAPATAN';
+                else if (code.startsWith('5-')) accType = 'HPP';
+                else if (code.startsWith('6-')) accType = 'BIAYA';
+            }
+            if (accType === 'PENDAPATAN') {
+                pendapatan += (sums.kredit - sums.debit);
+            } else if (accType === 'HPP') {
+                hpp += (sums.debit - sums.kredit);
+            } else if (accType === 'BIAYA') {
+                beban += (sums.debit - sums.kredit);
+            }
+        });
+        const labaBerjalan = pendapatan - hpp - beban;
+
+        const totAktiva = aktivaRows.reduce((s, r) => s + r.val, 0);
+        const totPasivaBeforeProfit = pasivaRows.reduce((s, r) => s + r.val, 0);
+        const totKewajibanDanModal = totPasivaBeforeProfit + labaBerjalan;
+        const selisih = totAktiva - totKewajibanDanModal;
+        const isBalanced = Math.abs(selisih) < 0.01;
+
+        return {
+            cutoffDay,
+            aktivaRows,
+            pasivaRows,
+            pendapatan,
+            hpp,
+            beban,
+            labaBerjalan,
+            totAktiva,
+            totKewajibanDanModal,
+            selisih,
+            isBalanced
+        };
+    }
+
     async function persistAndSyncModules() {
         const app = ensureAccountingState();
         if (typeof global.bumpAppDataVersion === 'function') global.bumpAppDataVersion();
@@ -2060,6 +2173,8 @@
         getAccountCurrentBalance,
         getHeaderRollupBalance,
         getLedgerForAccount,
+        getPrevIsoDay,
+        getNeracaSnapshot,
         getFundOpnameAccounts,
         generateNextFundOpnameRef,
         getFundOpnameHistory,

@@ -41,6 +41,10 @@
     let activeTab = 'daftar_perkiraan';
     let lastRenderedTab = '';
     let styleInjected = false;
+    const neracaState = {
+        cutOffDate: '',
+        compareH1: true
+    };
 
     function normalizeSub(sub) {
         const s = String(sub || '').trim();
@@ -499,60 +503,241 @@
         `;
     }
 
+    function fmtNeracaRp(n) {
+        const num = Number(n) || 0;
+        const clean = Math.abs(num) < 0.005 ? 0 : num;
+        const hasFrac = Math.abs(clean - Math.round(clean)) >= 0.005;
+        const absStr = Math.abs(clean).toLocaleString('id-ID', {
+            minimumFractionDigits: hasFrac ? 2 : 0,
+            maximumFractionDigits: 2
+        });
+        return clean < 0 ? `-${absStr}` : absStr;
+    }
+
+    function fmtIndoDay(isoDay) {
+        const parts = String(isoDay || '').split('-');
+        if (parts.length !== 3) return isoDay || '-';
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function renderDiffCell(currVal, prevVal, isTotalRow = false) {
+        const diff = (Number(currVal) || 0) - (Number(prevVal) || 0);
+        const cleanDiff = Math.abs(diff) < 0.005 ? 0 : diff;
+        if (cleanDiff === 0) {
+            return `<td class="text-right font-mono tabular-nums text-slate-400">-</td>`;
+        }
+        const isPos = cleanDiff > 0;
+        const cls = isTotalRow
+            ? (isPos ? 'text-[#15803d] bg-[#bbf7d0]/60' : 'text-[#b91c1c] bg-[#fecaca]/60')
+            : (isPos ? 'text-[#15803d] bg-[#f0fdf4]' : 'text-[#b91c1c] bg-[#fef2f2]');
+        return `<td class="text-right font-mono tabular-nums font-semibold ${cls}">${isPos ? '+' : ''}${fmtNeracaRp(cleanDiff)}</td>`;
+    }
+
     function renderNeraca() {
         const S = global.AccountingStore;
-        const fmtRp = S.fmtRp;
-        const coa = S.getCoaList().filter(a => !a.isHeader);
-        const aktiva = coa.filter(a => a.type === 'AKTIVA');
-        const pasiva = coa.filter(a => a.type === 'KEWAJIBAN' || a.type === 'MODAL');
-        const totA = aktiva.reduce((s, a) => {
-            const b = S.getAccountCurrentBalance(a.code);
-            return s + (a.normalBalance === 'KREDIT' ? -b : b);
-        }, 0);
-        const totPM = pasiva.reduce((s, a) => {
-            const b = S.getAccountCurrentBalance(a.code);
-            return s + (a.normalBalance === 'DEBIT' ? -b : b);
-        }, 0);
-        const labaBerjalan = totA - totPM;
+        const esc = S.esc;
+        const cutOffDate = neracaState.cutOffDate || S.todayIso();
+        neracaState.cutOffDate = cutOffDate;
+        const compareH1 = neracaState.compareH1 !== false;
+        const prevDate = typeof S.getPrevIsoDay === 'function' ? S.getPrevIsoDay(cutOffDate) : cutOffDate;
+
+        const currSnap = S.getNeracaSnapshot(cutOffDate);
+        const prevSnap = compareH1 ? S.getNeracaSnapshot(prevDate) : null;
+        const prevAktivaMap = new Map((prevSnap?.aktivaRows || []).map(r => [r.code, r.val]));
+        const prevPasivaMap = new Map((prevSnap?.pasivaRows || []).map(r => [r.code, r.val]));
 
         return `
             <div class="ipos5-page-wrap">
                 <div class="ipos5-toolbar">
-                    <div class="ipos5-toolbar-left">
+                    <div class="ipos5-toolbar-left flex-wrap">
                         <span class="ipos5-page-title"><i class="fas fa-landmark mr-1.5"></i>Neraca Keuangan (Posisi Aktiva vs Kewajiban &amp; Modal)</span>
                     </div>
+                    <div class="ipos5-toolbar-right flex-wrap">
+                        <label for="neraca-cutoff-date" class="font-bold text-[#14532d]">Per Tanggal (Cut-Off):</label>
+                        <input type="date"
+                            id="neraca-cutoff-date"
+                            value="${esc(cutOffDate)}"
+                            onchange="AkuntansiModule.setNeracaCutOff(this.value)"
+                            class="ipos5-input font-mono w-32"
+                            title="Pilih tanggal cut-off posisi Neraca s/d pukul 23:59:59">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-[2px] border border-[#cbd5e1] bg-[#f8fafc] hover:bg-[#ecfdf5] text-[#14532d] font-semibold">
+                            <input type="checkbox"
+                                id="neraca-compare-h1"
+                                ${compareH1 ? 'checked' : ''}
+                                onchange="AkuntansiModule.setNeracaCompareH1(this.checked)"
+                                class="accent-[#14532d] cursor-pointer">
+                            <span>Bandingkan dengan Hari Sebelumnya (H-1)</span>
+                        </label>
+                        <button type="button"
+                            onclick="AkuntansiModule.refreshNeraca()"
+                            class="ipos5-btn-primary">
+                            <i class="fas fa-sync-alt mr-1"></i>Tampilkan / Refresh
+                        </button>
+                    </div>
                 </div>
+
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     <div class="ipos5-table-box">
                         <table class="ipos5-table">
-                            <thead><tr><th class="w-24 text-left">Kode</th><th class="text-left">AKTIVA / HARTA</th><th class="w-32 text-right">Saldo (Rp)</th></tr></thead>
+                            <thead>
+                                <tr>
+                                    <th class="${compareH1 ? 'w-20' : 'w-24'} text-left">Kode</th>
+                                    <th class="text-left">AKTIVA / HARTA</th>
+                                    ${compareH1 ? `
+                                        <th class="w-28 text-right">Saldo Kemarin<br><span class="text-[9.5px] font-normal text-emerald-100">(${esc(fmtIndoDay(prevDate))})</span></th>
+                                        <th class="w-28 text-right">Saldo Per Tanggal<br><span class="text-[9.5px] font-normal text-emerald-100">(${esc(fmtIndoDay(cutOffDate))})</span></th>
+                                        <th class="w-24 text-right">Perubahan<br><span class="text-[9.5px] font-normal text-emerald-100">(+/-)</span></th>
+                                    ` : `
+                                        <th class="w-36 text-right">Saldo Per Tanggal (${esc(fmtIndoDay(cutOffDate))})</th>
+                                    `}
+                                </tr>
+                            </thead>
                             <tbody>
-                                ${aktiva.map(a => {
-                                    const b = S.getAccountCurrentBalance(a.code);
-                                    const val = a.normalBalance === 'KREDIT' ? -b : b;
-                                    return `<tr><td class="font-mono">${S.esc(a.code)}</td><td>${S.esc(a.name)}</td><td class="text-right font-mono tabular-nums">${fmtRp(val)}</td></tr>`;
+                                ${currSnap.aktivaRows.map(r => {
+                                    const prevVal = prevAktivaMap.get(r.code) || 0;
+                                    if (compareH1) {
+                                        return `
+                                            <tr>
+                                                <td class="font-mono">${esc(r.code)}</td>
+                                                <td>${esc(r.name)}</td>
+                                                <td class="text-right font-mono tabular-nums text-slate-600">${fmtNeracaRp(prevVal)}</td>
+                                                <td class="text-right font-mono tabular-nums font-semibold ${r.val < 0 ? 'text-red-700' : ''}">${fmtNeracaRp(r.val)}</td>
+                                                ${renderDiffCell(r.val, prevVal)}
+                                            </tr>
+                                        `;
+                                    }
+                                    return `
+                                        <tr>
+                                            <td class="font-mono">${esc(r.code)}</td>
+                                            <td>${esc(r.name)}</td>
+                                            <td class="text-right font-mono tabular-nums ${r.val < 0 ? 'text-red-700' : ''}">${fmtNeracaRp(r.val)}</td>
+                                        </tr>
+                                    `;
                                 }).join('')}
-                                <tr class="bg-[#dcfce7] font-bold text-[#14532d]"><td colspan="2">TOTAL AKTIVA</td><td class="text-right font-mono tabular-nums">Rp ${fmtRp(totA)}</td></tr>
+                                ${compareH1 ? `
+                                    <tr class="bg-[#dcfce7] font-bold text-[#14532d]">
+                                        <td colspan="2">TOTAL AKTIVA</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(prevSnap.totAktiva)}</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(currSnap.totAktiva)}</td>
+                                        ${renderDiffCell(currSnap.totAktiva, prevSnap.totAktiva, true)}
+                                    </tr>
+                                ` : `
+                                    <tr class="bg-[#dcfce7] font-bold text-[#14532d]">
+                                        <td colspan="2">TOTAL AKTIVA</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(currSnap.totAktiva)}</td>
+                                    </tr>
+                                `}
                             </tbody>
                         </table>
                     </div>
+
                     <div class="ipos5-table-box">
                         <table class="ipos5-table">
-                            <thead><tr><th class="w-24 text-left">Kode</th><th class="text-left">KEWAJIBAN &amp; MODAL</th><th class="w-32 text-right">Saldo (Rp)</th></tr></thead>
+                            <thead>
+                                <tr>
+                                    <th class="${compareH1 ? 'w-20' : 'w-24'} text-left">Kode</th>
+                                    <th class="text-left">KEWAJIBAN &amp; MODAL</th>
+                                    ${compareH1 ? `
+                                        <th class="w-28 text-right">Saldo Kemarin<br><span class="text-[9.5px] font-normal text-emerald-100">(${esc(fmtIndoDay(prevDate))})</span></th>
+                                        <th class="w-28 text-right">Saldo Per Tanggal<br><span class="text-[9.5px] font-normal text-emerald-100">(${esc(fmtIndoDay(cutOffDate))})</span></th>
+                                        <th class="w-24 text-right">Perubahan<br><span class="text-[9.5px] font-normal text-emerald-100">(+/-)</span></th>
+                                    ` : `
+                                        <th class="w-36 text-right">Saldo Per Tanggal (${esc(fmtIndoDay(cutOffDate))})</th>
+                                    `}
+                                </tr>
+                            </thead>
                             <tbody>
-                                ${pasiva.map(a => {
-                                    const b = S.getAccountCurrentBalance(a.code);
-                                    const val = a.normalBalance === 'DEBIT' ? -b : b;
-                                    return `<tr><td class="font-mono">${S.esc(a.code)}</td><td>${S.esc(a.name)}</td><td class="text-right font-mono tabular-nums">${fmtRp(val)}</td></tr>`;
+                                ${currSnap.pasivaRows.map(r => {
+                                    const prevVal = prevPasivaMap.get(r.code) || 0;
+                                    if (compareH1) {
+                                        return `
+                                            <tr>
+                                                <td class="font-mono">${esc(r.code)}</td>
+                                                <td>${esc(r.name)}</td>
+                                                <td class="text-right font-mono tabular-nums text-slate-600">${fmtNeracaRp(prevVal)}</td>
+                                                <td class="text-right font-mono tabular-nums font-semibold ${r.val < 0 ? 'text-red-700' : ''}">${fmtNeracaRp(r.val)}</td>
+                                                ${renderDiffCell(r.val, prevVal)}
+                                            </tr>
+                                        `;
+                                    }
+                                    return `
+                                        <tr>
+                                            <td class="font-mono">${esc(r.code)}</td>
+                                            <td>${esc(r.name)}</td>
+                                            <td class="text-right font-mono tabular-nums ${r.val < 0 ? 'text-red-700' : ''}">${fmtNeracaRp(r.val)}</td>
+                                        </tr>
+                                    `;
                                 }).join('')}
-                                <tr><td class="font-mono">3-9999</td><td class="italic">Laba / Rugi Periode Berjalan</td><td class="text-right font-mono tabular-nums ${labaBerjalan < 0 ? 'text-red-700' : 'text-[#166534]'}">${fmtRp(labaBerjalan)}</td></tr>
-                                <tr class="bg-[#dcfce7] font-bold text-[#14532d]"><td colspan="2">TOTAL KEWAJIBAN &amp; MODAL</td><td class="text-right font-mono tabular-nums">Rp ${fmtRp(totA)}</td></tr>
+                                ${compareH1 ? `
+                                    <tr>
+                                        <td class="font-mono">3-9999</td>
+                                        <td class="italic">Laba / Rugi Periode Berjalan</td>
+                                        <td class="text-right font-mono tabular-nums ${prevSnap.labaBerjalan < 0 ? 'text-red-700' : 'text-slate-600'}">${fmtNeracaRp(prevSnap.labaBerjalan)}</td>
+                                        <td class="text-right font-mono tabular-nums font-semibold ${currSnap.labaBerjalan < 0 ? 'text-red-700' : 'text-[#166534]'}">${fmtNeracaRp(currSnap.labaBerjalan)}</td>
+                                        ${renderDiffCell(currSnap.labaBerjalan, prevSnap.labaBerjalan)}
+                                    </tr>
+                                    <tr class="bg-[#dcfce7] font-bold text-[#14532d]">
+                                        <td colspan="2">TOTAL KEWAJIBAN &amp; MODAL</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(prevSnap.totKewajibanDanModal)}</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(currSnap.totKewajibanDanModal)}</td>
+                                        ${renderDiffCell(currSnap.totKewajibanDanModal, prevSnap.totKewajibanDanModal, true)}
+                                    </tr>
+                                ` : `
+                                    <tr>
+                                        <td class="font-mono">3-9999</td>
+                                        <td class="italic">Laba / Rugi Periode Berjalan</td>
+                                        <td class="text-right font-mono tabular-nums ${currSnap.labaBerjalan < 0 ? 'text-red-700' : 'text-[#166534]'}">${fmtNeracaRp(currSnap.labaBerjalan)}</td>
+                                    </tr>
+                                    <tr class="bg-[#dcfce7] font-bold text-[#14532d]">
+                                        <td colspan="2">TOTAL KEWAJIBAN &amp; MODAL</td>
+                                        <td class="text-right font-mono tabular-nums">Rp ${fmtNeracaRp(currSnap.totKewajibanDanModal)}</td>
+                                    </tr>
+                                `}
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                <div class="ipos5-toolbar">
+                    <div class="ipos5-toolbar-left flex-wrap gap-2">
+                        <span class="text-[#374151]">
+                            <i class="far fa-clock mr-1 text-[#166534]"></i>Posisi s/d Tanggal: <b>${esc(fmtIndoDay(cutOffDate))} 23:59:59</b>
+                            ${compareH1 ? `<span class="text-slate-500 ml-2">(Pembanding H-1: ${esc(fmtIndoDay(prevDate))} 23:59:59)</span>` : ''}
+                        </span>
+                    </div>
+                    <div class="ipos5-toolbar-right flex-wrap gap-2">
+                        <span class="font-mono text-[#14532d]">Total Aktiva: <b>Rp ${fmtNeracaRp(currSnap.totAktiva)}</b></span>
+                        <span class="text-slate-400">|</span>
+                        <span class="font-mono text-[#14532d]">Total Kewajiban &amp; Modal: <b>Rp ${fmtNeracaRp(currSnap.totKewajibanDanModal)}</b></span>
+                        <span class="px-2 py-0.5 rounded-[2px] border font-bold ${currSnap.isBalanced
+                            ? 'bg-[#dcfce7] border-[#166534] text-[#14532d]'
+                            : 'bg-[#fef2f2] border-[#b91c1c] text-[#b91c1c]'}">
+                            ${currSnap.isBalanced
+                                ? '<i class="fas fa-check-circle mr-1"></i>BALANCE'
+                                : `<i class="fas fa-exclamation-triangle mr-1"></i>TIDAK SEIMBANG (Selisih: Rp ${fmtNeracaRp(currSnap.selisih)})`}
+                        </span>
                     </div>
                 </div>
             </div>
         `;
+    }
+
+    function setNeracaCutOff(dateStr) {
+        neracaState.cutOffDate = String(dateStr || '').trim() || global.AccountingStore.todayIso();
+        render();
+    }
+
+    function setNeracaCompareH1(enabled) {
+        neracaState.compareH1 = Boolean(enabled);
+        render();
+    }
+
+    function refreshNeraca() {
+        const dateEl = document.getElementById('neraca-cutoff-date');
+        const cmpEl = document.getElementById('neraca-compare-h1');
+        if (dateEl && dateEl.value) neracaState.cutOffDate = dateEl.value;
+        if (cmpEl) neracaState.compareH1 = Boolean(cmpEl.checked);
+        render();
     }
 
     function setTab(subId) {
@@ -633,6 +818,9 @@
         getActiveTab,
         setTab,
         render,
-        injectStyles
+        injectStyles,
+        setNeracaCutOff,
+        setNeracaCompareH1,
+        refreshNeraca
     };
 })(window);
