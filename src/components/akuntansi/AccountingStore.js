@@ -1155,7 +1155,30 @@
         return { ok: true, totalAktiva, totalPasivaModal, balanced: totalAktiva === totalPasivaModal };
     }
 
-    async function saveKasTransaksi({ mode, date, kasAccountCode, contraAccountCode, amount, note, noTransaksi }) {
+    function resolveKasJournalMode(j) {
+        if (!j || j.isAuto) return '';
+        if (j.subType === 'kas_masuk' || j.subType === 'kas_keluar' || j.subType === 'kas_transfer') {
+            return j.subType;
+        }
+        const no = String(j.noTransaksi || '').toUpperCase();
+        if (no.startsWith('KM')) return 'kas_masuk';
+        if (no.startsWith('KK')) return 'kas_keluar';
+        if (no.startsWith('KT')) return 'kas_transfer';
+        const lines = Array.isArray(j.lines) ? j.lines : [];
+        const dLine = lines.find(l => (Number(l.debit) || 0) > 0);
+        const kLine = lines.find(l => (Number(l.kredit) || 0) > 0);
+        if (dLine && kLine) {
+            const cfg = getAccountingSettings();
+            const dIsCash = isCashBankCoaAccount(getAccountByCode(dLine.accountCode), cfg);
+            const kIsCash = isCashBankCoaAccount(getAccountByCode(kLine.accountCode), cfg);
+            if (dIsCash && kIsCash) return 'kas_transfer';
+            if (dIsCash) return 'kas_masuk';
+            if (kIsCash) return 'kas_keluar';
+        }
+        return '';
+    }
+
+    async function saveKasTransaksi({ editId = '', mode, date, kasAccountCode, contraAccountCode, amount, note, noTransaksi }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
         const cfg = getAccountingSettings();
@@ -1169,65 +1192,80 @@
             return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
         }
 
+        let oldIdx = -1;
+        let oldRecord = null;
+        if (editId) {
+            oldIdx = (app.accountingJournals || []).findIndex(j => j && j.id === editId && j.category === 'KAS' && !j.isAuto);
+            if (oldIdx < 0) {
+                return { ok: false, error: 'Transaksi kas yang akan diedit tidak ditemukan.' };
+            }
+            oldRecord = app.accountingJournals[oldIdx];
+        }
+
         const kasWid = isCashBankCoaAccount(kasAcc, cfg) ? getWalletIdForCoa(kasAcc) : '';
         const contraWid = isCashBankCoaAccount(contraAcc, cfg) ? getWalletIdForCoa(contraAcc) : '';
 
-        if (mode === 'kas_keluar' || mode === 'kas_transfer') {
-            if (kasWid && typeof global.confirmIfInsufficient === 'function') {
-                if (!global.confirmIfInsufficient(kasWid, amt)) {
-                    return { ok: false, error: 'Dibatalkan karena saldo tidak mencukupi.' };
-                }
-            }
-        }
+        const isoDate = (oldRecord && date && toIsoDay(oldRecord.date) === date)
+            ? oldRecord.date
+            : (date ? (date.length === 10 ? `${date}T${new Date().toISOString().slice(11)}` : date) : new Date().toISOString());
 
-        const isoDate = date ? `${date}T${new Date().toISOString().slice(11)}` : new Date().toISOString();
         try {
+            if (oldRecord?.date) {
+                await assertAccountingPeriodOpen(oldRecord.date);
+            }
             await assertAccountingPeriodOpen(isoDate);
         } catch (err) {
             return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
         }
-        const prefix = mode === 'kas_masuk' ? 'KM' : (mode === 'kas_keluar' ? 'KK' : 'KT');
-        const docNo = String(noTransaksi || '').trim() || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
-        const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
 
-        // Update saldo akun Kas & Bank secara langsung (Single Source of Truth)
-        if (mode === 'kas_masuk') {
-            if (kasWid && app.wallets) {
-                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) + amt;
+        if (mode === 'kas_keluar' || mode === 'kas_transfer') {
+            if (kasWid && app.wallets && app.wallets[kasWid] !== undefined) {
+                let simulatedBal = Number(app.wallets[kasWid]) || 0;
+                if (oldRecord) {
+                    (oldRecord.lines || []).forEach(l => {
+                        const lAcc = getAccountByCode(l.accountCode);
+                        if (lAcc && isCashBankCoaAccount(lAcc, cfg) && getWalletIdForCoa(lAcc) === kasWid) {
+                            simulatedBal += -((Number(l.debit) || 0) - (Number(l.kredit) || 0));
+                        }
+                    });
+                }
+                if (simulatedBal < amt) {
+                    if (oldRecord) {
+                        const walletLabel = typeof global.getWalletNameById === 'function' ? global.getWalletNameById(kasWid) : kasAcc.name;
+                        if (!confirm(`Saldo ${walletLabel} setelah koreksi transaksi lama hanya Rp ${fmtRp(simulatedBal)}, kurang dari Rp ${fmtRp(amt)}.\n\nLanjutkan dan biarkan saldo menjadi minus?`)) {
+                            return { ok: false, error: 'Dibatalkan karena saldo tidak mencukupi.' };
+                        }
+                    } else if (typeof global.confirmIfInsufficient === 'function') {
+                        if (!global.confirmIfInsufficient(kasWid, amt)) {
+                            return { ok: false, error: 'Dibatalkan karena saldo tidak mencukupi.' };
+                        }
+                    }
+                }
             }
-            if (contraWid && app.wallets) {
-                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) - amt;
-            }
-        } else if (mode === 'kas_keluar') {
-            if (kasWid && app.wallets) {
-                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) - amt;
-            }
-            if (contraWid && app.wallets) {
-                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) + amt;
-            }
-        } else if (mode === 'kas_transfer') {
-            if (kasWid && app.wallets) {
-                app.wallets[kasWid] = (Number(app.wallets[kasWid]) || 0) - amt;
-            }
-            if (contraWid && app.wallets) {
-                app.wallets[contraWid] = (Number(app.wallets[contraWid]) || 0) + amt;
-            }
-            if (!Array.isArray(app.fundTransfers)) app.fundTransfers = [];
-            app.fundTransfers.unshift({
-                id: docNo,
-                date: isoDate,
-                fromId: kasWid || kasAcc.code,
-                toId: contraWid || contraAcc.code,
-                from: kasAcc.name,
-                to: contraAcc.name,
-                amount: amt,
-                adminFee: 0,
-                note: cleanNote,
-                fromAccounting: true
-            });
         }
 
-        // Catat Jurnal
+        // Reversal saldo & fundTransfers transaksi lama terlebih dahulu bila mode Edit
+        if (oldRecord) {
+            applyWalletDeltaForJournalLines(app, oldRecord.lines || [], -1);
+            const oldRefKeys = new Set(
+                [oldRecord.sourceRef, oldRecord.noTransaksi]
+                    .filter(Boolean)
+                    .map(x => String(x).trim().toUpperCase())
+            );
+            if (oldRefKeys.size > 0 && Array.isArray(app.fundTransfers)) {
+                app.fundTransfers = app.fundTransfers.filter(
+                    f => !f || !oldRefKeys.has(String(f.id || '').trim().toUpperCase())
+                );
+            }
+        }
+
+        const prefix = mode === 'kas_masuk' ? 'KM' : (mode === 'kas_keluar' ? 'KK' : 'KT');
+        const docNo = String(noTransaksi || '').trim()
+            || (oldRecord ? (oldRecord.noTransaksi || oldRecord.sourceRef) : '')
+            || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
+        const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
+
+        // Susun baris jurnal ganda
         const lines = mode === 'kas_masuk'
             ? [
                 { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
@@ -1243,21 +1281,89 @@
                     { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: `Transfer ke ${contraAcc.name}` }
                 ];
 
-        app.accountingJournals.unshift({
-            id: `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-            noTransaksi: docNo,
-            sourceRef: docNo,
-            date: isoDate,
-            category: 'KAS',
-            subType: mode,
-            description: cleanNote,
-            user: getActiveUser(),
-            isManual: false,
-            lines
-        });
+        // Terapkan mutasi saldo akun Kas & Bank secara simetris dari baris jurnal (Single Source of Truth)
+        applyWalletDeltaForJournalLines(app, lines, 1);
+
+        if (mode === 'kas_transfer') {
+            if (!Array.isArray(app.fundTransfers)) app.fundTransfers = [];
+            app.fundTransfers.unshift({
+                id: docNo,
+                date: isoDate,
+                fromId: kasWid || kasAcc.code,
+                toId: contraWid || contraAcc.code,
+                from: kasAcc.name,
+                to: contraAcc.name,
+                amount: amt,
+                adminFee: 0,
+                note: cleanNote,
+                fromAccounting: true
+            });
+        }
+
+        if (oldRecord) {
+            app.accountingJournals[oldIdx] = {
+                ...oldRecord,
+                noTransaksi: docNo,
+                sourceRef: docNo,
+                date: isoDate,
+                category: 'KAS',
+                subType: mode,
+                description: cleanNote,
+                lines,
+                updatedAt: new Date().toISOString(),
+                updatedBy: getActiveUser()
+            };
+        } else {
+            app.accountingJournals.unshift({
+                id: `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                noTransaksi: docNo,
+                sourceRef: docNo,
+                date: isoDate,
+                category: 'KAS',
+                subType: mode,
+                description: cleanNote,
+                user: getActiveUser(),
+                isManual: false,
+                lines
+            });
+        }
 
         await persistAndSyncModules();
-        return { ok: true, noTransaksi: docNo };
+        return { ok: true, noTransaksi: docNo, isEdit: Boolean(oldRecord) };
+    }
+
+    async function deleteKasTransaksi(id) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State tidak tersedia.' };
+        const idx = (app.accountingJournals || []).findIndex(j => j && j.id === id && j.category === 'KAS' && !j.isAuto);
+        if (idx < 0) {
+            return { ok: false, error: 'Transaksi kas tidak ditemukan atau merupakan jurnal otomatis modul lain.' };
+        }
+        const target = app.accountingJournals[idx];
+        try {
+            if (target.date) await assertAccountingPeriodOpen(target.date);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
+        }
+
+        // Reversal saldo sumber dana dari baris jurnal lama
+        applyWalletDeltaForJournalLines(app, target.lines || [], -1);
+
+        // Hapus entri fundTransfers tertaut bila ada (Kas Transfer)
+        const refKeys = new Set(
+            [target.sourceRef, target.noTransaksi]
+                .filter(Boolean)
+                .map(x => String(x).trim().toUpperCase())
+        );
+        if (refKeys.size > 0 && Array.isArray(app.fundTransfers)) {
+            app.fundTransfers = app.fundTransfers.filter(
+                f => !f || !refKeys.has(String(f.id || '').trim().toUpperCase())
+            );
+        }
+
+        app.accountingJournals.splice(idx, 1);
+        await persistAndSyncModules();
+        return { ok: true, deletedNoTransaksi: target.noTransaksi || target.id };
     }
 
     async function saveDepositMutasi({ kind, partyName, action, date, walletAccountCode, sourceAccountCode, amount, note }) {
@@ -1965,7 +2071,9 @@
         saveManualJournal,
         deleteManualJournal,
         saveSaldoAwalPerkiraan,
+        resolveKasJournalMode,
         saveKasTransaksi,
+        deleteKasTransaksi,
         saveDepositMutasi,
         getDepositSummary,
         saveAccountingSettings,
