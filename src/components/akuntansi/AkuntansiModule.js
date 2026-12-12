@@ -491,7 +491,10 @@
                             ${row('TOTAL PENDAPATAN USAHA', fmtRp(pl.pendapatan), 'bg-[#f3f4f6]', true)}
                             ${row('HPP Barang &amp; Modal Deposit PPOB/BRILink', `(${fmtRp(pl.cogs)})`, 'text-red-700')}
                             ${row('LABA KOTOR', fmtRp(pl.kotor), 'bg-[#ecfdf5] text-[#14532d]', true)}
-                            ${Object.entries(pl.byCat || {}).map(([c, v]) => row('Biaya ' + S.esc(c), `(${fmtRp(v)})`, 'text-red-700')).join('') || row('Biaya Operasional', '(0)', 'text-red-700')}
+                            ${(pl.expAccounts && pl.expAccounts.length)
+                                ? pl.expAccounts.map(a => row(`${S.esc(a.code)} ${S.esc(a.name)}`, `(${fmtRp(a.amount)})`, 'text-red-700')).join('') +
+                                  row('TOTAL BIAYA OPERASIONAL', `(${fmtRp(pl.biaya)})`, 'bg-[#fef2f2] text-red-700', true)
+                                : (Object.entries(pl.byCat || {}).map(([c, v]) => row('Biaya ' + S.esc(c), `(${fmtRp(v)})`, 'text-red-700')).join('') || row('Biaya Operasional', '(0)', 'text-red-700'))}
                             ${row('Selisih Stok Opname', fmtRp(pl.opn), pl.opn < 0 ? 'text-red-700' : 'text-[#166534]')}
                             ${(pl.cashOpnameIncome || 0) !== 0 ? row('Pendapatan Selisih Kas &amp; Bank (4-900)', fmtRp(pl.cashOpnameIncome), 'text-[#166534]') : ''}
                             ${(pl.cashOpnameExpense || 0) !== 0 ? row('Beban Selisih Kas &amp; Bank (5-900)', `(${fmtRp(pl.cashOpnameExpense)})`, 'text-red-700') : ''}

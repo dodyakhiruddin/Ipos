@@ -103,6 +103,13 @@
         return (global.currentUser && (global.currentUser.username || global.currentUser.name)) || 'ADMIN';
     }
 
+    function getActiveBranchCode() {
+        const raw = typeof global.getActiveLocationCode === 'function'
+            ? global.getActiveLocationCode()
+            : (global.currentUser?.location || 'UTM');
+        return String(raw || 'UTM').trim().toUpperCase() || 'UTM';
+    }
+
     function fmtRp(n) {
         const num = Math.round(Number(n) || 0);
         const abs = Math.abs(num).toLocaleString('id-ID');
@@ -1127,6 +1134,7 @@
                 ...app.accountingJournals[idx],
                 noTransaksi: docNo,
                 date: isoDate,
+                location: app.accountingJournals[idx].location || getActiveBranchCode(),
                 description: String(description || '').trim() || 'Jurnal Manual',
                 lines: validLines,
                 updatedAt: new Date().toISOString()
@@ -1137,6 +1145,7 @@
                 id: `MAN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 noTransaksi: docNo,
                 date: isoDate,
+                location: getActiveBranchCode(),
                 category: 'MANUAL',
                 description: String(description || '').trim() || 'Jurnal Manual',
                 user: getActiveUser(),
@@ -1419,6 +1428,7 @@
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
+                location: oldRecord.location || getActiveBranchCode(),
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1432,6 +1442,7 @@
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
+                location: getActiveBranchCode(),
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1886,6 +1897,116 @@
         };
     }
 
+    function getOperationalExpenseSummary(options = {}) {
+        const opts = typeof options === 'function' ? { inDateRange: options } : (options || {});
+        const app = ensureAccountingState();
+        if (!app) {
+            return { total: 0, totalDebit: 0, totalKredit: 0, txCount: 0, accounts: [], byCode: {} };
+        }
+        const inDateRange = typeof opts.inDateRange === 'function' ? opts.inDateRange : () => true;
+        const branchFilter = String(opts.branchFilter || 'ALL').trim().toUpperCase() || 'ALL';
+        const activeLoc = getActiveBranchCode();
+
+        const stockOutWhById = new Map();
+        (app.stockOuts || []).forEach(r => {
+            if (r && r.id) {
+                stockOutWhById.set(
+                    String(r.id).trim(),
+                    String(r.warehouse || r.location || activeLoc).trim().toUpperCase() || activeLoc
+                );
+            }
+        });
+
+        const journals = getAllJournals();
+        const uniqueTx = new Set();
+        const byCodeMap = new Map();
+        let totalDebit = 0;
+        let totalKredit = 0;
+
+        journals.forEach(j => {
+            if (!j) return;
+            const cat = String(j.category || '').trim().toUpperCase();
+            const srcMod = String(j.sourceModule || '').trim().toUpperCase();
+            if (cat === 'TUTUP_TAHUN' || cat === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM') return;
+            if (srcMod === 'OPNAME') return;
+            if (!inDateRange(j.date)) return;
+
+            if (branchFilter !== 'ALL') {
+                const rawRef = String(j.noTransaksi || '').trim();
+                const jWh = String(
+                    j.location ||
+                    j.warehouse ||
+                    (srcMod === 'ITEM_KELUAR' ? stockOutWhById.get(rawRef) : '') ||
+                    activeLoc
+                ).trim().toUpperCase() || activeLoc;
+                if (jWh !== branchFilter) return;
+            }
+
+            const lines = Array.isArray(j.lines) ? j.lines : [];
+            const txKey = String(j.id || j.noTransaksi || '').trim() || `${j.date}-${j.description || ''}`;
+            let journalTouched6 = false;
+
+            lines.forEach(l => {
+                if (!l) return;
+                const code = String(l.accountCode || '').trim().toUpperCase();
+                if (!code.startsWith('6-')) return;
+                const debit = Number(l.debit) || 0;
+                const kredit = Number(l.kredit) || 0;
+                if (debit === 0 && kredit === 0) return;
+
+                journalTouched6 = true;
+                totalDebit += debit;
+                totalKredit += kredit;
+
+                let entry = byCodeMap.get(code);
+                if (!entry) {
+                    const accObj = getAccountByCode(code);
+                    entry = {
+                        code,
+                        name: accObj?.name || l.accountName || code,
+                        debit: 0,
+                        kredit: 0,
+                        amount: 0,
+                        txSet: new Set()
+                    };
+                    byCodeMap.set(code, entry);
+                }
+                entry.debit += debit;
+                entry.kredit += kredit;
+                entry.amount += (debit - kredit);
+                entry.txSet.add(txKey);
+            });
+
+            if (journalTouched6) {
+                uniqueTx.add(txKey);
+            }
+        });
+
+        const accounts = Array.from(byCodeMap.values())
+            .map(e => ({
+                code: e.code,
+                name: e.name,
+                debit: Math.round(e.debit),
+                kredit: Math.round(e.kredit),
+                amount: Math.round(e.amount),
+                txCount: e.txSet.size
+            }))
+            .filter(e => e.amount !== 0 || e.debit !== 0 || e.kredit !== 0)
+            .sort((a, b) => a.code.localeCompare(b.code));
+
+        const byCode = {};
+        accounts.forEach(a => { byCode[a.code] = a; });
+
+        return {
+            total: Math.round(totalDebit - totalKredit),
+            totalDebit: Math.round(totalDebit),
+            totalKredit: Math.round(totalKredit),
+            txCount: uniqueTx.size,
+            accounts,
+            byCode
+        };
+    }
+
     function formatDefaultOpnameNote(accountName) {
         return `Penyesuaian Opname Harian - ${String(accountName || 'Sumber Dana').trim()}`;
     }
@@ -2179,6 +2300,7 @@
         generateNextFundOpnameRef,
         getFundOpnameHistory,
         getCashOpnameVarianceTotals,
+        getOperationalExpenseSummary,
         saveFundOpname,
         deleteFundOpname,
         saveCoaAccount,

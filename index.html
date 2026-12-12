@@ -43332,22 +43332,34 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rev = m => trx.filter(t => (Array.isArray(m) ? m : [m]).includes(t.module)).reduce((a, t) => a + (Number(t.total) || 0), 0);
             const pos = rev('POS') - retTotal, ppob = rev('PPOB'), bri = rev('BRILINK'), svc = rev('SERVICE');
             const cogs = trx.reduce((a, t) => a + (Number(t.modal) || 0), 0) - retCogs;
-            const exps = (appState.expenses || []).filter(x => accInRange(x.date));
+            const legacyExps = (appState.expenses || []).filter(x => accInRange(x.date));
+            const expSummary = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getOperationalExpenseSummary === 'function')
+                ? AccountingStore.getOperationalExpenseSummary({ inDateRange: accInRange })
+                : (() => {
+                    const total = legacyExps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+                    return { total, totalDebit: total, totalKredit: 0, txCount: legacyExps.length, accounts: [], byCode: {} };
+                })();
             const byCat = {};
-            exps.forEach(x => { byCat[x.category || 'Lain-lain'] = (byCat[x.category || 'Lain-lain'] || 0) + (Number(x.amount) || 0); });
-            const biaya = exps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+            if (expSummary.accounts && expSummary.accounts.length) {
+                expSummary.accounts.forEach(a => { byCat[`${a.code} ${a.name}`] = a.amount; });
+            } else {
+                legacyExps.forEach(x => { byCat[x.category || 'Lain-lain'] = (byCat[x.category || 'Lain-lain'] || 0) + (Number(x.amount) || 0); });
+            }
+            const biaya = Number(expSummary.total) || 0;
             const pendapatan = pos + ppob + bri + svc;
             const opn = (appState.stockOpnames || []).filter(o => accInRange(o.date)).reduce((a, o) => a + (Number(o.totalValue) || 0), 0);
             const cashVar = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getCashOpnameVarianceTotals === 'function')
                 ? AccountingStore.getCashOpnameVarianceTotals(accInRange)
                 : { income4900: 0, expense5900: 0, netVariance: 0, docCount: 0 };
             return {
-                pos, ppob, bri, svc, pendapatan, cogs, kotor: pendapatan - cogs, byCat, biaya, opn,
+                pos, ppob, bri, svc, pendapatan, cogs, kotor: pendapatan - cogs,
+                byCat, expAccounts: expSummary.accounts || [], expTxCount: expSummary.txCount || 0,
+                biaya, opn,
                 cashOpnameIncome: cashVar.income4900,
                 cashOpnameExpense: cashVar.expense5900,
                 cashOpnameNet: cashVar.netVariance,
                 bersih: pendapatan - cogs - biaya + opn + cashVar.netVariance,
-                exps
+                exps: legacyExps
             };
         }
 
@@ -50747,8 +50759,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rets = includeRetOpn ? (appState.salesReturns || []).filter(r => r && inDateRange(r.date)) : [];
             const retTotal = rets.reduce((s, r) => s + (Number(r.total) || 0), 0);
             const retCogs = rets.reduce((s, r) => s + (Number(r.cost) || 0) * (Number(r.qty) || 0), 0);
-            const exps = (appState.expenses || []).filter(x => x && inDateRange(x.date));
-            const expTotal = exps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+            const expSummary = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getOperationalExpenseSummary === 'function')
+                ? AccountingStore.getOperationalExpenseSummary({ inDateRange, branchFilter: gudangFilter })
+                : (() => {
+                    const legacyExps = (appState.expenses || []).filter(x => x && inDateRange(x.date));
+                    const total = legacyExps.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+                    return { total, totalDebit: total, totalKredit: 0, txCount: legacyExps.length, accounts: [], byCode: {} };
+                })();
+            const expTotal = Number(expSummary.total) || 0;
+            const expTxCount = Number(expSummary.txCount) || 0;
             const opns = includeRetOpn ? (appState.stockOpnames || []).filter(o => o && inDateRange(o.date)) : [];
             const opnV = opns.reduce((a, o) => a + (Number(o.totalValue) || 0), 0);
             const cashVar = (includeRetOpn && typeof AccountingStore !== 'undefined' && typeof AccountingStore.getCashOpnameVarianceTotals === 'function')
@@ -50786,8 +50805,33 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (includeRetOpn && (showZero || retTotal !== 0 || retCogs !== 0 || rets.length > 0)) {
                     lines.push({ name: 'Retur Penjualan (pengurang)', n: rets.length, rev: -retTotal, cogs: -retCogs, net: -retTotal + retCogs });
                 }
-                if (showZero || expTotal !== 0 || exps.length > 0) {
-                    lines.push({ name: 'Biaya Operasional', n: exps.length, rev: 0, cogs: expTotal, net: -expTotal });
+                if (showZero || expTotal !== 0 || expTxCount > 0) {
+                    const hasDetailAccs = showExpDetail && Array.isArray(expSummary.accounts) && expSummary.accounts.length > 0;
+                    const expMainLabel = hasDetailAccs
+                        ? {
+                            html: '<div class="font-semibold text-slate-900">Biaya Operasional</div>',
+                            printHtml: '<div style="font-weight:600;">Biaya Operasional</div>',
+                            raw: 'Biaya Operasional'
+                        }
+                        : 'Biaya Operasional';
+                    lines.push({ name: expMainLabel, n: expTxCount, rev: 0, cogs: expTotal, net: -expTotal });
+                    if (hasDetailAccs) {
+                        expSummary.accounts.forEach(acc => {
+                            if (!showZero && acc.amount === 0 && acc.txCount === 0) return;
+                            const lblText = `${acc.code} ${acc.name}`;
+                            lines.push({
+                                name: {
+                                    html: `<div class="pl-5 text-slate-600 text-[11px]">&#8627; ${esc(lblText)}</div>`,
+                                    printHtml: `<div style="padding-left:16px;color:#475569;">&#8627; ${esc(lblText)}</div>`,
+                                    raw: `  ${lblText}`
+                                },
+                                n: acc.txCount,
+                                rev: '',
+                                cogs: acc.amount,
+                                net: -acc.amount
+                            });
+                        });
+                    }
                 }
                 if (includeRetOpn && (showZero || opnV !== 0 || opns.length > 0)) {
                     lines.push({ name: 'Selisih Stok Opname', n: opns.length, rev: opnV > 0 ? opnV : 0, cogs: opnV < 0 ? -opnV : 0, net: opnV });
@@ -50811,8 +50855,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     foot = colKeys.map((k, idx) => {
                         if (idx === 0) return 'LABA BERSIH USAHA';
                         if (k === 'txCount') return trx.length;
-                        if (k === 'revenue') return netRev + (opnV > 0 ? opnV : 0);
-                        if (k === 'cogsExp') return totalCogs + expTotal + (opnV < 0 ? -opnV : 0);
+                        if (k === 'revenue') return netRev + (opnV > 0 ? opnV : 0) + (includeRetOpn ? cashVar.income4900 : 0);
+                        if (k === 'cogsExp') return totalCogs + expTotal + (opnV < 0 ? -opnV : 0) + (includeRetOpn ? cashVar.expense5900 : 0);
                         if (k === 'net') return netProfit;
                         if (k === 'pct') return (netRev ? ((netProfit / netRev) * 100).toFixed(2) + '%' : '-');
                         return '';
@@ -50914,23 +50958,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             pushStmt('BIAYA OPERASIONAL', 'section', null, null, false);
             if (showExpDetail) {
-                const expCats = {};
-                exps.forEach(x => {
-                    const cat = String(x.category || 'Biaya Lain-lain').trim() || 'Biaya Lain-lain';
-                    if (!expCats[cat]) expCats[cat] = { n: 0, amt: 0 };
-                    expCats[cat].n++;
-                    expCats[cat].amt += Number(x.amount) || 0;
-                });
-                const catEntries = Object.entries(expCats).sort((a, b) => b[1].amt - a[1].amt);
-                if (!catEntries.length && showZero) {
+                const accRows = (expSummary.accounts || []).filter(a => showZero || a.amount !== 0 || a.txCount > 0);
+                if (!accRows.length && showZero) {
                     pushStmt('Belum ada biaya operasional tercatat', 'item', 0, 0);
                 } else {
-                    catEntries.forEach(([cat, v]) => pushStmt(cat, 'item', v.n, v.amt));
+                    accRows.forEach(acc => pushStmt(`${acc.code} ${acc.name}`, 'item', acc.txCount, acc.amount));
                 }
             } else {
-                pushStmt('Biaya Operasional (Keseluruhan)', 'item', exps.length, expTotal);
+                pushStmt('Biaya Operasional (Keseluruhan)', 'item', expTxCount, expTotal);
             }
-            pushStmt('Total Biaya Operasional', 'subtotal', exps.length, expTotal, true, 'text-red-700');
+            pushStmt('Total Biaya Operasional', 'subtotal', expTxCount, expTotal, true, 'text-red-700');
 
             if (includeRetOpn && (showZero || opnV !== 0 || opns.length > 0 || cashVar.income4900 !== 0 || cashVar.expense5900 !== 0)) {
                 pushStmt('PENDAPATAN & BEBAN LAIN', 'section', null, null, false);
