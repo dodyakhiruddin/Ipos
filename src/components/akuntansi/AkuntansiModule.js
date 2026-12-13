@@ -10,7 +10,7 @@
         daftar_perkiraan: { id: 'akuntansi-daftar-perkiraan', title: 'Daftar Perkiraan' },
         kas_masuk: { id: 'akuntansi-kas-masuk', title: 'Kas Masuk' },
         kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Kas Keluar' },
-        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Kas Transfer' },
+        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Mutasi Kas' },
         deposit_pelanggan: { id: 'akuntansi-deposit-pelanggan', title: 'Deposit Pelanggan' },
         deposit_supplier: { id: 'akuntansi-deposit-supplier', title: 'Deposit Supplier' },
         deposit_saldo: { id: 'akuntansi-deposit-saldo', title: 'Deposit Saldo PPOB' },
@@ -392,6 +392,26 @@
                 border: 1px solid #d1d5db;
                 padding: 3px 6px;
                 vertical-align: middle;
+            }
+            .ipos5-table.ipos5-kas-table th {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .ipos5-table.ipos5-kas-table td {
+                border: 1px solid #cbd5e1;
+            }
+            .ipos5-table.ipos5-kas-table tbody tr:nth-child(odd) {
+                background-color: #ffffff;
+            }
+            .ipos5-table.ipos5-kas-table tbody tr:nth-child(even) {
+                background-color: #E8F5E9;
+            }
+            .ipos5-table.ipos5-kas-table tbody tr:hover {
+                background-color: #dcfce7;
+            }
+            .ipos5-table.ipos5-kas-table tbody tr.ipos5-kas-row-editing {
+                background-color: #fffbeb;
             }
             .ipos5-row-header {
                 background: #f3f4f6 !important;

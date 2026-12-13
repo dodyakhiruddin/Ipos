@@ -221,7 +221,7 @@
             items: [
                 { id: 'kas_masuk', label: 'Kas Masuk', iconKey: 'kas_masuk', title: 'Kas Masuk' },
                 { id: 'kas_keluar', label: 'Kas Keluar', iconKey: 'kas_keluar', title: 'Kas Keluar' },
-                { id: 'kas_transfer', label: 'Kas Transfer', iconKey: 'kas_transfer', title: 'Kas Transfer' }
+                { id: 'kas_transfer', label: 'Mutasi Kas', iconKey: 'kas_transfer', title: 'Mutasi Kas' }
             ]
         },
         {

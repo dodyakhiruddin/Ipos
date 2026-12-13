@@ -128,45 +128,11 @@
         const isTransfer = mode === 'kas_transfer';
         const isMasuk = mode === 'kas_masuk';
         const isEditing = Boolean(state.editId && state.editMode === mode);
-        const titleMap = {
-            kas_masuk: 'Kas Masuk (Penerimaan Kas / Setoran Modal / Pendapatan Lain)',
-            kas_keluar: 'Kas Keluar (Pengeluaran Biaya Operasional / Prive / Pengambilan)',
-            kas_transfer: 'Kas Transfer / Pemindahan Saldo Antar Akun Kas & Bank'
-        };
 
         const kasJournals = S.getAllJournals({ category: 'KAS' }).slice(0, 60);
 
         return `
             <div class="ipos5-page-wrap">
-                <div class="ipos5-toolbar">
-                    <div class="ipos5-toolbar-left">
-                        <span class="ipos5-page-title"><i class="fas fa-money-bill-wave mr-1.5"></i>${titleMap[mode] || titleMap.kas_masuk}</span>
-                    </div>
-                    <div class="ipos5-toolbar-right">
-                        <button type="button" onclick="AkuntansiModule.setTab('kas_masuk')" class="${mode === 'kas_masuk' ? 'ipos5-btn-primary' : 'ipos5-btn'}">Kas Masuk</button>
-                        <button type="button" onclick="AkuntansiModule.setTab('kas_keluar')" class="${mode === 'kas_keluar' ? 'ipos5-btn-primary' : 'ipos5-btn'}">Kas Keluar</button>
-                        <button type="button" onclick="AkuntansiModule.setTab('kas_transfer')" class="${mode === 'kas_transfer' ? 'ipos5-btn-primary' : 'ipos5-btn'}">Kas Transfer</button>
-                    </div>
-                </div>
-
-                <!-- Strip Saldo Dompet Aktif (Sinkron PPOB & BRILink) -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    ${walletAccounts.map(w => {
-                        const bal = S.getAccountCurrentBalance(w.code);
-                        return `
-                            <div class="ipos5-card flex items-center justify-between px-2.5 py-2">
-                                <div class="min-w-0">
-                                    <div class="text-[10px] text-slate-500 font-mono">${esc(w.code)}</div>
-                                    <div class="font-bold text-[#14532d] truncate">${esc(w.name)}</div>
-                                </div>
-                                <div class="text-right font-mono font-bold tabular-nums text-[12px] ${bal < 0 ? 'text-red-700' : 'text-[#166534]'}">
-                                    Rp ${fmtRp(bal)}
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-
                 ${isEditing ? `
                     <div class="bg-amber-50 border border-amber-300 rounded-[2px] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
                         <div>
@@ -218,7 +184,7 @@
                             <button type="button" onclick="AkuntansiKasTransaksi.cancelEdit()" class="ipos5-btn px-3">Batal</button>
                         ` : ''}
                         <button type="submit" class="ipos5-btn-primary px-3">
-                            <i class="fas fa-save mr-1"></i>${isEditing ? 'Simpan Perubahan' : `Simpan ${isTransfer ? 'Kas Transfer' : (isMasuk ? 'Kas Masuk' : 'Kas Keluar')}`}
+                            <i class="fas fa-save mr-1"></i>${isEditing ? 'Simpan Perubahan' : `Simpan ${isTransfer ? 'Mutasi Kas' : (isMasuk ? 'Kas Masuk' : 'Kas Keluar')}`}
                         </button>
                     </div>
                 </form>
@@ -229,7 +195,7 @@
                         <span>Riwayat Transaksi Kas &amp; Transfer Dompet (Otomatis Tercatat di Jurnal &amp; Buku Besar)</span>
                         <button type="button" onclick="AkuntansiModule.setTab('daftar_jurnal')" class="ipos5-btn-xs">Buka Daftar Jurnal</button>
                     </div>
-                    <table class="ipos5-table w-full table-fixed min-w-[880px]">
+                    <table class="ipos5-table ipos5-kas-table w-full table-fixed min-w-[880px]">
                         <thead>
                             <tr>
                                 <th class="w-32 text-left whitespace-nowrap">No. Transaksi</th>
@@ -249,7 +215,7 @@
                                 const canModify = Boolean(!j.isAuto && rowMode);
                                 const isCurrentEdit = Boolean(state.editId && state.editId === j.id);
                                 return `
-                                    <tr class="whitespace-nowrap ${isCurrentEdit ? 'bg-amber-50' : 'hover:bg-[#ecfdf5]/60'}">
+                                    <tr class="whitespace-nowrap ${isCurrentEdit ? 'ipos5-kas-row-editing' : ''}">
                                         <td class="font-mono font-bold text-[#14532d] whitespace-nowrap truncate" title="${esc(j.noTransaksi || j.id)}">${esc(j.noTransaksi || j.id)}</td>
                                         <td class="font-mono whitespace-nowrap">${esc(S.toIsoDay(j.date))}</td>
                                         <td class="whitespace-nowrap truncate" title="${esc(j.description)}">${esc(j.description)}</td>
