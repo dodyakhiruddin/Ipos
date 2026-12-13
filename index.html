@@ -1136,6 +1136,7 @@
         }
         .ipos-cp-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             background: #ffffff;
             font-size: 11px;
@@ -1147,6 +1148,8 @@
             padding: 2px 4px;
             line-height: 1.25;
             border: none;
+            overflow-wrap: anywhere;
+            word-break: break-word;
         }
         .ipos-cp-table thead th {
             border-top: 1px solid #000000;
@@ -4247,6 +4250,68 @@
             line-height: 1.25 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+        }
+
+        /* Tabel Bersih Tab Service -> Detail Pekerjaan (Mirip Pesanan Penjualan) */
+        #sd-work-items-table {
+            background-color: #ffffff !important;
+            border-collapse: collapse;
+        }
+        #sd-work-items-table thead th {
+            background-color: #D8E2DC !important;
+            color: #133b22 !important;
+            font-weight: 700 !important;
+            border-top: none !important;
+            border-left: none !important;
+            border-bottom: 1px solid #b8c9bf !important;
+            border-right: 1px solid #c6d5cc !important;
+        }
+        #sd-work-items-table thead th:last-child {
+            border-right: none !important;
+        }
+        #sd-work-items-table tbody tr:nth-child(odd) {
+            background-color: #ffffff !important;
+        }
+        #sd-work-items-table tbody tr:nth-child(even) {
+            background-color: #E8F5E9 !important;
+        }
+        #sd-work-items-table tbody tr:hover {
+            background-color: #dcfce7 !important;
+        }
+        #sd-work-items-table tbody tr.po-row-selected,
+        #sd-work-items-table tfoot tr.po-row-selected {
+            background-color: #d1fae5 !important;
+            color: #133b22 !important;
+        }
+        #sd-work-items-table tbody td,
+        #sd-work-items-table tfoot td {
+            border-top: none !important;
+            border-bottom: none !important;
+            border-left: none !important;
+            border-right: 1px solid #dce6e0 !important;
+            color: #1E2923;
+        }
+        #sd-work-items-table tbody td:last-child,
+        #sd-work-items-table tfoot td:last-child {
+            border-right: none !important;
+        }
+        #sd-work-items-table tfoot tr {
+            background-color: #f8fafc !important;
+            border-top: 1px solid #d1dfd6 !important;
+        }
+        #sd-work-items-table .po-cell-input,
+        #sd-work-items-table select.po-cell-input {
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            outline: none !important;
+            border-radius: 0 !important;
+        }
+        #sd-work-items-table .po-cell-input:focus,
+        #sd-work-items-table select.po-cell-input:focus {
+            background: rgba(24, 73, 43, 0.08) !important;
+            box-shadow: inset 0 -1.5px 0 #18492b !important;
+            border-color: transparent !important;
         }
 
         /* Scrollbar Soft Sage */
@@ -12189,34 +12254,33 @@ END $$;</div>
 
                 <!-- TABEL RINCIAN DETAIL PEKERJAAN & SPAREPART -->
                 <div class="po-grid-scroll w-full bg-white border-b border-slate-300">
-                    <table id="sd-work-items-table" class="po-grid-table po-grid-compact ipos-history-table">
+                    <table id="sd-work-items-table" class="po-grid-table po-grid-compact">
                         <colgroup>
                             <col class="w-[26px]">
                             <col class="w-[38px]">
-                            <col class="w-[165px]">
-                            <col class="w-[95px]">
+                            <col class="w-[100px]">
+                            <col class="w-[170px]">
                             <col>
-                            <col class="w-[65px]">
+                            <col class="w-[68px]">
                             <col class="w-[105px]">
-                            <col class="w-[105px]">
-                            <col class="w-[115px]">
-                            <col class="w-[160px]">
+                            <col class="w-[110px]">
+                            <col class="w-[120px]">
                         </colgroup>
                         <thead>
                             <tr>
                                 <th class="po-gutter"></th>
                                 <th class="text-center">No</th>
-                                <th class="text-left">Kode Part / Jasa</th>
                                 <th class="text-center">Kategori</th>
+                                <th class="text-left">Kode Part / Jasa</th>
                                 <th class="text-left">Uraian Pekerjaan / Sparepart</th>
                                 <th class="text-right">Qty</th>
                                 <th class="text-right">Modal (HPP)</th>
                                 <th class="text-right">Tarif / Harga</th>
                                 <th class="text-right">Subtotal</th>
-                                <th class="text-left">Catatan Teknis</th>
                             </tr>
                         </thead>
                         <tbody id="sd-work-items-tbody"></tbody>
+                        <tfoot id="sd-work-items-tfoot"></tfoot>
                     </table>
                 </div>
 
@@ -12225,10 +12289,6 @@ END $$;</div>
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start mb-1.5">
                         <div class="lg:col-span-6 flex flex-col gap-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" onclick="addServiceDetailRow('JASA')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors">+ Tambah Tindakan Jasa</button>
-                                <button type="button" onclick="addServiceDetailRow('PART')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-sky-300 bg-white text-sky-900 hover:bg-sky-50 transition-colors">+ Tambah Sparepart</button>
-                                <button type="button" onclick="openServiceDetailItemPickerForActiveRow()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-emerald-300 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Cari & Pilih Part/Jasa (F3)"><i class="fas fa-search mr-1 text-[#18492b]"></i>Cari Item (F3)</button>
-                                <button type="button" onclick="removeSelectedServiceDetailRow()" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Baris</button>
                                 <button type="button" onclick="proceedServiceDetailToKwitansi()" class="h-[24px] px-2.5 text-[11px] font-semibold rounded border border-emerald-400 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 transition-colors">Lanjut ke Kwitansi &rarr;</button>
                             </div>
                             <div class="grid grid-cols-[78px_auto] items-start gap-1.5">
@@ -27745,10 +27805,24 @@ END $$;</div>
         document.addEventListener('keydown', (e) => {
             if (e.defaultPrevented) return;
             const activeEl = document.activeElement;
-            const inGridCell = Boolean(activeEl && activeEl.closest && activeEl.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]'));
+            const inGridCell = Boolean(activeEl && activeEl.closest && activeEl.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col], [data-sd-col]'));
             const inInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable);
             if (!inInput && !inGridCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
                 const activeTabObj = typeof globalTabs !== 'undefined' ? globalTabs.find(t => t.id === activeTabId) : null;
+                if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'service-detail-modal' && typeof focusServiceDetailCell === 'function') {
+                    e.preventDefault();
+                    const curRow = (typeof serviceDetailSelectedRowIdx === 'number' && serviceDetailSelectedRowIdx >= 0) ? serviceDetailSelectedRowIdx : 0;
+                    const curCol = (typeof serviceDetailSelectedColName === 'string' && typeof SD_EDITABLE_COLS !== 'undefined' && SD_EDITABLE_COLS.includes(serviceDetailSelectedColName)) ? serviceDetailSelectedColName : 'code';
+                    const colIdx = typeof SD_EDITABLE_COLS !== 'undefined' ? SD_EDITABLE_COLS.indexOf(curCol) : 0;
+                    let nextRow = curRow;
+                    let nextCol = curCol;
+                    if (e.key === 'ArrowUp') nextRow = Math.max(0, curRow - 1);
+                    else if (e.key === 'ArrowDown') nextRow = Math.min(serviceDetailDraftItems.length, curRow + 1);
+                    else if (e.key === 'ArrowLeft' && typeof SD_EDITABLE_COLS !== 'undefined') nextCol = SD_EDITABLE_COLS[Math.max(0, colIdx - 1)];
+                    else if (e.key === 'ArrowRight' && typeof SD_EDITABLE_COLS !== 'undefined') nextCol = SD_EDITABLE_COLS[Math.min(SD_EDITABLE_COLS.length - 1, colIdx + 1)];
+                    focusServiceDetailCell(nextRow, nextCol);
+                    return;
+                }
                 if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'po-form-modal' && typeof focusPoGridCell === 'function') {
                     e.preventDefault();
                     const curRow = (typeof poSelectedRowIdx === 'number' && poSelectedRowIdx >= 0) ? poSelectedRowIdx : 0;
@@ -27854,6 +27928,20 @@ END $$;</div>
             }
             if (e.key === 'Delete') {
                 if (inInput || inGridCell) return;
+                const activeTabObjDel = typeof globalTabs !== 'undefined' ? globalTabs.find(t => t.id === activeTabId) : null;
+                if (activeTabObjDel && activeTabObjDel.kind === 'form' && activeTabObjDel.modalId === 'service-detail-modal' && typeof removeSelectedServiceDetailRow === 'function') {
+                    e.preventDefault();
+                    if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+                    if (serviceDetailSelectedRowIdx >= serviceDetailDraftItems.length) {
+                        resetSdQuickAddDraft();
+                        renderServiceDetailRows();
+                        recalcServiceDetailSummary();
+                        focusServiceDetailCell(serviceDetailDraftItems.length, serviceDetailSelectedColName || 'code');
+                    } else {
+                        removeSelectedServiceDetailRow();
+                    }
+                    return;
+                }
                 if (activeTxSelected.kind && activeTxSelected.idx >= 0) {
                     e.preventDefault();
                     const k = activeTxSelected.kind;
@@ -27976,13 +28064,13 @@ END $$;</div>
         }
         document.addEventListener('input', (ev) => {
             const el = ev.target;
-            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]')) {
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col], [data-sd-col]')) {
                 el._gridCellMode = 'edit';
             }
         }, true);
         document.addEventListener('mouseup', (ev) => {
             const el = ev.target;
-            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && document.activeElement === el && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col]')) {
+            if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && document.activeElement === el && !el.readOnly && el.closest && el.closest('[data-grid-col], [data-po-col], [data-so-col], [data-vf-col], [data-sd-col]')) {
                 try {
                     const vis = getGridInputVisibleValue(el);
                     const s = el.selectionStart;
@@ -31904,6 +31992,26 @@ END $$;</div>
             service_kwitansi: { KWITANSI: 'KWITANSI PEMBAYARAN SERVICE' }
         };
 
+        function formatShortItemName(rawName, maxLen = 35) {
+            const s = String(rawName || '').replace(/\s+/g, ' ').trim();
+            if (!s) return '';
+            if (s.includes('/')) {
+                const parts = s.split(/\s*\/\s*/).filter(Boolean);
+                if (parts.length >= 3 && (s.length > 24 || parts.length >= 4)) {
+                    const two = `${parts[0]}/${parts[1]}...`;
+                    if (two.length <= maxLen) return two;
+                }
+            }
+            if (s.length <= maxLen) return s;
+            const cutLimit = Math.max(12, maxLen - 3);
+            let cut = s.slice(0, cutLimit);
+            const lastSpace = cut.lastIndexOf(' ');
+            if (lastSpace >= Math.floor(cutLimit * 0.6)) {
+                cut = cut.slice(0, lastSpace);
+            }
+            return cut.trimEnd() + '...';
+        }
+
         function getDocShareTitle(doc) {
             return (DOC_SHARE_TITLES[doc.kind] && DOC_SHARE_TITLES[doc.kind][doc.docType]) || String(doc.docType || 'DOKUMEN');
         }
@@ -31993,12 +32101,23 @@ END $$;</div>
                     `Sudah Terima Dari: ${d.payerName || '-'}`,
                     `Untuk Pembayaran: ${d.purpose || '-'}`,
                     `Unit HP: ${d.device || '-'}`,
-                    '--------------------------------',
+                    '--------------------------------'
+                ];
+                if (Array.isArray(d.items) && d.items.length > 0) {
+                    d.items.forEach((it, i) => {
+                        const shortNm = formatShortItemName(it.name || '-') || '-';
+                        const qty = Number(it.qty) || 0;
+                        const price = Number(it.price) || 0;
+                        lines.push(`${i + 1}. ${shortNm} x${qty} = Rp ${formatRp(qty * price)}`);
+                    });
+                    lines.push('--------------------------------');
+                }
+                lines.push(
                     `Total Tagihan: Rp ${formatRp(d.finalTotal || 0)}`,
                     `DP Sebelumnya: Rp ${formatRp(d.dp || 0)}`,
                     `*Sisa / Pelunasan: Rp ${formatRp(d.remaining || 0)}*`,
                     `Terbilang: ${d.terbilang || '-'}`
-                ];
+                );
                 if (d.note) lines.push(`Catatan/Garansi: ${d.note}`);
                 return lines.join('\n');
             }
@@ -32063,7 +32182,8 @@ END $$;</div>
                 const price = Number(it[priceKey]) || 0;
                 totalQty += qty;
                 grand += qty * price;
-                lines.push(`${i + 1}. ${it.name || it.code || '-'}`);
+                const shortNm = formatShortItemName(it.name || it.code || '-') || '-';
+                lines.push(`${i + 1}. ${shortNm}`);
                 lines.push(`    ${qty} x ${formatRp(price)} = ${formatRp(qty * price)}`);
             });
             lines.push('--------------------------------');
@@ -32211,11 +32331,13 @@ END $$;</div>
                 subTotal += qty * price;
                 totalPot += pot;
 
+                const shortItemName = formatShortItemName(it.name || '-') || '-';
+
                 return `
                     <tr>
                         <td class="text-center">${idx + 1}</td>
-                        <td class="font-mono whitespace-nowrap">${esc(it.code || '-')}</td>
-                        <td>${esc(it.name || '-')}</td>
+                        <td class="font-mono whitespace-nowrap overflow-hidden text-ellipsis">${esc(it.code || '-')}</td>
+                        <td style="word-break:break-word;overflow-wrap:anywhere;">${esc(shortItemName)}</td>
                         <td class="text-right font-mono whitespace-nowrap">${formatNum(qty)} ${esc(unit)}</td>
                         <td class="text-right font-mono whitespace-nowrap">${formatRp(price)}</td>
                         <td class="text-right font-mono whitespace-nowrap">${formatRp(pot)}</td>
@@ -32244,16 +32366,25 @@ END $$;</div>
                         </table>
                     </div>
 
-                    <table class="ipos-cp-table">
+                    <table class="ipos-cp-table" style="table-layout:fixed;width:100%;">
+                        <colgroup>
+                            <col style="width:28px;">
+                            <col style="width:82px;">
+                            <col>
+                            <col style="width:66px;">
+                            <col style="width:78px;">
+                            <col style="width:52px;">
+                            <col style="width:88px;">
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th class="text-center w-8">No.</th>
-                                <th class="text-left w-24">Kode Item</th>
+                                <th class="text-center">No.</th>
+                                <th class="text-left">Kode Item</th>
                                 <th class="text-left">Nama Item</th>
-                                <th class="text-right w-20">Jml Satuan</th>
-                                <th class="text-right w-20">Harga</th>
-                                <th class="text-right w-14">Pot</th>
-                                <th class="text-right w-24">Total</th>
+                                <th class="text-right">Jml Satuan</th>
+                                <th class="text-right">Harga</th>
+                                <th class="text-right">Pot</th>
+                                <th class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -32423,8 +32554,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 .ipos-cp-meta td { padding: 1px 2px; vertical-align: top; text-align: left; border: none; background: transparent; }
 .ipos-cp-meta td.lbl { white-space: nowrap; padding-right: 6px; }
 .ipos-cp-meta td.sep { padding-right: 5px; }
-.ipos-cp-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 11px; margin-bottom: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.ipos-cp-table th, .ipos-cp-table td { background: #fff !important; padding: 2px 4px; line-height: 1.25; border: none; }
+.ipos-cp-table { width: 100%; table-layout: fixed; border-collapse: collapse; background: #fff; font-size: 11px; margin-bottom: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ipos-cp-table th, .ipos-cp-table td { background: #fff !important; padding: 2px 4px; line-height: 1.25; border: none; overflow-wrap: anywhere; word-break: break-word; }
 .ipos-cp-table thead th { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: 700; }
 .ipos-cp-table tbody tr:last-child td { border-bottom: 1px solid #000; }
 .ipos-compact-print.ipos-cp-sales .ipos-cp-table { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -32562,7 +32693,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (trx.transferProof) push('Transfer: ' + (trx.transferProof.provider || '-') + (trx.transferProof.ref ? ' / Ref ' + trx.transferProof.ref : ''));
                 L.push(dash);
                 (trx.items || []).forEach(i => {
-                    push(`${i.name}`);
+                    push(`${formatShortItemName(i.name) || i.name}`);
                     btTwoCol(`  ${i.qty} x ${formatRp(i.price)}`, formatRp(i.price * i.qty), cols).forEach(t => L.push({ t }));
                 });
                 L.push(dash);
@@ -39376,9 +39507,32 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         // =========================================================================
         // 8B. MODUL DETAIL PEKERJAAN SERVICE (1 TAB)
         // =========================================================================
+        const SD_EDITABLE_COLS = ['category', 'code', 'name', 'qty', 'modal', 'price'];
         let serviceDetailDraftState = { ticketId: '' };
         let serviceDetailDraftItems = [];
         let serviceDetailSelectedRowIdx = -1;
+        let serviceDetailSelectedColName = 'code';
+        let sdQuickAddDraft = { category: 'PART', code: '', name: '', qty: 1, modal: 0, price: 0, note: '' };
+
+        function resetSdQuickAddDraft(preferredCat = 'PART') {
+            sdQuickAddDraft = {
+                category: preferredCat === 'JASA' ? 'JASA' : 'PART',
+                code: '',
+                name: '',
+                qty: 1,
+                modal: 0,
+                price: 0,
+                note: ''
+            };
+        }
+
+        function getSdTableEls() {
+            return {
+                table: (typeof getActiveFormEl === 'function' ? getActiveFormEl('sd-work-items-table') : null) || document.getElementById('sd-work-items-table'),
+                tbody: (typeof getActiveFormEl === 'function' ? getActiveFormEl('sd-work-items-tbody') : null) || document.getElementById('sd-work-items-tbody'),
+                tfoot: (typeof getActiveFormEl === 'function' ? getActiveFormEl('sd-work-items-tfoot') : null) || document.getElementById('sd-work-items-tfoot')
+            };
+        }
 
         function populateServiceTicketDropdown(selectId, preferredId = '') {
             const sel = document.getElementById(selectId);
@@ -39441,6 +39595,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (noteEl) noteEl.value = '';
                 serviceDetailDraftItems = [];
                 serviceDetailSelectedRowIdx = -1;
+                resetSdQuickAddDraft();
                 renderServiceDetailRows();
                 recalcServiceDetailSummary();
                 markActiveFormTabClean();
@@ -39461,7 +39616,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (Array.isArray(wd.items) && wd.items.length > 0) {
                 serviceDetailDraftItems = wd.items.map(r => ({
                     code: r.code || '',
-                    category: r.category || 'JASA',
+                    category: r.category === 'PART' ? 'PART' : 'JASA',
                     name: r.name || '',
                     qty: Math.max(0, Number(r.qty) || 1),
                     modal: Math.max(0, Number(r.modal) || 0),
@@ -39491,6 +39646,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }];
             }
             serviceDetailSelectedRowIdx = serviceDetailDraftItems.length ? 0 : -1;
+            serviceDetailSelectedColName = 'code';
+            resetSdQuickAddDraft();
             renderServiceDetailRows();
             recalcServiceDetailSummary();
             markActiveFormTabClean();
@@ -39504,91 +39661,391 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         const sdItemPickerState = { rowIdx: -1, activeIdx: 0, rows: [] };
 
         function renderServiceDetailRows() {
-            const tbody = document.getElementById('sd-work-items-tbody');
+            const { tbody, tfoot } = getSdTableEls();
             if (!tbody) return;
-            if (!serviceDetailDraftItems.length) {
-                tbody.innerHTML = `<tr><td colspan="10" class="text-center text-slate-400 py-4">Belum ada rincian pekerjaan. Klik <b>+ Tambah</b> untuk menambah tindakan jasa atau sparepart.</td></tr>`;
-                return;
-            }
-            tbody.innerHTML = serviceDetailDraftItems.map((row, idx) => {
+            const list = Array.isArray(serviceDetailDraftItems) ? serviceDetailDraftItems : [];
+            if (serviceDetailSelectedRowIdx > list.length) serviceDetailSelectedRowIdx = list.length;
+
+            tbody.innerHTML = list.map((row, idx) => {
                 const isSel = idx === serviceDetailSelectedRowIdx;
                 const q = Math.max(0, Number(row.qty) || 0);
+                const m = Math.max(0, Number(row.modal) || 0);
                 const p = Math.max(0, Number(row.price) || 0);
                 const sub = q * p;
-                const codePlaceholder = row.category === 'PART' ? 'Ketik kode / nama part...' : 'Kode jasa / cari item...';
-                const codeCell = `
-                    <div class="flex items-center gap-0.5 w-full">
-                        <input type="text" autocomplete="off" value="${esc(row.code || '')}"
-                            data-sd-row="${idx}" data-sd-col="code"
-                            placeholder="${codePlaceholder}"
-                            oninput="onServiceDetailCodeTyping(${idx}, this.value)"
-                            onblur="onServiceDetailCodeBlur(${idx}, this)"
-                            onkeydown="handleServiceDetailCodeKeydown(event, ${idx}, this)"
-                            onfocus="selectServiceDetailRow(${idx})"
-                            class="po-cell-input flex-1 min-w-0 bg-transparent text-[11px] font-mono font-bold uppercase text-[#133b22]">
-                        <button type="button" tabindex="-1"
-                            onmousedown="event.preventDefault()"
-                            onclick="event.stopPropagation(); openServiceDetailItemPicker(${idx})"
-                            title="Cari & Pilih Part / Jasa (F3)"
-                            class="h-[18px] w-[18px] shrink-0 rounded border border-slate-300 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-500 text-[#18492b] flex items-center justify-center text-[9.5px] leading-none transition-colors">
-                            <i class="fas fa-search"></i>
-                        </button>
-                    </div>`;
+                const cat = row.category === 'PART' ? 'PART' : 'JASA';
+                const codePlaceholder = cat === 'PART' ? 'Kode / nama part...' : 'Kode jasa / cari...';
                 return `
-                    <tr onclick="selectServiceDetailRow(${idx})" class="cursor-pointer ${isSel ? 'po-row-selected ipos-grid-row-selected' : ''}">
+                    <tr onclick="selectServiceDetailRow(${idx})" data-sd-row="${idx}" class="cursor-pointer ${isSel ? 'po-row-selected ipos-grid-row-selected' : ''}">
                         <td class="po-gutter text-center">${isSel ? '<i class="fas fa-caret-right"></i>' : ''}</td>
-                        <td class="text-center">${idx + 1}</td>
-                        <td>${codeCell}</td>
+                        <td class="text-center font-mono text-slate-700 tabular-nums">${idx + 1}</td>
                         <td class="text-center">
-                            <select onchange="onServiceDetailFieldChange(${idx}, 'category', this.value)" class="po-cell-input w-full bg-transparent text-[11px] font-semibold text-center">
-                                <option value="JASA" ${row.category === 'JASA' ? 'selected' : ''}>JASA</option>
-                                <option value="PART" ${row.category === 'PART' ? 'selected' : ''}>SPAREPART</option>
+                            <select data-sd-row="${idx}" data-sd-col="category"
+                                onchange="onServiceDetailFieldChange(${idx}, 'category', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'category', this)"
+                                onfocus="serviceDetailSelectedColName='category'; selectServiceDetailRow(${idx})"
+                                class="po-cell-input w-full bg-transparent text-[11px] font-semibold text-center cursor-pointer">
+                                <option value="JASA" ${cat === 'JASA' ? 'selected' : ''}>JASA</option>
+                                <option value="PART" ${cat === 'PART' ? 'selected' : ''}>SPAREPART</option>
                             </select>
                         </td>
-                        <td><input type="text" data-sd-row="${idx}" data-sd-col="name" value="${esc(row.name)}" oninput="onServiceDetailFieldChange(${idx}, 'name', this.value)" placeholder="Uraian pekerjaan / part..." class="po-cell-input w-full bg-transparent text-[11px] font-medium"></td>
-                        <td><input type="number" min="0" step="1" data-sd-row="${idx}" data-sd-col="qty" value="${q}" oninput="onServiceDetailFieldChange(${idx}, 'qty', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold"></td>
-                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(Math.max(0, Number(row.modal) || 0))}" oninput="onServiceDetailFieldChange(${idx}, 'modal', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right"></td>
-                        <td><input type="text" inputmode="numeric" data-money autocomplete="off" value="${formatNum(p)}" oninput="onServiceDetailFieldChange(${idx}, 'price', this.value)" onfocus="this.select?.()" class="po-cell-input w-full bg-transparent text-right font-bold text-blue-900"></td>
-                        <td class="text-right font-bold text-[#133b22]" id="sd-row-sub-${idx}">${formatRp(sub)}</td>
-                        <td><input type="text" value="${esc(row.note || '')}" oninput="onServiceDetailFieldChange(${idx}, 'note', this.value)" placeholder="Catatan..." class="po-cell-input w-full bg-transparent text-[11px]"></td>
+                        <td>
+                            <div class="flex items-center gap-0.5 w-full">
+                                <input type="text" autocomplete="off" value="${esc(row.code || '')}"
+                                    data-sd-row="${idx}" data-sd-col="code"
+                                    placeholder="${codePlaceholder}"
+                                    onmousedown="onGridInputMouseDown(this)"
+                                    ondblclick="onGridInputDblClick(this)"
+                                    oninput="onServiceDetailCodeTyping(${idx}, this.value)"
+                                    onblur="onServiceDetailCodeBlur(${idx}, this)"
+                                    onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'code', this)"
+                                    onfocus="serviceDetailSelectedColName='code'; selectServiceDetailRow(${idx}); enterGridCellSelectionMode(this)"
+                                    class="po-cell-input flex-1 min-w-0 bg-transparent text-[11px] font-mono font-bold uppercase text-[#133b22]">
+                                <button type="button" tabindex="-1"
+                                    onmousedown="event.preventDefault()"
+                                    onclick="event.stopPropagation(); openServiceDetailItemPicker(${idx})"
+                                    title="Cari & Pilih Part / Jasa (F3)"
+                                    class="h-[17px] w-[17px] shrink-0 rounded border border-slate-300/80 bg-white/70 hover:bg-emerald-50 hover:border-emerald-500 text-[#18492b] flex items-center justify-center text-[9px] leading-none transition-colors">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </td>
+                        <td>
+                            <input type="text" autocomplete="off" data-sd-row="${idx}" data-sd-col="name" value="${esc(row.name || '')}"
+                                placeholder="Uraian pekerjaan / sparepart..."
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailFieldChange(${idx}, 'name', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'name', this)"
+                                onfocus="serviceDetailSelectedColName='name'; selectServiceDetailRow(${idx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-[11px] font-medium text-slate-800">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" inputmode="numeric" data-sd-row="${idx}" data-sd-col="qty" value="${q}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailFieldChange(${idx}, 'qty', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'qty', this)"
+                                onfocus="serviceDetailSelectedColName='qty'; selectServiceDetailRow(${idx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono font-bold tabular-nums text-slate-900">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" inputmode="numeric" data-money autocomplete="off" data-sd-row="${idx}" data-sd-col="modal" value="${formatNum(m)}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailFieldChange(${idx}, 'modal', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'modal', this)"
+                                onfocus="serviceDetailSelectedColName='modal'; selectServiceDetailRow(${idx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono tabular-nums text-slate-800">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" inputmode="numeric" data-money autocomplete="off" data-sd-row="${idx}" data-sd-col="price" value="${formatNum(p)}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailFieldChange(${idx}, 'price', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${idx}, 'price', this)"
+                                onfocus="serviceDetailSelectedColName='price'; selectServiceDetailRow(${idx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono font-bold tabular-nums text-blue-900">
+                        </td>
+                        <td class="text-right font-mono font-bold tabular-nums text-[#133b22]" id="sd-row-sub-${idx}">${formatRp(sub)}</td>
                     </tr>
                 `;
             }).join('');
+
+            if (tfoot) {
+                const qaIdx = list.length;
+                const isQaSel = serviceDetailSelectedRowIdx === qaIdx;
+                const qaCat = sdQuickAddDraft.category === 'JASA' ? 'JASA' : 'PART';
+                const qaQty = Math.max(0, Number(sdQuickAddDraft.qty) || 0);
+                const qaMod = Math.max(0, Number(sdQuickAddDraft.modal) || 0);
+                const qaPrc = Math.max(0, Number(sdQuickAddDraft.price) || 0);
+                const qaSub = qaQty * qaPrc;
+                tfoot.innerHTML = `
+                    <tr onclick="selectServiceDetailRow(${qaIdx})" data-sd-row="${qaIdx}" data-sd-qa="1" class="cursor-pointer ${isQaSel ? 'po-row-selected ipos-grid-row-selected' : ''}">
+                        <td class="po-gutter text-center">${isQaSel ? '<i class="fas fa-caret-right"></i>' : '<i class="fas fa-circle" style="font-size:5px"></i>'}</td>
+                        <td></td>
+                        <td class="text-center">
+                            <select id="sd-qa-category" data-sd-row="${qaIdx}" data-sd-col="category"
+                                onchange="onServiceDetailQuickAddInput('category', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'category', this)"
+                                onfocus="serviceDetailSelectedColName='category'; selectServiceDetailRow(${qaIdx})"
+                                class="po-cell-input w-full bg-transparent text-[11px] font-semibold text-center cursor-pointer">
+                                <option value="JASA" ${qaCat === 'JASA' ? 'selected' : ''}>JASA</option>
+                                <option value="PART" ${qaCat === 'PART' ? 'selected' : ''}>SPAREPART</option>
+                            </select>
+                        </td>
+                        <td>
+                            <div class="flex items-center gap-0.5 w-full">
+                                <input type="text" id="sd-qa-code" autocomplete="off" value="${esc(sdQuickAddDraft.code || '')}"
+                                    data-sd-row="${qaIdx}" data-sd-col="code"
+                                    placeholder="KODE / NAMA + ENTER"
+                                    onmousedown="onGridInputMouseDown(this)"
+                                    ondblclick="onGridInputDblClick(this)"
+                                    oninput="onServiceDetailQuickAddInput('code', this.value)"
+                                    onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'code', this)"
+                                    onfocus="serviceDetailSelectedColName='code'; selectServiceDetailRow(${qaIdx}); enterGridCellSelectionMode(this)"
+                                    class="po-cell-input flex-1 min-w-0 bg-transparent text-[11px] font-mono font-bold uppercase text-[#133b22]">
+                                <button type="button" tabindex="-1"
+                                    onmousedown="event.preventDefault()"
+                                    onclick="event.stopPropagation(); openServiceDetailItemPicker(${qaIdx})"
+                                    title="Cari & Pilih Part / Jasa (F3)"
+                                    class="h-[17px] w-[17px] shrink-0 rounded border border-slate-300/80 bg-white/70 hover:bg-emerald-50 hover:border-emerald-500 text-[#18492b] flex items-center justify-center text-[9px] leading-none transition-colors">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </td>
+                        <td>
+                            <input type="text" id="sd-qa-name" autocomplete="off" data-sd-row="${qaIdx}" data-sd-col="name" value="${esc(sdQuickAddDraft.name || '')}"
+                                placeholder="Uraian pekerjaan / part..."
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailQuickAddInput('name', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'name', this)"
+                                onfocus="serviceDetailSelectedColName='name'; selectServiceDetailRow(${qaIdx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-[11px] font-medium text-slate-800">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" id="sd-qa-qty" inputmode="numeric" data-sd-row="${qaIdx}" data-sd-col="qty" value="${qaQty}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailQuickAddInput('qty', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'qty', this)"
+                                onfocus="serviceDetailSelectedColName='qty'; selectServiceDetailRow(${qaIdx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono font-semibold tabular-nums text-slate-800">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" id="sd-qa-modal" inputmode="numeric" data-money autocomplete="off" data-sd-row="${qaIdx}" data-sd-col="modal" value="${formatNum(qaMod)}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailQuickAddInput('modal', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'modal', this)"
+                                onfocus="serviceDetailSelectedColName='modal'; selectServiceDetailRow(${qaIdx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono tabular-nums text-slate-700">
+                        </td>
+                        <td class="text-right">
+                            <input type="text" id="sd-qa-price" inputmode="numeric" data-money autocomplete="off" data-sd-row="${qaIdx}" data-sd-col="price" value="${formatNum(qaPrc)}"
+                                onmousedown="onGridInputMouseDown(this)"
+                                ondblclick="onGridInputDblClick(this)"
+                                oninput="onServiceDetailQuickAddInput('price', this.value)"
+                                onkeydown="handleServiceDetailGridKeydown(event, ${qaIdx}, 'price', this)"
+                                onfocus="serviceDetailSelectedColName='price'; selectServiceDetailRow(${qaIdx}); enterGridCellSelectionMode(this)"
+                                class="po-cell-input w-full bg-transparent text-right font-mono font-semibold tabular-nums text-blue-900">
+                        </td>
+                        <td class="text-right font-mono font-semibold tabular-nums text-slate-500" id="sd-qa-sub">${formatRp(qaSub)}</td>
+                    </tr>
+                `;
+            }
+
+            if (typeof enhanceMoneyAll === 'function') {
+                enhanceMoneyAll(tbody);
+                if (tfoot) enhanceMoneyAll(tfoot);
+            }
             attachServiceDetailCodeLiveSearch();
         }
 
         function focusServiceDetailCell(idx, col = 'name') {
-            const tbody = document.getElementById('sd-work-items-tbody');
-            if (!tbody || idx < 0 || idx >= serviceDetailDraftItems.length) return;
-            selectServiceDetailRow(idx);
-            const tr = tbody.children[idx];
-            if (!tr) return;
-            const target = col === 'code'
-                ? tr.querySelector('input[data-sd-col="code"]')
-                : (col === 'qty'
-                    ? tr.querySelector('input[data-sd-col="qty"]')
-                    : tr.querySelector('input[data-sd-col="name"]'));
-            if (target) {
-                setTimeout(() => {
-                    target.focus();
-                    if (col === 'qty' || col === 'code') try { target.select(); } catch (_) {}
-                }, 15);
+            const { table } = getSdTableEls();
+            if (!table) return false;
+            const maxRow = serviceDetailDraftItems.length;
+            const targetRow = Math.max(0, Math.min(idx, maxRow));
+            const targetCol = SD_EDITABLE_COLS.includes(col) ? col : 'code';
+            const target = table.querySelector(`[data-sd-row="${targetRow}"][data-sd-col="${targetCol}"]`);
+            if (!target) return false;
+            serviceDetailSelectedColName = targetCol;
+            selectServiceDetailRow(targetRow);
+            try { target.closest('tr')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+            target.focus();
+            if (target.tagName === 'INPUT') {
+                enterGridCellSelectionMode(target);
             }
+            return true;
         }
 
         function applyMasterItemToServiceDetailRow(idx, matched, nextFocusCol = 'qty') {
+            if (!matched) return;
+            if (idx >= serviceDetailDraftItems.length) {
+                const qty = Math.max(1, Number(sdQuickAddDraft.qty) || 1);
+                const fifo = computeServiceSparepartFifoCost(matched.code, 1);
+                const modal = fifo.totalCost || Math.max(0, Number(matched.cost) || 0);
+                const price = Math.max(0, Number(matched.price) || 0);
+                serviceDetailDraftItems.push({
+                    code: matched.code,
+                    category: 'PART',
+                    name: matched.name || matched.code,
+                    qty,
+                    modal,
+                    price,
+                    note: ''
+                });
+                const newIdx = serviceDetailDraftItems.length - 1;
+                serviceDetailSelectedRowIdx = newIdx;
+                resetSdQuickAddDraft();
+                renderServiceDetailRows();
+                recalcServiceDetailSummary();
+                if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+                if (nextFocusCol) focusServiceDetailCell(newIdx, nextFocusCol);
+                return;
+            }
             const row = serviceDetailDraftItems[idx];
-            if (!row || !matched) return;
+            if (!row) return;
+            row.category = 'PART';
             onServiceDetailSparepartSelected(idx, matched.code);
             if (nextFocusCol) focusServiceDetailCell(idx, nextFocusCol);
         }
 
+        function hasSdQuickAddContent() {
+            return Boolean(
+                String(sdQuickAddDraft.code || '').trim() ||
+                String(sdQuickAddDraft.name || '').trim() ||
+                (Number(sdQuickAddDraft.price) || 0) > 0 ||
+                (Number(sdQuickAddDraft.modal) || 0) > 0
+            );
+        }
+
+        function commitSdQuickAddRow({ allowEmptyBlank = false, focusCol = 'code' } = {}) {
+            const hasContent = hasSdQuickAddContent();
+            if (!hasContent && !allowEmptyBlank) return false;
+            const cat = sdQuickAddDraft.category === 'JASA' ? 'JASA' : 'PART';
+            const rawCode = String(sdQuickAddDraft.code || '').trim();
+            const rawName = String(sdQuickAddDraft.name || '').trim();
+            serviceDetailDraftItems.push({
+                code: rawCode || (cat === 'JASA' && hasContent ? `JASA-${serviceDetailDraftItems.length + 1}` : ''),
+                category: cat,
+                name: rawName || rawCode || '',
+                qty: Math.max(1, Number(sdQuickAddDraft.qty) || 1),
+                modal: Math.max(0, Number(sdQuickAddDraft.modal) || 0),
+                price: Math.max(0, Number(sdQuickAddDraft.price) || 0),
+                note: ''
+            });
+            const newIdx = serviceDetailDraftItems.length - 1;
+            resetSdQuickAddDraft(cat);
+            renderServiceDetailRows();
+            recalcServiceDetailSummary();
+            if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+            if (hasContent) {
+                focusServiceDetailCell(serviceDetailDraftItems.length, focusCol);
+            } else {
+                focusServiceDetailCell(newIdx, focusCol);
+            }
+            return true;
+        }
+
+        function onServiceDetailQuickAddInput(field, val) {
+            if (field === 'category') {
+                sdQuickAddDraft.category = val === 'JASA' ? 'JASA' : 'PART';
+                return;
+            }
+            if (field === 'code') {
+                sdQuickAddDraft.code = String(val ?? '');
+                return;
+            }
+            if (field === 'name') {
+                sdQuickAddDraft.name = String(val ?? '');
+                return;
+            }
+            if (field === 'qty') {
+                const digits = String(val ?? '').replace(/[^0-9]/g, '');
+                const qtyEl = document.getElementById('sd-qa-qty');
+                if (qtyEl && digits !== String(val ?? '')) qtyEl.value = digits;
+                sdQuickAddDraft.qty = Math.max(0, parseInt(digits, 10) || 0);
+            } else if (field === 'modal' || field === 'price') {
+                const num = Math.max(0, Number(val) || parsePoMoneyNum(val));
+                sdQuickAddDraft[field] = Math.round(num);
+            }
+            const subEl = document.getElementById('sd-qa-sub');
+            if (subEl) subEl.textContent = formatRp((Number(sdQuickAddDraft.qty) || 0) * (Number(sdQuickAddDraft.price) || 0));
+            recalcServiceDetailSummary();
+        }
+
+        function handleServiceDetailGridKeydown(ev, rowIdx, colName, inputEl) {
+            if (!ev) return;
+            if (ev.key === 'F3') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openServiceDetailItemPicker(rowIdx, colName === 'code' ? (inputEl?.value || '') : '');
+                return;
+            }
+            if (onGridInputKeydownModeTrack(ev, inputEl) === 'handled') return;
+            const isQa = rowIdx >= serviceDetailDraftItems.length;
+
+            if (isGridInputDeleteRowTrigger(ev, inputEl)) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
+                if (isQa) {
+                    resetSdQuickAddDraft();
+                    renderServiceDetailRows();
+                    recalcServiceDetailSummary();
+                    focusServiceDetailCell(serviceDetailDraftItems.length, colName);
+                    return;
+                }
+                if (serviceDetailDraftItems.length <= 1) {
+                    showToast('Minimal menyisakan 1 baris rincian pekerjaan.', 'info');
+                    return;
+                }
+                serviceDetailDraftItems.splice(rowIdx, 1);
+                const nextRow = Math.min(rowIdx, serviceDetailDraftItems.length - 1);
+                serviceDetailSelectedRowIdx = nextRow;
+                renderServiceDetailRows();
+                recalcServiceDetailSummary();
+                if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+                focusServiceDetailCell(nextRow, colName);
+                return;
+            }
+
+            if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+                if (colName === 'code' && inputEl?._iclsOpen) return;
+                if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !shouldGridHorizontalNavMove(ev, inputEl)) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const colIdx = SD_EDITABLE_COLS.indexOf(colName);
+                let nextRow = rowIdx;
+                let nextCol = colName;
+                if (ev.key === 'ArrowUp') {
+                    nextRow = Math.max(0, rowIdx - 1);
+                } else if (ev.key === 'ArrowDown') {
+                    if (isQa) {
+                        commitSdQuickAddRow({ allowEmptyBlank: true, focusCol: colName });
+                        return;
+                    }
+                    nextRow = Math.min(serviceDetailDraftItems.length, rowIdx + 1);
+                } else if (ev.key === 'ArrowLeft') {
+                    if (colIdx <= 0) return;
+                    nextCol = SD_EDITABLE_COLS[colIdx - 1];
+                } else if (ev.key === 'ArrowRight') {
+                    if (colIdx >= SD_EDITABLE_COLS.length - 1) return;
+                    nextCol = SD_EDITABLE_COLS[colIdx + 1];
+                }
+                focusServiceDetailCell(nextRow, nextCol);
+                return;
+            }
+
+            if (ev.key === 'Enter') {
+                if (colName === 'code') return; // Ditangani oleh attachItemCodeLiveSearch
+                ev.preventDefault();
+                ev.stopPropagation();
+                const colIdx = SD_EDITABLE_COLS.indexOf(colName);
+                if (colIdx >= 0 && colIdx < SD_EDITABLE_COLS.length - 1) {
+                    focusServiceDetailCell(rowIdx, SD_EDITABLE_COLS[colIdx + 1]);
+                    return;
+                }
+                // Ujung baris (kolom price / Tarif / Harga)
+                if (isQa) {
+                    commitSdQuickAddRow({ allowEmptyBlank: true, focusCol: 'code' });
+                } else if (rowIdx < serviceDetailDraftItems.length - 1) {
+                    focusServiceDetailCell(rowIdx + 1, 'code');
+                } else {
+                    focusServiceDetailCell(serviceDetailDraftItems.length, 'code');
+                }
+            }
+        }
+
         function attachServiceDetailCodeLiveSearch() {
             if (typeof attachItemCodeLiveSearch !== 'function') return;
-            const tbody = document.getElementById('sd-work-items-tbody');
-            if (!tbody) return;
-            tbody.querySelectorAll('input[data-sd-col="code"]').forEach(codeInp => {
+            const { table } = getSdTableEls();
+            if (!table) return;
+            table.querySelectorAll('input[data-sd-col="code"]').forEach(codeInp => {
                 const rIdx = Number(codeInp.dataset.sdRow);
+                const isQa = rIdx >= serviceDetailDraftItems.length;
                 attachItemCodeLiveSearch(codeInp, {
                     priceLabel: 'Harga',
                     getPrice: (it) => Number(it?.price) || 0,
@@ -39596,6 +40053,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     onExactEnter: (matched) => applyMasterItemToServiceDetailRow(rIdx, matched, 'qty'),
                     onEmptyEnter: () => focusServiceDetailCell(rIdx, 'name'),
                     onNotFound: (rawUpper) => {
+                        if (isQa) {
+                            sdQuickAddDraft.code = String(codeInp.value || '').trim();
+                            if (sdQuickAddDraft.category === 'JASA') {
+                                focusServiceDetailCell(rIdx, 'name');
+                            } else {
+                                openServiceDetailItemPicker(rIdx, rawUpper);
+                            }
+                            return;
+                        }
                         const row = serviceDetailDraftItems[rIdx];
                         if (row && row.category === 'JASA') {
                             row.code = String(codeInp.value || '').trim();
@@ -39606,17 +40072,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     },
                     onTab: (ev, meta) => {
                         if (ev.shiftKey) return;
-                        const row = serviceDetailDraftItems[rIdx];
-                        if (!row) return;
                         const raw = String(codeInp.value || '').trim();
                         const rawUpper = raw.toUpperCase();
+                        const curCat = isQa ? sdQuickAddDraft.category : (serviceDetailDraftItems[rIdx]?.category || 'JASA');
                         if (meta?.activeMatch) {
                             ev.preventDefault();
                             applyMasterItemToServiceDetailRow(rIdx, meta.activeMatch, 'qty');
                             return;
                         }
                         if (!raw) return;
-                        if (row.category === 'PART') {
+                        if (curCat === 'PART') {
                             const exactBc = typeof findItemByExactBarcode === 'function' ? findItemByExactBarcode(rawUpper) : null;
                             const exactCode = !exactBc ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === rawUpper) : null;
                             const picked = exactBc || exactCode;
@@ -39624,18 +40089,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 ev.preventDefault();
                                 applyMasterItemToServiceDetailRow(rIdx, picked, 'qty');
                             }
-                        } else {
-                            row.code = raw;
+                        } else if (isQa) {
+                            sdQuickAddDraft.code = raw;
+                        } else if (serviceDetailDraftItems[rIdx]) {
+                            serviceDetailDraftItems[rIdx].code = raw;
                         }
                     },
-                    onFallbackArrow: (ev) => {
-                        if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-                            ev.preventDefault();
-                            const maxRow = Math.max(0, serviceDetailDraftItems.length - 1);
-                            const nextRow = ev.key === 'ArrowUp' ? Math.max(0, rIdx - 1) : Math.min(maxRow, rIdx + 1);
-                            focusServiceDetailCell(nextRow, 'code');
-                        }
-                    }
+                    onFallbackArrow: (ev) => handleServiceDetailGridKeydown(ev, rIdx, 'code', codeInp)
                 });
             });
         }
@@ -39643,9 +40103,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function onServiceDetailCodeTyping(idx, val) {
             const row = serviceDetailDraftItems[idx];
             if (!row) return;
-            if (row.category === 'JASA') {
-                row.code = String(val ?? '');
-            }
+            row.code = String(val ?? '');
         }
 
         function onServiceDetailCodeBlur(idx, inputEl) {
@@ -39676,12 +40134,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function handleServiceDetailCodeKeydown(ev, idx, inputEl) {
-            if (!ev) return;
-            if (ev.key === 'F3') {
-                ev.preventDefault();
-                ev.stopPropagation();
-                openServiceDetailItemPicker(idx, inputEl?.value || '');
-            }
+            handleServiceDetailGridKeydown(ev, idx, 'code', inputEl);
         }
 
         function openServiceDetailItemPickerForActiveRow() {
@@ -39690,9 +40143,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 openServiceDetailItemPicker(0, '');
                 return;
             }
-            const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx < serviceDetailDraftItems.length)
+            const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx <= serviceDetailDraftItems.length)
                 ? serviceDetailSelectedRowIdx
-                : 0;
+                : serviceDetailDraftItems.length;
             openServiceDetailItemPicker(idx, '');
         }
 
@@ -39725,7 +40178,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function closeServiceDetailItemPicker(restoreFocus = true) {
             const modal = document.getElementById('sd-item-picker-modal');
             if (modal) modal.classList.add('hidden');
-            if (restoreFocus && sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx < serviceDetailDraftItems.length) {
+            if (restoreFocus && sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx <= serviceDetailDraftItems.length) {
                 focusServiceDetailCell(sdItemPickerState.rowIdx, 'code');
             }
         }
@@ -39781,13 +40234,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function chooseServiceDetailPickerItem(idx) {
             const it = sdItemPickerState.rows[idx];
             if (!it) return;
-            const targetRow = (sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx < serviceDetailDraftItems.length)
+            const targetRow = (sdItemPickerState.rowIdx >= 0 && sdItemPickerState.rowIdx <= serviceDetailDraftItems.length)
                 ? sdItemPickerState.rowIdx
-                : 0;
+                : serviceDetailDraftItems.length;
             closeServiceDetailItemPicker(false);
-            if (!serviceDetailDraftItems.length) {
-                addServiceDetailRow('PART');
-            }
             applyMasterItemToServiceDetailRow(targetRow, it, 'qty');
         }
 
@@ -39819,14 +40269,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function selectServiceDetailRow(idx) {
             if (serviceDetailSelectedRowIdx === idx) return;
             serviceDetailSelectedRowIdx = idx;
-            const tbody = document.getElementById('sd-work-items-tbody');
-            if (!tbody) return;
-            Array.from(tbody.children).forEach((tr, i) => {
-                const active = i === idx;
+            const { table } = getSdTableEls();
+            if (!table) return;
+            table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+                const rIdx = Number(tr.dataset.sdRow);
+                const active = rIdx === idx;
                 tr.classList.toggle('po-row-selected', active);
                 tr.classList.toggle('ipos-grid-row-selected', active);
                 const g = tr.querySelector('td.po-gutter');
-                if (g) g.innerHTML = active ? '<i class="fas fa-caret-right"></i>' : '';
+                if (g) {
+                    if (active) g.innerHTML = '<i class="fas fa-caret-right"></i>';
+                    else g.innerHTML = tr.dataset.sdQa === '1' ? '<i class="fas fa-circle" style="font-size:5px"></i>' : '';
+                }
             });
         }
 
@@ -39848,15 +40302,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function focusSelectedServiceDetailRow() {
-            const tbody = document.getElementById('sd-work-items-tbody');
-            if (!tbody || !serviceDetailDraftItems.length) return;
-            const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx < serviceDetailDraftItems.length) ? serviceDetailSelectedRowIdx : 0;
+            if (!serviceDetailDraftItems.length) {
+                focusServiceDetailCell(0, 'code');
+                return;
+            }
+            const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx <= serviceDetailDraftItems.length) ? serviceDetailSelectedRowIdx : 0;
             const row = serviceDetailDraftItems[idx];
-            focusServiceDetailCell(idx, (row && row.category === 'PART' && !row.code) ? 'code' : 'name');
+            focusServiceDetailCell(idx, (row && row.category === 'PART' && !row.code) ? 'code' : (idx >= serviceDetailDraftItems.length ? 'code' : 'name'));
         }
 
         function removeSelectedServiceDetailRow() {
             if (!serviceDetailDraftItems.length) return;
+            if (serviceDetailDraftItems.length <= 1) {
+                showToast('Minimal menyisakan 1 baris rincian pekerjaan.', 'info');
+                return;
+            }
             const idx = (serviceDetailSelectedRowIdx >= 0 && serviceDetailSelectedRowIdx < serviceDetailDraftItems.length)
                 ? serviceDetailSelectedRowIdx
                 : serviceDetailDraftItems.length - 1;
@@ -39864,6 +40324,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             serviceDetailSelectedRowIdx = Math.min(idx, serviceDetailDraftItems.length - 1);
             renderServiceDetailRows();
             recalcServiceDetailSummary();
+            if (typeof markActiveFormTabDirty === 'function') markActiveFormTabDirty();
+            focusServiceDetailCell(serviceDetailSelectedRowIdx, serviceDetailSelectedColName || 'code');
         }
 
         function onServiceDetailSparepartSelected(idx, code) {
@@ -39892,11 +40354,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (row.category === 'JASA' && !row.code) row.code = `JASA-${idx + 1}`;
                 renderServiceDetailRows();
                 recalcServiceDetailSummary();
+                focusServiceDetailCell(idx, 'category');
                 return;
             }
-            if (field === 'qty' || field === 'modal' || field === 'price') {
-                const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
-                row[field] = Math.max(0, isNaN(parsed) ? 0 : (field === 'qty' ? parsed : Math.round(parsed)));
+            if (field === 'qty') {
+                const digits = String(val ?? '').replace(/[^0-9]/g, '');
+                const { tbody } = getSdTableEls();
+                const qtyEl = tbody?.querySelector(`input[data-sd-row="${idx}"][data-sd-col="qty"]`);
+                if (qtyEl && digits !== String(val ?? '')) qtyEl.value = digits;
+                row.qty = Math.max(0, parseInt(digits, 10) || 0);
+                const subCell = document.getElementById(`sd-row-sub-${idx}`);
+                if (subCell) subCell.textContent = formatRp((Number(row.qty) || 0) * (Number(row.price) || 0));
+                recalcServiceDetailSummary();
+                return;
+            }
+            if (field === 'modal' || field === 'price') {
+                const parsed = Math.max(0, Number(val) || parsePoMoneyNum(val));
+                row[field] = Math.round(parsed);
                 const subCell = document.getElementById(`sd-row-sub-${idx}`);
                 if (subCell) subCell.textContent = formatRp((Number(row.qty) || 0) * (Number(row.price) || 0));
                 recalcServiceDetailSummary();
@@ -39917,6 +40391,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 totalModal += q * Math.max(0, Number(r.modal) || 0);
                 totalPrice += q * Math.max(0, Number(r.price) || 0);
             });
+            if (hasSdQuickAddContent()) {
+                const qaQty = Math.max(0, Number(sdQuickAddDraft.qty) || 0);
+                totalModal += qaQty * Math.max(0, Number(sdQuickAddDraft.modal) || 0);
+                totalPrice += qaQty * Math.max(0, Number(sdQuickAddDraft.price) || 0);
+            }
             const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = formatRp(v); };
             setTxt('sd-sum-est', est);
             setTxt('sd-sum-total', totalPrice);
@@ -39936,6 +40415,23 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return false;
             }
             if (!(await guardOpenPeriod(t.date))) return false;
+            if (hasSdQuickAddContent()) {
+                const cat = sdQuickAddDraft.category === 'JASA' ? 'JASA' : 'PART';
+                const rawCode = String(sdQuickAddDraft.code || '').trim();
+                const rawName = String(sdQuickAddDraft.name || '').trim();
+                serviceDetailDraftItems.push({
+                    code: rawCode || (cat === 'JASA' ? `JASA-${serviceDetailDraftItems.length + 1}` : ''),
+                    category: cat,
+                    name: rawName || rawCode || 'Pekerjaan Service',
+                    qty: Math.max(1, Number(sdQuickAddDraft.qty) || 1),
+                    modal: Math.max(0, Number(sdQuickAddDraft.modal) || 0),
+                    price: Math.max(0, Number(sdQuickAddDraft.price) || 0),
+                    note: ''
+                });
+                resetSdQuickAddDraft(cat);
+                renderServiceDetailRows();
+                recalcServiceDetailSummary();
+            }
             const cleanItems = serviceDetailDraftItems
                 .filter(r => (r.name || '').trim() || (r.code || '').trim() || (Number(r.price) || 0) > 0)
                 .map(r => ({
@@ -40597,10 +41093,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const itemRows = items.map((r, i) => `
                 <tr>
                     <td class="border border-slate-300 px-2 py-0.5 text-center">${i + 1}</td>
-                    <td class="border border-slate-300 px-2 py-0.5">${esc(r.name)}</td>
-                    <td class="border border-slate-300 px-2 py-0.5 text-right">${formatNum(r.qty)}</td>
-                    <td class="border border-slate-300 px-2 py-0.5 text-right">${formatRp(r.price)}</td>
-                    <td class="border border-slate-300 px-2 py-0.5 text-right font-bold">${formatRp((Number(r.qty) || 0) * (Number(r.price) || 0))}</td>
+                    <td class="border border-slate-300 px-2 py-0.5" style="word-break:break-word;overflow-wrap:anywhere;">${esc(formatShortItemName(r.name) || '-')}</td>
+                    <td class="border border-slate-300 px-2 py-0.5 text-right whitespace-nowrap">${formatNum(r.qty)}</td>
+                    <td class="border border-slate-300 px-2 py-0.5 text-right font-mono whitespace-nowrap">${formatRp(r.price)}</td>
+                    <td class="border border-slate-300 px-2 py-0.5 text-right font-mono font-bold whitespace-nowrap">${formatRp((Number(r.qty) || 0) * (Number(r.price) || 0))}</td>
                 </tr>
             `).join('');
 
@@ -40625,14 +41121,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         <tr><td class="py-1 font-semibold">Untuk Pembayaran</td><td class="py-1">:</td><td class="py-1 border-b border-dotted border-slate-400">${esc(purpose)} (Unit: <b>${esc(t.device || '-')}</b>)</td></tr>
                     </table>
 
-                    <table class="w-full border-collapse text-[10.5px] mb-3">
+                    <table class="w-full border-collapse text-[10.5px] mb-3" style="table-layout:fixed;width:100%;">
+                        <colgroup>
+                            <col style="width:32px;">
+                            <col>
+                            <col style="width:48px;">
+                            <col style="width:92px;">
+                            <col style="width:98px;">
+                        </colgroup>
                         <thead>
                             <tr class="bg-slate-100">
-                                <th class="border border-slate-300 px-2 py-1 w-8">No</th>
+                                <th class="border border-slate-300 px-2 py-1">No</th>
                                 <th class="border border-slate-300 px-2 py-1 text-left">Rincian Pekerjaan / Sparepart</th>
-                                <th class="border border-slate-300 px-2 py-1 text-right w-12">Qty</th>
-                                <th class="border border-slate-300 px-2 py-1 text-right w-24">Harga</th>
-                                <th class="border border-slate-300 px-2 py-1 text-right w-24">Subtotal</th>
+                                <th class="border border-slate-300 px-2 py-1 text-right">Qty</th>
+                                <th class="border border-slate-300 px-2 py-1 text-right">Harga</th>
+                                <th class="border border-slate-300 px-2 py-1 text-right">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>${itemRows}</tbody>
@@ -54192,9 +54695,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 </div>
                 <div class="space-y-1 border-b border-dashed border-slate-400 pb-2 mb-2">
                     ${(trx.items || []).map(i => `
-                        <div class="flex justify-between">
-                            <span>${esc(i.name)} x${i.qty}</span>
-                            <b>${formatRp(i.price * i.qty)}</b>
+                        <div class="flex justify-between gap-2">
+                            <span class="min-w-0 break-words">${esc(formatShortItemName(i.name) || i.name)} x${i.qty}</span>
+                            <b class="shrink-0 whitespace-nowrap">${formatRp(i.price * i.qty)}</b>
                         </div>
                     `).join('')}
                 </div>
@@ -54265,7 +54768,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (trx.ppob?.ref) L.push(`Ref/SN/Token: ${trx.ppob.ref}`);
             else if (trx.transferProof?.ref) L.push(`Ref Transfer: ${trx.transferProof.ref}`);
             L.push('------------------------------');
-            (trx.items || []).forEach(i => L.push(`${i.name} x${i.qty}  Rp ${formatRp(i.price * i.qty)}`));
+            (trx.items || []).forEach(i => L.push(`${formatShortItemName(i.name) || i.name} x${i.qty}  Rp ${formatRp(i.price * i.qty)}`));
             L.push('------------------------------', `*TOTAL: Rp ${formatRp(trx.total)}*`);
             if (st.storeFooter) L.push('', st.storeFooter);
             return L.join('\n');
