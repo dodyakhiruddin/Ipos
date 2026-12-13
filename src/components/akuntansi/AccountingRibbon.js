@@ -239,7 +239,6 @@
             items: [
                 { id: 'daftar_jurnal', label: 'Daftar\nJurnal', iconKey: 'daftar_jurnal', title: 'Daftar Jurnal' },
                 { id: 'buku_besar', label: 'Buku Besar', iconKey: 'buku_besar', title: 'Buku Besar' },
-                { id: 'opname_dana', label: 'Opname\nDana', iconKey: 'opname_dana', title: 'Opname Sumber Dana (Kas, Bank & PPOB)' },
                 { id: 'labarugi', label: 'Laba Rugi', iconKey: 'labarugi', title: 'Laporan Laba Rugi', small: true },
                 { id: 'neraca', label: 'Neraca', iconKey: 'neraca', title: 'Neraca Keuangan', small: true }
             ]

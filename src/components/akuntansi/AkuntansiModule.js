@@ -399,7 +399,7 @@
                 color: #ffffff;
             }
             .ipos5-table.ipos5-kas-table td {
-                border: 1px solid #cbd5e1;
+                border: 1px solid #D0D7D4;
             }
             .ipos5-table.ipos5-kas-table tbody tr:nth-child(odd) {
                 background-color: #ffffff;
@@ -412,6 +412,12 @@
             }
             .ipos5-table.ipos5-kas-table tbody tr.ipos5-kas-row-editing {
                 background-color: #fffbeb;
+            }
+            .ipos5-table.ipos5-kas-table tfoot td {
+                background-color: #E8F5E9;
+                border: 1px solid #D0D7D4;
+                color: #14532d;
+                font-weight: 700;
             }
             .ipos5-row-header {
                 background: #f3f4f6 !important;

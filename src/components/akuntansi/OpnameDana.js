@@ -1446,7 +1446,17 @@
     }
 
     function rerender() {
-        if (global.AkuntansiModule && typeof global.AkuntansiModule.render === 'function') {
+        const laporanSec = document.getElementById('view-laporan');
+        const laporanOpnameHost = document.getElementById('rpt-opname-dana-host');
+        if (laporanSec && !laporanSec.classList.contains('hidden') && laporanOpnameHost && !laporanOpnameHost.classList.contains('hidden')) {
+            if (typeof global.renderLaporanOpnameDana === 'function') {
+                global.renderLaporanOpnameDana();
+            } else {
+                laporanOpnameHost.innerHTML = render();
+            }
+        }
+        const accSec = document.getElementById('view-akuntansi');
+        if (accSec && !accSec.classList.contains('hidden') && global.AkuntansiModule && typeof global.AkuntansiModule.render === 'function') {
             global.AkuntansiModule.render();
         }
         const ppobSec = document.getElementById('view-ppob');

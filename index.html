@@ -8416,6 +8416,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- HOST OPNAME SUMBER DANA (DIPINDAHKAN KE MENU LAPORAN DI SAMPING RIWAYAT SUMBER DANA) -->
+            <div id="rpt-opname-dana-host" class="hidden"></div>
         </section>
 
                 <!-- ==================== MENU 12: PETUNJUK DAN PENGUNAAN ==================== -->
@@ -18391,7 +18394,7 @@ END $$;</div>
                 'hutang_beredar', 'hutang_total', 'hutang_ledger',
                 'piutang_beredar', 'piutang_total', 'piutang_ledger',
                 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail',
-                'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'
+                'setoran_toko', 'kas_laci', 'riwayat_sumber_dana', 'opname_dana'
             ].includes(rptSub);
             if (!isCustom) {
                 const sumEl = document.getElementById('rpt-summary');
@@ -18590,6 +18593,9 @@ END $$;</div>
                 if (key === 'lr_jual' || key === 'lr_analisa_detail' || key === 'lr_rugi_laba') {
                     return { any: ['report.profit'], label: 'Laporan Laba / Rugi' };
                 }
+                if (key === 'opname_dana') {
+                    return { any: ['acc.view', 'wallet.manage', 'report.view'], label: 'Opname Sumber Dana' };
+                }
                 return { any: ['report.view'], label: 'Menu Laporan' };
             }
             return null;
@@ -18598,12 +18604,12 @@ END $$;</div>
             if (subOpt) return subOpt;
             if (viewId === 'kasir' && !hasPermission('sales.faktur') && hasPermission('sales.kasir')) return 'kasir';
             if (viewId === 'akuntansi' && !hasPermission('acc.view')) {
-                if (hasPermission('wallet.manage')) return 'opname_dana';
                 if (hasPermission('acc.biaya')) return 'kas_keluar';
                 if (hasPermission('acc.saldo_awal')) return 'saldo_awal_perkiraan';
             }
-            if (viewId === 'laporan' && !hasPermission('report.view') && hasPermission('report.profit')) {
-                return 'lr_rugi_laba';
+            if (viewId === 'laporan' && !hasPermission('report.view')) {
+                if (hasPermission('report.profit')) return 'lr_rugi_laba';
+                if (hasPermission('wallet.manage') || hasPermission('acc.view')) return 'opname_dana';
             }
             return subOpt;
         }
@@ -20277,6 +20283,7 @@ END $$;</div>
             'fa-piggy-bank': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>',
             'fa-percent': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" x2="9" y1="9" y2="15"/><circle cx="9.5" cy="9.5" r=".75" fill="currentColor"/><circle cx="14.5" cy="14.5" r=".75" fill="currentColor"/></svg>',
             'fa-history': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+            'fa-clipboard-check': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',
             'fa-sign-out-alt': '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>'
         };
         function getDesktopRibbonGroups(tabId) {
@@ -20432,7 +20439,6 @@ END $$;</div>
                         grp('Akuntansi', [
                             g(C.emerald, 'acc:daftar_jurnal', 'Daftar\nJurnal', () => switchAccSubTab('daftar_jurnal'), isAccActive('daftar_jurnal'), null, false, hasPermission('acc.view')),
                             g(C.rose, 'acc:buku_besar', 'Buku Besar', () => switchAccSubTab('buku_besar'), isAccActive('buku_besar'), null, false, hasPermission('acc.view')),
-                            g(C.emerald, 'acc:opname_dana', 'Opname\nDana', () => switchAccSubTab('opname_dana'), isAccActive('opname_dana'), null, false, hasAnyPermission(['acc.view', 'wallet.manage'])),
                             g(C.sky, 'acc:labarugi', 'Laba Rugi', () => switchAccSubTab('labarugi'), isAccActive('labarugi'), null, true, hasPermission('acc.view')),
                             g(C.indigo, 'acc:neraca', 'Neraca', () => switchAccSubTab('neraca'), isAccActive('neraca'), null, true, hasPermission('acc.view'))
                         ]),
@@ -20473,7 +20479,8 @@ END $$;</div>
                             g(C.purple, 'fa-hand-holding-usd', 'Lap. Piutang', null, grpId === 'piutang', rptDd('piutang', 'fa-hand-holding-usd'), false, hasPermission('report.view')),
                             g(C.indigo, 'fa-balance-scale', 'Laba / Rugi', null, grpId === 'labarugi', rptDd('labarugi', 'fa-balance-scale'), false, hasPermission('report.profit')),
                             g(C.teal, 'fa-money-bill-wave', 'Setoran', null, grpId === 'setoran', rptDd('setoran', 'fa-money-bill-wave'), false, hasPermission('report.view')),
-                            g(C.sky, 'fa-wallet', 'Riwayat\nSumber Dana', () => switchReportSubTab('riwayat_sumber_dana'), activeReportTab === 'riwayat_sumber_dana', null, false, hasPermission('report.view'))
+                            g(C.sky, 'fa-wallet', 'Riwayat\nSumber Dana', () => switchReportSubTab('riwayat_sumber_dana'), activeReportTab === 'riwayat_sumber_dana', null, false, hasPermission('report.view')),
+                            g(C.emerald, 'acc:opname_dana', 'Opname\nDana', () => switchReportSubTab('opname_dana'), activeReportTab === 'opname_dana', null, false, hasAnyPermission(['acc.view', 'wallet.manage', 'report.view']))
                         ]),
                         grp('Ekspor', [
                             g(C.emerald, 'fa-file-excel', 'Export Excel', () => exportReportExcel(), false, null, false, hasPermission('report.export'))
@@ -20672,7 +20679,6 @@ END $$;</div>
                         { key: 'deposit_saldo', label: 'Deposit Saldo PPOB & BRILink', fn: () => switchTab('akuntansi', 'deposit_saldo'), allow: hasPermission('acc.view') },
                         { key: 'daftar_jurnal', label: 'Daftar Jurnal', fn: () => switchTab('akuntansi', 'daftar_jurnal'), allow: hasPermission('acc.view') },
                         { key: 'buku_besar', label: 'Buku Besar', fn: () => switchTab('akuntansi', 'buku_besar'), allow: hasPermission('acc.view') },
-                        { key: 'opname_dana', label: 'Opname Dana', fn: () => switchTab('akuntansi', 'opname_dana'), allow: hasAnyPermission(['acc.view', 'wallet.manage']) },
                         { key: 'labarugi', label: 'Laba Rugi', fn: () => switchTab('akuntansi', 'labarugi'), allow: hasPermission('acc.view') },
                         { key: 'neraca', label: 'Neraca', fn: () => switchTab('akuntansi', 'neraca'), allow: hasPermission('acc.view') },
                         { key: 'saldo_awal_perkiraan', label: 'Saldo Awal Perkiraan', fn: () => switchTab('akuntansi', 'saldo_awal_perkiraan'), allow: hasAnyPermission(['acc.saldo_awal', 'acc.view']) },
@@ -20700,7 +20706,8 @@ END $$;</div>
                         { key: 'lr_rugi_laba', label: 'Laba / Rugi', fn: () => switchTab('laporan', 'lr_rugi_laba'), allow: hasPermission('report.profit') },
                         { key: 'setoran_toko', label: 'Setoran -> Setoran Toko', fn: () => switchTab('laporan', 'setoran_toko'), allow: hasPermission('report.view') },
                         { key: 'kas_laci', label: 'Setoran -> Kas Laci', fn: () => switchTab('laporan', 'kas_laci'), allow: hasPermission('report.view') },
-                        { key: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', fn: () => switchTab('laporan', 'riwayat_sumber_dana'), allow: hasPermission('report.view') }
+                        { key: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', fn: () => switchTab('laporan', 'riwayat_sumber_dana'), allow: hasPermission('report.view') },
+                        { key: 'opname_dana', label: 'Opname Dana', fn: () => switchTab('laporan', 'opname_dana'), allow: hasAnyPermission(['acc.view', 'wallet.manage', 'report.view']) }
                     ]);
                 case 'pengaturan': {
                     const items = [];
@@ -20979,7 +20986,6 @@ END $$;</div>
                     item(C.teal, 'fa-wallet', 'Deposit PPOB', () => switchTab('akuntansi', 'deposit_saldo'), hasPermission('acc.view')),
                     item(C.indigo, 'fa-book-open', 'Daftar Jurnal', () => switchTab('akuntansi', 'daftar_jurnal'), hasPermission('acc.view')),
                     item(C.purple, 'fa-file-invoice-dollar', 'Buku Besar', () => switchTab('akuntansi', 'buku_besar'), hasPermission('acc.view')),
-                    item(C.emerald, 'fa-clipboard-check', 'Opname Dana', () => switchTab('akuntansi', 'opname_dana'), hasAnyPermission(['acc.view', 'wallet.manage'])),
                     item(C.amber, 'fa-balance-scale', 'Laba Rugi', () => switchTab('akuntansi', 'labarugi'), hasPermission('acc.view')),
                     item(C.orange, 'fa-coins', 'Saldo Awal', () => switchTab('akuntansi', 'saldo_awal_perkiraan'), hasAnyPermission(['acc.saldo_awal', 'acc.view'])),
                     item(C.rose, 'fa-lock', 'Tutup Buku Bulanan', () => switchTab('akuntansi', 'tutup_buku_bulanan'), hasPermission('acc.view'))
@@ -20997,7 +21003,8 @@ END $$;</div>
                     item(C.teal, 'fa-chart-line', 'Lap. Rugi/Laba', () => switchTab('laporan', 'lr_rugi_laba'), hasPermission('report.profit')),
                     item(C.emerald, 'fa-money-bill-wave', 'Setoran Toko', () => switchTab('laporan', 'setoran_toko'), hasPermission('report.view')),
                     item(C.blue, 'fa-cash-register', 'Kas Laci', () => switchTab('laporan', 'kas_laci'), hasPermission('report.view')),
-                    item(C.slate, 'fa-history', 'Riwayat Dana', () => switchTab('laporan', 'riwayat_sumber_dana'), hasPermission('report.view'))
+                    item(C.slate, 'fa-history', 'Riwayat Dana', () => switchTab('laporan', 'riwayat_sumber_dana'), hasPermission('report.view')),
+                    item(C.emerald, 'fa-clipboard-check', 'Opname Dana', () => switchTab('laporan', 'opname_dana'), hasAnyPermission(['acc.view', 'wallet.manage', 'report.view']))
                 ]),
                 sec('Pengaturan & Sistem', settingsItems)
             ].filter(Boolean);
@@ -45310,7 +45317,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 label: 'Sumber Dana',
                 icon: 'fa-wallet',
                 subs: [
-                    { id: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', ic: 'fa-wallet' }
+                    { id: 'riwayat_sumber_dana', label: 'Riwayat Sumber Dana', ic: 'fa-wallet' },
+                    { id: 'opname_dana', label: 'Opname Dana', ic: 'fa-clipboard-check' }
                 ]
             }
         ];
@@ -45423,7 +45431,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             ],
             setoran_toko: [],
             kas_laci: [],
-            riwayat_sumber_dana: []
+            riwayat_sumber_dana: [],
+            opname_dana: []
         };
 
         const REPORT_LEGACY_MAP = {
@@ -45749,7 +45758,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isHutangClassic = activeReportTab === 'hutang_beredar' || activeReportTab === 'hutang_total';
             const isPiutangClassic = activeReportTab === 'piutang_beredar' || activeReportTab === 'piutang_total';
             const isLabaRugiClassic = activeReportTab === 'lr_rugi_laba' || activeReportTab === 'lr_jual' || activeReportTab === 'lr_analisa_detail';
-            const isCustom = isMasterItemsClassic || isBeliClassic || isJualSoClassic || isRakitClassic || isHutangClassic || isPiutangClassic || isLabaRugiClassic || ['hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana'].includes(activeReportTab);
+            const isCustom = isMasterItemsClassic || isBeliClassic || isJualSoClassic || isRakitClassic || isHutangClassic || isPiutangClassic || isLabaRugiClassic || ['hutang_ledger', 'piutang_ledger', 'setoran_toko', 'kas_laci', 'riwayat_sumber_dana', 'opname_dana'].includes(activeReportTab);
 
             if (targetTab && targetTab.viewState && targetTab.viewState.initialized) {
                 const st = targetTab.viewState;
@@ -45814,6 +45823,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         document.getElementById('rpt-debt-ledger-host')?.classList.add('hidden');
                         document.getElementById('rpt-setoran-host')?.classList.add('hidden');
                         document.getElementById('rpt-sumber-dana-host')?.classList.add('hidden');
+                        document.getElementById('rpt-opname-dana-host')?.classList.add('hidden');
                         const sumEl = document.getElementById('rpt-summary');
                         const bodyEl = document.getElementById('rpt-body');
                         const noteEl = document.getElementById('rpt-note');
@@ -52007,6 +52017,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 previewRiwayatSumberDanaPrint(false);
                 return;
             }
+            if (activeReportTab === 'opname_dana') {
+                showToast('Gunakan tombol Cetak / PDF pada tab Riwayat Opname Dana.', 'info');
+                return;
+            }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
                 showToast('Gunakan sub-menu Laporan formal untuk preview cetak tabel laporan.', 'info');
                 return;
@@ -52038,6 +52052,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function printCurrentReport() {
             if (activeReportTab === 'riwayat_sumber_dana') {
                 previewRiwayatSumberDanaPrint(true);
+                return;
+            }
+            if (activeReportTab === 'opname_dana') {
+                showToast('Gunakan tombol Cetak / PDF pada tab Riwayat Opname Dana.', 'info');
                 return;
             }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger' || activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci') {
@@ -53492,7 +53510,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isLedger = activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger';
             const isSetoran = activeReportTab === 'setoran_toko' || activeReportTab === 'kas_laci';
             const isSumberDana = activeReportTab === 'riwayat_sumber_dana';
-            const isCustomHost = isClassicHost || isLedger || isSetoran || isSumberDana;
+            const isOpnameDana = activeReportTab === 'opname_dana';
+            const isCustomHost = isClassicHost || isLedger || isSetoran || isSumberDana || isOpnameDana;
 
             view.classList.toggle('rmi-mode', isClassicHost);
             document.getElementById('rpt-header-bar')?.classList.toggle('hidden', isClassicHost);
@@ -53508,6 +53527,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             document.getElementById('rpt-debt-ledger-host')?.classList.toggle('hidden', !isLedger);
             document.getElementById('rpt-setoran-host')?.classList.toggle('hidden', !isSetoran);
             document.getElementById('rpt-sumber-dana-host')?.classList.toggle('hidden', !isSumberDana);
+            document.getElementById('rpt-opname-dana-host')?.classList.toggle('hidden', !isOpnameDana);
 
             if (isMasterItemsClassic) {
                 populateRmiDropdowns();
@@ -53576,6 +53596,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 renderRiwayatSumberDana();
                 return;
             }
+            if (isOpnameDana) {
+                renderLaporanOpnameDana();
+                return;
+            }
 
             configureReportFilterPanel();
             renderReportFormatPanel();
@@ -53621,6 +53645,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             body.innerHTML = (data.sections || []).map(rptSectionHtml).join('');
             const noteEl = document.getElementById('rpt-note');
             if (noteEl) noteEl.textContent = data.note || '';
+        }
+
+        // =========================================================================
+        // LAPORAN -> OPNAME SUMBER DANA (DIPINDAHKAN DARI AKUNTANSI)
+        // =========================================================================
+        function renderLaporanOpnameDana() {
+            const host = document.getElementById('rpt-opname-dana-host');
+            if (!host) return;
+            if (typeof AkuntansiModule !== 'undefined' && typeof AkuntansiModule.injectStyles === 'function') {
+                AkuntansiModule.injectStyles();
+            }
+            if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.ensureAccountingState === 'function') {
+                AccountingStore.ensureAccountingState();
+            }
+            host.className = 'ipos5-acc-root rounded border border-slate-300 overflow-hidden p-2';
+            if (typeof AkuntansiOpnameDana !== 'undefined' && typeof AkuntansiOpnameDana.render === 'function') {
+                host.innerHTML = AkuntansiOpnameDana.render();
+            } else {
+                host.innerHTML = '<div class="p-4 text-xs text-slate-500">Modul Opname Dana belum termuat.</div>';
+            }
         }
 
         // =========================================================================
@@ -54080,6 +54124,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             if (activeReportTab === 'kas_laci') {
                 exportSetoranExcel('laci');
+                return;
+            }
+            if (activeReportTab === 'opname_dana') {
+                showToast('Gunakan tombol PDF pada Riwayat Opname Dana untuk mengunduh laporan.', 'info');
                 return;
             }
             if (activeReportTab === 'hutang_ledger' || activeReportTab === 'piutang_ledger') {
