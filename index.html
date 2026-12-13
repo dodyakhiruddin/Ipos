@@ -2659,6 +2659,21 @@
         .po-bottom-fixed .flex.flex-col.gap-1 { gap: 2px; }
         .po-bottom-fixed button.po-ftr-action-btn,
         #view-servicehp .ipos-bottom-action-bar button.po-ftr-action-btn { width: 100px; min-width: 100px; height: 30px; min-height: 30px; padding: 0 2px; font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; overflow: hidden; }
+        .po-bottom-fixed button.po-ftr-action-btn:disabled,
+        .buy-compact-form .buy-ftr-static button.po-ftr-action-btn:disabled {
+            background: #e2e8f0 !important;
+            color: #94a3b8 !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: none !important;
+            cursor: not-allowed !important;
+            opacity: 0.72 !important;
+        }
+        .po-bottom-fixed button.po-ftr-action-btn:disabled i,
+        .po-bottom-fixed button.po-ftr-action-btn:disabled span,
+        .buy-compact-form .buy-ftr-static button.po-ftr-action-btn:disabled i,
+        .buy-compact-form .buy-ftr-static button.po-ftr-action-btn:disabled span {
+            color: #94a3b8 !important;
+        }
         .po-bottom-fixed input.po-ft-sm { margin-left: 0; flex: none; }
 
         /* ===== PO: panel total (grid sejajar, kolom kecil & rapat) ===== */
@@ -2878,6 +2893,18 @@
             gap: 6px;
             white-space: nowrap;
             cursor: pointer;
+        }
+        .vf-footer-panel .vf-ft-action-btn:disabled {
+            background: #e2e8f0 !important;
+            color: #94a3b8 !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: none !important;
+            cursor: not-allowed !important;
+            opacity: 0.72 !important;
+        }
+        .vf-footer-panel .vf-ft-action-btn:disabled i,
+        .vf-footer-panel .vf-ft-action-btn:disabled span {
+            color: #94a3b8 !important;
         }
 
         /* ===== EMPTY GRID ROWS KHUSUS LAYAR HP / MOBILE / PORTRAIT (DESKTOP TIDAK DIUBAH) ===== */
@@ -9555,7 +9582,7 @@ END $$;</div>
                     <!-- Toolbar Tombol Bawah (100px x 30px) -->
                     <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="openPoFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                            <button type="button" id="po-form-new-btn" onclick="resetPoFormForNew()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
                                 <i class="fas fa-plus text-[#18492b]"></i>
                                 <span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span>
                             </button>
@@ -9567,11 +9594,11 @@ END $$;</div>
                                 <i class="fas fa-edit text-[#18492b]"></i>
                                 <span>Edit</span>
                             </button>
-                            <button type="button" onclick="previewPoFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
+                            <button type="button" id="po-form-print-btn" onclick="previewPoFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
                                 <i class="fas fa-print text-[#18492b]"></i>
                                 <span>Preview &amp; Print</span>
                             </button>
-                            <button type="button" onclick="deleteCurrentPoFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors">
+                            <button type="button" id="po-form-delete-btn" onclick="deleteCurrentPoFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors">
                                 <i class="fas fa-trash-alt"></i>
                                 <span>Hapus</span>
                             </button>
@@ -9869,10 +9896,11 @@ END $$;</div>
 
                     <div class="pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="openPurchaseFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
+                            <button type="button" id="buy-form-new-btn" onclick="resetPurchaseFormForNew()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
                             <button type="button" onclick="handlePurchaseModalEditAction()" id="buy-form-edit-btn" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" title="Pilih faktur pembelian untuk diedit atau edit baris item"><i class="fas fa-edit text-[#18492b]"></i><span>Edit</span></button>
                             <button type="submit" id="buy-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span></button>
-                            <button type="button" onclick="previewPurchaseFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
+                            <button type="button" id="buy-form-print-btn" onclick="previewPurchaseFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
+                            <button type="button" id="buy-form-delete-btn" onclick="deleteCurrentPurchaseFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors"><i class="fas fa-trash-alt"></i><span>Hapus</span></button>
                         </div>
                         <button type="button" onclick="closeModal('purchase-form-modal')" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
                     </div>
@@ -13319,7 +13347,7 @@ END $$;</div>
                     <!-- Toolbar Tombol Bawah (100px x 30px) -->
                     <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="openSoFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                            <button type="button" id="so-form-new-btn" onclick="resetSoFormForNew()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
                                 <i class="fas fa-plus text-[#18492b]"></i>
                                 <span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span>
                             </button>
@@ -13331,11 +13359,11 @@ END $$;</div>
                                 <i class="fas fa-edit text-[#18492b]"></i>
                                 <span>Edit</span>
                             </button>
-                            <button type="button" onclick="previewSoFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
+                            <button type="button" id="so-form-print-btn" onclick="previewSoFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors">
                                 <i class="fas fa-print text-[#18492b]"></i>
                                 <span>Preview &amp; Print</span>
                             </button>
-                            <button type="button" onclick="deleteCurrentSoFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors">
+                            <button type="button" id="so-form-delete-btn" onclick="deleteCurrentSoFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors">
                                 <i class="fas fa-trash-alt"></i>
                                 <span>Hapus</span>
                             </button>
@@ -13597,10 +13625,11 @@ END $$;</div>
 
                     <div class="pt-1 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="openSaleFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
+                            <button type="button" id="sale-form-new-btn" onclick="resetSaleFormForNew()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-plus text-[#18492b]"></i><span>Baru <span class="text-[10px] text-slate-500 font-normal">[F9]</span></span></button>
                             <button type="button" onclick="handleSaleModalEditAction()" id="sale-form-edit-btn" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" title="Pilih faktur penjualan untuk diedit atau edit baris item"><i class="fas fa-edit text-[#18492b]"></i><span>Edit</span></button>
                             <button type="submit" id="sale-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors"><i class="fas fa-save text-[#eab308]"></i><span>Simpan <span class="text-[10px] text-emerald-200 font-normal">[F11]</span></span></button>
-                            <button type="button" onclick="previewSaleFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
+                            <button type="button" id="sale-form-print-btn" onclick="previewSaleFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors"><i class="fas fa-print text-[#18492b]"></i><span>Cetak</span></button>
+                            <button type="button" id="sale-form-delete-btn" onclick="deleteCurrentSaleFromModal()" class="po-ftr-action-btn font-semibold rounded bg-red-600 hover:bg-red-700 text-white border border-red-700 shadow-sm transition-colors"><i class="fas fa-trash-alt"></i><span>Hapus</span></button>
                         </div>
                         <button type="button" onclick="closeModal('sale-form-modal')" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
                     </div>
@@ -13869,7 +13898,7 @@ END $$;</div>
                                 <i class="fas fa-save text-[#facc15]"></i>
                                 <span>Simpan <span class="text-[#86efac] font-normal">[F11]</span></span>
                             </button>
-                            <button type="button" onclick="openVoucherFormTab(-1, getActiveVoucherAssemblyType())" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                            <button type="button" id="vf-form-new-btn" onclick="resetVoucherFormForNew(getActiveVoucherAssemblyType())" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
                                 <i class="fas fa-plus text-[#2563eb]"></i>
                                 <span>Baru [F9]</span>
                             </button>
@@ -13877,7 +13906,7 @@ END $$;</div>
                                 <i class="fas fa-edit text-[#16a34a]"></i>
                                 <span>Edit</span>
                             </button>
-                            <button type="button" onclick="previewVoucherFromForm()" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
+                            <button type="button" id="vf-form-print-btn" onclick="previewVoucherFromForm()" class="vf-ft-action-btn bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] font-medium shadow-sm transition-colors">
                                 <i class="fas fa-print text-slate-800"></i>
                                 <span>Preview &amp; Print</span>
                             </button>
@@ -17914,6 +17943,7 @@ END $$;</div>
                 tab.draftState.poDraftItems = poDraftItems;
                 if (typeof poSelectedRowIdx !== 'undefined') tab.draftState.poSelectedRowIdx = poSelectedRowIdx;
                 if (typeof poQuickAddDraft !== 'undefined') tab.draftState.poQuickAddDraft = { ...poQuickAddDraft };
+                if (typeof poFundSource !== 'undefined') tab.draftState.poFundSource = { ...poFundSource };
                 const getVal = (id) => {
                     const el = tab.paneEl?.querySelector(`#${id}, [data-orig-id="${id}"]`);
                     return el ? el.value : undefined;
@@ -18002,6 +18032,9 @@ END $$;</div>
                 if (typeof poSelectedRowIdx !== 'undefined') poSelectedRowIdx = st.poSelectedRowIdx ?? -1;
                 if (typeof poQuickAddDraft !== 'undefined' && st.poQuickAddDraft) {
                     poQuickAddDraft = { ...st.poQuickAddDraft };
+                }
+                if (typeof poFundSource !== 'undefined' && st.poFundSource) {
+                    poFundSource = { ...st.poFundSource };
                 }
                 const h = st.poHeader || {};
                 const setVal = (id, v) => {
@@ -18505,6 +18538,7 @@ END $$;</div>
             if (typeof syncCloseBar === 'function') syncCloseBar();
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
             restoreTabScrollState(target);
+            if (target.kind === 'form' && typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
             if (typeof scheduleMobileEmptyGridSync === 'function') scheduleMobileEmptyGridSync();
         }
         function getRequiredPermForView(viewId, subOpt = null) {
@@ -18727,7 +18761,8 @@ END $$;</div>
                     qty: Number(r.qty) || 0,
                     injectCost: Number(r.injectCost) || 0,
                     discPct: Number(r.discPct) || 0,
-                    discNom: Number(r.discNom) || 0
+                    discNom: Number(r.discNom) || 0,
+                    discMode: String(r.discMode || 'nom')
                 }));
         }
         function _normServiceItemsForSnap(list) {
@@ -18748,11 +18783,15 @@ END $$;</div>
             'po-form-modal': {
                 noId: 'po-form-no',
                 fallbackNo: 'PO Baru',
-                fields: ['edit-po-index', 'po-form-date', 'po-form-delivery-date', 'po-form-jenis', 'po-form-warehouse', 'po-form-ppn', 'po-form-status', 'po-form-supplier', 'po-form-note', 'po-disc-pct', 'po-disc-nom', 'po-disc-nota', 'po-pay-amount'],
+                fields: ['edit-po-index', 'po-form-date', 'po-form-time', 'po-form-delivery-date', 'po-form-jenis', 'po-form-warehouse', 'po-form-ppn', 'po-form-status', 'po-form-supplier', 'po-form-note', 'po-disc-pct', 'po-disc-nom', 'po-disc-nota', 'po-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof poDraftItems !== 'undefined' ? poDraftItems : []) : tab.draftState?.poDraftItems),
+                    fundSource: isLive ? (typeof poFundSource !== 'undefined' ? poFundSource : null) : (tab.draftState?.poFundSource || null),
                     qaCode: _readTabFieldValue(tab, 'po-qa-kode'),
-                    qaName: _readTabFieldValue(tab, 'po-qa-nama')
+                    qaName: _readTabFieldValue(tab, 'po-qa-ket'),
+                    qaQty: _readTabFieldValue(tab, 'po-qa-qty'),
+                    qaCost: _readTabFieldValue(tab, 'po-qa-harga'),
+                    qaPot: _readTabFieldValue(tab, 'po-qa-pot')
                 }),
                 saveFn: (e) => savePoRecord(e)
             },
@@ -18783,11 +18822,15 @@ END $$;</div>
             'so-form-modal': {
                 noId: 'so-form-no',
                 fallbackNo: 'SO Baru',
-                fields: ['edit-so-index', 'so-form-date', 'so-form-delivery-date', 'so-form-jenis', 'so-form-warehouse', 'so-form-ppn', 'so-form-status', 'so-form-customer', 'so-form-note', 'so-disc-pct', 'so-disc-nom', 'so-disc-nota', 'so-pay-amount'],
+                fields: ['edit-so-index', 'so-form-date', 'so-form-time', 'so-form-delivery-date', 'so-form-jenis', 'so-form-warehouse', 'so-form-ppn', 'so-form-status', 'so-form-customer', 'so-form-note', 'so-disc-pct', 'so-disc-nom', 'so-disc-nota', 'so-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof soDraftItems !== 'undefined' ? soDraftItems : []) : tab.draftState?.soDraftItems),
+                    fundSource: isLive ? (typeof soFundSource !== 'undefined' ? soFundSource : null) : (tab.draftState?.soFundSource || null),
                     qaCode: _readTabFieldValue(tab, 'so-qa-kode'),
-                    qaName: _readTabFieldValue(tab, 'so-qa-nama')
+                    qaName: _readTabFieldValue(tab, 'so-qa-ket'),
+                    qaQty: _readTabFieldValue(tab, 'so-qa-qty'),
+                    qaPrice: _readTabFieldValue(tab, 'so-qa-harga'),
+                    qaPot: _readTabFieldValue(tab, 'so-qa-pot')
                 }),
                 saveFn: (e) => saveSoRecord(e)
             },
@@ -18831,7 +18874,7 @@ END $$;</div>
             'vf-form-modal': {
                 noId: 'vf-note-no',
                 fallbackNo: 'Perakitan Baru',
-                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-form-date', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
+                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-warehouse', 'vf-form-date', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normVfItemsForSnap(isLive ? (typeof vfDraftItems !== 'undefined' ? vfDraftItems : []) : tab.draftState?.vfDraftItems)
                 }),
@@ -18879,6 +18922,108 @@ END $$;</div>
             const extraData = typeof cfg.getExtra === 'function' ? cfg.getExtra(tab, isLive) : null;
             return JSON.stringify({ fields: fieldsData, extra: extraData });
         }
+        const FORM_ACTION_BTN_MAP = {
+            'po-form-modal': {
+                submitId: 'po-form-submit-btn',
+                printId: 'po-form-print-btn',
+                deleteId: 'po-form-delete-btn',
+                isEditFn: () => {
+                    const idx = Number(document.getElementById('edit-po-index')?.value ?? -1);
+                    if (idx < 0) return false;
+                    const docNo = String(document.getElementById('po-form-no')?.value || '').trim();
+                    const list = appState.purchaseOrders || [];
+                    return Boolean(list[idx]?.id === docNo || (docNo && list.some(x => x && x.id === docNo)));
+                }
+            },
+            'purchase-form-modal': {
+                submitId: 'buy-form-submit-btn',
+                printId: 'buy-form-print-btn',
+                deleteId: 'buy-form-delete-btn',
+                isEditFn: () => {
+                    const idx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+                    if (idx < 0) return false;
+                    const docNo = String(document.getElementById('buy-form-no')?.value || '').trim();
+                    const list = appState.purchaseRecords || [];
+                    return Boolean(list[idx]?.id === docNo || (docNo && list.some(x => x && x.id === docNo)));
+                }
+            },
+            'so-form-modal': {
+                submitId: 'so-form-submit-btn',
+                printId: 'so-form-print-btn',
+                deleteId: 'so-form-delete-btn',
+                isEditFn: () => {
+                    const idx = Number(document.getElementById('edit-so-index')?.value ?? -1);
+                    if (idx < 0) return false;
+                    const docNo = String(document.getElementById('so-form-no')?.value || '').trim();
+                    const list = appState.salesOrders || [];
+                    return Boolean(list[idx]?.id === docNo || (docNo && list.some(x => x && x.id === docNo)));
+                }
+            },
+            'sale-form-modal': {
+                submitId: 'sale-form-submit-btn',
+                printId: 'sale-form-print-btn',
+                deleteId: 'sale-form-delete-btn',
+                isEditFn: () => {
+                    const idx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+                    if (idx < 0) return false;
+                    const docNo = String(document.getElementById('sale-form-no')?.value || '').trim();
+                    const list = appState.transactions || [];
+                    const atIdx = list[idx];
+                    return Boolean((atIdx && atIdx.module === 'POS' && atIdx.id === docNo) || (docNo && list.some(x => x && x.module === 'POS' && x.id === docNo)));
+                }
+            },
+            'vf-form-modal': {
+                submitId: 'vf-form-submit-btn',
+                printId: 'vf-form-print-btn',
+                deleteId: 'vf-form-delete-btn',
+                isEditFn: () => {
+                    const idx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+                    if (idx < 0) return false;
+                    const docNo = String(document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
+                    const list = appState.voucherProductions || [];
+                    return Boolean(list[idx] || (docNo && list.some(x => x && String(x.id || '').toUpperCase() === docNo)));
+                }
+            }
+        };
+        let _formDirtySyncListenerBound = false;
+        function ensureFormDirtySyncListeners() {
+            if (_formDirtySyncListenerBound) return;
+            const host = document.getElementById('mdi-form-tabs-host');
+            if (!host) return;
+            _formDirtySyncListenerBound = true;
+            const scheduleSync = () => {
+                queueMicrotask(() => {
+                    if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
+                });
+            };
+            host.addEventListener('input', scheduleSync, true);
+            host.addEventListener('change', scheduleSync, true);
+        }
+        function syncFormActionButtonsForTab(tab) {
+            ensureFormDirtySyncListeners();
+            const target = tab || getActiveGlobalTab();
+            if (!target || target.kind !== 'form' || target.id !== activeTabId) return;
+            const spec = FORM_ACTION_BTN_MAP[target.modalId];
+            if (!spec) return;
+            const isEdit = Boolean(spec.isEditFn());
+            const isDirty = isFormTabDirty(target);
+            const submitBtn = document.getElementById(spec.submitId);
+            const printBtn = document.getElementById(spec.printId);
+            const deleteBtn = document.getElementById(spec.deleteId);
+            if (submitBtn) {
+                submitBtn.disabled = isEdit ? !isDirty : false;
+            }
+            if (printBtn) {
+                printBtn.disabled = !isEdit;
+            }
+            if (deleteBtn) {
+                deleteBtn.disabled = !isEdit;
+            }
+        }
+        function syncActiveFormActionButtons() {
+            const target = getActiveGlobalTab();
+            if (target) syncFormActionButtonsForTab(target);
+        }
         function captureFormTabBaseline(tab) {
             const target = tab || getActiveGlobalTab();
             if (!target || target.kind !== 'form' || !FORM_TX_CONFIGS[target.modalId]) return;
@@ -18886,7 +19031,10 @@ END $$;</div>
         }
         function markActiveFormTabClean() {
             const target = getActiveGlobalTab();
-            if (target) captureFormTabBaseline(target);
+            if (target) {
+                captureFormTabBaseline(target);
+                syncFormActionButtonsForTab(target);
+            }
         }
         function isFormTabDirty(tab) {
             if (!tab || tab.kind !== 'form' || !FORM_TX_CONFIGS[tab.modalId]) return false;
@@ -19004,6 +19152,31 @@ END $$;</div>
             tab.title = newTitle;
             renderMdiTabs(activeTabId);
             if (typeof syncCloseBar === 'function') syncCloseBar();
+        }
+        function transitionActiveFormTabState({ modalId, tabId = '', title = '', isEdit = false, assemblyType = null } = {}) {
+            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (!tab || tab.kind !== 'form' || (modalId && tab.modalId !== modalId)) return null;
+            tab.isEdit = Boolean(isEdit);
+            if (assemblyType) tab.assemblyType = assemblyType;
+            if (title) tab.title = title;
+            if (tabId && tab.id !== tabId) {
+                let targetId = tabId;
+                if (globalTabs.some(t => t !== tab && t.id === targetId)) {
+                    targetId = `${tabId}-${Date.now()}`;
+                }
+                if (tab.id !== targetId) {
+                    const oldId = tab.id;
+                    tab.id = targetId;
+                    if (tab.paneEl) tab.paneEl.id = `tab-pane-${targetId}`;
+                    activeTabId = targetId;
+                    try { window.activeTab = tab; } catch (_) {}
+                    tabHistory = tabHistory.map(id => (id === oldId ? targetId : id));
+                    openTabs = globalTabs.map(t => t.id);
+                }
+            }
+            renderMdiTabs(activeTabId);
+            if (typeof syncCloseBar === 'function') syncCloseBar();
+            return tab;
         }
         async function closeOtherTabs(keepTabId) {
             if (typeof closeAllItemCodeLiveSearches === 'function') closeAllItemCodeLiveSearches();
@@ -28000,6 +28173,7 @@ END $$;</div>
                 chgEl.textContent = `-Rp ${formatRp(Math.abs(diff))}`;
                 chgEl.className = 'font-mono text-red-700 font-bold';
             }
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function calcBuyLineSubtotal(it) {
@@ -28269,6 +28443,7 @@ END $$;</div>
             recalcTxGridTotals(kind);
             if (typeof attachTxGridCodeLiveSearch === 'function') attachTxGridCodeLiveSearch(kind);
             if (kind === 'buy' && typeof updateBuySupplierInfoPanel === 'function') updateBuySupplierInfoPanel();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function resolveTxGridCode(kind, rowIdx, inputEl, fromEnter = false) {
@@ -29869,6 +30044,7 @@ END $$;</div>
             setText('po-draft-subtotal', formatNum(subTotalAfterDisc));
             setText('po-draft-grand-total', formatNum(grandTotal));
             setText('po-draft-kekurangan', formatNum(kekurangan));
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
 
             return {
                 totalQty,
@@ -29946,6 +30122,7 @@ END $$;</div>
             }
             try { localStorage.setItem(PO_DEFAULT_FUND_KEY, JSON.stringify(poFundSource)); } catch (_) {}
             closePoFundModal();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function setPoFullPayment() {
@@ -30147,6 +30324,7 @@ END $$;</div>
             attachPoTableCodeLiveSearch();
             recalcPoSummary();
             syncPoFormStatusPreview();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function syncTxCodeFromSelect(selectId, codeId) {
@@ -30415,12 +30593,17 @@ END $$;</div>
         }
 
         async function deleteCurrentPoFromModal() {
-            const idx = Number(document.getElementById('edit-po-index')?.value ?? -1);
+            const poNo = document.getElementById('po-form-no')?.value;
+            let idx = Number(document.getElementById('edit-po-index')?.value ?? -1);
+            if (idx >= 0 && appState.purchaseOrders[idx]?.id !== poNo) {
+                idx = appState.purchaseOrders.findIndex(p => p && p.id === poNo);
+            }
             if (idx < 0 || !appState.purchaseOrders[idx]) {
                 resetPoFormForNew();
                 showToast('Draft pesanan baru dibersihkan.', 'info');
                 return;
             }
+            if (!requirePermission('purchase.delete', 'Menghapus Pesanan Pembelian (PO)')) return;
             const target = appState.purchaseOrders[idx];
             if (!(await guardOpenPeriod(target.date))) return;
             const lockPo = getPoLockReason(target);
@@ -30428,6 +30611,11 @@ END $$;</div>
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockPo}.`, 'error');
                 return;
             }
+            const choice = await showIposConfirmDialog({
+                type: 'confirm',
+                message: `Hapus Pesanan Pembelian ${target.id}?`
+            });
+            if (choice !== 'yes') return;
             const removed = appState.purchaseOrders.splice(idx, 1)[0];
             selectedPoIndex = -1;
             const selLbl = document.getElementById('selected-po-label');
@@ -30441,7 +30629,7 @@ END $$;</div>
             if (!requirePermission('purchase.create_edit', 'Membuat / mengedit Pesanan Pembelian (PO)')) return;
             const p = (idx >= 0 && appState.purchaseOrders[idx]) ? appState.purchaseOrders[idx] : null;
             const tabMeta = p
-                ? { id: `edit-po-${sanitizeTabId(p.id || idx)}`, title: `Edit PO: ${p.id}`, isEdit: true }
+                ? { id: `edit-po-${sanitizeTabId(p.id || idx)}`, title: `Edit Pesanan Pembelian : ${p.id}`, isEdit: true }
                 : { id: 'po-baru', title: 'Tambah Pesanan', isEdit: false, dedupeByModal: true, resetOnExisting: true };
             if (!activateOrCreateFormTab('po-form-modal', tabMeta, 'pembelian')) return;
             populatePurchaseDropdowns();
@@ -30460,7 +30648,7 @@ END $$;</div>
 
             if (p) {
                 const info = computeOrderLinesFulfillment('po', p);
-                document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Pembelian: ${esc(p.id)}`;
+                document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Pembelian : ${esc(p.id)}`;
                 document.getElementById('po-form-no').value = p.id;
                 document.getElementById('po-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 const delivEl = document.getElementById('po-form-delivery-date');
@@ -30691,7 +30879,35 @@ END $$;</div>
 
             await saveAppState();
             if (typeof closePoFundModal === 'function') closePoFundModal();
-            resetPoFormForNew();
+
+            const savedIdx = (idx >= 0 && appState.purchaseOrders[idx]?.id === rec.id)
+                ? idx
+                : Math.max(0, appState.purchaseOrders.findIndex(o => o && o.id === rec.id));
+            const editIdxEl = document.getElementById('edit-po-index');
+            if (editIdxEl) editIdxEl.value = String(savedIdx);
+            const poTitleEl = document.getElementById('po-modal-title');
+            if (poTitleEl) poTitleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Pembelian : ${esc(rec.id)}`;
+            if (typeof ensureSelectOption === 'function') ensureSelectOption('po-form-supplier', rec.supplier);
+            const poSupSel = document.getElementById('po-form-supplier');
+            if (poSupSel) poSupSel.value = rec.supplier;
+            if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('po-form-supplier')?.();
+            updatePoSupplierInfoPanel();
+            const poStEl = document.getElementById('po-form-status');
+            if (poStEl) {
+                poStEl.value = info.status;
+                const batalOpt = poStEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
+            }
+            poDraftItems = JSON.parse(JSON.stringify(info.lines));
+            resetPoQuickAddDraft();
+            renderPoDraftItemsTable();
+            transitionActiveFormTabState({
+                modalId: 'po-form-modal',
+                tabId: `edit-po-${sanitizeTabId(rec.id)}`,
+                title: `Edit Pesanan Pembelian : ${rec.id}`,
+                isEdit: true
+            });
+            markActiveFormTabClean();
             showToast(`Transaksi Pesanan Pembelian nomor faktur ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
             return true;
         }
@@ -30740,9 +30956,12 @@ END $$;</div>
             resetPoQuickAddDraft();
             updatePoSupplierInfoPanel();
             renderPoDraftItemsTable();
-            updateActiveFormTabTitle('Tambah Pesanan');
-            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') tab.isEdit = false;
+            transitionActiveFormTabState({
+                modalId: 'po-form-modal',
+                tabId: 'po-baru',
+                title: 'Tambah Pesanan',
+                isEdit: false
+            });
             markActiveFormTabClean();
             focusPoGridCell(0, 'kode');
         }
@@ -30982,6 +31201,7 @@ END $$;</div>
                 updateTxFundButtonMeta(_txFundKind);
             }
             closeTxFundModal();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function updateBuySupplierInfoPanel() {
@@ -31207,7 +31427,7 @@ END $$;</div>
             if (!requirePermission('purchase.create_edit', 'Membuat / mengedit Faktur Pembelian')) return;
             const p = (idx >= 0 && appState.purchaseRecords[idx]) ? appState.purchaseRecords[idx] : null;
             const tabMeta = p
-                ? { id: `edit-beli-${sanitizeTabId(p.id || idx)}`, title: `Edit Beli: ${p.id}`, isEdit: true }
+                ? { id: `edit-beli-${sanitizeTabId(p.id || idx)}`, title: `Edit Pembelian : ${p.id}`, isEdit: true }
                 : { id: 'pembelian-baru', title: 'Tambah Pembelian', isEdit: false, dedupeByModal: true, resetOnExisting: true };
             if (!activateOrCreateFormTab('purchase-form-modal', tabMeta, 'pembelian')) return;
             populatePurchaseDropdowns();
@@ -31223,7 +31443,7 @@ END $$;</div>
             const initDp = p ? Math.max(0, Number(p.dp ?? (debtForPay ? debtForPay.paidAmount : 0)) || 0) : 0;
             if (payEl) payEl.value = String(initDp);
             if (p) {
-                document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Transaksi Pembelian: ${esc(p.id)}`;
+                document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pembelian : ${esc(p.id)}`;
                 document.getElementById('buy-form-no').value = p.id;
                 document.getElementById('buy-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 if (typeof ensureSelectOption === 'function') ensureSelectOption('buy-item-supplier', p.supplier);
@@ -31470,7 +31690,55 @@ END $$;</div>
             }
 
             if (typeof closeTxFundModal === 'function') closeTxFundModal();
-            resetPurchaseFormForNew();
+
+            const savedIdx = (idx >= 0 && appState.purchaseRecords[idx]?.id === docNo)
+                ? idx
+                : Math.max(0, (appState.purchaseRecords || []).findIndex(r => r && r.id === docNo));
+            const savedRec = (appState.purchaseRecords || [])[savedIdx] || null;
+            const editBuyIdxEl = document.getElementById('edit-purchase-index');
+            if (editBuyIdxEl) editBuyIdxEl.value = String(savedIdx);
+            const buyTitleEl = document.getElementById('purchase-modal-title');
+            if (buyTitleEl) buyTitleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pembelian : ${esc(docNo)}`;
+            if (typeof ensureSelectOption === 'function') ensureSelectOption('buy-item-supplier', supplier);
+            const buySupSel = document.getElementById('buy-item-supplier');
+            if (buySupSel) buySupSel.value = supplier;
+            if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
+            payFullOptions('buy');
+            const buySrcEl = document.getElementById('buy-item-source');
+            if (buySrcEl) buySrcEl.value = srcWallet;
+            const buyDueEl = document.getElementById('buy-due-date');
+            if (buyDueEl) buyDueEl.value = isTempo ? (dueDate || savedRec?.dueDate || '') : '';
+            payModeFromValue('buy');
+            if (typeof syncBuyDueDaysState === 'function') syncBuyDueDaysState();
+            updateBuySupplierInfoPanel();
+            setPurchaseRefChip(linkedPoId || '');
+            if (savedRec) {
+                const linkedPoObj = linkedPoId ? (appState.purchaseOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(linkedPoId || '').toUpperCase()) : null;
+                const poCodeSet = new Set(linkedPoObj ? normalizeOrderItems(linkedPoObj).map(i => normalizeOrderCodeKey(i.code)) : []);
+                const poQtyMap = new Map();
+                if (linkedPoObj) {
+                    normalizeOrderItems(linkedPoObj).forEach(i => {
+                        const ck = normalizeOrderCodeKey(i.code);
+                        if (ck) poQtyMap.set(ck, (poQtyMap.get(ck) || 0) + Math.max(0, Number(i.qty) || 0));
+                    });
+                }
+                purchaseDraftItems = JSON.parse(JSON.stringify(normalizeOrderItems(savedRec))).map(it => {
+                    const ck = normalizeOrderCodeKey(it.code);
+                    const fromOrder = Boolean(it.fromOrder || (linkedPoId && (poCodeSet.size === 0 || poCodeSet.has(ck))));
+                    const orderedQty = fromOrder ? (poQtyMap.get(ck) ?? it.orderedQty ?? 0) : 0;
+                    const potPct = Math.max(0, Math.min(100, Number(it.potPct) || 0));
+                    return { ...it, potPct, fromOrder, orderedQty };
+                });
+            }
+            renderPurchaseDraftItemsTable();
+            transitionActiveFormTabState({
+                modalId: 'purchase-form-modal',
+                tabId: `edit-beli-${sanitizeTabId(docNo)}`,
+                title: `Edit Pembelian : ${docNo}`,
+                isEdit: true
+            });
+            markActiveFormTabClean();
+
             const cascadeInfo = cascadeRes.replayedCount > 0 ? ` · ${cascadeRes.replayedCount} transaksi terdampak diperbarui` : '';
             showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${savedItems.length} produk${cascadeInfo})`, 'success');
             return true;
@@ -31514,11 +31782,64 @@ END $$;</div>
             if (typeof syncBuyDueDaysState === 'function') syncBuyDueDaysState();
             updateBuySupplierInfoPanel();
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('buy');
-            updateActiveFormTabTitle('Tambah Pembelian');
-            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') tab.isEdit = false;
+            transitionActiveFormTabState({
+                modalId: 'purchase-form-modal',
+                tabId: 'pembelian-baru',
+                title: 'Tambah Pembelian',
+                isEdit: false
+            });
             markActiveFormTabClean();
             txFocusGridCell('buy', 0, 'kode');
+        }
+
+        async function deleteCurrentPurchaseFromModal() {
+            const docNo = String(document.getElementById('buy-form-no')?.value || '').trim();
+            let idx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
+            if (idx >= 0 && appState.purchaseRecords[idx]?.id !== docNo) {
+                idx = (appState.purchaseRecords || []).findIndex(p => p && p.id === docNo);
+            }
+            if (idx < 0 || !appState.purchaseRecords[idx]) {
+                resetPurchaseFormForNew();
+                showToast('Draft pembelian baru dibersihkan.', 'info');
+                return;
+            }
+            if (!requirePermission('purchase.delete', 'Menghapus Transaksi Pembelian')) return;
+            const target = appState.purchaseRecords[idx];
+            const lockBuy = getPurchaseLockReason(target);
+            if (lockBuy) {
+                showToast(`Pembelian ${target.id} tidak bisa dihapus karena ${lockBuy}.`, 'error');
+                return;
+            }
+            if (!window.CascadeEngine || typeof window.CascadeEngine.runPurchaseDeleteCascade !== 'function') {
+                showToast('Modul CascadeEngine belum siap. Muat ulang halaman dan coba lagi.', 'error');
+                return;
+            }
+            const choice = await showIposConfirmDialog({
+                type: 'confirm',
+                message: `Hapus transaksi pembelian ${target.id}?\n\nStok, layer FIFO, saldo, dan utang akan dikembalikan.`
+            });
+            if (choice !== 'yes') return;
+
+            const poRefBefore = target.poRef || '';
+            const res = await window.CascadeEngine.runPurchaseDeleteCascade(idx);
+            if (!res || !res.ok) return;
+
+            if (poRefBefore) {
+                const updatedPo = (appState.purchaseOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(poRefBefore).trim().toUpperCase());
+                const openPoNo = String(document.getElementById('po-form-no')?.value || '').trim().toUpperCase();
+                if (openPoNo && openPoNo === String(poRefBefore).trim().toUpperCase() && updatedPo && Array.isArray(poDraftItems)) {
+                    const poInfo = computeOrderLinesFulfillment('po', updatedPo);
+                    poDraftItems = JSON.parse(JSON.stringify(poInfo.lines));
+                    renderPoDraftItemsTable();
+                }
+            }
+
+            selectedPurchaseIndex = -1;
+            const selLbl = document.getElementById('selected-beli-label');
+            if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
+            const cascadeInfo = res.replayedCount > 0 ? ` (${res.replayedCount} transaksi terdampak diperbarui)` : '';
+            showToast(`Transaksi Pembelian ${res.deletedId} dihapus & stok/saldo/utang diperbarui!${cascadeInfo}${res.poNote || ''}${res.debtNote || ''}`, 'info');
+            closeModal('purchase-form-modal', { force: true });
         }
 
         async function deleteSelectedPurchase() {
@@ -34649,6 +34970,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setText('so-draft-subtotal', formatNum(subTotalAfterDisc));
             setText('so-draft-grand-total', formatNum(grandTotal));
             setText('so-draft-kekurangan', formatNum(kekurangan));
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
 
             return {
                 totalQty,
@@ -34725,6 +35047,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
             try { localStorage.setItem(SO_DEFAULT_FUND_KEY, JSON.stringify(soFundSource)); } catch (_) {}
             closeSoFundModal();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function renderSoDraftItemsTable() {
@@ -34902,6 +35225,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             attachSoTableCodeLiveSearch();
             recalcSoSummary();
             syncSoFormStatusPreview();
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function syncSoFormStatusPreview() {
@@ -35064,6 +35388,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast(`Pesanan ${target.id} tidak bisa dihapus karena ${lockSo}.`, 'error');
                 return;
             }
+            const choice = await showIposConfirmDialog({
+                type: 'confirm',
+                message: `Hapus Pesanan Penjualan ${target.id}?`
+            });
+            if (choice !== 'yes') return;
             const removed = appState.salesOrders.splice(idx, 1)[0];
             selectedSoIndex = -1;
             const selLbl = document.getElementById('selected-so-label');
@@ -35077,7 +35406,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!requirePermission('sales.create_edit', 'Membuat / mengedit Pesanan Penjualan (SO)')) return;
             const p = (idx >= 0 && appState.salesOrders[idx]) ? appState.salesOrders[idx] : null;
             const tabMeta = p
-                ? { id: `edit-so-${sanitizeTabId(p.id || idx)}`, title: `Edit SO: ${p.id}`, isEdit: true }
+                ? { id: `edit-so-${sanitizeTabId(p.id || idx)}`, title: `Edit Pesanan Penjualan : ${p.id}`, isEdit: true }
                 : { id: 'so-baru', title: 'Tambah Pesanan', isEdit: false, dedupeByModal: true, resetOnExisting: true };
             if (!activateOrCreateFormTab('so-form-modal', tabMeta, 'kasir')) return;
             populateSalesDropdowns();
@@ -35096,7 +35425,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             if (p) {
                 const info = computeOrderLinesFulfillment('so', p);
-                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan: ${esc(p.id)}`;
+                document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan : ${esc(p.id)}`;
                 document.getElementById('so-form-no').value = p.id;
                 document.getElementById('so-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 const delivEl = document.getElementById('so-form-delivery-date');
@@ -35328,7 +35657,43 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             await saveAppState();
             if (typeof closeSoFundModal === 'function') closeSoFundModal();
-            resetSoFormForNew();
+
+            const savedIdx = (idx >= 0 && appState.salesOrders[idx]?.id === rec.id)
+                ? idx
+                : Math.max(0, (appState.salesOrders || []).findIndex(o => o && o.id === rec.id));
+            const editIdxEl = document.getElementById('edit-so-index');
+            if (editIdxEl) editIdxEl.value = String(savedIdx);
+            const soTitleEl = document.getElementById('so-modal-title');
+            if (soTitleEl) soTitleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan : ${esc(rec.id)}`;
+            if (typeof ensureSelectOption === 'function') ensureSelectOption('so-form-customer', rec.customer);
+            const soCustSel = document.getElementById('so-form-customer');
+            if (soCustSel) soCustSel.value = rec.customer;
+            if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('so-form-customer')?.();
+            updateSoCustomerInfoPanel();
+            const soStEl = document.getElementById('so-form-status');
+            if (soStEl) {
+                soStEl.value = info.status;
+                const batalOpt = soStEl.querySelector('option[value="BATAL"]');
+                if (batalOpt) batalOpt.disabled = info.hasAnyProcessed;
+            }
+            soDraftItems = JSON.parse(JSON.stringify(info.lines)).map(it => {
+                const master = findMasterItemByCode(it.code);
+                const expectedAuto = master ? Math.max(0, Number(getItemPriceForCustomer(master, rec.customer)) || 0) : null;
+                const curPrice = Math.max(0, Number(it.price) || 0);
+                return {
+                    ...it,
+                    isManualPrice: expectedAuto !== null ? (curPrice !== expectedAuto) : Boolean(it.isManualPrice)
+                };
+            });
+            resetSoQuickAddDraft();
+            renderSoDraftItemsTable();
+            transitionActiveFormTabState({
+                modalId: 'so-form-modal',
+                tabId: `edit-so-${sanitizeTabId(rec.id)}`,
+                title: `Edit Pesanan Penjualan : ${rec.id}`,
+                isEdit: true
+            });
+            markActiveFormTabClean();
             showToast(`Transaksi Pesanan Penjualan nomor faktur ${rec.id} (${rec.items.length} item, status ${getOrderStatusMeta(rec.status).label}) berhasil disimpan!`, 'success');
             return true;
         }
@@ -35378,9 +35743,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             resetSoQuickAddDraft();
             updateSoCustomerInfoPanel();
             renderSoDraftItemsTable();
-            updateActiveFormTabTitle('Tambah Pesanan');
-            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') tab.isEdit = false;
+            transitionActiveFormTabState({
+                modalId: 'so-form-modal',
+                tabId: 'so-baru',
+                title: 'Tambah Pesanan',
+                isEdit: false
+            });
             markActiveFormTabClean();
             focusSoGridCell(0, 'kode');
         }
@@ -35879,7 +36247,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const t = appState.transactions[idx];
             const isEdit = idx >= 0 && t && t.module === 'POS';
             const tabMeta = isEdit
-                ? { id: `edit-jual-${sanitizeTabId(t.id || idx)}`, title: `Edit Jual: ${t.id}`, isEdit: true }
+                ? { id: `edit-jual-${sanitizeTabId(t.id || idx)}`, title: `Edit Penjualan : ${t.id}`, isEdit: true }
                 : { id: 'penjualan-baru', title: 'Tambah Penjualan', isEdit: false, dedupeByModal: true, resetOnExisting: true };
             if (!activateOrCreateFormTab('sale-form-modal', tabMeta, 'kasir')) return;
             const activeTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
@@ -35898,7 +36266,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const initDp = isEdit ? Math.max(0, Number(t.dp ?? (debt ? debt.paidAmount : 0)) || 0) : 0;
             if (payEl) payEl.value = String(initDp);
             if (isEdit) {
-                document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Transaksi Penjualan: ${esc(t.id)}`;
+                document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Penjualan : ${esc(t.id)}`;
                 document.getElementById('sale-form-no').value = t.id;
                 document.getElementById('sale-form-date').value = isoToLocalDate(t.date) || getTodayIsoDate();
                 ensureSelectOption('sale-form-customer', t.customer);
@@ -36366,12 +36734,72 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
 
                 if (typeof closeTxFundModal === 'function') closeTxFundModal();
-                resetSaleFormForNew();
+
+                const savedIdx = (idx >= 0 && appState.transactions[idx]?.id === docNo && appState.transactions[idx]?.module === 'POS')
+                    ? idx
+                    : Math.max(0, (appState.transactions || []).findIndex(x => x && x.module === 'POS' && x.id === docNo));
+                const savedTrx = (appState.transactions || [])[savedIdx] || null;
+                const editSaleIdxEl = document.getElementById('edit-sale-index');
+                if (editSaleIdxEl) editSaleIdxEl.value = String(savedIdx);
+                const saleTitleEl = document.getElementById('sale-modal-title');
+                if (saleTitleEl) saleTitleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Penjualan : ${esc(docNo)}`;
+                if (rawCust) {
+                    if (typeof ensureSelectOption === 'function') ensureSelectOption('sale-form-customer', customer);
+                    const saleCustSel = document.getElementById('sale-form-customer');
+                    if (saleCustSel) saleCustSel.value = customer;
+                    if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
+                } else {
+                    const saleCustSel = document.getElementById('sale-form-customer');
+                    if (saleCustSel) saleCustSel.value = '';
+                    if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
+                }
+                payFullOptions('sale');
+                const salePayEl = document.getElementById('sale-form-payment');
+                if (salePayEl) salePayEl.value = payWallet;
+                const savedDebt = (isTempo && savedTrx)
+                    ? (appState.debtsReceivables || []).find(d => d.id === findLinkedReceivableId(savedTrx))
+                    : null;
+                const saleDueEl = document.getElementById('sale-due-date');
+                if (saleDueEl) saleDueEl.value = isTempo ? (dueDate || savedDebt?.dueDate || '') : '';
+                payModeFromValue('sale');
+                if (typeof syncSaleDueDaysState === 'function') syncSaleDueDaysState();
+                setSaleRefChip(linkedSoId || '');
+                if (savedTrx) {
+                    const linkedSoObj = linkedSoId ? (appState.salesOrders || []).find(o => o && String(o.id || '').toUpperCase() === String(linkedSoId || '').toUpperCase()) : null;
+                    const soCodeSet = new Set(linkedSoObj ? normalizeSalesItems(linkedSoObj).map(i => normalizeOrderCodeKey(i.code)) : []);
+                    const soQtyMap = new Map();
+                    if (linkedSoObj) {
+                        normalizeSalesItems(linkedSoObj).forEach(i => {
+                            const ck = normalizeOrderCodeKey(i.code);
+                            if (ck) soQtyMap.set(ck, (soQtyMap.get(ck) || 0) + Math.max(0, Number(i.qty) || 0));
+                        });
+                    }
+                    saleDraftItems = JSON.parse(JSON.stringify(normalizeSalesItems(savedTrx))).map(it => {
+                        const ck = normalizeOrderCodeKey(it.code);
+                        const fromOrder = Boolean(it.fromOrder || (linkedSoId && (soCodeSet.size === 0 || soCodeSet.has(ck))));
+                        const orderedQty = fromOrder ? (soQtyMap.get(ck) ?? it.orderedQty ?? 0) : 0;
+                        const master = findMasterItemByCode(it.code);
+                        const expectedAuto = master ? Math.max(0, Number(getItemPriceForCustomer(master, customer)) || 0) : null;
+                        const curPrice = Math.max(0, Number(it.price) || 0);
+                        const isManualPrice = !fromOrder && (expectedAuto !== null ? (curPrice !== expectedAuto) : Boolean(it.isManualPrice));
+                        return { ...it, fromOrder, orderedQty, isManualPrice };
+                    });
+                }
+                syncSaleCustomerLock();
+                renderSaleDraftItemsTable();
+                transitionActiveFormTabState({
+                    modalId: 'sale-form-modal',
+                    tabId: `edit-jual-${sanitizeTabId(docNo)}`,
+                    title: `Edit Penjualan : ${docNo}`,
+                    isEdit: true
+                });
+                markActiveFormTabClean();
+
                 showToast(`Transaksi nomor faktur ${docNo} berhasil disimpan! (${soldItems.length} produk)`, 'success');
                 return true;
             } finally {
                 _saleSavingInFlight = false;
-                if (submitBtn) submitBtn.disabled = false;
+                if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
             }
         }
 
@@ -36412,11 +36840,63 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             payModeFromValue('sale');
             if (typeof syncSaleDueDaysState === 'function') syncSaleDueDaysState();
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('sale');
-            updateActiveFormTabTitle('Tambah Penjualan');
-            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') tab.isEdit = false;
+            transitionActiveFormTabState({
+                modalId: 'sale-form-modal',
+                tabId: 'penjualan-baru',
+                title: 'Tambah Penjualan',
+                isEdit: false
+            });
             markActiveFormTabClean();
             txFocusGridCell('sale', 0, 'kode');
+        }
+
+        async function deleteCurrentSaleFromModal() {
+            const docNo = String(document.getElementById('sale-form-no')?.value || '').trim();
+            let idx = Number(document.getElementById('edit-sale-index')?.value ?? -1);
+            if (idx >= 0 && (!appState.transactions[idx] || appState.transactions[idx].id !== docNo || appState.transactions[idx].module !== 'POS')) {
+                idx = (appState.transactions || []).findIndex(x => x && x.module === 'POS' && x.id === docNo);
+            }
+            const trx = (idx >= 0 && appState.transactions[idx] && appState.transactions[idx].module === 'POS')
+                ? appState.transactions[idx]
+                : null;
+            if (!trx) {
+                resetSaleFormForNew();
+                showToast('Draft penjualan baru dibersihkan.', 'info');
+                return;
+            }
+            if (!requirePermission('sales.delete', 'Menghapus transaksi penjualan')) return;
+            if (!(await guardOpenPeriod(trx.date))) return;
+            const choice = await showIposConfirmDialog({
+                type: 'confirm',
+                message: `Hapus transaksi penjualan ${trx.id}?\n\nStok, layer FIFO, saldo, dan piutang akan dikembalikan.`
+            });
+            if (choice !== 'yes') return;
+
+            if (window.FifoEngine) {
+                try {
+                    await window.FifoEngine.reverseFifoDoc(trx.id, 'OUT');
+                } catch (fifoErr) {
+                    showToast('Gagal mengembalikan alokasi FIFO penjualan: ' + (fifoErr?.message || fifoErr), 'error');
+                    return;
+                }
+            }
+            appState.transactions.splice(idx, 1);
+            const notes = reverseTransactionEffects(trx);
+            if (window.FifoEngine && typeof syncMasterItemsFromFifoMirror === 'function') {
+                const delCodes = normalizeSalesItems(trx).map(i => i?.code).filter(Boolean);
+                if (delCodes.length > 0) syncMasterItemsFromFifoMirror(delCodes);
+            }
+            let soNote = '';
+            if (trx.soRef) {
+                const updatedSo = recomputeOrderFulfillment('so', trx.soRef);
+                if (updatedSo) soNote = ` Pesanan ${updatedSo.id} berstatus ${getOrderStatusMeta(updatedSo.status).label}.`;
+            }
+            selectedSaleIndex = -1;
+            const selLbl = document.getElementById('selected-jual-label');
+            if (selLbl) selLbl.textContent = 'Belum ada yang dipilih';
+            await saveAppState();
+            showToast(`Penjualan ${trx.id} dihapus & stok/saldo/piutang dikembalikan!${soNote}${notes.length ? ' Catatan: ' + notes.join('; ') + '.' : ''}`, 'info');
+            closeModal('sale-form-modal', { force: true });
         }
 
         async function deleteSelectedSale() {
@@ -41501,6 +41981,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             setNumField(subEl, formatRp(sim.totalInject));
             setNumField(totEl, formatRp(sim.totalInject));
             if (typeof recalcTxFooterChange === 'function') recalcTxFooterChange('vf');
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function appendBlankVoucherRowDomIfNeeded(idx) {
@@ -42061,6 +42542,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
             updateVoucherDraftSummaryDom(sim);
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
 
         function validateVoucherDraftRows(rows) {
@@ -42109,7 +42591,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
 
             const tabMeta = isEdit
-                ? { id: `edit-rakit-${sanitizeTabId(v.id || idx)}`, title: `Edit Perakitan ${typeTitle}: ${v.id}`, isEdit: true, assemblyType: resolvedType }
+                ? { id: `edit-rakit-${sanitizeTabId(v.id || idx)}`, title: `Edit Perakitan ${typeTitle} : ${v.id}`, isEdit: true, assemblyType: resolvedType }
                 : { id: isPerdana ? 'rakit-perdana-baru' : 'rakit-voucher-baru', title: `Perakitan ${typeTitle} Baru`, isEdit: false, dedupeByModal: false, resetOnExisting: true, assemblyType: resolvedType };
             if (!activateOrCreateFormTab('vf-form-modal', tabMeta, 'cetakvoucher')) return;
             const activeTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
@@ -42129,7 +42611,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const titleEl = document.getElementById('vf-form-title');
             if (titleEl) {
                 titleEl.innerHTML = isEdit
-                    ? `<i class="fas fa-edit mr-1.5"></i> Edit Nota Perakitan ${typeTitle} (<span class="font-mono">${esc(v.id)}</span>)`
+                    ? `<i class="fas fa-edit mr-1.5"></i> Edit Perakitan ${typeTitle} : <span class="font-mono">${esc(v.id)}</span>`
                     : `<i class="fas fa-sim-card mr-1.5"></i> Form Perakitan ${typeTitle} Baru (Inject ${isPerdana ? 'Perdana Zero' : 'Voucher Zero'})`;
             }
             const submitBtn = document.getElementById('vf-form-submit-btn');
@@ -42278,9 +42760,62 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             if (!res || !res.ok) return false;
 
-            resetVoucherFormForNew(assemblyType);
+            const typeTitle = assemblyType === 'PERDANA' ? 'Perdana' : 'Voucher';
+            const savedDocNo = String(res.docNo || rktId || '').trim().toUpperCase();
+            const savedIdx = Math.max(0, (appState.voucherProductions || []).findIndex(v => v && String(v.id || '').toUpperCase() === savedDocNo));
+            selectedVfIndex = savedIdx;
+            const idxInput = document.getElementById('vf-edit-index');
+            if (idxInput) idxInput.value = String(savedIdx);
+            const typeInput = document.getElementById('vf-assembly-type');
+            if (typeInput) typeInput.value = assemblyType;
+            const noteNoEl = document.getElementById('vf-note-no');
+            if (noteNoEl) noteNoEl.value = savedDocNo;
+            const titleEl = document.getElementById('vf-form-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Perakitan ${typeTitle} : <span class="font-mono">${esc(savedDocNo)}</span>`;
+            const submitBtn = document.getElementById('vf-form-submit-btn');
+            if (submitBtn) submitBtn.title = 'Simpan Perubahan (FIFO & Saldo) [F11]';
+            const walletSel = document.getElementById('vf-source-wallet');
+            if (walletSel) {
+                walletSel.innerHTML = '<option value="">-- Pilih Akun Keluar --</option>' + (appState.walletList || []).map(w =>
+                    `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+                ).join('');
+                walletSel.value = (srcWallet && walletSel.querySelector(`option[value="${CSS.escape(srcWallet)}"]`)) ? srcWallet : '';
+            }
+            const savedNote = normalizeVoucherNote((appState.voucherProductions || [])[savedIdx]);
+            if (savedNote && Array.isArray(savedNote.items)) {
+                vfDraftItems = savedNote.items.map(it => {
+                    const zCode = it.zeroCode || savedNote.zeroCode || '';
+                    const tCode = it.targetCode || '';
+                    const zIt = (appState.items || []).find(i => i.code === zCode);
+                    const tIt = (appState.items || []).find(i => i.code === tCode);
+                    return {
+                        zeroCode: zCode,
+                        zeroRaw: zIt?.name || it.zeroName || zCode,
+                        targetCode: tCode,
+                        targetRaw: tIt?.name || it.targetName || tCode,
+                        qty: Number(it.qty) || 1,
+                        injectCost: Number(it.grossInjectCost ?? it.injectCost) || 0,
+                        discPct: Number(it.discPct) || 0,
+                        discNom: Number(it.discNom) || 0,
+                        discMode: Number(it.discPct) > 0 && !(Number(it.discNom) > 0) ? 'pct' : 'nom',
+                        injectManual: true
+                    };
+                });
+                ensureTrailingBlankVoucherRow();
+            }
+            updateVoucherHeaderInfo();
+            renderVoucherDraftTable();
+            transitionActiveFormTabState({
+                modalId: 'vf-form-modal',
+                tabId: `edit-rakit-${sanitizeTabId(savedDocNo)}`,
+                title: `Edit Perakitan ${typeTitle} : ${savedDocNo}`,
+                isEdit: true,
+                assemblyType
+            });
+            markActiveFormTabClean();
+
             const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
-            showToast(`Nota ${res.docNo} selesai (${vfWh})! ${check.rows.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit${cascadeInfo}.`, 'success');
+            showToast(`Nota ${savedDocNo} selesai (${vfWh})! ${check.rows.length} baris (${formatNum(sim.totalQty)} PCS) berhasil dirakit${cascadeInfo}.`, 'success');
             return true;
         }
 
@@ -42321,12 +42856,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             vfDraftItems = [createEmptyVoucherDraftRow()];
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
-            updateActiveFormTabTitle(`Perakitan ${typeTitle} Baru`);
-            const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-            if (tab && tab.kind === 'form') {
-                tab.isEdit = false;
-                tab.assemblyType = resolvedType;
-            }
+            transitionActiveFormTabState({
+                modalId: 'vf-form-modal',
+                tabId: isPerdana ? 'rakit-perdana-baru' : 'rakit-voucher-baru',
+                title: `Perakitan ${typeTitle} Baru`,
+                isEdit: false,
+                assemblyType: resolvedType
+            });
             markActiveFormTabClean();
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
@@ -42631,9 +43167,63 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             if (!res || !res.ok) return false;
 
-            resetVoucherFormForNew(editAssemblyType);
+            const typeTitle = editAssemblyType === 'PERDANA' ? 'Perdana' : 'Voucher';
+            const savedDocNo = String(res.docNo || oldNote.id || '').trim().toUpperCase();
+            const foundIdx = (appState.voucherProductions || []).findIndex(v => v && String(v.id || '').toUpperCase() === savedDocNo);
+            const savedIdx = foundIdx >= 0 ? foundIdx : idx;
+            selectedVfIndex = savedIdx;
+            const idxInput = document.getElementById('vf-edit-index');
+            if (idxInput) idxInput.value = String(savedIdx);
+            const typeInput = document.getElementById('vf-assembly-type');
+            if (typeInput) typeInput.value = editAssemblyType;
+            const noteNoEl = document.getElementById('vf-note-no');
+            if (noteNoEl) noteNoEl.value = savedDocNo;
+            const titleEl = document.getElementById('vf-form-title');
+            if (titleEl) titleEl.innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Perakitan ${typeTitle} : <span class="font-mono">${esc(savedDocNo)}</span>`;
+            const submitBtn = document.getElementById('vf-form-submit-btn');
+            if (submitBtn) submitBtn.title = 'Simpan Perubahan (FIFO & Saldo) [F11]';
+            const walletSel = document.getElementById('vf-source-wallet');
+            if (walletSel) {
+                walletSel.innerHTML = '<option value="">-- Pilih Akun Keluar --</option>' + (appState.walletList || []).map(w =>
+                    `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+                ).join('');
+                walletSel.value = (srcWallet && walletSel.querySelector(`option[value="${CSS.escape(srcWallet)}"]`)) ? srcWallet : '';
+            }
+            const savedNote = normalizeVoucherNote((appState.voucherProductions || [])[savedIdx]);
+            if (savedNote && Array.isArray(savedNote.items)) {
+                vfDraftItems = savedNote.items.map(it => {
+                    const zCode = it.zeroCode || savedNote.zeroCode || '';
+                    const tCode = it.targetCode || '';
+                    const zIt = (appState.items || []).find(i => i.code === zCode);
+                    const tIt = (appState.items || []).find(i => i.code === tCode);
+                    return {
+                        zeroCode: zCode,
+                        zeroRaw: zIt?.name || it.zeroName || zCode,
+                        targetCode: tCode,
+                        targetRaw: tIt?.name || it.targetName || tCode,
+                        qty: Number(it.qty) || 1,
+                        injectCost: Number(it.grossInjectCost ?? it.injectCost) || 0,
+                        discPct: Number(it.discPct) || 0,
+                        discNom: Number(it.discNom) || 0,
+                        discMode: Number(it.discPct) > 0 && !(Number(it.discNom) > 0) ? 'pct' : 'nom',
+                        injectManual: true
+                    };
+                });
+                ensureTrailingBlankVoucherRow();
+            }
+            updateVoucherHeaderInfo();
+            renderVoucherDraftTable();
+            transitionActiveFormTabState({
+                modalId: 'vf-form-modal',
+                tabId: `edit-rakit-${sanitizeTabId(savedDocNo)}`,
+                title: `Edit Perakitan ${typeTitle} : ${savedDocNo}`,
+                isEdit: true,
+                assemblyType: editAssemblyType
+            });
+            markActiveFormTabClean();
+
             const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
-            showToast(`Perubahan Nota ${oldNote.id} berhasil disimpan (FIFO & saldo diperbarui${cascadeInfo})!`, 'success');
+            showToast(`Perubahan Nota ${savedDocNo} berhasil disimpan (FIFO & saldo diperbarui${cascadeInfo})!`, 'success');
             return true;
         }
 
@@ -57106,24 +57696,24 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!isLoggedIn) return; // kunci pintas dinonaktifkan sebelum login
             const activeTabObj = typeof globalTabs !== 'undefined' ? globalTabs.find(t => t.id === activeTabId) : null;
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'po-form-modal') {
-                if (e.key === 'F9') { e.preventDefault(); openPoFormModal(-1); return; }
-                if (e.key === 'F11') { e.preventDefault(); document.getElementById('po-form-submit-btn')?.click(); return; }
+                if (e.key === 'F9') { e.preventDefault(); resetPoFormForNew(); return; }
+                if (e.key === 'F11') { e.preventDefault(); const b = document.getElementById('po-form-submit-btn'); if (b && !b.disabled) b.click(); return; }
             }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'so-form-modal') {
-                if (e.key === 'F9') { e.preventDefault(); openSoFormModal(-1); return; }
-                if (e.key === 'F11') { e.preventDefault(); document.getElementById('so-form-submit-btn')?.click(); return; }
+                if (e.key === 'F9') { e.preventDefault(); resetSoFormForNew(); return; }
+                if (e.key === 'F11') { e.preventDefault(); const b = document.getElementById('so-form-submit-btn'); if (b && !b.disabled) b.click(); return; }
             }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'purchase-form-modal') {
-                if (e.key === 'F9') { e.preventDefault(); openPurchaseFormModal(-1); return; }
-                if (e.key === 'F11') { e.preventDefault(); document.getElementById('buy-form-submit-btn')?.click(); return; }
+                if (e.key === 'F9') { e.preventDefault(); resetPurchaseFormForNew(); return; }
+                if (e.key === 'F11') { e.preventDefault(); const b = document.getElementById('buy-form-submit-btn'); if (b && !b.disabled) b.click(); return; }
             }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'sale-form-modal') {
-                if (e.key === 'F9') { e.preventDefault(); openSaleFormModal(-1); return; }
-                if (e.key === 'F11') { e.preventDefault(); document.getElementById('sale-form-submit-btn')?.click(); return; }
+                if (e.key === 'F9') { e.preventDefault(); resetSaleFormForNew(); return; }
+                if (e.key === 'F11') { e.preventDefault(); const b = document.getElementById('sale-form-submit-btn'); if (b && !b.disabled) b.click(); return; }
             }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'vf-form-modal') {
-                if (e.key === 'F9') { e.preventDefault(); openVoucherFormTab(-1); return; }
-                if (e.key === 'F11') { e.preventDefault(); document.getElementById('vf-form-submit-btn')?.click(); return; }
+                if (e.key === 'F9') { e.preventDefault(); resetVoucherFormForNew(getActiveVoucherAssemblyType()); return; }
+                if (e.key === 'F11') { e.preventDefault(); const b = document.getElementById('vf-form-submit-btn'); if (b && !b.disabled) b.click(); return; }
             }
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'bp-form-modal') {
                 if (e.key === 'F9') { e.preventDefault(); openBpFormTab(-1); return; }

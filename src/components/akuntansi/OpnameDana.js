@@ -1058,7 +1058,7 @@
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-[#ecfdf5] font-bold text-[#14532d]">
-                                        <td colspan="2">TOTAL (${lines.length} Akun Disesuaikan)</td>
+                                        <td colspan="2">TOTAL (${Number(sum.checkedCount) || lines.length} Akun Diperiksa)</td>
                                         <td class="text-right font-mono tabular-nums">Rp ${fmtRp(sum.totalSystemBalance || 0)}</td>
                                         <td class="text-right font-mono tabular-nums">Rp ${fmtRp(sum.totalActualBalance || 0)}</td>
                                         <td class="text-right font-mono tabular-nums ${net < 0 ? 'text-red-700' : (net > 0 ? 'text-emerald-700' : '')}">
@@ -1296,7 +1296,7 @@
                         <div id="opd-sum-system" class="font-mono font-bold tabular-nums text-sm text-[#14532d]">Rp ${fmtRp(visTotals.totalSystemAll)}</div>
                     </div>
                     <div>
-                        <div class="text-[10px] font-bold text-slate-500">Total Saldo Aktual (Yang Diisi)</div>
+                        <div class="text-[10px] font-bold text-slate-500">Total Saldo Aktual</div>
                         <div id="opd-sum-actual" class="font-mono font-bold tabular-nums text-sm text-slate-900">
                             ${allTotals.checkedCount > 0 ? `Rp ${fmtRp(visTotals.totalActualChecked)}` : 'Rp 0'}
                         </div>
