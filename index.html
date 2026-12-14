@@ -13150,30 +13150,78 @@ END $$;</div>
                     </table>
                 </div>
 
-                <!-- Footer Ringkasan Satu Baris -->
-                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex justify-between items-start text-xs font-normal">
-                    <div class="flex flex-col gap-2">
-                        <div class="text-slate-800 font-normal text-xs">Jml Item : <span id="ret-draft-total-qty" class="font-mono font-normal">0</span></div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="submit" id="ret-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
-                            <button type="button" onclick="previewReturnFromModal()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
-                            <button type="button" onclick="openReturnFormModal(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
-                            <button type="button" onclick="closeModal('return-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                <!-- PANEL RINGKASAN BAWAH (STATIS, RAPAT, SERAGAM IPOS 5) -->
+                <div class="po-bottom-fixed po-ftr-compact bg-[#f8fafc] border-t border-slate-300 px-2.5 py-1.5 shrink-0 z-20">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start mb-1.5">
+
+                        <!-- Kiri: Hapus Detail, Scan Nota, Tarik Faktur & Info Navigasi -->
+                        <div class="lg:col-span-6 flex flex-col gap-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="if (activeTxSelected?.kind === 'ret' && activeTxSelected.idx >= 0 && activeTxSelected.idx < retDraftItems.length) { const i = activeTxSelected.idx; activeTxSelected = { kind: null, idx: -1, col: 'kode' }; removeRetDraftItem(i); txFocusGridCell('ret', Math.min(i, Math.max(0, retDraftItems.length - 1)), 'kode'); } else { showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error'); }" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Detail</button>
+                                <button type="button" onclick="openOcrScannerModal('pembelian')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Scan Nota Retur"><i class="fas fa-camera mr-1"></i>Scan Nota</button>
+                                <button type="button" onclick="openTxOrderPicker('purchase')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Pilih Faktur Pembelian"><i class="fas fa-search mr-1"></i>Tarik Faktur</button>
+                            </div>
+                            <div class="text-[10.5px] text-slate-500 pt-0.5">
+                                Navigasi: <b>Enter</b> (Kode &rarr; Qty &rarr; Harga Retur) &middot; Klik baris lalu tekan <b>Hapus Detail</b> atau <b>[DEL]</b>.
+                            </div>
                         </div>
+
+                        <!-- Kanan: Ringkasan Total 2 Kolom (Seragam IPOS 5) -->
+                        <div class="lg:col-span-6 flex justify-end max-w-full overflow-x-auto">
+                            <div class="po-ft-grid">
+                                <span class="po-ft-label">Sub Total :</span>
+                                <div class="po-ft-box ro"><span id="ret-draft-total-qty">0</span></div>
+                                <div class="po-ft-box ro"><span id="ret-draft-subtotal">0</span></div>
+                                <span></span>
+                                <span class="po-ft-label font-bold text-slate-900">Total Akhir :</span>
+                                <div class="po-ft-box ro font-bold text-[#133b22]"><span id="ret-draft-grand-total">0</span></div><span></span>
+
+                                <span class="po-ft-label">Potongan :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Deposit :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+
+                                <span class="po-ft-label">Pajak :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <label for="ret-pay-amount" class="po-ft-label">Tunai / DP :</label>
+                                <input type="text" inputmode="decimal" data-money id="ret-pay-amount" value="0" oninput="recalcTxFooterChange('ret')" onfocus="this.select?.()" class="po-ft-box">
+                                <span></span>
+
+                                <span class="po-ft-label">Biaya Lain :</span>
+                                <span></span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Pot. Utang :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+                            </div>
+                        </div>
+
                     </div>
-                    <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[240px]">
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
-                            <span class="font-normal">: <span id="ret-draft-subtotal" class="font-normal">0</span></span>
+
+                    <!-- Toolbar Tombol Bawah (Seragam Hijau Tua EraPOS) -->
+                    <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="openReturnFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-plus text-[#18492b]"></i>
+                                <span>Baru</span>
+                            </button>
+                            <button type="submit" id="ret-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors">
+                                <i class="fas fa-save text-[#eab308]"></i>
+                                <span>Simpan</span>
+                            </button>
+                            <button type="button" onclick="previewReturnFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" style="width:auto;min-width:100px;padding:0 10px;">
+                                <i class="fas fa-print text-[#18492b]"></i>
+                                <span>Preview &amp; Print</span>
+                            </button>
                         </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
-                            <span class="font-normal">: <span id="ret-draft-grand-total" class="font-normal">0</span></span>
-                        </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">DP</span>
-                            <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="ret-pay-amount" value="0" oninput="recalcTxFooterChange('ret')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
-                        </div>
+                        <button type="button" onclick="closeModal('return-form-modal')" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
+                        </button>
                     </div>
                 </div>
             </form>
@@ -13790,30 +13838,78 @@ END $$;</div>
                     </table>
                 </div>
 
-                <!-- Footer Ringkasan Satu Baris -->
-                <div class="border-t border-[#A9C2E0] bg-[#E6EFFB] px-3 py-2 flex justify-between items-start text-xs font-normal">
-                    <div class="flex flex-col gap-2">
-                        <div class="text-slate-800 font-normal text-xs">Jml Item : <span id="sret-draft-total-qty" class="font-mono font-normal">0</span></div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="submit" id="sret-form-submit-btn" class="ipos-btn-primary ipos-tx-footer-btn font-normal shadow-sm">Simpan</button>
-                            <button type="button" onclick="previewSretFromModal()" class="ipos-btn ipos-tx-footer-btn font-normal text-slate-700"><i class="fas fa-print mr-1"></i> Preview &amp; Print</button>
-                            <button type="button" onclick="openSretFormModal(-1)" class="ipos-btn ipos-tx-footer-btn font-normal text-sky-800"><i class="fas fa-plus mr-1"></i> Baru</button>
-                            <button type="button" onclick="closeModal('sret-form-modal')" class="ipos-btn ipos-tx-footer-btn font-normal"><i class="ipos-close-icon" aria-hidden="true"></i><span>Tutup</span></button>
+                <!-- PANEL RINGKASAN BAWAH (STATIS, RAPAT, SERAGAM IPOS 5) -->
+                <div class="po-bottom-fixed po-ftr-compact bg-[#f8fafc] border-t border-slate-300 px-2.5 py-1.5 shrink-0 z-20">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start mb-1.5">
+
+                        <!-- Kiri: Hapus Detail, Scan Nota, Tarik Faktur & Info Navigasi -->
+                        <div class="lg:col-span-6 flex flex-col gap-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="if (activeTxSelected?.kind === 'sret' && activeTxSelected.idx >= 0 && activeTxSelected.idx < sretDraftItems.length) { const i = activeTxSelected.idx; activeTxSelected = { kind: null, idx: -1, col: 'kode' }; removeSretDraftItem(i); txFocusGridCell('sret', Math.min(i, Math.max(0, sretDraftItems.length - 1)), 'kode'); } else { showToast('Pilih salah satu baris item pada tabel terlebih dahulu!', 'error'); }" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-red-300 bg-white text-red-800 hover:bg-red-50 transition-colors">Hapus Detail</button>
+                                <button type="button" onclick="openOcrScannerModal('penjualan')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Scan Nota Retur"><i class="fas fa-camera mr-1"></i>Scan Nota</button>
+                                <button type="button" onclick="openTxOrderPicker('sale')" class="h-[24px] px-2.5 text-[11px] font-medium rounded border border-slate-400 bg-white text-[#133b22] hover:bg-emerald-50 transition-colors" title="Pilih Faktur Penjualan"><i class="fas fa-search mr-1"></i>Tarik Faktur</button>
+                            </div>
+                            <div class="text-[10.5px] text-slate-500 pt-0.5">
+                                Navigasi: <b>Enter</b> (Kode &rarr; Qty &rarr; Harga Retur) &middot; Klik baris lalu tekan <b>Hapus Detail</b> atau <b>[DEL]</b>.
+                            </div>
                         </div>
+
+                        <!-- Kanan: Ringkasan Total 2 Kolom (Seragam IPOS 5) -->
+                        <div class="lg:col-span-6 flex justify-end max-w-full overflow-x-auto">
+                            <div class="po-ft-grid">
+                                <span class="po-ft-label">Sub Total :</span>
+                                <div class="po-ft-box ro"><span id="sret-draft-total-qty">0</span></div>
+                                <div class="po-ft-box ro"><span id="sret-draft-subtotal">0</span></div>
+                                <span></span>
+                                <span class="po-ft-label font-bold text-slate-900">Total Akhir :</span>
+                                <div class="po-ft-box ro font-bold text-[#133b22]"><span id="sret-draft-grand-total">0</span></div><span></span>
+
+                                <span class="po-ft-label">Potongan :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Deposit :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+
+                                <span class="po-ft-label">Pajak :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <label for="sret-pay-amount" class="po-ft-label">Tunai / DP :</label>
+                                <input type="text" inputmode="decimal" data-money id="sret-pay-amount" value="0" oninput="recalcTxFooterChange('sret')" onfocus="this.select?.()" class="po-ft-box">
+                                <span></span>
+
+                                <span class="po-ft-label">Biaya Lain :</span>
+                                <span></span>
+                                <div class="po-ft-box ro buy-ft-off">0</div>
+                                <span></span>
+                                <span class="po-ft-label">Pot. Piutang :</span>
+                                <div class="po-ft-box ro buy-ft-off">0</div><span></span>
+                            </div>
+                        </div>
+
                     </div>
-                    <div class="flex flex-col gap-0.5 text-right font-mono text-xs w-[240px]">
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Sub Total</span>
-                            <span class="font-normal">: <span id="sret-draft-subtotal" class="font-normal">0</span></span>
+
+                    <!-- Toolbar Tombol Bawah (Seragam Hijau Tua EraPOS) -->
+                    <div class="pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="openSretFormModal(-1)" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-[#133b22] hover:bg-slate-100 shadow-sm transition-colors">
+                                <i class="fas fa-plus text-[#18492b]"></i>
+                                <span>Baru</span>
+                            </button>
+                            <button type="submit" id="sret-form-submit-btn" class="po-ftr-action-btn font-semibold rounded bg-[#18492b] hover:bg-[#133b22] text-white border border-[#133b22] shadow-sm transition-colors">
+                                <i class="fas fa-save text-[#eab308]"></i>
+                                <span>Simpan</span>
+                            </button>
+                            <button type="button" onclick="previewSretFromModal()" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 shadow-sm transition-colors" style="width:auto;min-width:100px;padding:0 10px;">
+                                <i class="fas fa-print text-[#18492b]"></i>
+                                <span>Preview &amp; Print</span>
+                            </button>
                         </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">Total Akhir</span>
-                            <span class="font-normal">: <span id="sret-draft-grand-total" class="font-normal">0</span></span>
-                        </div>
-                        <div class="flex justify-between items-center h-[21px]">
-                            <span class="text-left font-sans text-slate-800 font-normal">DP</span>
-                            <span class="font-normal flex items-center justify-end gap-1">: <input type="text" inputmode="decimal" data-money id="sret-pay-amount" value="0" oninput="recalcTxFooterChange('sret')" onfocus="this.select?.()" class="ipos-tx-pay-input font-normal w-[120px]"></span>
-                        </div>
+                        <button type="button" onclick="closeModal('sret-form-modal')" class="po-ftr-action-btn font-semibold rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 shadow-sm transition-colors ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
+                        </button>
                     </div>
                 </div>
             </form>
