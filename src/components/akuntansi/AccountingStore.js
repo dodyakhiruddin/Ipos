@@ -614,18 +614,23 @@
 
             (Array.isArray(d.payments) ? d.payments : []).forEach((p, pidx) => {
                 const pAmt = Math.max(0, Number(p.amount) || 0);
-                if (pAmt <= 0 || !p.wallet) return;
-                const wAcc = resolveAccountForWallet(p.wallet);
+                const pDisc = Math.max(0, Number(p.discount) || 0);
+                const totalSettled = pAmt + pDisc;
+                if (totalSettled <= 0 || !p.wallet || p.wallet === 'BG_PENDING') return;
+                const wAcc = resolveAccountForWallet(p.accountCode || p.wallet);
                 const lines = isP
                     ? [
-                        { accountCode: wAcc, debit: pAmt, kredit: 0, memo: `Terima Cicilan Piutang ${d.party}` },
-                        { accountCode: debtAcc, debit: 0, kredit: pAmt, memo: `Pelunasan Piutang ${d.id}` }
+                        ...(pAmt > 0 ? [{ accountCode: wAcc, debit: pAmt, kredit: 0, memo: `Terima Cicilan Piutang ${d.party}` }] : []),
+                        ...(pDisc > 0 ? [{ accountCode: cfg.returPenjualan || cfg.biayaLain || '4-1100', debit: pDisc, kredit: 0, memo: `Potongan Piutang ${d.id}` }] : []),
+                        { accountCode: debtAcc, debit: 0, kredit: totalSettled, memo: `Pelunasan Piutang ${d.id}` }
                     ]
                     : [
-                        { accountCode: debtAcc, debit: pAmt, kredit: 0, memo: `Pembayaran Hutang ${d.id}` },
-                        { accountCode: wAcc, debit: 0, kredit: pAmt, memo: `Bayar ke ${d.party}` }
+                        { accountCode: debtAcc, debit: totalSettled, kredit: 0, memo: `Pembayaran Hutang ${d.id}${p.paymentId ? ' (' + p.paymentId + ')' : ''}` },
+                        ...(pAmt > 0 ? [{ accountCode: wAcc, debit: 0, kredit: pAmt, memo: `Bayar ke ${d.party}` }] : []),
+                        ...(pDisc > 0 ? [{ accountCode: cfg.pendapatanLain || '4-9000', debit: 0, kredit: pDisc, memo: `Potongan Pembelian ${d.id}` }] : [])
                     ];
-                pushJ(`${d.id}-BYR${pidx + 1}`, p.date || d.date, 'KAS', `${isP ? 'Bayar Piutang' : 'Bayar Hutang'} ${d.party}`, p.user, lines, 'PEMBAYARAN_HP');
+                const refId = p.paymentId ? `${p.paymentId}-${d.id}-${pidx + 1}` : `${d.id}-BYR${pidx + 1}`;
+                pushJ(refId, p.date || d.date, 'KAS', `${isP ? 'Bayar Piutang' : 'Bayar Hutang'} ${d.party}`, p.user || 'ADMIN', lines, 'PEMBAYARAN_HP');
             });
         });
 
