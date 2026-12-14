@@ -4314,6 +4314,102 @@
             border-color: transparent !important;
         }
 
+        /* Tabel Inline Grid Seamless (Perakitan Voucher Baru, Perakitan Perdana Baru, Tambah Retur Penjualan) */
+        .tx-seamless-grid {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: var(--sage-bg-main) !important;
+        }
+        .tx-seamless-grid thead th {
+            background-color: var(--sage-tbl-header-bg) !important;
+            color: var(--sage-tbl-header-text) !important;
+            font-weight: 700 !important;
+            border-top: none !important;
+            border-left: none !important;
+            border-bottom: 1px solid #b8c9bf !important;
+            border-right: 1px solid #c6d5cc !important;
+        }
+        .tx-seamless-grid thead th:last-child {
+            border-right: none !important;
+        }
+        .tx-seamless-grid tbody tr {
+            background-color: #ffffff !important;
+            border: none !important;
+            transition: background-color 0.1s ease;
+        }
+        .tx-seamless-grid tbody tr:nth-child(even) {
+            background-color: #E8F5E9 !important;
+        }
+        .tx-seamless-grid tbody tr[data-grid-blank="1"],
+        .tx-seamless-grid tbody tr[data-vf-blank="1"] {
+            background-color: #E6F2EB !important;
+        }
+        .tx-seamless-grid tbody tr:hover {
+            background-color: #dcfce7 !important;
+        }
+        .tx-seamless-grid tbody tr.ipos-grid-row-selected {
+            background-color: #e6f2eb !important;
+            color: #133b22 !important;
+        }
+        .tx-seamless-grid tbody td {
+            border-top: none !important;
+            border-left: none !important;
+            border-bottom: 1px solid var(--sage-tbl-border) !important;
+            border-right: 1px solid var(--sage-tbl-border) !important;
+            padding: 2px 6px !important;
+            height: 24px !important;
+            vertical-align: middle !important;
+            background: transparent !important;
+            color: var(--sage-text-main);
+        }
+        .tx-seamless-grid tbody td:last-child {
+            border-right: none !important;
+        }
+        .tx-seamless-grid tbody tr.ipos-grid-row-selected td {
+            border-bottom-color: #b8d3c3 !important;
+            border-right-color: #c2dacb !important;
+        }
+        .tx-seamless-grid tbody tr.ipos-grid-row-selected td:last-child {
+            border-right: none !important;
+        }
+        .tx-seamless-grid tbody input:not([type=checkbox]):not([type=radio]),
+        .tx-seamless-grid tbody input.po-cell-input {
+            border: none !important;
+            border-width: 0 !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            outline: none !important;
+            height: 20px !important;
+            min-height: 20px !important;
+            line-height: 18px !important;
+            padding: 0 2px !important;
+            margin: 0 !important;
+            font-size: 11.5px !important;
+            color: inherit !important;
+        }
+        .tx-seamless-grid tbody input:not([type=checkbox]):not([type=radio])::placeholder,
+        .tx-seamless-grid tbody input.po-cell-input::placeholder {
+            color: #4A6355 !important;
+            opacity: 0.85 !important;
+        }
+        .tx-seamless-grid tbody input:not([type=checkbox]):not([type=radio]):focus,
+        .tx-seamless-grid tbody input.po-cell-input:focus {
+            border: none !important;
+            border-width: 0 !important;
+            border-radius: 0 !important;
+            outline: none !important;
+            background: rgba(255, 255, 255, 0.6) !important;
+            background-color: rgba(255, 255, 255, 0.6) !important;
+            box-shadow: inset 0 -1.5px 0 #18492b !important;
+        }
+        .tx-seamless-grid tbody td.ipos-grid-cell-nav:focus {
+            outline: none !important;
+            background: rgba(255, 255, 255, 0.6) !important;
+            box-shadow: inset 0 -1.5px 0 #18492b !important;
+        }
+
         /* Scrollbar Soft Sage */
         ::-webkit-scrollbar-track { background: #E6F2EB; }
         ::-webkit-scrollbar-thumb { background: #A7C4B5; border-radius: 4px; }
@@ -13822,7 +13918,7 @@ END $$;</div>
 
                 <!-- Tabel Item Polos Tanpa Garis -->
                 <div class="ipos-tx-table-wrap">
-                    <table class="ipos-grid-plain">
+                    <table id="sret-draft-items-table" class="ipos-grid-plain tx-seamless-grid">
                         <thead>
                             <tr>
                                 <th class="w-9 text-center">No</th>
@@ -13997,7 +14093,7 @@ END $$;</div>
 
                 <!-- Tabel Item Polos Tanpa Garis -->
                 <div class="ipos-tx-table-wrap">
-                    <table class="ipos-grid-plain min-w-[880px]">
+                    <table id="vf-draft-items-table" class="ipos-grid-plain tx-seamless-grid min-w-[880px]">
                         <thead>
                             <tr>
                                 <th class="text-left min-w-[210px]">Produk Jadi</th>
@@ -28440,6 +28536,8 @@ END $$;</div>
             const cfg = TX_GRID_CFG[kind];
             if (!cfg) return;
             const isIposKind = (kind === 'buy' || kind === 'sale');
+            const isSeamlessKind = (kind === 'sret');
+            const seamlessCls = isSeamlessKind ? 'po-cell-input ' : '';
             const tbody = getActiveFormEl(cfg.tbodyId);
             if (!tbody) return;
             const lockSalesPrice = (kind === 'so' || kind === 'sale' || kind === 'sret') && !hasPermission('sales.edit_price');
@@ -28526,7 +28624,7 @@ END $$;</div>
                                 onkeydown="onTxGridCodeKeydown(event, '${kind}', ${idx}, this)"
                                 onblur="onTxGridCodeBlur(event, '${kind}', ${idx}, this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
-                                class="w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="${seamlessCls}w-full font-mono font-bold uppercase ${codeLocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         <td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="ket"
                             title="Nama Barang terisi otomatis dari Master Data (Read-Only)"
@@ -28546,7 +28644,7 @@ END $$;</div>
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'qty', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'qty', this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
-                                class="w-full text-center font-mono font-bold ${qtyReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
+                                class="${seamlessCls}w-full text-center font-mono font-bold ${qtyReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}">
                         </td>
                         ${orderProgressCols}
                         ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${idx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${idx}, 'satuan', this)" class="text-center text-slate-700 uppercase ipos-grid-cell-nav">${esc(buyMasterUnit(it))}</td>` : ''}
@@ -28559,7 +28657,7 @@ END $$;</div>
                                 onblur="onTxGridCellBlur('${kind}', ${idx}, 'harga', this)"
                                 onkeydown="onTxGridNumKeydown(event, '${kind}', ${idx}, 'harga', this)"
                                 onfocus="selectTxRow('${kind}', ${idx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
-                                class="w-full text-right font-mono ${priceReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : (kind === 'sale' && it.isManualPrice ? 'text-amber-700 font-semibold' : '')}">
+                                class="${seamlessCls}w-full text-right font-mono ${priceReadOnly ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : (kind === 'sale' && it.isManualPrice ? 'text-amber-700 font-semibold' : '')}">
                         </td>
                         ${isIposKind ? (kind === 'buy'
                             ? `<td class="text-right">
@@ -28597,7 +28695,7 @@ END $$;</div>
                             onkeydown="onTxGridCodeKeydown(event, '${kind}', ${blankIdx}, this)"
                             onblur="onTxGridCodeBlur(event, '${kind}', ${blankIdx}, this)"
                             onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'kode'); enterGridCellSelectionMode(this);"
-                            class="w-full font-mono font-bold uppercase">
+                            class="${seamlessCls}w-full font-mono font-bold uppercase">
                     </td>
                     <td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="ket" title="Nama Barang terisi otomatis dari Master Data (Read-Only)" class="text-slate-400 italic text-[11px] cursor-default select-none">Nama barang otomatis dari Master Data...</td>${isIposKind ? `<td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="jenis" class="cursor-default select-none"></td><td aria-readonly="true" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pesanan" class="cursor-default select-none"></td>` : ''}
                     <td class="text-center">
@@ -28607,7 +28705,7 @@ END $$;</div>
                             ondblclick="onGridInputDblClick(this)"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'qty', this)"
                             onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'qty'); enterGridCellSelectionMode(this);"
-                            class="w-full text-center font-mono text-slate-500">
+                            class="${seamlessCls}w-full text-center font-mono text-slate-500">
                     </td>
                     ${blankOrderCols}${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="satuan" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'satuan')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'satuan', this)" class="ipos-grid-cell-nav"></td>` : ''}
                     <td class="text-right">
@@ -28617,7 +28715,7 @@ END $$;</div>
                             ondblclick="onGridInputDblClick(this)"
                             onkeydown="onTxGridNumKeydown(event, '${kind}', ${blankIdx}, 'harga', this)"
                             onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'harga'); enterGridCellSelectionMode(this);"
-                            class="w-full text-right font-mono text-slate-500 ${lockSalesPrice ? 'bg-slate-100 cursor-not-allowed' : ''}">
+                            class="${seamlessCls}w-full text-right font-mono text-slate-500 ${lockSalesPrice ? 'bg-slate-100 cursor-not-allowed' : ''}">
                     </td>
                     ${isIposKind ? `<td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="pot" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'pot')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'pot', this)" class="text-right font-mono text-slate-400 ipos-grid-cell-nav">0</td>` : ''}
                     <td tabindex="0" data-grid-kind="${kind}" data-grid-row="${blankIdx}" data-grid-col="total" onfocus="selectTxRow('${kind}', ${blankIdx}, this.closest('tr'), 'total')" onkeydown="onTxGridCellKeydown(event, '${kind}', ${blankIdx}, 'total', this)" class="tx-row-subtotal text-right font-mono text-slate-400 ipos-grid-cell-nav">0</td>
@@ -43047,7 +43145,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowCode(${idx}, 'target', this.value, false, this)"
                             onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
                             onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'target', this.value, true, this)"
-                            class="w-full font-sans font-medium text-slate-800">
+                            class="po-cell-input w-full font-sans font-medium text-slate-800">
                     </td>
                     <td>
                         <input type="text" autocomplete="off" id="vf-row-${idx}-zero"
@@ -43060,7 +43158,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowCode(${idx}, 'zero', this.value, false, this)"
                             onchange="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
                             onblur="if(!this._iclsOpen && !this._iclsJustSelected) updateVoucherRowCode(${idx}, 'zero', this.value, true, this)"
-                            class="w-full font-sans font-medium text-slate-800">
+                            class="po-cell-input w-full font-sans font-medium text-slate-800">
                     </td>
                     <td class="text-right">
                         <input type="text" autocomplete="off" inputmode="numeric" id="vf-row-${idx}-qty"
@@ -43071,7 +43169,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowNumeric(${idx}, 'qty', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'qty', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'qty', this)"
-                            class="w-16 text-right font-mono font-bold">
+                            class="po-cell-input w-full text-right font-mono font-bold">
                     </td>
                     <td class="text-right">
                         <input type="text" autocomplete="off" inputmode="decimal" data-money id="vf-row-${idx}-inject"
@@ -43082,11 +43180,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             oninput="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, false, this)"
                             onchange="updateVoucherRowNumeric(${idx}, 'injectCost', this.value, true, this)"
                             onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'biayaInject', this)"
-                            class="w-28 text-right font-mono font-bold">
+                            class="po-cell-input w-full text-right font-mono font-bold">
                     </td>
                     <td class="whitespace-nowrap">
-                        <div class="flex items-center justify-center gap-1">
-                            <div class="flex items-center border-r border-slate-200 pr-1">
+                        <div class="flex items-center justify-between gap-2 px-1">
+                            <div class="flex items-center gap-0.5">
                                 <input type="text" autocomplete="off" inputmode="decimal" id="vf-row-${idx}-discpct"
                                     data-vf-row="${idx}" data-vf-col="discPct"
                                     value="${formatVoucherPctInput(it.discPct)}" placeholder="0"
@@ -43097,11 +43195,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                     onchange="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
                                     onblur="updateVoucherRowDiscount(${idx}, 'pct', this.value, true, this)"
                                     onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'discPct', this)"
-                                    class="w-11 text-right font-mono">
-                                <span class="text-[10px] text-slate-500 pl-0.5 select-none">%</span>
+                                    class="po-cell-input w-11 text-right font-mono">
+                                <span class="text-[11px] text-slate-600 select-none">%</span>
                             </div>
-                            <div class="flex items-center">
-                                <span class="text-[10px] text-slate-500 pr-0.5 select-none">Rp</span>
+                            <div class="flex items-center gap-1 flex-1 min-w-0 justify-end">
+                                <span class="text-[11px] text-slate-600 select-none">Rp</span>
                                 <input type="text" autocomplete="off" inputmode="decimal" data-money id="vf-row-${idx}-discnom"
                                     data-vf-row="${idx}" data-vf-col="discNom"
                                     value="${Math.round(it.discNom || 0)}" placeholder="0"
@@ -43112,7 +43210,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                     onchange="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
                                     onblur="updateVoucherRowDiscount(${idx}, 'nom', this.value, true, this)"
                                     onkeydown="handleVoucherRowInputKeydown(event, ${idx}, 'discNom', this)"
-                                    class="w-20 text-right font-mono">
+                                    class="po-cell-input w-20 text-right font-mono">
                             </div>
                         </div>
                     </td>
