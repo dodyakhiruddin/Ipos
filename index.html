@@ -14350,6 +14350,7 @@ END $$;</div>
                 <span id="vf-form-title" class="hidden"></span>
                 <input type="hidden" id="vf-edit-index" value="-1">
                 <input type="hidden" id="vf-assembly-type" value="VOUCHER">
+                <input type="hidden" id="vf-orig-ts-iso" value="">
 
                 <div class="ipos-tx-hdr">
                     <!-- Kolom Kiri -->
@@ -14361,6 +14362,10 @@ END $$;</div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl" for="vf-form-date">Tanggal</label>
                             <input type="date" id="vf-form-date" required class="ipos-tx-ctrl font-mono">
+                        </div>
+                        <div class="ipos-tx-row">
+                            <label class="ipos-tx-lbl" for="vf-form-time">Jam</label>
+                            <input type="time" step="1" id="vf-form-time" class="ipos-tx-ctrl font-mono tabular-nums">
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl">Bagian / Unit</label>
@@ -14381,7 +14386,7 @@ END $$;</div>
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl" for="vf-note">Catatan</label>
-                            <input type="text" id="vf-note" placeholder="Keterangan perakitan..." class="ipos-tx-ctrl">
+                            <input type="text" id="vf-note" oninput="syncVoucherHeaderNote(this.value)" placeholder="Keterangan perakitan..." class="ipos-tx-ctrl">
                         </div>
                     </div>
 
@@ -18769,8 +18774,25 @@ END $$;</div>
             } else if (tab.modalId === 'bh-form-modal' && typeof saveBhTabDraftState === 'function') {
                 saveBhTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
-                tab.draftState.vfDraftItems = vfDraftItems;
+                const getVfVal = (id) => {
+                    const el = tab.paneEl?.querySelector(`#${id}, [data-orig-id="${id}"]`);
+                    return el ? el.value : '';
+                };
+                tab.draftState.vfDraftItems = Array.isArray(vfDraftItems) ? vfDraftItems.map(r => ({ ...r })) : [];
                 tab.draftState.vfAssemblyType = typeof getActiveVoucherAssemblyType === 'function' ? getActiveVoucherAssemblyType() : (tab.assemblyType || 'VOUCHER');
+                tab.draftState.vfEditIndex = getVfVal('vf-edit-index');
+                tab.draftState.vfDocNo = getVfVal('vf-note-no');
+                tab.draftState.vfOrigTsIso = getVfVal('vf-orig-ts-iso');
+                tab.draftState.vfWarehouse = getVfVal('vf-warehouse');
+                tab.draftState.vfDate = getVfVal('vf-form-date');
+                tab.draftState.vfTime = getVfVal('vf-form-time');
+                tab.draftState.vfSourceWallet = getVfVal('vf-source-wallet');
+                tab.draftState.vfNote = getVfVal('vf-note');
+                tab.draftState.vfFooterNote = getVfVal('vf-footer-note');
+                tab.draftState.vfSelectedRowIdx = (typeof activeTxSelected !== 'undefined' && activeTxSelected && activeTxSelected.kind === 'vf') ? activeTxSelected.idx : -1;
+                tab.draftState.vfSelectedColName = (typeof activeTxSelected !== 'undefined' && activeTxSelected && activeTxSelected.kind === 'vf') ? (activeTxSelected.col || 'produkJadi') : 'produkJadi';
+                tab.draftState._vfInitialized = true;
+                if (tab.draftState.vfDocNo) tab.docNo = String(tab.draftState.vfDocNo).trim().toUpperCase();
             } else if (tab.modalId === 'service-detail-modal') {
                 if (typeof serviceDetailDraftState !== 'undefined') {
                     tab.draftState.serviceDetailDraftState = {
@@ -18878,10 +18900,50 @@ END $$;</div>
             } else if (tab.modalId === 'bh-form-modal' && typeof restoreBhTabDraftState === 'function') {
                 restoreBhTabDraftState(tab);
             } else if (tab.modalId === 'vf-form-modal' && typeof vfDraftItems !== 'undefined') {
-                vfDraftItems = st.vfDraftItems || [];
+                vfDraftItems = Array.isArray(st.vfDraftItems) ? st.vfDraftItems.map(r => ({ ...r })) : [];
+                if (typeof activeTxSelected !== 'undefined') {
+                    const selIdx = (typeof st.vfSelectedRowIdx === 'number' && st.vfSelectedRowIdx >= 0 && st.vfSelectedRowIdx < vfDraftItems.length)
+                        ? st.vfSelectedRowIdx
+                        : -1;
+                    activeTxSelected = selIdx >= 0
+                        ? { kind: 'vf', idx: selIdx, col: st.vfSelectedColName || 'produkJadi' }
+                        : { kind: null, idx: -1, col: 'produkJadi' };
+                }
+                const setVfVal = (id, v) => {
+                    if (v === undefined || v === null) return;
+                    const el = document.getElementById(id);
+                    if (el) el.value = v;
+                };
                 const typeEl = document.getElementById('vf-assembly-type');
                 if (typeEl) typeEl.value = st.vfAssemblyType || tab.assemblyType || 'VOUCHER';
-                if (typeof refreshVoucherGridRefs === 'function') refreshVoucherGridRefs(tab.paneEl);
+                setVfVal('vf-note-no', st.vfDocNo);
+                setVfVal('vf-orig-ts-iso', st.vfOrigTsIso);
+                setVfVal('vf-warehouse', st.vfWarehouse);
+                setVfVal('vf-form-date', st.vfDate);
+                setVfVal('vf-form-time', st.vfTime);
+                setVfVal('vf-note', st.vfNote);
+                setVfVal('vf-footer-note', st.vfFooterNote);
+                if (tab.isEdit && typeof resolveVoucherEditIndex === 'function') {
+                    const resolvedIdx = resolveVoucherEditIndex(st.vfEditIndex ?? document.getElementById('vf-edit-index')?.value, st.vfDocNo || document.getElementById('vf-note-no')?.value);
+                    const idxEl = document.getElementById('vf-edit-index');
+                    if (idxEl && resolvedIdx >= 0) idxEl.value = String(resolvedIdx);
+                } else {
+                    setVfVal('vf-edit-index', st.vfEditIndex);
+                }
+                const walletSel = document.getElementById('vf-source-wallet');
+                if (walletSel && st._vfInitialized) {
+                    const targetWallet = st.vfSourceWallet !== undefined ? st.vfSourceWallet : walletSel.value;
+                    walletSel.innerHTML = '<option value="">-- Pilih Akun Keluar --</option>' + (appState.walletList || []).map(w =>
+                        `<option value="${esc(w.id)}">${esc(w.name)} (${formatRp(appState.wallets[w.id] || 0)})</option>`
+                    ).join('');
+                    walletSel.value = (targetWallet && walletSel.querySelector(`option[value="${CSS.escape(targetWallet)}"]`)) ? targetWallet : '';
+                }
+                if (st._vfInitialized) {
+                    if (typeof updateVoucherHeaderInfo === 'function') updateVoucherHeaderInfo();
+                    if (typeof renderVoucherDraftTable === 'function') renderVoucherDraftTable();
+                } else if (typeof refreshVoucherGridRefs === 'function') {
+                    refreshVoucherGridRefs(tab.paneEl);
+                }
             } else if (tab.modalId === 'service-intake-modal') {
                 if (typeof refreshServiceHpIntakeHeader === 'function') refreshServiceHpIntakeHeader();
                 if (typeof renderServiceIntakeListTable === 'function') renderServiceIntakeListTable();
@@ -19438,13 +19500,22 @@ END $$;</div>
         }
         function activateOrCreateFormTab(modalId, tabMeta, ribbonTab = 'masterdata') {
             if (typeof closeRibbonDropdown === 'function') closeRibbonDropdown();
+            const wantDocNo = tabMeta.docNo ? String(tabMeta.docNo).trim().toUpperCase() : '';
             let existing = globalTabs.find(t => t.id === tabMeta.id);
+            if (!existing && tabMeta.isEdit && wantDocNo) {
+                existing = globalTabs.find(t => {
+                    if (!t || t.kind !== 'form' || t.modalId !== modalId || !t.isEdit) return false;
+                    const tDoc = String(t.docNo || getFormTabDocNo(t) || '').trim().toUpperCase();
+                    return Boolean(tDoc && tDoc === wantDocNo);
+                });
+            }
             if (!existing && tabMeta.dedupeByModal && !tabMeta.isEdit) {
                 existing = globalTabs.find(t => t.kind === 'form' && t.modalId === modalId && !t.isEdit);
             }
             if (existing) {
                 if (tabMeta.title) existing.title = tabMeta.title;
                 if (tabMeta.assemblyType) existing.assemblyType = tabMeta.assemblyType;
+                if (wantDocNo) existing.docNo = wantDocNo;
                 setActiveGlobalTab(existing.id);
                 if (tabMeta.resetOnExisting) return true;
                 return false;
@@ -19475,6 +19546,7 @@ END $$;</div>
                 modalId,
                 title: tabMeta.title,
                 isEdit: Boolean(tabMeta.isEdit),
+                docNo: wantDocNo || '',
                 assemblyType: tabMeta.assemblyType || null,
                 ribbonTab,
                 paneEl,
@@ -19684,7 +19756,7 @@ END $$;</div>
             'vf-form-modal': {
                 noId: 'vf-note-no',
                 fallbackNo: 'Perakitan Baru',
-                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-warehouse', 'vf-form-date', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
+                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-warehouse', 'vf-form-date', 'vf-form-time', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normVfItemsForSnap(isLive ? (typeof vfDraftItems !== 'undefined' ? vfDraftItems : []) : tab.draftState?.vfDraftItems)
                 }),
@@ -19790,6 +19862,9 @@ END $$;</div>
                     const idx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
                     if (idx < 0) return false;
                     const docNo = String(document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
+                    if (typeof resolveVoucherEditIndex === 'function') {
+                        return resolveVoucherEditIndex(idx, docNo) >= 0;
+                    }
                     const list = appState.voucherProductions || [];
                     return Boolean(list[idx] || (docNo && list.some(x => x && String(x.id || '').toUpperCase() === docNo)));
                 }
@@ -19974,10 +20049,15 @@ END $$;</div>
             renderMdiTabs(activeTabId);
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
-        function transitionActiveFormTabState({ modalId, tabId = '', title = '', isEdit = false, assemblyType = null } = {}) {
+        function transitionActiveFormTabState({ modalId, tabId = '', title = '', isEdit = false, docNo = '', assemblyType = null } = {}) {
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (!tab || tab.kind !== 'form' || (modalId && tab.modalId !== modalId)) return null;
             tab.isEdit = Boolean(isEdit);
+            if (docNo) tab.docNo = String(docNo).trim().toUpperCase();
+            else if (!isEdit) {
+                const liveNo = getFormTabDocNo(tab);
+                if (liveNo) tab.docNo = String(liveNo).trim().toUpperCase();
+            }
             if (assemblyType) tab.assemblyType = assemblyType;
             if (title) tab.title = title;
             if (tabId && tab.id !== tabId) {
@@ -44639,8 +44719,52 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
         }
 
+        function resolveVoucherEditIndex(rawIdx = null, docNo = '') {
+            const idxNum = rawIdx !== null && rawIdx !== undefined
+                ? Number(rawIdx)
+                : Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            if (!Number.isFinite(idxNum) || idxNum < 0) return -1;
+            const list = appState.voucherProductions || [];
+            const targetDoc = String(docNo || document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
+            if (list[idxNum]) {
+                const atIdxId = String(list[idxNum].id || '').trim().toUpperCase();
+                if (!targetDoc || atIdxId === targetDoc) return idxNum;
+            }
+            if (targetDoc) {
+                const found = list.findIndex(v => v && String(v.id || '').trim().toUpperCase() === targetDoc);
+                if (found >= 0) return found;
+            }
+            return -1;
+        }
+
+        function getVoucherOriginalTsIso(raw) {
+            if (!raw) return '';
+            if (raw.date && String(raw.date).includes('T')) {
+                const d = new Date(raw.date);
+                if (!Number.isNaN(d.getTime())) return d.toISOString();
+            }
+            if (raw.date && raw.time && typeof combineDateAndTimeToIso === 'function') {
+                return combineDateAndTimeToIso(isoToLocalDate(raw.date), raw.time, raw.created_at || raw.createdAt || raw.date);
+            }
+            const fallback = raw.created_at || raw.createdAt || raw.date || '';
+            if (fallback) {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(String(fallback).trim())) {
+                    const tIso = raw.created_at || raw.createdAt || '';
+                    if (tIso) {
+                        const dt = new Date(tIso);
+                        if (!Number.isNaN(dt.getTime())) {
+                            return combineDateAndTimeToIso(String(fallback).trim(), formatSaiRealtimeClock(dt), tIso);
+                        }
+                    }
+                }
+                const d = new Date(fallback);
+                if (!Number.isNaN(d.getTime())) return d.toISOString();
+            }
+            return '';
+        }
+
         function updateVoucherHeaderInfo() {
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             const rawOld = editIdx >= 0 ? (appState.voucherProductions || [])[editIdx] : null;
             const old = rawOld ? normalizeVoucherNote(rawOld) : null;
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
@@ -44663,7 +44787,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function getVoucherEditSimOptions(editIdx) {
-            const rawOld = (appState.voucherProductions || [])[editIdx];
+            const safeIdx = resolveVoucherEditIndex(editIdx);
+            const rawOld = safeIdx >= 0 ? (appState.voucherProductions || [])[safeIdx] : null;
             if (!rawOld) return {};
             const old = normalizeVoucherNote(rawOld);
             const stockOverrides = {};
@@ -44680,7 +44805,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function getVoucherSim() {
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             const opts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
             return previewMultiZeroFifoAllocation(vfDraftItems, opts);
         }
@@ -44819,7 +44944,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!row) return;
             const preferredCode = kind === 'zero' ? row.zeroCode : row.targetCode;
             const matched = explicitItem || findVoucherItemByInput(rawVal, preferredCode);
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             const editOpts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
 
             if (kind === 'zero') {
@@ -44994,6 +45119,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function syncVoucherFooterNote(val) {
             const topNote = document.getElementById('vf-note');
             if (topNote && topNote.value !== val) topNote.value = val;
+        }
+
+        function syncVoucherHeaderNote(val) {
+            const footerNote = document.getElementById('vf-footer-note');
+            if (footerNote && footerNote.value !== val) footerNote.value = val;
         }
 
         function getSelectedVoucherRowIndex() {
@@ -45323,9 +45453,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function openVoucherFormTab(idx = -1, assemblyType = null) {
             if (!requirePermission('voucher.assemble', 'Merakit / mengedit nota Perakitan')) return;
             const isEdit = idx >= 0;
+            let raw = null;
             let v = null;
             if (isEdit) {
-                const raw = (appState.voucherProductions || [])[idx];
+                raw = (appState.voucherProductions || [])[idx];
                 v = normalizeVoucherNote(raw);
                 if (!v) return;
                 selectedVfIndex = idx;
@@ -45335,15 +45466,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 : (String(assemblyType || '').trim().toUpperCase() === 'PERDANA' ? 'PERDANA' : 'VOUCHER');
             const isPerdana = resolvedType === 'PERDANA';
             const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
+            const normalizedDocNo = isEdit ? String(v.id || '').trim().toUpperCase() : '';
 
             const tabMeta = isEdit
-                ? { id: `edit-rakit-${sanitizeTabId(v.id || idx)}`, title: `Edit Perakitan ${typeTitle} : ${v.id}`, isEdit: true, assemblyType: resolvedType }
+                ? { id: `edit-rakit-${sanitizeTabId(normalizedDocNo || idx)}`, title: `Edit Perakitan ${typeTitle} : ${v.id}`, isEdit: true, docNo: normalizedDocNo, assemblyType: resolvedType }
                 : { id: isPerdana ? 'rakit-perdana-baru' : 'rakit-voucher-baru', title: `Perakitan ${typeTitle} Baru`, isEdit: false, dedupeByModal: false, resetOnExisting: true, assemblyType: resolvedType };
             if (!activateOrCreateFormTab('vf-form-modal', tabMeta, 'cetakvoucher')) return;
             const activeTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (activeTab && activeTab.kind === 'form') {
                 activeTab.isEdit = isEdit;
                 activeTab.assemblyType = resolvedType;
+            }
+            if (typeof activeTxSelected !== 'undefined') {
+                activeTxSelected = { kind: null, idx: -1, col: 'produkJadi' };
             }
 
             populateVoucherDatalists();
@@ -45368,12 +45503,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const whSel = document.getElementById('vf-warehouse');
             if (whSel) {
                 const targetWh = isEdit
-                    ? String(v.warehouse || v.location || getActiveLocationCode() || 'UTM').trim().toUpperCase()
+                    ? String(raw?.warehouse || raw?.location || v.warehouse || v.location || getActiveLocationCode() || 'UTM').trim().toUpperCase()
                     : String(getActiveLocationCode() || 'UTM').trim().toUpperCase();
                 whSel.value = targetWh || 'UTM';
             }
             const vfDeptDisplay = document.getElementById('vf-dept-display');
-            if (vfDeptDisplay) vfDeptDisplay.value = 'GROSIRDONET';
+            if (vfDeptDisplay) vfDeptDisplay.value = String((isEdit && (raw?.dept || v.dept)) || 'GROSIRDONET').trim().toUpperCase() || 'GROSIRDONET';
 
             const walletSel = document.getElementById('vf-source-wallet');
             if (walletSel) {
@@ -45387,10 +45522,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
+            const newDocNo = isEdit ? String(v.id || '').trim().toUpperCase() : generateRktNoteNo(resolvedType);
             const noteNoEl = document.getElementById('vf-note-no');
-            if (noteNoEl) noteNoEl.value = isEdit ? v.id : generateRktNoteNo(resolvedType);
+            if (noteNoEl) noteNoEl.value = newDocNo;
+            if (activeTab && activeTab.kind === 'form') {
+                activeTab.docNo = newDocNo;
+            }
+
+            const origTsIso = isEdit ? getVoucherOriginalTsIso(raw) : '';
+            const origTsInput = document.getElementById('vf-orig-ts-iso');
+            if (origTsInput) origTsInput.value = origTsIso;
             const dateEl = document.getElementById('vf-form-date');
-            if (dateEl) dateEl.value = isEdit ? (isoToLocalDate(v.date) || getTodayIsoDate()) : getTodayIsoDate();
+            if (dateEl) dateEl.value = isEdit ? (isoToLocalDate(origTsIso || v.date) || getTodayIsoDate()) : getTodayIsoDate();
+            const timeEl = document.getElementById('vf-form-time');
+            if (timeEl) {
+                timeEl.value = isEdit
+                    ? normalizeTimeInputStr(raw?.time || v.time || '', origTsIso || raw?.created_at || raw?.createdAt || v.date)
+                    : formatSaiRealtimeClock();
+            }
+
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = isEdit ? (v.note || '') : '';
             const footerNoteEl = document.getElementById('vf-footer-note');
@@ -45424,6 +45574,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             updateVoucherHeaderInfo();
             renderVoucherDraftTable();
+            if (activeTab && activeTab.kind === 'form') {
+                saveFormTabDraftState(activeTab);
+            }
             markActiveFormTabClean();
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
@@ -45431,7 +45584,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         async function submitVoucherForm(ev) {
             ev.preventDefault();
             if (!requirePermission('voucher.assemble', 'Menyimpan nota Perakitan Voucher')) return false;
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             if (editIdx >= 0) {
                 return await saveVoucherAssemblyEdit(editIdx);
             } else {
@@ -45440,7 +45593,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function deleteCurrentVoucherForm() {
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             if (editIdx >= 0) {
                 deleteVoucherAssemblyByIndex(editIdx, true);
             } else {
@@ -45468,8 +45621,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const vfWh = getActiveVoucherWarehouse();
-            const formDateVal = document.getElementById('vf-form-date')?.value;
-            const nowIso = formDateVal ? dateInputToIso(formDateVal) : new Date().toISOString();
+            const formDateVal = document.getElementById('vf-form-date')?.value || getTodayIsoDate();
+            const formTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '');
+            const nowIso = combineDateAndTimeToIso(formDateVal, formTimeVal);
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const sim = previewMultiZeroFifoAllocation(check.rows);
@@ -45481,7 +45635,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const assemblyType = getActiveVoucherAssemblyType();
             let rktId = (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase();
-            if (!rktId || (appState.voucherProductions || []).some(v => v && v.id === rktId)) {
+            if (!rktId || (appState.voucherProductions || []).some(v => v && String(v.id || '').trim().toUpperCase() === rktId)) {
                 rktId = generateRktNoteNo(assemblyType);
             }
             const dept = document.getElementById('vf-dept-display')?.value || 'GROSIRDONET';
@@ -45527,7 +45681,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ).join('');
                 walletSel.value = (srcWallet && walletSel.querySelector(`option[value="${CSS.escape(srcWallet)}"]`)) ? srcWallet : '';
             }
-            const savedNote = normalizeVoucherNote((appState.voucherProductions || [])[savedIdx]);
+            const rawSaved = (appState.voucherProductions || [])[savedIdx];
+            const savedNote = normalizeVoucherNote(rawSaved);
+            const savedOrigTs = getVoucherOriginalTsIso(rawSaved) || nowIso;
+            const origTsEl = document.getElementById('vf-orig-ts-iso');
+            if (origTsEl) origTsEl.value = savedOrigTs;
+            const savedDateEl = document.getElementById('vf-form-date');
+            if (savedDateEl) savedDateEl.value = isoToLocalDate(savedOrigTs) || formDateVal;
+            const savedTimeEl = document.getElementById('vf-form-time');
+            if (savedTimeEl) savedTimeEl.value = normalizeTimeInputStr(rawSaved?.time || '', savedOrigTs);
             if (savedNote && Array.isArray(savedNote.items)) {
                 vfDraftItems = savedNote.items.map(it => {
                     const zCode = it.zeroCode || savedNote.zeroCode || '';
@@ -45556,8 +45718,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tabId: `edit-rakit-${sanitizeTabId(savedDocNo)}`,
                 title: `Edit Perakitan ${typeTitle} : ${savedDocNo}`,
                 isEdit: true,
+                docNo: savedDocNo,
                 assemblyType
             });
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.kind === 'form') saveFormTabDraftState(curTab);
             markActiveFormTabClean();
 
             const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
@@ -45572,6 +45737,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const isPerdana = resolvedType === 'PERDANA';
             const typeTitle = isPerdana ? 'Perdana' : 'Voucher';
 
+            if (typeof activeTxSelected !== 'undefined') {
+                activeTxSelected = { kind: null, idx: -1, col: 'produkJadi' };
+            }
             const idxInput = document.getElementById('vf-edit-index');
             if (idxInput) idxInput.value = '-1';
             const typeInput = document.getElementById('vf-assembly-type');
@@ -45585,14 +45753,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (submitBtn) submitBtn.title = `Proses Perakitan ${typeTitle} [F11]`;
             const walletSel = document.getElementById('vf-source-wallet');
             if (walletSel) walletSel.value = '';
+            const newDocNo = generateRktNoteNo(resolvedType);
             const noteNoEl = document.getElementById('vf-note-no');
-            if (noteNoEl) noteNoEl.value = generateRktNoteNo(resolvedType);
+            if (noteNoEl) noteNoEl.value = newDocNo;
             const whResetEl = document.getElementById('vf-warehouse');
             if (whResetEl) whResetEl.value = String((typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase();
             const vfDeptResetEl = document.getElementById('vf-dept-display');
             if (vfDeptResetEl) vfDeptResetEl.value = 'GROSIRDONET';
+            const origTsEl = document.getElementById('vf-orig-ts-iso');
+            if (origTsEl) origTsEl.value = '';
             const dateEl = document.getElementById('vf-form-date');
             if (dateEl) dateEl.value = getTodayIsoDate();
+            const timeEl = document.getElementById('vf-form-time');
+            if (timeEl) timeEl.value = formatSaiRealtimeClock();
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = '';
             const footerNoteEl = document.getElementById('vf-footer-note');
@@ -45607,8 +45780,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tabId: isPerdana ? 'rakit-perdana-baru' : 'rakit-voucher-baru',
                 title: `Perakitan ${typeTitle} Baru`,
                 isEdit: false,
+                docNo: newDocNo,
                 assemblyType: resolvedType
             });
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.kind === 'form') saveFormTabDraftState(curTab);
             markActiveFormTabClean();
             setTimeout(() => vfFocusGridCell(0, 'produkJadi'), 80);
         }
@@ -45630,7 +45806,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return {
                     id: v.id || '-',
                     assemblyType,
+                    warehouse: v.warehouse || v.location || '',
+                    location: v.location || v.warehouse || '',
+                    dept: v.dept || '',
                     date: v.date || '',
+                    time: v.time || '',
+                    created_at: v.created_at || v.createdAt || '',
                     user: v.user || 'ADMIN',
                     zeroCode: v.zeroCode || uniqZeroCodes.join(', '),
                     zeroName: v.zeroName || uniqZeroNames.join(', '),
@@ -45648,7 +45829,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return {
                 id: v.id || 'RKT-LAMA',
                 assemblyType,
+                warehouse: v.warehouse || v.location || '',
+                location: v.location || v.warehouse || '',
+                dept: v.dept || '',
                 date: v.date || '',
+                time: v.time || '',
+                created_at: v.created_at || v.createdAt || '',
                 user: v.user || 'ADMIN',
                 zeroCode: v.zeroCode || '',
                 zeroName: v.zeroName || '',
@@ -45864,16 +46050,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         async function saveVoucherAssemblyEdit(editIdx = null) {
             if (!requirePermission('voucher.assemble', 'Menyimpan perubahan Perakitan Voucher')) return false;
-            const idx = editIdx !== null ? Number(editIdx) : Number(document.getElementById('vf-edit-index')?.value ?? -1);
-            const rawOld = (appState.voucherProductions || [])[idx];
+            const idx = resolveVoucherEditIndex(editIdx);
+            const rawOld = idx >= 0 ? (appState.voucherProductions || [])[idx] : null;
             if (!rawOld) { showToast('Nota perakitan tidak ditemukan!', 'error'); return false; }
             const check = validateVoucherDraftRows(vfDraftItems);
             if (!check.ok) { showToast(check.msg, 'error'); return false; }
 
             const oldNote = normalizeVoucherNote(rawOld);
             const vfWh = getActiveVoucherWarehouse();
-            const vfDateVal = document.getElementById('vf-form-date')?.value;
-            const ledgerDate = vfDateVal ? dateInputToIso(vfDateVal, oldNote.date) : (oldNote.date || new Date().toISOString());
+            const origTsIso = document.getElementById('vf-orig-ts-iso')?.value || getVoucherOriginalTsIso(rawOld);
+            const origDateStr = origTsIso ? isoToLocalDate(origTsIso) : (isoToLocalDate(oldNote.date) || '');
+            const origTimeStr = origTsIso
+                ? normalizeTimeInputStr(rawOld?.time || '', origTsIso)
+                : normalizeTimeInputStr(rawOld?.time || '', oldNote.date);
+            const vfDateVal = String(document.getElementById('vf-form-date')?.value || origDateStr || '').trim();
+            const vfTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '', origTsIso || oldNote.date);
+            const ledgerDate = (origTsIso && vfDateVal === origDateStr && vfTimeVal === origTimeStr)
+                ? origTsIso
+                : (vfDateVal
+                    ? combineDateAndTimeToIso(vfDateVal, vfTimeVal, origTsIso || oldNote.date)
+                    : (origTsIso || oldNote.date || new Date().toISOString()));
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const dept = document.getElementById('vf-dept-display')?.value || 'GROSIRDONET';
@@ -45935,7 +46131,15 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ).join('');
                 walletSel.value = (srcWallet && walletSel.querySelector(`option[value="${CSS.escape(srcWallet)}"]`)) ? srcWallet : '';
             }
-            const savedNote = normalizeVoucherNote((appState.voucherProductions || [])[savedIdx]);
+            const rawSaved = (appState.voucherProductions || [])[savedIdx];
+            const savedNote = normalizeVoucherNote(rawSaved);
+            const savedOrigTs = getVoucherOriginalTsIso(rawSaved) || ledgerDate;
+            const origTsEl = document.getElementById('vf-orig-ts-iso');
+            if (origTsEl) origTsEl.value = savedOrigTs;
+            const savedDateEl = document.getElementById('vf-form-date');
+            if (savedDateEl) savedDateEl.value = isoToLocalDate(savedOrigTs) || vfDateVal;
+            const savedTimeEl = document.getElementById('vf-form-time');
+            if (savedTimeEl) savedTimeEl.value = normalizeTimeInputStr(rawSaved?.time || '', savedOrigTs);
             if (savedNote && Array.isArray(savedNote.items)) {
                 vfDraftItems = savedNote.items.map(it => {
                     const zCode = it.zeroCode || savedNote.zeroCode || '';
@@ -45964,8 +46168,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 tabId: `edit-rakit-${sanitizeTabId(savedDocNo)}`,
                 title: `Edit Perakitan ${typeTitle} : ${savedDocNo}`,
                 isEdit: true,
+                docNo: savedDocNo,
                 assemblyType: editAssemblyType
             });
+            const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+            if (curTab && curTab.kind === 'form') saveFormTabDraftState(curTab);
             markActiveFormTabClean();
 
             const cascadeInfo = res.replayedCount > 0 ? ` · ${res.replayedCount} transaksi terdampak diperbarui` : '';
@@ -45975,7 +46182,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         async function deleteVoucherAssemblyByIndex(idx, fromFormTab = false) {
             if (!requirePermission('voucher.assemble', 'Menghapus nota Perakitan')) return;
-            const raw = (appState.voucherProductions || [])[idx];
+            const targetIdx = fromFormTab ? resolveVoucherEditIndex(idx) : idx;
+            const raw = targetIdx >= 0 ? (appState.voucherProductions || [])[targetIdx] : null;
             if (!raw) { showToast('Nota perakitan tidak ditemukan!', 'error'); return; }
             const oldNote = normalizeVoucherNote(raw);
             const delTypeTitle = getVoucherAssemblyType(oldNote) === 'PERDANA' ? 'Perdana' : 'Voucher';
@@ -45985,11 +46193,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
 
-            const res = await window.CascadeEngine.runVoucherAssemblyDeleteCascade(idx);
+            const res = await window.CascadeEngine.runVoucherAssemblyDeleteCascade(targetIdx);
             if (!res || !res.ok) return;
 
             selectedVfIndex = -1;
-            if (fromFormTab) closeModal('vf-form-modal', { force: true });
+            if (fromFormTab) {
+                closeModal('vf-form-modal', { force: true });
+            } else if (typeof globalTabs !== 'undefined' && typeof closeGlobalTab === 'function') {
+                const delDocNo = String(oldNote.id || '').trim().toUpperCase();
+                const openEditTab = globalTabs.find(t =>
+                    t && t.kind === 'form' && t.modalId === 'vf-form-modal' && t.isEdit &&
+                    String(t.docNo || getFormTabDocNo(t) || '').trim().toUpperCase() === delDocNo
+                );
+                if (openEditTab) await closeGlobalTab(openEditTab.id, { force: true });
+            }
             closeModal('vf-detail-modal');
             const cascadeInfo = res.replayedCount > 0 ? ` (${res.replayedCount} transaksi terdampak diperbarui)` : '';
             showToast(`Nota Perakitan ${delTypeTitle} ${oldNote.id} dihapus & FIFO/saldo diperbarui!${cascadeInfo}`, 'info');
@@ -46001,16 +46218,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 showToast(check.msg, 'error');
                 return;
             }
-            const editIdx = Number(document.getElementById('vf-edit-index')?.value ?? -1);
+            const editIdx = resolveVoucherEditIndex();
             const rawOld = editIdx >= 0 ? (appState.voucherProductions || [])[editIdx] : null;
             const opts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
             const sim = previewMultiZeroFifoAllocation(check.rows, opts);
-            const vfPreviewDateVal = document.getElementById('vf-form-date')?.value;
+            const origTsIso = document.getElementById('vf-orig-ts-iso')?.value || getVoucherOriginalTsIso(rawOld);
+            const vfPreviewDateVal = document.getElementById('vf-form-date')?.value || (origTsIso ? isoToLocalDate(origTsIso) : '');
+            const vfPreviewTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '', origTsIso || rawOld?.date);
             const assemblyType = rawOld ? getVoucherAssemblyType(rawOld) : getActiveVoucherAssemblyType();
             const draftNote = {
                 id: (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase() || generateRktNoteNo(assemblyType),
                 assemblyType,
-                date: vfPreviewDateVal ? dateInputToIso(vfPreviewDateVal, rawOld?.date) : (rawOld?.date || new Date().toISOString()),
+                date: vfPreviewDateVal ? combineDateAndTimeToIso(vfPreviewDateVal, vfPreviewTimeVal, origTsIso || rawOld?.date) : (origTsIso || rawOld?.date || new Date().toISOString()),
                 user: rawOld?.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 sourceWallet: document.getElementById('vf-source-wallet')?.value || '',
                 note: (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim(),
