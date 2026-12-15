@@ -15620,33 +15620,10 @@ END $$;</div>
 
         function getTotalPhysicalStockAssetValue() {
             const physicalItems = getPhysicalStockItems();
-            const layers = Array.isArray(appState.fifo?.stockLayers) ? appState.fifo.stockLayers : [];
-            const tid = (typeof window !== 'undefined' && window.FifoEngine?.getTenantId?.()) || 'DEFAULT';
-            const layerValueByCode = new Map();
-            const hasLayerSet = new Set();
-
-            layers.forEach(sl => {
-                if (!sl) return;
-                if (sl.tenant_id && sl.tenant_id !== tid) return;
-                const ck = String(sl.item_code || '').trim().toUpperCase();
-                if (!ck) return;
-                hasLayerSet.add(ck);
-                const qty = Math.max(0, Number(sl.qty_remaining) || 0);
-                const cost = Math.max(0, Number(sl.unit_cost) || 0);
-                if (qty > 0 && cost > 0) {
-                    layerValueByCode.set(ck, (layerValueByCode.get(ck) || 0) + (qty * cost));
-                }
-            });
-
-            const total = physicalItems.reduce((sum, item) => {
-                const ck = String(item?.code || '').trim().toUpperCase();
-                if (ck && hasLayerSet.has(ck)) {
-                    return sum + (layerValueByCode.get(ck) || 0);
-                }
-                return sum + (Math.max(0, Number(item.stock) || 0) * Math.max(0, Number(item.cost) || 0));
-            }, 0);
-
-            return Math.round(total);
+            return physicalItems.reduce(
+                (sum, item) => sum + ((Number(item.stock) || 0) * (Number(item.cost) || 0)),
+                0
+            );
         }
 
         function getPhysicalStockItems() {
@@ -17755,10 +17732,9 @@ END $$;</div>
             ensureAccessControlState(appState);
             appState.settings = appState.settings || {};
             appState.settings.supabaseUrl = keep.url; appState.settings.supabaseKey = keep.key;
-            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','payablePayments','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames']
+            ['debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','payablePayments','voucherProductions','stockLedger','serviceTickets','transactions','items','suppliers','customers','expenses','stockOpnames','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings']
                 .forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
             if (typeof saldoAwalDraftInitialized !== 'undefined') saldoAwalDraftInitialized = false;
-            if (typeof AkuntansiSaldoAwalSetting !== 'undefined' && typeof AkuntansiSaldoAwalSetting.resetDraft === 'function') AkuntansiSaldoAwalSetting.resetDraft();
             try { ensureCategoriesIntegrity(); ensureWalletListIntegrity(); if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal(); } catch (e) {}
             saveStateToIndexedDBForDb(activeDatabaseName, appState).catch(() => {});
             if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
@@ -22596,8 +22572,6 @@ END $$;</div>
             if (!Array.isArray(appState.accountingCoa)) appState.accountingCoa = [];
 
             if (editId) {
-                const oldLiveBal = Math.round(Number(appState.wallets?.[editId]) || 0);
-                const delta = Math.round(balance) - oldLiveBal;
                 const w = appState.walletList.find(x => x.id === editId);
                 if (w) {
                     w.type = type;
@@ -22609,14 +22583,8 @@ END $$;</div>
                 if (coa) {
                     coa.name = name;
                     coa.walletType = type;
-                    if (delta !== 0 && typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncOpeningJournalBalanceForAccount === 'function') {
-                        const curOb = typeof AccountingStore.getAccountOpeningBalance === 'function'
-                            ? AccountingStore.getAccountOpeningBalance(coa.code)
-                            : (Number(coa.openingBalance) || 0);
-                        AccountingStore.syncOpeningJournalBalanceForAccount(appState, coa, curOb + delta);
-                    }
                 }
-                appState.wallets[editId] = Math.round(balance);
+                appState.wallets[editId] = balance;
             } else {
                 if (appState.walletList.some(x => x.id === code) || appState.accountingCoa.some(a => String(a.code || '').toUpperCase() === code)) {
                     showToast('Kode akun sudah digunakan!', 'error');
@@ -22629,31 +22597,24 @@ END $$;</div>
                     while (existingCodes.has(`1-${num}`)) num += 10;
                     coaCode = `1-${num}`;
                 }
-                const newCoa = {
+                appState.accountingCoa.push({
                     code: coaCode,
                     name,
                     type: 'AKTIVA',
                     level: 3,
                     isHeader: false,
                     normalBalance: 'DEBIT',
-                    openingBalance: Math.round(balance),
+                    openingBalance: balance,
                     linkedWalletId: code,
                     walletType: type
-                };
-                appState.accountingCoa.push(newCoa);
+                });
                 appState.accountingCoa.sort((a, b) => String(a.code).localeCompare(String(b.code)));
                 appState.walletList.push({ id: code, code: coaCode, name, type, color, desc, isCoaAccount: true });
-                appState.wallets[code] = Math.round(balance);
-                if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncOpeningJournalBalanceForAccount === 'function') {
-                    AccountingStore.syncOpeningJournalBalanceForAccount(appState, newCoa, Math.round(balance));
-                }
+                appState.wallets[code] = balance;
             }
 
             if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncCoaWallets === 'function') {
                 AccountingStore.syncCoaWallets(appState);
-            }
-            if (typeof AkuntansiSaldoAwalSetting !== 'undefined' && typeof AkuntansiSaldoAwalSetting.resetDraft === 'function') {
-                AkuntansiSaldoAwalSetting.resetDraft();
             }
 
             if (!editId) {
@@ -22735,9 +22696,6 @@ END $$;</div>
             if (Array.isArray(appState.accountingCoa)) {
                 const coa = appState.accountingCoa.find(a => !a.isHeader && ((a.linkedWalletId && a.linkedWalletId === id) || a.code === id));
                 if (coa) {
-                    if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncOpeningJournalBalanceForAccount === 'function') {
-                        AccountingStore.syncOpeningJournalBalanceForAccount(appState, coa, 0);
-                    }
                     const cleanCode = String(coa.code || '').toUpperCase();
                     appState.accountingCoa = appState.accountingCoa.filter(a => String(a.code || '').toUpperCase() !== cleanCode);
                     if (!Array.isArray(appState.accountingDeletedCoaCodes)) appState.accountingDeletedCoaCodes = [];
@@ -22751,15 +22709,9 @@ END $$;</div>
                     }
                 }
             }
-            if (appState.openingBalances?.wallets) {
-                delete appState.openingBalances.wallets[id];
-            }
             delete appState.wallets[id];
             if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.syncCoaWallets === 'function') {
                 AccountingStore.syncCoaWallets(appState);
-            }
-            if (typeof AkuntansiSaldoAwalSetting !== 'undefined' && typeof AkuntansiSaldoAwalSetting.resetDraft === 'function') {
-                AkuntansiSaldoAwalSetting.resetDraft();
             }
             await saveAppState();
             showToast(audit ? 'Sumber dana dihapus (alasan tercatat).' : 'Sumber dana dihapus.', 'info');
@@ -46447,7 +46399,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!applySumberDanaMutasiSaldo(from, to, amount, amount)) return;
 
             appState.fundTransfers.unshift({
-                id: typeof generateInvoiceId === 'function' ? generateInvoiceId('MTD') : `MTD-${Date.now()}`,
                 date: mutNowIso,
                 fromId: from,
                 toId: to,
@@ -48094,59 +48045,34 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function collectCashMovements() {
             const wl = appState.walletList || [];
             const nameToId = {};
-            const codeToWalletId = {};
-            wl.forEach(w => {
-                if (!w) return;
-                if (w.name) nameToId[w.name] = w.id;
-                if (w.code && w.id) codeToWalletId[String(w.code).trim().toUpperCase()] = w.id;
-            });
-            (appState.accountingCoa || []).forEach(acc => {
-                if (!acc || acc.isHeader || !acc.code) return;
-                if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.isCashBankCoaAccount === 'function') {
-                    if (!AccountingStore.isCashBankCoaAccount(acc, appState.accountingSettings)) return;
-                }
-                const wid = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getWalletIdForCoa === 'function')
-                    ? AccountingStore.getWalletIdForCoa(acc)
-                    : (String(acc.linkedWalletId || '').trim() || String(acc.code).trim());
-                const codeKey = String(acc.code).trim().toUpperCase();
-                if (wid && walletExists(wid) && !codeToWalletId[codeKey]) {
-                    codeToWalletId[codeKey] = wid;
-                }
-            });
+            wl.forEach(w => { nameToId[w.name] = w.id; });
             const mv = [];
-            const add = (date, wid, ref, desc, inn, out, src, mod, sortRef = '') => {
+            const add = (date, wid, ref, desc, inn, out, src, mod) => {
                 if (!walletExists(wid)) return;
                 inn = Number(inn) || 0; out = Number(out) || 0;
                 if (!inn && !out) return;
-                const ts = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.toChronoTimestampMs === 'function')
-                    ? AccountingStore.toChronoTimestampMs(date)
-                    : rptTs(date);
-                mv.push({ date, ts, wid, ref, sortRef: sortRef || ref, desc, inn, out, src, mod: mod || src || '-' });
+                mv.push({ date, ts: rptTs(date), wid, ref, desc, inn, out, src, mod: mod || src || '-' });
             };
-            const activeServiceDpIds = new Set();
-            (appState.serviceTickets || []).forEach(st => {
-                if (!st || st.status === 'BATAL') return;
-                const dpAmt = Math.max(0, Number(st.dp) || 0);
-                if (dpAmt > 0 && st.dpWallet) {
-                    activeServiceDpIds.add(String(st.id || '').trim());
-                    add(st.date, st.dpWallet, st.id, `DP Service HP ${st.device || ''} - ${st.customer || ''}`.trim(), dpAmt, 0, 'SRV_DP', 'SERVICE HP (DP)', `${st.id}#0`);
-                }
-            });
             (appState.transactions || []).forEach(t => {
                 const modCode = t.module || 'POS';
                 if (modCode === 'SERVICE') {
-                    const tIdKey = String(t.id || '').trim();
                     const tkt = (appState.serviceTickets || []).find(x => x && x.id === t.id);
-                    const hasActiveDp = activeServiceDpIds.has(tIdKey);
-                    const dpAmt = hasActiveDp ? Math.max(0, Number(t.dp ?? tkt?.dp) || 0) : 0;
+                    const dpAmt = Math.max(0, Number(t.dp ?? tkt?.dp) || 0);
                     const remAmt = (Number(t.total) || 0) - dpAmt;
-                    if (remAmt > 0) add(t.date, t.paymentMethod, t.id, `${hasActiveDp ? 'Pelunasan Service' : 'Jasa Service'}: ${t.description || ''}`, remAmt, 0, 'TRX', 'SERVICE HP', `${t.id}#1`);
-                    else if (remAmt < 0) add(t.date, t.paymentMethod, t.id, `Kelebihan DP Service: ${t.description || ''}`, 0, Math.abs(remAmt), 'TRX', 'SERVICE HP', `${t.id}#1`);
+                    if (remAmt > 0) add(t.date, t.paymentMethod, t.id, `Pelunasan Service: ${t.description || ''}`, remAmt, 0, 'TRX', 'SERVICE HP');
+                    else if (remAmt < 0) add(t.date, t.paymentMethod, t.id, `Kelebihan DP Service: ${t.description || ''}`, 0, Math.abs(remAmt), 'TRX', 'SERVICE HP');
                 } else {
                     add(t.date, t.paymentMethod, t.id, `${modCode}: ${t.description || ''}`, t.total, 0, 'TRX', modCode);
                     if (modCode === 'PPOB' || modCode === 'BRILINK' || modCode === 'TRANSFER') {
                         add(t.date, t.sourceWallet, t.id, `Modal ${modCode}: ${t.description || ''}`, 0, t.modal, 'TRX_MODAL', `${modCode} (Modal)`);
                     }
+                }
+            });
+            (appState.serviceTickets || []).forEach(st => {
+                if (!st || st.status === 'BATAL') return;
+                const dpAmt = Math.max(0, Number(st.dp) || 0);
+                if (dpAmt > 0 && st.dpWallet) {
+                    add(st.date, st.dpWallet, st.id, `DP Service HP ${st.device || ''} - ${st.customer || ''}`.trim(), dpAmt, 0, 'SRV_DP', 'SERVICE HP (DP)');
                 }
             });
             (appState.purchaseRecords || []).forEach(r => {
@@ -48161,33 +48087,22 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             (appState.salesReturns || []).forEach(r => {
                 if (r.wallet !== 'POTONG_PIUTANG') add(r.date, r.wallet, r.id, `Retur penjualan ${r.itemName || ''}`, 0, r.total, 'RET_SALE', 'RETUR JUAL');
             });
-            (appState.debtsReceivables || []).forEach(d => {
-                if (!d) return;
-                const srvKey = String(d.id || '').replace(/^PIU/i, 'SRV');
-                const hasActiveSrvDp = d.type === 'PIUTANG' && (activeServiceDpIds.has(srvKey) || activeServiceDpIds.has(String(d.id || '')));
-                (Array.isArray(d.payments) ? d.payments : []).forEach((p, pidx) => {
-                    if (hasActiveSrvDp && p?.note === 'DP Tanda Terima Service') return;
-                    const pWid = (p.wallet && walletExists(p.wallet))
-                        ? p.wallet
-                        : (p.accountCode ? (codeToWalletId[String(p.accountCode).trim().toUpperCase()] || '') : p.wallet);
-                    const sortKey = `${d.id}#BYR${String(pidx + 1).padStart(4, '0')}`;
-                    const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
-                    if (d.type === 'PIUTANG') add(p.date || d.date, pWid, d.id, `Terima pembayaran piutang${ndTag} ${d.party || ''}`, p.amount, 0, 'DEBT', 'BAYAR PIUTANG', sortKey);
-                    else add(p.date || d.date, pWid, d.id, `Bayar utang${ndTag} ke ${d.party || ''}`, 0, p.amount, 'DEBT', 'BAYAR HUTANG', sortKey);
-                });
-            });
-            (appState.fundTransfers || []).forEach((f, fIdx) => {
-                if (!f) return;
+            (appState.debtsReceivables || []).forEach(d => (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
+                const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
+                if (d.type === 'PIUTANG') add(p.date, p.wallet, d.id, `Terima pembayaran piutang${ndTag} ${d.party || ''}`, p.amount, 0, 'DEBT', 'BAYAR PIUTANG');
+                else add(p.date, p.wallet, d.id, `Bayar utang${ndTag} ke ${d.party || ''}`, 0, p.amount, 'DEBT', 'BAYAR HUTANG');
+            }));
+            (appState.fundTransfers || []).forEach(f => {
                 const note = f.note ? ` - ${f.note}` : '';
                 const fromWid = (typeof resolveTransferWalletId === 'function' ? resolveTransferWalletId(f.fromId || f.from) : '') || nameToId[f.from];
                 const toWid = (typeof resolveTransferWalletId === 'function' ? resolveTransferWalletId(f.toId || f.to) : '') || nameToId[f.to];
-                const refId = f.id || `MTD-AUTO-${fIdx + 1}`;
+                const refId = f.id || 'MUTASI';
                 const modLbl = /^DEPOSIT/i.test(String(refId)) ? 'DEPOSIT AGEN' : 'MUTASI SALDO';
-                add(f.date, fromWid, refId, `Mutasi ke ${f.to || getWalletNameById(toWid)}${note}`, 0, f.amount, 'MUTASI', modLbl, refId);
-                add(f.date, toWid, refId, `Mutasi dari ${f.from || getWalletNameById(fromWid)}${note}`, f.amount, 0, 'MUTASI', modLbl, refId);
+                add(f.date, fromWid, refId, `Mutasi ke ${f.to || getWalletNameById(toWid)}${note}`, 0, f.amount, 'MUTASI', modLbl);
+                add(f.date, toWid, refId, `Mutasi dari ${f.from || getWalletNameById(fromWid)}${note}`, f.amount, 0, 'MUTASI', modLbl);
             });
             (appState.debtsReceivables || []).forEach(d => {
-                if (!d.manual || d.isOpeningBalance || !d.initWallet || d.initWallet === 'NONE') return;
+                if (!d.manual || !d.initWallet || d.initWallet === 'NONE') return;
                 const ndTag = d.isNonTrade ? ' [Non-Dagang]' : '';
                 if (d.type === 'PIUTANG') add(d.date, d.initWallet, d.id, `Pemberian piutang${ndTag} ke ${d.party || ''}`, 0, d.totalAmount, 'DEBT', 'PIUTANG BARU');
                 else add(d.date, d.initWallet, d.id, d.isDeposit ? `Deposit Agen (Utang) dari ${d.party || ''}` : `Terima pinjaman/utang${ndTag} dari ${d.party || ''}`, d.totalAmount, 0, 'DEBT', d.isDeposit ? 'DEPOSIT AGEN' : 'HUTANG BARU');
@@ -48207,10 +48122,25 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (ob0 && ob0.wallets) Object.keys(ob0.wallets).forEach(wid => { const a = Number(ob0.wallets[wid]) || 0; if (a) add(ob0.date || '2000-01-01', wid, 'SALDO-AWAL', 'Saldo awal', a > 0 ? a : 0, a < 0 ? -a : 0, 'OPEN', 'SALDO AWAL'); });
             (appState.expenses || []).forEach(x => add(x.date, x.wallet, x.id, `Biaya ${x.category || ''}: ${x.desc || ''}`, 0, x.amount, 'BIAYA', 'BIAYA OPS'));
             const transferRefs = new Set();
-            (appState.fundTransfers || []).forEach((f, fIdx) => {
-                if (!f) return;
-                if (f.id) transferRefs.add(String(f.id));
-                transferRefs.add(`MTD-AUTO-${fIdx + 1}`);
+            (appState.fundTransfers || []).forEach(f => {
+                if (f && f.id) transferRefs.add(String(f.id));
+            });
+            const codeToWalletId = {};
+            wl.forEach(w => {
+                if (w && w.code && w.id) codeToWalletId[String(w.code).trim().toUpperCase()] = w.id;
+            });
+            (appState.accountingCoa || []).forEach(acc => {
+                if (!acc || acc.isHeader || !acc.code) return;
+                if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.isCashBankCoaAccount === 'function') {
+                    if (!AccountingStore.isCashBankCoaAccount(acc, appState.accountingSettings)) return;
+                }
+                const wid = (typeof AccountingStore !== 'undefined' && typeof AccountingStore.getWalletIdForCoa === 'function')
+                    ? AccountingStore.getWalletIdForCoa(acc)
+                    : (String(acc.linkedWalletId || '').trim() || String(acc.code).trim());
+                const codeKey = String(acc.code).trim().toUpperCase();
+                if (wid && walletExists(wid) && !codeToWalletId[codeKey]) {
+                    codeToWalletId[codeKey] = wid;
+                }
             });
             (appState.accountingJournals || []).forEach(j => {
                 if (!j || j.isAuto) return;
@@ -48246,7 +48176,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     } else if (l.memo && String(l.memo).trim() && String(l.memo).trim() !== baseDesc) {
                         desc = baseDesc ? `${baseDesc} — ${String(l.memo).trim()}` : String(l.memo).trim();
                     }
-                    add(j.date, wid, refId, desc, deb, kre, src, mod, refId);
+                    add(j.date, wid, refId, desc, deb, kre, src, mod);
                 });
             });
             return { wl, mv, nameToId };
@@ -48527,13 +48457,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return `Periode: ${from ? rptFmtDay(from) : 'awal'} s/d ${to ? rptFmtDay(to) : 'sekarang'}`;
         }
         function rptTs(v) {
-            if (!v) return 0;
-            const s = String(v).trim();
-            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-                const [y, m, d] = s.split('-').map(Number);
-                return new Date(y, m - 1, d, 0, 0, 0, 0).getTime() || 0;
-            }
-            const t = new Date(s).getTime();
+            const t = new Date(v).getTime();
             return isNaN(t) ? 0 : t;
         }
         function rptBadge(text, tone) {
@@ -56751,19 +56675,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     }
                 });
 
-                const useExplicitOb = typeof AccountingStore !== 'undefined'
-                    && typeof AccountingStore.hasExplicitOpeningBalanceForWallet === 'function'
-                    && AccountingStore.hasExplicitOpeningBalanceForWallet(w.id);
-                const baseBal = useExplicitOb
-                    ? AccountingStore.getAccountOpeningBalanceByWalletId(w.id)
-                    : (curBal - totalAllIn + totalAllOut);
+                const baseBal = curBal - totalAllIn + totalAllOut;
                 const saldoAwal = baseBal + beforeNet;
 
-                if (typeof AccountingStore !== 'undefined' && typeof AccountingStore.compareChronoEntries === 'function') {
-                    inPeriod.sort(AccountingStore.compareChronoEntries);
-                } else {
-                    inPeriod.sort((a, b) => (a.ts - b.ts) || (a._idx - b._idx));
-                }
+                inPeriod.sort((a, b) => (a.ts - b.ts) || (a._idx - b._idx));
 
                 let running = saldoAwal;
                 let totalMasuk = 0;

@@ -15,11 +15,15 @@
 
     function getDraftMap(coa) {
         const S = global.AccountingStore;
+        const hasOpeningJournal = (global.appState?.accountingJournals || []).some(j => j && j.noTransaksi === '0001/SA/UTM');
         const resolveInitVal = (a) => {
-            if (typeof S.getAccountOpeningBalance === 'function') {
-                return Math.round(Number(S.getAccountOpeningBalance(a.code)) || 0);
+            if (hasOpeningJournal) {
+                return Number(a.openingBalance) || 0;
             }
-            return Math.round(Number(a.openingBalance) || 0);
+            const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
+            return wid && global.appState?.wallets?.[wid] !== undefined
+                ? (Number(global.appState.wallets[wid]) || 0)
+                : (Number(a.openingBalance) || 0);
         };
         if (!state.saDraft) {
             state.saDraft = {};
