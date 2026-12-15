@@ -8,20 +8,33 @@
     const state = {
         saDate: '',
         saDraft: null,
+        confirmPullOpen: false,
         closeYear: String(new Date().getFullYear()),
         closeNote: ''
     };
 
     function getDraftMap(coa) {
+        const S = global.AccountingStore;
+        const hasOpeningJournal = (global.appState?.accountingJournals || []).some(j => j && j.noTransaksi === '0001/SA/UTM');
+        const resolveInitVal = (a) => {
+            if (hasOpeningJournal) {
+                return Number(a.openingBalance) || 0;
+            }
+            const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
+            return wid && global.appState?.wallets?.[wid] !== undefined
+                ? (Number(global.appState.wallets[wid]) || 0)
+                : (Number(a.openingBalance) || 0);
+        };
         if (!state.saDraft) {
-            const S = global.AccountingStore;
             state.saDraft = {};
             coa.filter(a => !a.isHeader).forEach(a => {
-                const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
-                const initVal = wid && global.appState?.wallets?.[wid] !== undefined
-                    ? (Number(global.appState.wallets[wid]) || 0)
-                    : (Number(a.openingBalance) || 0);
-                state.saDraft[a.code] = initVal;
+                state.saDraft[a.code] = resolveInitVal(a);
+            });
+        } else {
+            coa.filter(a => !a.isHeader).forEach(a => {
+                if (!Object.prototype.hasOwnProperty.call(state.saDraft, a.code)) {
+                    state.saDraft[a.code] = resolveInitVal(a);
+                }
             });
         }
         return state.saDraft;
@@ -58,7 +71,8 @@
         const fmtRp = S.fmtRp;
         const coa = S.getCoaList();
         const draft = getDraftMap(coa);
-        const saDate = state.saDate || global.appState?.openingBalances?.date || S.todayIso();
+        const openingJournal = (global.appState?.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+        const saDate = state.saDate || global.appState?.openingBalances?.date || (openingJournal?.date ? S.toIsoDay(openingJournal.date) : '') || S.todayIso();
         const bal = calcBalanceCheck(coa, draft);
         const neracaAccounts = coa.filter(a => ['AKTIVA', 'KEWAJIBAN', 'MODAL'].includes(a.type));
 
@@ -68,10 +82,10 @@
                     <div class="ipos5-toolbar-left flex-wrap">
                         <span class="ipos5-page-title"><i class="fas fa-coins mr-1.5"></i>Saldo Awal Perkiraan (Otomatis Jurnal 0001/SA/UTM)</span>
                         <label class="font-bold">Tanggal Saldo Awal:</label>
-                        <input type="date" id="sa-perkiraan-date" value="${esc(String(saDate).slice(0, 10))}" onchange="AkuntansiSaldoAwalSetting.setSaDate(this.value)" class="ipos5-input font-mono w-32">
+                        <input type="date" id="sa-perkiraan-date" value="${esc(String(saDate).slice(0, 10))}" oninput="AkuntansiSaldoAwalSetting.setSaDate(this.value)" onchange="AkuntansiSaldoAwalSetting.setSaDate(this.value)" class="ipos5-input font-mono w-32">
                     </div>
                     <div class="ipos5-toolbar-right">
-                        <button type="button" onclick="AkuntansiSaldoAwalSetting.fillFromLiveWallets()" class="ipos5-btn">
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.requestFillFromLiveWallets()" class="ipos5-btn">
                             <i class="fas fa-sync-alt mr-1"></i>Ambil Saldo Dompet &amp; Stok Saat Ini
                         </button>
                         <button type="button" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-btn-primary">
@@ -146,6 +160,40 @@
                             }).join('')}
                         </tbody>
                     </table>
+                </div>
+                ${renderPullLiveConfirmModal()}
+            </div>
+        `;
+    }
+
+    function renderPullLiveConfirmModal() {
+        if (!state.confirmPullOpen) return '';
+        return `
+            <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiSaldoAwalSetting.closeFillLiveConfirm()">
+                <div class="ipos5-modal-card w-full max-w-md">
+                    <div class="ipos5-modal-head" style="background:#1B5E20;">
+                        <span><i class="fas fa-exclamation-triangle mr-1.5 text-amber-300"></i>Konfirmasi Ambil Saldo Saat Ini</span>
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.closeFillLiveConfirm()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
+                    </div>
+                    <div class="p-3.5 space-y-3 bg-white text-[11.5px] text-slate-800">
+                        <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-[2px] px-3 py-2.5 leading-relaxed">
+                            <div class="font-bold text-amber-900 mb-1">
+                                <i class="fas fa-sync-alt mr-1"></i>Peringatan Penimpaan Angka Saldo Awal
+                            </div>
+                            <div>
+                                Aksi ini akan menarik <b>saldo dompet &amp; nilai stok berjalan detik ini</b> dan <b>menimpa seluruh angka input Saldo Awal Perkiraan</b> yang sudah ada atau sedang Anda ketik.
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-slate-600 leading-relaxed">
+                            Apakah Anda yakin ingin menimpa seluruh kolom Nominal Saldo Awal dengan data saldo berjalan saat ini?
+                        </div>
+                        <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-200">
+                            <button type="button" onclick="AkuntansiSaldoAwalSetting.closeFillLiveConfirm()" class="ipos5-btn px-3">Batal</button>
+                            <button type="button" onclick="AkuntansiSaldoAwalSetting.confirmFillFromLiveWallets()" class="ipos5-btn-primary px-4">
+                                <i class="fas fa-check mr-1"></i>Ya, Tarik &amp; Timpa Saldo
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         `;
@@ -328,7 +376,10 @@
         `;
     }
 
-    function setSaDate(val) { state.saDate = val; }
+    function setSaDate(val) {
+        // Hanya mengubah tanggal jurnal pembuka (0001/SA/UTM) tanpa mereset/menimpa draft nominal saldo awal
+        state.saDate = String(val || '').trim();
+    }
 
     function setDraftVal(code, val) {
         const S = global.AccountingStore;
@@ -356,6 +407,21 @@
                 </div>
             `;
         }
+    }
+
+    function requestFillFromLiveWallets() {
+        state.confirmPullOpen = true;
+        global.AkuntansiModule.render();
+    }
+
+    function closeFillLiveConfirm() {
+        state.confirmPullOpen = false;
+        global.AkuntansiModule.render();
+    }
+
+    function confirmFillFromLiveWallets() {
+        state.confirmPullOpen = false;
+        fillFromLiveWallets();
     }
 
     function fillFromLiveWallets() {
@@ -388,6 +454,7 @@
             if (typeof global.showToast === 'function') global.showToast(res.error, 'error');
             return;
         }
+        state.saDate = dateStr;
         state.saDraft = null;
         const msg = res.balanced
             ? 'Saldo Awal Perkiraan seimbang & jurnal 0001/SA/UTM tersimpan!'
@@ -434,6 +501,9 @@
         render,
         setSaDate,
         setDraftVal,
+        requestFillFromLiveWallets,
+        closeFillLiveConfirm,
+        confirmFillFromLiveWallets,
         fillFromLiveWallets,
         saveSaldoAwal,
         saveSettings,

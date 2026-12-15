@@ -2025,21 +2025,69 @@
         );
     }
 
+    const NON_JOURNAL_CASH_SRCS = new Set([
+        'TRX', 'TRX_MODAL', 'SRV_DP', 'BUY', 'RET_BUY', 'CB_BUY', 'RET_SALE', 'DEBT', 'MUTASI', 'RAKIT', 'BIAYA', 'OPEN'
+    ]);
+
+    function getOpnameWalletJournalDeltaMap(app, oldRecord) {
+        const deltaByWallet = {};
+        if (!app || !oldRecord) return deltaByWallet;
+        const oldRef = String(oldRecord.refNo || oldRecord.id || '').trim().toUpperCase();
+        const oldJrnRef = String(oldRecord.journalRef || (oldRef ? `JRN-${oldRef}` : '')).trim().toUpperCase();
+
+        let matchedFromJournal = false;
+        (app.accountingJournals || []).forEach(j => {
+            if (!j) return;
+            const isOpnameJrn = Boolean(j.isOpnameAdjustment || j.subType === 'OPNAME_SUMBER_DANA');
+            if (!isOpnameJrn) return;
+            const jSource = String(j.sourceRef || '').trim().toUpperCase();
+            const jNo = String(j.noTransaksi || '').trim().toUpperCase();
+            const isMatch = (oldRef && jSource === oldRef) || (oldJrnRef && jNo === oldJrnRef);
+            if (!isMatch) return;
+
+            matchedFromJournal = true;
+            (j.lines || []).forEach(l => {
+                const code = String(l?.accountCode || '').trim().toUpperCase();
+                if (!code || code === '4-900' || code === '5-900') return;
+                const acc = getAccountByCode(code);
+                const wid = acc ? getWalletIdForCoa(acc) : '';
+                if (!wid) return;
+                const net = Math.round((Number(l.debit) || 0) - (Number(l.kredit) || 0));
+                if (net !== 0) {
+                    deltaByWallet[wid] = (deltaByWallet[wid] || 0) + net;
+                }
+            });
+        });
+
+        if (!matchedFromJournal) {
+            (oldRecord.lines || []).forEach(line => {
+                const amt = line?.journalAdjustment !== undefined
+                    ? Math.round(Number(line.journalAdjustment) || 0)
+                    : Math.round(Number(line?.difference) || 0);
+                if (!amt) return;
+                let wid = line.walletId;
+                if (!wid && line.accountCode) {
+                    const coaAcc = getAccountByCode(line.accountCode);
+                    if (coaAcc) wid = getWalletIdForCoa(coaAcc);
+                }
+                if (wid) {
+                    deltaByWallet[wid] = (deltaByWallet[wid] || 0) + amt;
+                }
+            });
+        }
+
+        return deltaByWallet;
+    }
+
     function reverseOpnameRecordEffects(app, oldRecord) {
         if (!app || !oldRecord) return;
         if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
 
-        (oldRecord.lines || []).forEach(line => {
-            const diff = Math.round(Number(line?.difference) || 0);
-            if (!diff) return;
-            let wid = line.walletId;
-            if (!wid && line.accountCode) {
-                const coaAcc = getAccountByCode(line.accountCode);
-                if (coaAcc) wid = getWalletIdForCoa(coaAcc);
-            }
-            if (wid) {
-                app.wallets[wid] = Math.round(Number(app.wallets[wid]) || 0) - diff;
-            }
+        const deltaByWallet = getOpnameWalletJournalDeltaMap(app, oldRecord);
+        Object.keys(deltaByWallet).forEach(wid => {
+            const delta = Math.round(Number(deltaByWallet[wid]) || 0);
+            if (!delta) return;
+            app.wallets[wid] = Math.round(Number(app.wallets[wid]) || 0) - delta;
         });
 
         const oldRef = String(oldRecord.refNo || oldRecord.id || '').trim().toUpperCase();
@@ -2054,6 +2102,295 @@
             if (oldJrnRef && jNo === oldJrnRef) return false;
             return true;
         });
+    }
+
+    function getOpnameTimestampMs(rec) {
+        if (!rec) return 0;
+        const raw = rec.dateTime || rec.createdAt || rec.date;
+        if (!raw) return 0;
+        const s = String(raw).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            const [y, m, d] = s.split('-').map(Number);
+            return new Date(y, m - 1, d, 23, 59, 59, 999).getTime() || 0;
+        }
+        const t = Date.parse(s);
+        return Number.isFinite(t) ? t : 0;
+    }
+
+    function isAfterOpnameChronology(dateVal, recTs, recDay) {
+        if (!dateVal) return false;
+        const s = String(dateVal).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            return Boolean(recDay && s > recDay);
+        }
+        const ts = Date.parse(s);
+        if (Number.isFinite(ts) && recTs > 0) {
+            return ts > recTs;
+        }
+        const mDay = toIsoDay(s);
+        return Boolean(recDay && mDay && mDay > recDay);
+    }
+
+    function isMovementOwnedByOpname(m, recRefUpper, recJrnUpper) {
+        if (!m || m.src !== 'OPNAME_DANA') return false;
+        const mRef = String(m.ref || '').trim().toUpperCase();
+        if (!mRef) return false;
+        return (recRefUpper && mRef === recRefUpper) || (recJrnUpper && mRef === recJrnUpper);
+    }
+
+    function getOpnameChronologyImpact(recordOrId) {
+        const app = ensureAccountingState();
+        let rec = null;
+        if (recordOrId && typeof recordOrId === 'object') {
+            rec = recordOrId;
+        } else if (recordOrId && app) {
+            const idx = findFundOpnameIndex(app, recordOrId);
+            if (idx >= 0) rec = app.fundOpnames[idx];
+        }
+        if (!rec) {
+            return {
+                hasNewerActivity: false,
+                newerOpnameCount: 0,
+                newerOpnameRefs: [],
+                newerTxCount: 0,
+                newerMovementCount: 0,
+                recRef: '',
+                recDateTime: ''
+            };
+        }
+
+        const recIdUpper = String(rec.id || '').trim().toUpperCase();
+        const recRefUpper = String(rec.refNo || rec.id || '').trim().toUpperCase();
+        const recJrnUpper = String(rec.journalRef || (recRefUpper ? `JRN-${recRefUpper}` : '')).trim().toUpperCase();
+        const recTs = getOpnameTimestampMs(rec);
+        const recDay = toIsoDay(rec.dateTime || rec.date || '');
+
+        const newerOpnames = (app?.fundOpnames || []).filter(o => {
+            if (!o) return false;
+            const oId = String(o.id || '').trim().toUpperCase();
+            const oRef = String(o.refNo || o.id || '').trim().toUpperCase();
+            if ((recIdUpper && oId === recIdUpper) || (recRefUpper && oRef === recRefUpper)) return false;
+            return getOpnameTimestampMs(o) > recTs;
+        });
+
+        let newerMovements = [];
+        const uniqueNewerTx = new Set();
+        if (typeof global.collectCashMovements === 'function') {
+            try {
+                const collected = global.collectCashMovements();
+                const mv = Array.isArray(collected?.mv) ? collected.mv : [];
+                newerMovements = mv.filter(m => {
+                    if (!m || m.src === 'OPEN' || m.src === 'OPNAME_DANA') return false;
+                    if (isMovementOwnedByOpname(m, recRefUpper, recJrnUpper)) return false;
+                    return isAfterOpnameChronology(m.date, recTs, recDay);
+                });
+                newerMovements.forEach((m, i) => {
+                    uniqueNewerTx.add(`${m.src || 'TX'}:${m.ref || i}`);
+                });
+            } catch (_) {}
+        }
+
+        return {
+            hasNewerActivity: newerOpnames.length > 0 || uniqueNewerTx.size > 0,
+            newerOpnameCount: newerOpnames.length,
+            newerOpnameRefs: newerOpnames.slice(0, 3).map(o => o.refNo || o.id),
+            newerTxCount: uniqueNewerTx.size,
+            newerMovementCount: newerMovements.length,
+            recRef: rec.refNo || rec.id || '',
+            recDateTime: rec.dateTime || rec.date || ''
+        };
+    }
+
+    function getLockedOpnameSystemMap(rec, accountsList = null) {
+        const accounts = Array.isArray(accountsList) ? accountsList : getFundOpnameAccounts();
+        const map = {};
+        if (!rec) {
+            accounts.forEach(a => {
+                const ck = String(a.code || '').trim().toUpperCase();
+                if (ck) map[ck] = Math.round(Number(a.balance) || 0);
+            });
+            return map;
+        }
+
+        // 1. Prioritas utama: snapshot saldo_sistem historis yang dikunci saat transaksi opname disimpan
+        if (rec.systemSnapshots && typeof rec.systemSnapshots === 'object') {
+            Object.keys(rec.systemSnapshots).forEach(k => {
+                const ck = String(k || '').trim().toUpperCase();
+                const v = Number(rec.systemSnapshots[k]);
+                if (ck && Number.isFinite(v)) {
+                    map[ck] = Math.round(v);
+                }
+            });
+        }
+
+        // 2. Fallback untuk riwayat lama: gunakan systemBalance yang tersimpan di checkedLines / lines
+        const storedRows = []
+            .concat(Array.isArray(rec.checkedLines) ? rec.checkedLines : [])
+            .concat(Array.isArray(rec.lines) ? rec.lines : []);
+        storedRows.forEach(r => {
+            const ck = String(r?.accountCode || '').trim().toUpperCase();
+            if (!ck || Object.prototype.hasOwnProperty.call(map, ck)) return;
+            const v = Number(r?.systemBalance);
+            if (Number.isFinite(v)) {
+                map[ck] = Math.round(v);
+            }
+        });
+
+        // 3. Rekonstruksi kronologis hanya untuk akun yang belum punya snapshot pada riwayat lama
+        const missingAccounts = accounts.filter(a => {
+            const ck = String(a.code || '').trim().toUpperCase();
+            return ck && !Object.prototype.hasOwnProperty.call(map, ck);
+        });
+        if (missingAccounts.length > 0) {
+            const recRefUpper = String(rec.refNo || rec.id || '').trim().toUpperCase();
+            const recJrnUpper = String(rec.journalRef || (recRefUpper ? `JRN-${recRefUpper}` : '')).trim().toUpperCase();
+            const recTs = getOpnameTimestampMs(rec);
+            const recDay = toIsoDay(rec.dateTime || rec.date || '');
+
+            const oldDiffByCode = {};
+            (rec.lines || []).forEach(l => {
+                const ck = String(l?.accountCode || '').trim().toUpperCase();
+                if (!ck) return;
+                oldDiffByCode[ck] = (oldDiffByCode[ck] || 0) + Math.round(Number(l.difference) || 0);
+            });
+
+            const netAfterByWallet = {};
+            if (typeof global.collectCashMovements === 'function') {
+                try {
+                    const collected = global.collectCashMovements();
+                    const mv = Array.isArray(collected?.mv) ? collected.mv : [];
+                    mv.forEach(m => {
+                        if (!m || !m.wid || m.src === 'OPEN') return;
+                        if (isMovementOwnedByOpname(m, recRefUpper, recJrnUpper)) return;
+                        if (!isAfterOpnameChronology(m.date, recTs, recDay)) return;
+                        const net = (Number(m.inn) || 0) - (Number(m.out) || 0);
+                        netAfterByWallet[m.wid] = (netAfterByWallet[m.wid] || 0) + net;
+                    });
+                } catch (_) {}
+            }
+
+            missingAccounts.forEach(a => {
+                const ck = String(a.code || '').trim().toUpperCase();
+                const liveBal = Math.round(Number(a.balance) || 0);
+                const oldDiff = oldDiffByCode[ck] || 0;
+                const netAfter = Math.round(netAfterByWallet[a.walletId] || 0);
+                map[ck] = liveBal - oldDiff - netAfter;
+            });
+        }
+
+        return map;
+    }
+
+    function getLockedOpnameSystemBalance(rec, acc) {
+        if (!acc) return 0;
+        if (!rec) return Math.round(Number(acc.balance) || 0);
+        const ck = String(acc.code || '').trim().toUpperCase();
+        const map = getLockedOpnameSystemMap(rec, [acc]);
+        return Object.prototype.hasOwnProperty.call(map, ck)
+            ? map[ck]
+            : Math.round(Number(acc.balance) || 0);
+    }
+
+    function toLocalMinuteKey(dateObj) {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function resolveEffectiveOpnameIsoDateTime(dateTimeInput, oldRecord = null) {
+        const raw = String(dateTimeInput || '').trim();
+        if (oldRecord && oldRecord.dateTime) {
+            const oldDateObj = new Date(oldRecord.dateTime);
+            if (!Number.isNaN(oldDateObj.getTime())) {
+                if (!raw || raw === toLocalMinuteKey(oldDateObj)) {
+                    return oldDateObj.toISOString();
+                }
+            }
+        }
+        if (!raw) return new Date().toISOString();
+        if (!oldRecord && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) && raw === toLocalMinuteKey(new Date())) {
+            return new Date().toISOString();
+        }
+        const dtObj = new Date(raw);
+        return Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+    }
+
+    function getWalletHistoryBalanceBefore(accOrWalletId, targetDateTime, excludeOpnameRecord = null) {
+        const app = ensureAccountingState();
+        if (!app) return 0;
+
+        let wid = '';
+        if (accOrWalletId && typeof accOrWalletId === 'object') {
+            wid = accOrWalletId.walletId || getWalletIdForCoa(accOrWalletId);
+        } else {
+            const s = String(accOrWalletId || '').trim();
+            const coaAcc = getAccountByCode(s);
+            wid = coaAcc ? getWalletIdForCoa(coaAcc) : s;
+        }
+        if (!wid) return 0;
+
+        const liveBal = Math.round(Number(app.wallets?.[wid]) || 0);
+        const effectiveIso = resolveEffectiveOpnameIsoDateTime(targetDateTime, excludeOpnameRecord);
+        const targetTs = new Date(effectiveIso).getTime();
+
+        const exRefUpper = excludeOpnameRecord
+            ? String(excludeOpnameRecord.refNo || excludeOpnameRecord.id || '').trim().toUpperCase()
+            : '';
+        const exJrnUpper = excludeOpnameRecord
+            ? String(excludeOpnameRecord.journalRef || (exRefUpper ? `JRN-${exRefUpper}` : '')).trim().toUpperCase()
+            : '';
+
+        if (typeof global.collectCashMovements !== 'function') {
+            const oldMap = excludeOpnameRecord ? getOpnameWalletJournalDeltaMap(app, excludeOpnameRecord) : {};
+            return liveBal - Math.round(Number(oldMap[wid]) || 0);
+        }
+
+        const collected = global.collectCashMovements();
+        const allMv = Array.isArray(collected?.mv) ? collected.mv : [];
+
+        let excludedNetOnWallet = 0;
+        const list = [];
+        allMv.forEach((m, idx) => {
+            if (!m || m.src === 'OPEN' || m.wid !== wid) return;
+            const inn = Number(m.inn) || 0;
+            const out = Number(m.out) || 0;
+            if (excludeOpnameRecord && isMovementOwnedByOpname(m, exRefUpper, exJrnUpper)) {
+                excludedNetOnWallet += (inn - out);
+                return;
+            }
+            list.push({ ...m, _idx: idx });
+        });
+
+        let totalAllIn = 0;
+        let totalAllOut = 0;
+        list.forEach(m => {
+            totalAllIn += Number(m.inn) || 0;
+            totalAllOut += Number(m.out) || 0;
+        });
+
+        const oldMap = excludeOpnameRecord ? getOpnameWalletJournalDeltaMap(app, excludeOpnameRecord) : {};
+        const oldDelta = excludeOpnameRecord
+            ? (excludedNetOnWallet !== 0 ? excludedNetOnWallet : Math.round(Number(oldMap[wid]) || 0))
+            : 0;
+        const curBalWithoutExcluded = liveBal - oldDelta;
+
+        // Identik dengan computeWalletLedgerData: baseBal = curBal - totalAllIn + totalAllOut
+        const baseBal = curBalWithoutExcluded - totalAllIn + totalAllOut;
+
+        // Urutkan persis seperti computeWalletLedgerData: (a.ts - b.ts) || (a._idx - b._idx)
+        list.sort((a, b) => (a.ts - b.ts) || (a._idx - b._idx));
+
+        let runningBefore = baseBal;
+        for (const m of list) {
+            const mTs = Number(m.ts) || 0;
+            if (mTs < targetTs) {
+                runningBefore += (Number(m.inn) || 0) - (Number(m.out) || 0);
+            } else if (mTs === targetTs && NON_JOURNAL_CASH_SRCS.has(m.src)) {
+                runningBefore += (Number(m.inn) || 0) - (Number(m.out) || 0);
+            }
+        }
+
+        return Math.round(runningBefore);
     }
 
     async function saveFundOpname({ dateTime, refNo, categoryFilterSnapshot = 'SEMUA', entries = [], editingRecordId = '' }) {
@@ -2078,8 +2415,7 @@
             return { ok: false, error: `Nomor referensi ${cleanRef} sudah pernah digunakan.` };
         }
 
-        const dtObj = dateTime ? new Date(dateTime) : new Date();
-        const isoDateTime = Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+        const isoDateTime = resolveEffectiveOpnameIsoDateTime(dateTime, oldRecord);
         const isoDay = toIsoDay(isoDateTime);
 
         try {
@@ -2094,17 +2430,23 @@
         const liveAccounts = getFundOpnameAccounts();
         const liveByCode = new Map(liveAccounts.map(a => [String(a.code).toUpperCase(), a]));
 
-        const oldDiffByCode = new Map();
-        if (oldRecord) {
-            (oldRecord.lines || []).forEach(l => {
-                const ck = String(l?.accountCode || '').trim().toUpperCase();
-                if (!ck) return;
-                oldDiffByCode.set(ck, (oldDiffByCode.get(ck) || 0) + Math.round(Number(l.difference) || 0));
-            });
-        }
+        // Kunci snapshot saldo_sistem historis:
+        // - Dokumen baru: gunakan posisi saldo Riwayat Sumber Dana tepat sebelum waktu opname ini
+        // - Mode Edit: WAJIB mempertahankan saldo_sistem historis terkunci milik dokumen tersebut
+        const systemSnapshots = oldRecord
+            ? getLockedOpnameSystemMap(oldRecord, liveAccounts)
+            : (() => {
+                const snap = {};
+                liveAccounts.forEach(a => {
+                    const ck = String(a.code || '').trim().toUpperCase();
+                    if (ck) snap[ck] = getWalletHistoryBalanceBefore(a, isoDateTime, null);
+                });
+                return snap;
+            })();
 
         const checkedRows = [];
         const adjustedRows = [];
+        const journalRows = [];
 
         for (const raw of (entries || [])) {
             const codeKey = String(raw.accountCode || '').trim().toUpperCase();
@@ -2112,12 +2454,18 @@
             if (!acc) continue;
             if (raw.actualRaw === '' || raw.actualRaw === null || raw.actualRaw === undefined) continue;
             const actualBal = Math.round(Number(raw.actualBalance) || 0);
-            const liveBal = Math.round(Number(acc.balance) || 0);
-            const oldDiff = oldDiffByCode.get(codeKey) || 0;
-            const sysBal = liveBal - oldDiff;
+            const sysBal = Object.prototype.hasOwnProperty.call(systemSnapshots, codeKey)
+                ? systemSnapshots[codeKey]
+                : Math.round(Number(acc.balance) || 0);
             const diff = actualBal - sysBal;
+
+            // Hitung saldo berjalan tepat sebelum waktu opname di Riwayat Sumber Dana
+            // agar (saldoRiwayatSebelumOpname + jurnalPenyesuaianOpname === actualBal)
+            const histBefore = getWalletHistoryBalanceBefore(acc, isoDateTime, oldRecord);
+            const journalAdj = actualBal - histBefore;
+
             const rawNote = String(raw.note || '').trim();
-            const note = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
+            const note = rawNote || ((diff !== 0 || journalAdj !== 0) ? formatDefaultOpnameNote(acc.name) : '');
             const rowObj = {
                 accountCode: acc.code,
                 accountName: acc.name,
@@ -2126,33 +2474,43 @@
                 systemBalance: sysBal,
                 actualBalance: actualBal,
                 difference: diff,
+                historyBalanceBefore: histBefore,
+                journalAdjustment: journalAdj,
                 note
             };
             checkedRows.push(rowObj);
-            if (diff !== 0) {
+            if (diff !== 0 || journalAdj !== 0) {
                 adjustedRows.push(rowObj);
+            }
+            if (journalAdj !== 0) {
+                journalRows.push(rowObj);
             }
         }
 
-        if (adjustedRows.length === 0) {
+        if (!oldRecord && adjustedRows.length === 0) {
             return { ok: false, error: 'Tidak ada baris sumber dana yang memiliki selisih untuk disesuaikan.' };
+        }
+        if (oldRecord && checkedRows.length === 0) {
+            return { ok: false, error: 'Isi minimal satu akun Saldo Aktual untuk menyimpan perubahan opname.' };
         }
 
         // Pastikan akun 4-900 dan 5-900 tersedia di Daftar Perkiraan sebelum posting jurnal
         ensureOpnameDifferenceAccounts(app);
 
         const journalLines = [];
-        adjustedRows.forEach(r => {
-            const absDiff = Math.abs(r.difference);
+        journalRows.forEach(r => {
+            const adj = Math.round(Number(r.journalAdjustment) || 0);
+            if (!adj) return;
+            const absAdj = Math.abs(adj);
             const contraMemo = r.note.startsWith('Penyesuaian Opname Harian - ')
                 ? r.note
                 : `${r.accountName} (${r.note})`;
-            if (r.difference < 0) {
+            if (adj < 0) {
                 // Tekor: Debet 5-900 Beban Selisih Kas & Bank, Kredit Akun Sumber Dana
                 journalLines.push({
                     accountCode: '5-900',
                     accountName: getAccountName('5-900'),
-                    debit: absDiff,
+                    debit: absAdj,
                     kredit: 0,
                     memo: contraMemo
                 });
@@ -2160,7 +2518,7 @@
                     accountCode: r.accountCode,
                     accountName: r.accountName,
                     debit: 0,
-                    kredit: absDiff,
+                    kredit: absAdj,
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
             } else {
@@ -2168,7 +2526,7 @@
                 journalLines.push({
                     accountCode: r.accountCode,
                     accountName: r.accountName,
-                    debit: absDiff,
+                    debit: absAdj,
                     kredit: 0,
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
@@ -2176,43 +2534,49 @@
                     accountCode: '4-900',
                     accountName: getAccountName('4-900'),
                     debit: 0,
-                    kredit: absDiff,
+                    kredit: absAdj,
                     memo: contraMemo
                 });
             }
         });
 
-        const totD = journalLines.reduce((s, l) => s + l.debit, 0);
-        const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
-        if (totD !== totK || totD <= 0) {
-            return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+        if (journalRows.length > 0) {
+            const totD = journalLines.reduce((s, l) => s + l.debit, 0);
+            const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
+            if (totD !== totK || totD <= 0) {
+                return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+            }
         }
 
-        // Bila mode Edit, batalkan saldo & jurnal penyesuaian opname lama terlebih dahulu agar tidak double
+        // Bila mode Edit, batalkan dampak jurnal penyesuaian opname lama terlebih dahulu
+        // lalu terapkan jurnal penyesuaian baru (actualBal - saldoRiwayatSebelumOpname)
+        // sehingga Saldo Akhir di Riwayat Sumber Dana tepat pada baris JRN-OPD === Saldo Aktual (faktual)
         if (oldRecord) {
             reverseOpnameRecordEffects(app, oldRecord);
         }
 
-        // Perbarui saldo akhir sumber dana menjadi sama persis dengan Saldo Aktual
         if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
-        adjustedRows.forEach(r => {
-            app.wallets[r.walletId] = r.actualBalance;
+        journalRows.forEach(r => {
+            if (!r.walletId) return;
+            app.wallets[r.walletId] = Math.round(Number(app.wallets[r.walletId]) || 0) + r.journalAdjustment;
         });
 
-        const journalNo = `JRN-${cleanRef}`;
-        app.accountingJournals.unshift({
-            id: `OPD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            noTransaksi: journalNo,
-            sourceRef: cleanRef,
-            date: isoDateTime,
-            category: 'PENYESUAIAN',
-            subType: 'OPNAME_SUMBER_DANA',
-            description: `Penyesuaian Opname Sumber Dana (${cleanRef}) - ${adjustedRows.length} akun`,
-            user: getActiveUser(),
-            isManual: false,
-            isOpnameAdjustment: true,
-            lines: journalLines
-        });
+        const journalNo = journalRows.length > 0 ? `JRN-${cleanRef}` : '';
+        if (journalRows.length > 0) {
+            app.accountingJournals.unshift({
+                id: `OPD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                noTransaksi: journalNo,
+                sourceRef: cleanRef,
+                date: isoDateTime,
+                category: 'PENYESUAIAN',
+                subType: 'OPNAME_SUMBER_DANA',
+                description: `Penyesuaian Opname Sumber Dana (${cleanRef}) - ${journalRows.length} akun`,
+                user: getActiveUser(),
+                isManual: false,
+                isOpnameAdjustment: true,
+                lines: journalLines
+            });
+        }
 
         const totalSystemBalance = checkedRows.reduce((s, r) => s + r.systemBalance, 0);
         const totalActualBalance = checkedRows.reduce((s, r) => s + r.actualBalance, 0);
@@ -2226,6 +2590,7 @@
             date: isoDay,
             user: getActiveUser(),
             categoryFilterSnapshot: String(categoryFilterSnapshot || 'SEMUA'),
+            systemSnapshots,
             summary: {
                 checkedCount: checkedRows.length,
                 adjustedCount: adjustedRows.length,
@@ -2304,6 +2669,10 @@
         getFundOpnameAccounts,
         generateNextFundOpnameRef,
         getFundOpnameHistory,
+        getOpnameChronologyImpact,
+        getLockedOpnameSystemMap,
+        getLockedOpnameSystemBalance,
+        getWalletHistoryBalanceBefore,
         getCashOpnameVarianceTotals,
         getOperationalExpenseSummary,
         saveFundOpname,
