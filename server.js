@@ -278,12 +278,35 @@ app.put('/api/sync/:tenantId', (req, res) => {
   setServerActiveDatabase(tid);
   broadcastTenantUpdate(tid, nextRec);
 
+  function resolveSyncFifoTenantId(rawTid, payloadFifo) {
+    const stripped = String(rawTid || '').toLowerCase().startsWith('tenant_')
+      ? String(rawTid || '').slice(7)
+      : String(rawTid || '');
+    const direct = sanitizeTenantId(stripped);
+    if (direct) return direct;
+    if (payloadFifo && typeof payloadFifo === 'object') {
+      const collections = [
+        payloadFifo.stockLayers,
+        payloadFifo.stockLayerAllocations,
+        payloadFifo.accountingPeriods
+      ];
+      for (const arr of collections) {
+        if (!Array.isArray(arr)) continue;
+        for (const row of arr) {
+          const candidate = sanitizeTenantId(row?.tenant_id);
+          if (candidate) return candidate;
+        }
+      }
+    }
+    return sanitizeTenantId(serverActiveDatabase) || 'DEFAULT';
+  }
+
   const allowNegative = Boolean(nextRec.payload?.settings?.allowNegativeStock);
   const runRecalc = Boolean(body.runFifoRecalc);
   const fifoPayload = nextRec.payload?.fifo;
   setImmediate(async () => {
     try {
-      const fifoTid = tid.toLowerCase().startsWith('tenant_') ? tid.slice(7) : tid;
+      const fifoTid = resolveSyncFifoTenantId(tid, fifoPayload);
       if (fifoPayload && ((Array.isArray(fifoPayload.stockLayers) && fifoPayload.stockLayers.length > 0) || (Array.isArray(fifoPayload.stockLayerAllocations) && fifoPayload.stockLayerAllocations.length > 0))) {
         await hydrateFifoStore(fifoTid, {
           stock_layers: fifoPayload.stockLayers || [],
