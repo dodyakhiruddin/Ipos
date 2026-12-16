@@ -755,6 +755,351 @@
                 border-top: 1px solid #D1E2D8;
                 padding: 4px 10px;
             }
+            /* Kas Masuk & Kas Keluar 2-Tab iPOS 5 Layout - Tema Hijau Tua (#1B5E20 / #E8F5E9) */
+            .kas-ipos5-shell {
+                flex: 1 1 0%;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding-top: 6px;
+                background: #F4F9F6;
+            }
+            .kas-subtabs-bar {
+                flex-shrink: 0;
+                display: flex;
+                align-items: flex-end;
+                justify-content: space-between;
+                padding: 0 8px;
+                border-bottom: 2px solid #1B5E20;
+            }
+            .kas-subtabs-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 3px;
+            }
+            .kas-subtab-btn {
+                height: 27px;
+                line-height: 25px;
+                padding: 0 13px;
+                font-size: 11.5px;
+                font-weight: 600;
+                background: #f1f5f9;
+                border: 1px solid #cbd5e1;
+                border-bottom: none;
+                border-radius: 3px 3px 0 0;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+            }
+            .kas-subtab-btn:hover:not(.active) {
+                background: #E8F5E9;
+                color: #1B5E20;
+                border-color: #81c784;
+            }
+            .kas-subtab-btn.active {
+                background: #1B5E20;
+                border-color: #1B5E20;
+                color: #ffffff;
+                font-weight: 700;
+            }
+            .kas-tab-panel {
+                flex: 1 1 0%;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kas-filter-card {
+                flex-shrink: 0;
+                margin: 0 8px;
+                padding: 7px 10px;
+                background: #ffffff;
+                border: 1px solid #D1E2D8;
+                border-radius: 2px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kas-filter-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-filter-lbl {
+                font-size: 11px;
+                font-weight: 700;
+                color: #1E2923;
+                min-width: 82px;
+                white-space: nowrap;
+            }
+            .kas-sort-btn {
+                width: 24px;
+                height: 22px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                background: #ffffff;
+                color: #475569;
+                cursor: pointer;
+                font-size: 11px;
+            }
+            .kas-sort-btn:hover:not(.active) {
+                background: #E8F5E9;
+                color: #1B5E20;
+                border-color: #81c784;
+            }
+            .kas-sort-btn.active {
+                background: #1B5E20;
+                border-color: #14532d;
+                color: #ffffff;
+            }
+            .kas-grid-box {
+                flex: 1 1 0%;
+                margin: 0 8px;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                min-height: 220px;
+                max-height: none;
+                overflow: auto;
+                outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .kas-grid-box {
+                    min-height: 0;
+                }
+            }
+            .kas-grid-box:focus {
+                box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.22);
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table th,
+            .kas-ipos5-table th {
+                background: #1B5E20 !important;
+                border: 1px solid #14532d !important;
+                color: #ffffff !important;
+                padding: 5px 8px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .kas-ipos5-table td {
+                border: 1px solid #D0D7D4;
+                padding: 4px 7px;
+                font-size: 11px;
+                vertical-align: middle;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(odd),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(odd) {
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(even),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(even) {
+                background-color: #E8F5E9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:hover:not(.kas-row-selected),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:hover:not(.kas-row-selected) {
+                background-color: #d7eed9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected:hover,
+            .kas-ipos5-table tbody tr.kas-row-selected {
+                background-color: #CBE6D6 !important;
+                color: #0f3d16 !important;
+                outline: 1.5px solid #1B5E20;
+                outline-offset: -1px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected td,
+            .kas-ipos5-table tbody tr.kas-row-selected td {
+                border-color: #9dc5ad !important;
+            }
+            .kas-detail-table td {
+                padding: 3px 5px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr,
+            .kas-detail-table tbody tr {
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active,
+            .kas-detail-table tbody tr.kas-detail-row-active {
+                background-color: #E8F5E9 !important;
+            }
+            .kas-form-header-card {
+                flex-shrink: 0;
+                margin: 0 8px;
+                padding: 8px 10px 4px 10px;
+                background: #ffffff;
+                border: 1px solid #D1E2D8;
+                border-radius: 2px;
+            }
+            .kas-form-hdr-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+            @media (min-width: 960px) {
+                .kas-form-hdr-grid {
+                    grid-template-columns: 265px minmax(360px, 1fr) 168px;
+                    gap: 14px;
+                }
+            }
+            .kas-hdr-col {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                min-width: 0;
+            }
+            .kas-hdr-field-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+            }
+            .kas-hdr-lbl {
+                width: 108px;
+                flex-shrink: 0;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1E2923;
+                white-space: nowrap;
+            }
+            .kas-hdr-lbl-sm {
+                width: 44px;
+                flex-shrink: 0;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1E2923;
+                white-space: nowrap;
+            }
+            .kas-total-box.is-zero {
+                background: #fef2f2 !important;
+                color: #991b1b !important;
+                border-color: #fca5a5 !important;
+            }
+            .kas-total-box.is-positive {
+                background: #E8F5E9 !important;
+                color: #1B5E20 !important;
+                border-color: #1B5E20 !important;
+            }
+            .kas-detail-section-title {
+                margin-top: 7px;
+                padding-top: 3px;
+                font-size: 11.5px;
+                font-weight: 700;
+                color: #1B5E20;
+            }
+            .kas-footer-dock {
+                flex-shrink: 0;
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                background: #F4F9F6;
+                border-top: 1px solid #D1E2D8;
+            }
+            .kas-detail-summary-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 5px 10px;
+                background: #ffffff;
+                border-bottom: 1px solid #D1E2D8;
+            }
+            .kas-bottom-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: #F4F9F6;
+                padding: 6px 10px;
+            }
+            .kas-bottom-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-bottom-right {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-nav-btn {
+                width: 24px;
+                height: 26px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                border-radius: 2px;
+                color: #1e293b;
+                cursor: pointer;
+                font-size: 11px;
+            }
+            .kas-nav-btn:hover {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .kas-action-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 26px;
+                padding: 0 11px;
+                font-size: 11px;
+                font-weight: 700;
+                border-radius: 2px;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .kas-action-primary {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .kas-action-primary:hover:not(:disabled) {
+                background: #14532d;
+            }
+            .kas-action-secondary,
+            .kas-action-danger {
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                color: #1e293b;
+            }
+            .kas-action-secondary:hover:not(:disabled) {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .kas-action-danger:hover:not(:disabled) {
+                background: #fef2f2;
+                border-color: #dc2626;
+                color: #b91c1c;
+            }
+            .kas-shortcut-hint {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px;
+                font-size: 10.5px;
+                color: #1E2923;
+                background: #E6F2EB;
+                border-top: 1px solid #D1E2D8;
+                padding: 4px 10px;
+            }
         `;
         const st = document.createElement('style');
         st.id = 'ipos5-akuntansi-styles';
@@ -1104,7 +1449,7 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        const isFullHeightTab = activeTab === 'daftar_perkiraan' || activeTab === 'saldo_awal_perkiraan';
+        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'kas_keluar'].includes(activeTab);
         const viewSec = document.getElementById('view-akuntansi');
         const viewsShell = document.getElementById('mdi-views-shell');
         if (viewSec) {

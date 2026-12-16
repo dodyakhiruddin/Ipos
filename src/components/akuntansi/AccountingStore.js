@@ -1747,18 +1747,67 @@
         return '';
     }
 
-    async function saveKasTransaksi({ editId = '', mode, date, kasAccountCode, contraAccountCode, amount, note, noTransaksi }) {
+    async function saveKasTransaksi({ editId = '', mode, date, kasAccountCode, contraAccountCode, amount, detailLines = null, note, noTransaksi }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
         const cfg = getAccountingSettings();
-        const amt = Math.round(Number(amount) || 0);
-        if (amt <= 0) return { ok: false, error: 'Nominal harus lebih dari 0.' };
+
+        const todayStr = todayIso();
+        const inputDay = date ? toIsoDay(date) : todayStr;
+        if (inputDay > todayStr) {
+            return { ok: false, error: 'Tanggal transaksi maksimal adalah tanggal hari ini (tidak bisa input tanggal masa depan).' };
+        }
 
         const kasAcc = getAccountByCode(kasAccountCode);
-        const contraAcc = getAccountByCode(contraAccountCode);
-        if (!kasAcc || !contraAcc) return { ok: false, error: 'Pilih perkiraan Kas dan Akun Lawan/Tujuan dengan benar.' };
-        if (mode === 'kas_transfer' && kasAcc.code === contraAcc.code) {
-            return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
+        if (!kasAcc || kasAcc.isHeader) return { ok: false, error: 'Pilih perkiraan Kas/Bank utama dengan benar.' };
+
+        const isMultiMode = (mode === 'kas_masuk' || mode === 'kas_keluar') && Array.isArray(detailLines);
+        let validatedDetails = null;
+        let contraAcc = null;
+        let amt = 0;
+
+        if (isMultiMode) {
+            const nonEmptyRows = detailLines.filter(r => {
+                if (!r) return false;
+                const code = String(r.accountCode || '').trim();
+                const rowAmt = Math.round(Number(r.amount) || 0);
+                const memo = String(r.memo ?? r.note ?? '').trim();
+                return Boolean(code || rowAmt > 0 || memo);
+            });
+            if (nonEmptyRows.length === 0) {
+                return { ok: false, error: 'Isi minimal 1 baris rincian akun dan nominal lebih dari 0.' };
+            }
+            validatedDetails = [];
+            for (let i = 0; i < nonEmptyRows.length; i++) {
+                const r = nonEmptyRows[i];
+                const lineCode = String(r.accountCode || '').trim();
+                const lineAcc = getAccountByCode(lineCode);
+                if (!lineAcc || lineAcc.isHeader) {
+                    return { ok: false, error: `Baris #${i + 1}: Pilih Kode Akun perkiraan detail yang valid.` };
+                }
+                if (lineAcc.code === kasAcc.code) {
+                    return { ok: false, error: `Baris #${i + 1}: Akun rincian (${lineAcc.code}) tidak boleh sama dengan akun Kas/Bank utama.` };
+                }
+                const lineAmt = Math.round(Number(r.amount) || 0);
+                if (lineAmt <= 0) {
+                    return { ok: false, error: `Baris #${i + 1} (${lineAcc.code}): Nominal harus lebih dari 0.` };
+                }
+                validatedDetails.push({
+                    account: lineAcc,
+                    amount: lineAmt,
+                    memo: String(r.memo ?? r.note ?? '').trim()
+                });
+            }
+            amt = validatedDetails.reduce((s, d) => s + d.amount, 0);
+            if (amt <= 0) return { ok: false, error: 'Total nominal harus lebih dari 0.' };
+        } else {
+            amt = Math.round(Number(amount) || 0);
+            if (amt <= 0) return { ok: false, error: 'Nominal harus lebih dari 0.' };
+            contraAcc = getAccountByCode(contraAccountCode);
+            if (!contraAcc || contraAcc.isHeader) return { ok: false, error: 'Pilih perkiraan Kas dan Akun Lawan/Tujuan dengan benar.' };
+            if (mode === 'kas_transfer' && kasAcc.code === contraAcc.code) {
+                return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
+            }
         }
 
         let oldIdx = -1;
@@ -1772,11 +1821,11 @@
         }
 
         const kasWid = isCashBankCoaAccount(kasAcc, cfg) ? getWalletIdForCoa(kasAcc) : '';
-        const contraWid = isCashBankCoaAccount(contraAcc, cfg) ? getWalletIdForCoa(contraAcc) : '';
+        const contraWid = (contraAcc && isCashBankCoaAccount(contraAcc, cfg)) ? getWalletIdForCoa(contraAcc) : '';
 
-        const isoDate = (oldRecord && date && toIsoDay(oldRecord.date) === date)
+        const isoDate = (oldRecord && inputDay && toIsoDay(oldRecord.date) === inputDay)
             ? oldRecord.date
-            : buildLocalAwareIso(date);
+            : buildLocalAwareIso(inputDay);
 
         try {
             if (oldRecord?.date) {
@@ -1829,26 +1878,55 @@
         }
 
         const prefix = mode === 'kas_masuk' ? 'KM' : (mode === 'kas_keluar' ? 'KK' : 'KT');
-        const docNo = String(noTransaksi || '').trim()
+        const rawDocNo = String(noTransaksi || '').trim();
+        const explicitDocNo = (rawDocNo && rawDocNo.toLowerCase() !== 'auto') ? rawDocNo : '';
+        const docNo = explicitDocNo
             || (oldRecord ? (oldRecord.noTransaksi || oldRecord.sourceRef) : '')
             || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
         const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
 
         // Susun baris jurnal ganda
-        const lines = mode === 'kas_masuk'
-            ? [
-                { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
-                { accountCode: contraAcc.code, accountName: contraAcc.name, debit: 0, kredit: amt, memo: cleanNote }
-            ]
-            : mode === 'kas_keluar'
-                ? [
-                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: cleanNote },
-                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
-                ]
-                : [
-                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: `Terima dari ${kasAcc.name}` },
-                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: `Transfer ke ${contraAcc.name}` }
+        let lines;
+        if (validatedDetails) {
+            if (mode === 'kas_masuk') {
+                lines = [
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                    ...validatedDetails.map(d => ({
+                        accountCode: d.account.code,
+                        accountName: d.account.name,
+                        debit: 0,
+                        kredit: d.amount,
+                        memo: d.memo || cleanNote
+                    }))
                 ];
+            } else {
+                lines = [
+                    ...validatedDetails.map(d => ({
+                        accountCode: d.account.code,
+                        accountName: d.account.name,
+                        debit: d.amount,
+                        kredit: 0,
+                        memo: d.memo || cleanNote
+                    })),
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                ];
+            }
+        } else {
+            lines = mode === 'kas_masuk'
+                ? [
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                ]
+                : mode === 'kas_keluar'
+                    ? [
+                        { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                        { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                    ]
+                    : [
+                        { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: `Terima dari ${kasAcc.name}` },
+                        { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: `Transfer ke ${contraAcc.name}` }
+                    ];
+        }
 
         // Terapkan mutasi saldo akun Kas & Bank secara simetris dari baris jurnal (Single Source of Truth)
         applyWalletDeltaForJournalLines(app, lines, 1);
@@ -1869,13 +1947,16 @@
             });
         }
 
+        let savedId = '';
         if (oldRecord) {
+            savedId = oldRecord.id;
             app.accountingJournals[oldIdx] = {
                 ...oldRecord,
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
                 location: oldRecord.location || getActiveBranchCode(),
+                currency: oldRecord.currency || 'IDR',
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1884,12 +1965,14 @@
                 updatedBy: getActiveUser()
             };
         } else {
+            savedId = `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
             app.accountingJournals.unshift({
-                id: `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                id: savedId,
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
                 location: getActiveBranchCode(),
+                currency: 'IDR',
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1900,7 +1983,7 @@
         }
 
         await persistAndSyncModules();
-        return { ok: true, noTransaksi: docNo, isEdit: Boolean(oldRecord) };
+        return { ok: true, id: savedId, noTransaksi: docNo, isEdit: Boolean(oldRecord) };
     }
 
     async function deleteKasTransaksi(id) {
