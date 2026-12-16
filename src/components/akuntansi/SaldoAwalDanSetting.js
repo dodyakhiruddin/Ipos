@@ -61,102 +61,430 @@
         return renderSaldoAwalPerkiraan();
     }
 
+    let saStyleInjected = false;
+
+    function ensureSaStyles() {
+        if (saStyleInjected || document.getElementById('ipos5-sa-styles')) {
+            saStyleInjected = true;
+            return;
+        }
+        const css = `
+            .ipos5-sa-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 10px;
+                align-items: stretch;
+            }
+            @media (min-width: 1024px) {
+                .ipos5-sa-grid {
+                    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                }
+            }
+            .ipos5-sa-col {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+            .ipos5-sa-col-title {
+                font-size: 12px;
+                font-weight: 700;
+                color: #1B5E20;
+                margin-bottom: 4px;
+                padding-left: 1px;
+            }
+            .ipos5-sa-table-box {
+                background: #ffffff;
+                border: 1px solid #9ca3af;
+                border-radius: 2px;
+                overflow-y: auto;
+                overflow-x: auto;
+                height: 410px;
+                max-height: 54vh;
+                min-height: 260px;
+            }
+            .ipos5-sa-table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+                font-size: 11px;
+            }
+            .ipos5-sa-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 3;
+                background: #1B5E20;
+                color: #ffffff;
+                border-top: none;
+                border-left: none;
+                border-bottom: 1px solid #14532d;
+                border-right: 1px solid #2e7d32;
+                padding: 5px 7px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            .ipos5-sa-table thead th:last-child {
+                border-right: none;
+            }
+            .ipos5-sa-table tbody tr {
+                background-color: #ffffff;
+                transition: background-color 0.1s ease;
+            }
+            .ipos5-sa-table tbody tr:nth-child(even) {
+                background-color: #E8F5E9;
+            }
+            .ipos5-sa-table tbody tr.ipos5-sa-row-group {
+                background-color: #dcedc8;
+            }
+            .ipos5-sa-table tbody tr:not(.ipos5-sa-row-group):hover {
+                background-color: #dcfce7;
+            }
+            .ipos5-sa-table tbody tr.ipos5-sa-row-active {
+                background-color: #c8e6c9 !important;
+            }
+            .ipos5-sa-table tbody td {
+                border-top: none;
+                border-left: none;
+                border-bottom: 1px solid #d1dfd6;
+                border-right: 1px solid #d1dfd6;
+                padding: 2px 7px;
+                height: 25px;
+                vertical-align: middle;
+                color: #111827;
+            }
+            .ipos5-sa-table tbody td:last-child {
+                border-right: none;
+            }
+            .ipos5-sa-table tbody td.ipos5-sa-gutter {
+                padding: 0;
+                text-align: center;
+                background: #f1f5f9;
+                color: #1B5E20;
+                width: 22px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .ipos5-sa-table tbody tr.ipos5-sa-row-active td.ipos5-sa-gutter {
+                background: #E8F5E9;
+                color: #1B5E20;
+            }
+            .ipos5-sa-arrow {
+                display: none;
+                line-height: 1;
+            }
+            .ipos5-sa-table tbody tr.ipos5-sa-row-active .ipos5-sa-arrow {
+                display: inline-block;
+            }
+            .ipos5-sa-cell-td {
+                padding: 0 !important;
+            }
+            .ipos5-sa-cell-input {
+                width: 100%;
+                height: 24px;
+                border: 0 !important;
+                background: transparent !important;
+                box-shadow: none !important;
+                outline: none !important;
+                border-radius: 0 !important;
+                padding: 2px 8px;
+                text-align: right;
+                font-size: 11.5px;
+                color: #111827;
+                font-variant-numeric: tabular-nums;
+                box-sizing: border-box;
+            }
+            .ipos5-sa-cell-input:focus {
+                background: rgba(27, 94, 32, 0.10) !important;
+                box-shadow: inset 0 -2px 0 #1B5E20 !important;
+            }
+            .ipos5-sa-total-row {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 8px;
+                margin-top: 6px;
+            }
+            .ipos5-sa-total-lbl {
+                font-size: 11.5px;
+                font-weight: 700;
+                color: #1B5E20;
+                white-space: nowrap;
+            }
+            .ipos5-sa-total-box {
+                min-width: 170px;
+                padding: 4px 9px;
+                background: #E8F5E9;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                text-align: right;
+                font-size: 12px;
+                font-weight: 700;
+                color: #1B5E20;
+                font-variant-numeric: tabular-nums;
+            }
+            .ipos5-sa-status-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                padding: 5px 9px;
+                font-size: 11px;
+                color: #334155;
+            }
+            .ipos5-sa-diff-box {
+                display: inline-flex;
+                align-items: center;
+                padding: 3px 9px;
+                border-radius: 2px;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            .ipos5-sa-diff-box.is-balanced {
+                background: #E8F5E9;
+                border: 1px solid #1B5E20;
+                color: #1B5E20;
+            }
+            .ipos5-sa-diff-box.is-unbalanced {
+                background: #fef3c7;
+                border: 1px solid #d97706;
+                color: #92400e;
+            }
+            .ipos5-sa-footer {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding-top: 8px;
+                border-top: 1px solid #cbd5e1;
+            }
+            .ipos5-sa-ftr-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                height: 28px;
+                padding: 0 14px;
+                font-size: 11.5px;
+                font-weight: 700;
+                border-radius: 2px;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .ipos5-sa-ftr-btn-primary {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .ipos5-sa-ftr-btn-primary:hover {
+                background: #14532d;
+            }
+            .ipos5-sa-ftr-btn-secondary {
+                background: #ffffff;
+                border: 1px solid #9ca3af;
+                color: #1f2937;
+            }
+            .ipos5-sa-ftr-btn-secondary:hover {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+        `;
+        const st = document.createElement('style');
+        st.id = 'ipos5-sa-styles';
+        st.textContent = css;
+        document.head.appendChild(st);
+        saStyleInjected = true;
+    }
+
+    function fmtIndoDateLabel(isoDate) {
+        const s = String(isoDate || '').slice(0, 10);
+        const parts = s.split('-');
+        if (parts.length !== 3) return s || '-';
+        return `${Number(parts[2])}-${Number(parts[1])}-${parts[0]}`;
+    }
+
+    function renderSaAccountRows(accounts, draft, side, esc, fmtRp) {
+        if (!accounts || accounts.length === 0) {
+            return `<tr><td colspan="4" class="text-center py-6 text-slate-500">Tidak ada data perkiraan.</td></tr>`;
+        }
+        return accounts.map(a => {
+            const indent = Math.max(0, (Number(a.level) || 1) - 1) * 10;
+            if (a.isHeader) {
+                return `
+                    <tr class="ipos5-sa-row-group">
+                        <td class="ipos5-sa-gutter"></td>
+                        <td class="font-bold text-[#1B5E20] truncate" title="${esc(a.code)} - ${esc(a.name)}">
+                            <span style="padding-left:${indent}px">${esc(a.code)} - ${esc(a.name)}</span>
+                        </td>
+                        <td class="text-center text-[10px] text-[#1B5E20]/70 font-semibold">-</td>
+                        <td class="text-right font-mono text-[#1B5E20]/60 pr-2">-</td>
+                    </tr>
+                `;
+            }
+            const val = Number(draft[a.code]) || 0;
+            return `
+                <tr>
+                    <td class="ipos5-sa-gutter"><span class="ipos5-sa-arrow" aria-hidden="true">&#9656;</span></td>
+                    <td class="truncate" title="${esc(a.code)} - ${esc(a.name)}">
+                        <span style="padding-left:${indent}px">
+                            <span class="font-mono font-semibold text-[#1B5E20]">${esc(a.code)}</span>
+                            <span class="text-slate-400 mx-0.5">-</span>
+                            <span class="text-slate-900">${esc(a.name)}</span>
+                        </span>
+                    </td>
+                    <td class="text-center font-mono text-[10.5px] text-slate-700">IDR</td>
+                    <td class="ipos5-sa-cell-td text-right">
+                        <input type="text"
+                            inputmode="numeric"
+                            data-money
+                            data-sa-input="1"
+                            data-sa-side="${side}"
+                            data-sa-code="${esc(a.code)}"
+                            autocomplete="off"
+                            value="${fmtRp(val)}"
+                            onfocus="AkuntansiSaldoAwalSetting.onRowFocus(this)"
+                            onblur="AkuntansiSaldoAwalSetting.onRowBlur(this)"
+                            onkeydown="AkuntansiSaldoAwalSetting.handleGridKeyDown(event, this)"
+                            oninput="AkuntansiSaldoAwalSetting.setDraftVal('${esc(a.code)}', this.value)"
+                            class="ipos5-sa-cell-input font-mono font-semibold tabular-nums">
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
     function renderSaldoAwalPerkiraan() {
+        ensureSaStyles();
+        bindSaF11Shortcut();
         const S = global.AccountingStore;
         const esc = S.esc;
         const fmtRp = S.fmtRp;
         const coa = S.getCoaList();
         const draft = getDraftMap(coa);
+        const todayIso = S.todayIso();
         const openingJournal = (global.appState?.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
-        const saDate = state.saDate || global.appState?.openingBalances?.date || (openingJournal?.date ? S.toIsoDay(openingJournal.date) : '') || S.todayIso();
+        const rawSaDate = state.saDate || global.appState?.openingBalances?.date || (openingJournal?.date ? S.toIsoDay(openingJournal.date) : '') || todayIso;
+        const saDate = String(rawSaDate).slice(0, 10) > todayIso ? todayIso : String(rawSaDate).slice(0, 10);
         const bal = calcBalanceCheck(coa, draft);
-        const neracaAccounts = coa.filter(a => ['AKTIVA', 'KEWAJIBAN', 'MODAL'].includes(a.type));
+
+        const aktivaAccounts = coa.filter(a => a.type === 'AKTIVA' || String(a.code || '').startsWith('1-'));
+        const pasivaModalAccounts = coa.filter(a => a.type === 'KEWAJIBAN' || a.type === 'MODAL' || String(a.code || '').startsWith('2-') || String(a.code || '').startsWith('3-'));
 
         return `
             <div class="ipos5-page-wrap">
                 <div class="ipos5-toolbar">
                     <div class="ipos5-toolbar-left flex-wrap">
-                        <span class="ipos5-page-title"><i class="fas fa-coins mr-1.5"></i>Saldo Awal Perkiraan (Otomatis Jurnal 0001/SA/UTM)</span>
-                        <label class="font-bold">Tanggal Saldo Awal:</label>
-                        <input type="date" id="sa-perkiraan-date" value="${esc(String(saDate).slice(0, 10))}" oninput="AkuntansiSaldoAwalSetting.setSaDate(this.value)" onchange="AkuntansiSaldoAwalSetting.setSaDate(this.value)" class="ipos5-input font-mono w-32">
+                        <span class="ipos5-page-title" style="color:#1B5E20;">
+                            <i class="fas fa-coins mr-1.5"></i>Saldo Awal Perkiraan
+                        </span>
+                        <label for="sa-perkiraan-date" class="font-bold text-[#1B5E20]">Tanggal Saldo Awal:</label>
+                        <input type="date"
+                            id="sa-perkiraan-date"
+                            max="${esc(todayIso)}"
+                            value="${esc(saDate)}"
+                            oninput="AkuntansiSaldoAwalSetting.setSaDate(this.value, this)"
+                            onchange="AkuntansiSaldoAwalSetting.setSaDate(this.value, this)"
+                            class="ipos5-input font-mono w-32">
                     </div>
-                    <div class="ipos5-toolbar-right">
-                        <button type="button" onclick="AkuntansiSaldoAwalSetting.requestFillFromLiveWallets()" class="ipos5-btn">
-                            <i class="fas fa-sync-alt mr-1"></i>Ambil Saldo Dompet &amp; Stok Saat Ini
+                    <div class="ipos5-toolbar-right flex-wrap">
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.requestFillFromLiveWallets()" class="ipos5-btn whitespace-nowrap shrink-0">
+                            <i class="fas fa-sync-alt mr-1 text-[#1B5E20]"></i>Ambil Saldo Dompet &amp; Stok Saat Ini
                         </button>
-                        <button type="button" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-btn-primary">
-                            <i class="fas fa-save mr-1"></i>Simpan Saldo Awal
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-btn-primary whitespace-nowrap shrink-0" style="background:#1B5E20;border-color:#14532d;">
+                            <i class="fas fa-save mr-1 text-[#fbbf24]"></i>Simpan Saldo Awal
                         </button>
                     </div>
                 </div>
 
-                <!-- Indikator Keseimbangan Aktiva vs Pasiva + Modal -->
-                <div id="sa-balance-strip" class="ipos5-summary-strip">
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Total Aktiva</span>
-                        <span class="ipos5-summary-val font-mono tabular-nums text-[#14532d]">Rp ${fmtRp(bal.aktiva)}</span>
+                <div id="sa-perkiraan-grid" class="ipos5-sa-grid">
+                    <!-- Kolom Kiri: Aktiva (1-xxxx) -->
+                    <div class="ipos5-sa-col">
+                        <div class="ipos5-sa-col-title">Aktiva :</div>
+                        <div class="ipos5-sa-table-box">
+                            <table class="ipos5-sa-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-6 text-center" aria-label="Baris Aktif"></th>
+                                        <th class="text-left">Perkiraan</th>
+                                        <th class="w-16 text-center">Mata Uang</th>
+                                        <th class="w-36 text-right">Nominal Saldo Awal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${renderSaAccountRows(aktivaAccounts, draft, 'left', esc, fmtRp)}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="ipos5-sa-total-row">
+                            <span class="ipos5-sa-total-lbl">Total Aktiva (IDR) :</span>
+                            <div id="sa-total-aktiva" class="ipos5-sa-total-box font-mono tabular-nums">${fmtRp(bal.aktiva)}</div>
+                        </div>
                     </div>
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Total Kewajiban + Modal</span>
-                        <span class="ipos5-summary-val font-mono tabular-nums text-[#1d4ed8]">Rp ${fmtRp(bal.pasivaModal)}</span>
+
+                    <!-- Kolom Kanan: Kewajiban & Modal (2-xxxx & 3-xxxx) -->
+                    <div class="ipos5-sa-col">
+                        <div class="ipos5-sa-col-title">Kewajiban &amp; Modal :</div>
+                        <div class="ipos5-sa-table-box">
+                            <table class="ipos5-sa-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-6 text-center" aria-label="Baris Aktif"></th>
+                                        <th class="text-left">Perkiraan</th>
+                                        <th class="w-16 text-center">Mata Uang</th>
+                                        <th class="w-36 text-right">Nominal Saldo Awal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${renderSaAccountRows(pasivaModalAccounts, draft, 'right', esc, fmtRp)}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="ipos5-sa-total-row">
+                            <span class="ipos5-sa-total-lbl">Total Kewajiban &amp; Modal (IDR) :</span>
+                            <div id="sa-total-pasiva" class="ipos5-sa-total-box font-mono tabular-nums">${fmtRp(bal.pasivaModal)}</div>
+                        </div>
                     </div>
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Selisih (Otomatis ke 3-9000 jika tidak 0)</span>
-                        <span class="ipos5-summary-val font-mono tabular-nums ${bal.diff === 0 ? 'text-[#166534]' : 'text-[#b45309]'}">
-                            ${bal.diff === 0 ? 'SEIMBANG (Rp 0)' : `Rp ${fmtRp(bal.diff)}`}
+                </div>
+
+                <!-- Baris Info & Indikator Selisih -->
+                <div class="ipos5-sa-status-bar">
+                    <div>
+                        Saldo Awal per Tanggal : <b id="sa-footer-date-text" class="text-[#1B5E20] font-mono">${esc(fmtIndoDateLabel(saDate))}</b>
+                        <span class="mx-1 text-slate-300">|</span>
+                        Mengubah saldo akun <b>Kas &amp; Bank</b> langsung memperbarui dompet aktif &amp; membentuk jurnal <b>0001/SA/UTM</b>.
+                    </div>
+                    <div id="sa-diff-indicator" class="ipos5-sa-diff-box ${bal.diff === 0 ? 'is-balanced' : 'is-unbalanced'}">
+                        <span class="font-semibold">Selisih (Otomatis ke 3-9000 jika tidak 0):</span>
+                        <span class="font-mono font-bold tabular-nums ml-1.5">
+                            ${bal.diff === 0 ? '<i class="fas fa-check-circle mr-1"></i>SEIMBANG (Rp 0)' : `<i class="fas fa-exclamation-triangle mr-1"></i>Rp ${fmtRp(bal.diff)}`}
                         </span>
                     </div>
                 </div>
 
-                <div class="text-[10.5px] text-slate-700 bg-white border border-[#d1d5db] rounded-[2px] px-2.5 py-1">
-                    Mengubah saldo awal akun <b>Kas &amp; Bank (Aktiva bertipe Detail)</b> langsung memperbarui saldo aktif di halaman <b>PPOB &amp; Transfer</b> serta <b>Pembelian/Penjualan</b> dan membentuk jurnal <b>0001/SA/UTM</b>.
+                <!-- Footer Tombol Aksi -->
+                <div class="ipos5-sa-footer">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="sa-perkiraan-save-btn" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-primary">
+                            <i class="fas fa-save text-[#fbbf24]"></i>
+                            <span>Simpan</span>
+                            <span class="text-[10px] text-[#E8F5E9] font-normal">[F11]</span>
+                        </button>
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.cancelDraft()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-secondary">
+                            <i class="fas fa-undo-alt text-[#b91c1c]"></i>
+                            <span>Batal</span>
+                        </button>
+                    </div>
+                    <button type="button" onclick="AkuntansiSaldoAwalSetting.closeTab()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-secondary ml-auto">
+                        <i class="fas fa-times-circle text-[#b91c1c]"></i>
+                        <span>Tutup</span>
+                    </button>
                 </div>
 
-                <div class="ipos5-table-box">
-                    <table class="ipos5-table">
-                        <thead>
-                            <tr>
-                                <th class="w-28 text-left">Kode Akun</th>
-                                <th class="text-left">Nama Perkiraan</th>
-                                <th class="w-28 text-left">Kelompok</th>
-                                <th class="w-24 text-center">Normal</th>
-                                <th class="w-44 text-right">Nominal Saldo Awal (Rp)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${neracaAccounts.map(a => {
-                                const indent = ((Number(a.level) || 1) - 1) * 14;
-                                if (a.isHeader) {
-                                    return `
-                                        <tr class="ipos5-row-header">
-                                            <td class="font-mono font-bold text-[#14532d]">${esc(a.code)}</td>
-                                            <td colspan="4" style="padding-left:${indent + 8}px" class="font-bold text-[#14532d]">${esc(a.name)}</td>
-                                        </tr>
-                                    `;
-                                }
-                                const val = Number(draft[a.code]) || 0;
-                                return `
-                                    <tr>
-                                        <td class="font-mono font-bold text-[#14532d]">${esc(a.code)}</td>
-                                        <td><div style="padding-left:${indent}px">${esc(a.name)}</div></td>
-                                        <td>${esc(a.type)}</td>
-                                        <td class="text-center">${esc(a.normalBalance)}</td>
-                                        <td class="text-right">
-                                            <input type="text"
-                                                inputmode="numeric"
-                                                data-money
-                                                autocomplete="off"
-                                                value="${fmtRp(val)}"
-                                                onfocus="this.select?.()"
-                                                oninput="AkuntansiSaldoAwalSetting.setDraftVal('${esc(a.code)}', this.value)"
-                                                class="ipos5-input w-40 text-right font-mono font-bold tabular-nums">
-                                        </td>
-                                    </tr>
-                                `;
-                            }).join('')}
-                        </tbody>
-                    </table>
-                </div>
                 ${renderPullLiveConfirmModal()}
             </div>
         `;
@@ -372,9 +700,79 @@
         `;
     }
 
-    function setSaDate(val) {
+    function setSaDate(val, inputEl) {
         // Hanya mengubah tanggal jurnal pembuka (0001/SA/UTM) tanpa mereset/menimpa draft nominal saldo awal
-        state.saDate = String(val || '').trim();
+        const S = global.AccountingStore;
+        const todayIso = S.todayIso();
+        let nextVal = String(val || '').trim();
+        if (nextVal && /^\d{4}-\d{2}-\d{2}$/.test(nextVal) && nextVal > todayIso) {
+            nextVal = todayIso;
+            if (inputEl) inputEl.value = todayIso;
+            if (typeof global.showToast === 'function') {
+                global.showToast('Tanggal Saldo Awal tidak boleh melebihi tanggal hari ini.', 'error');
+            }
+        }
+        state.saDate = nextVal;
+        const dateLbl = document.getElementById('sa-footer-date-text');
+        if (dateLbl && nextVal) {
+            dateLbl.textContent = fmtIndoDateLabel(nextVal);
+        }
+    }
+
+    function onRowFocus(inputEl) {
+        inputEl?.select?.();
+        const grid = document.getElementById('sa-perkiraan-grid');
+        if (grid) {
+            grid.querySelectorAll('tr.ipos5-sa-row-active').forEach(tr => tr.classList.remove('ipos5-sa-row-active'));
+        }
+        const row = inputEl?.closest('tr');
+        if (row) row.classList.add('ipos5-sa-row-active');
+    }
+
+    function onRowBlur(inputEl) {
+        setTimeout(() => {
+            const active = document.activeElement;
+            const grid = document.getElementById('sa-perkiraan-grid');
+            if (!grid || !active || !grid.contains(active)) {
+                inputEl?.closest('tr')?.classList.remove('ipos5-sa-row-active');
+            }
+        }, 0);
+    }
+
+    function handleGridKeyDown(e, inputEl) {
+        if (!e || !inputEl) return;
+        const isEnter = e.key === 'Enter';
+        const isDown = e.key === 'ArrowDown';
+        const isUp = e.key === 'ArrowUp';
+        if (!isEnter && !isDown && !isUp) return;
+        e.preventDefault();
+        const inputs = Array.from(document.querySelectorAll('#sa-perkiraan-grid input[data-sa-input="1"]'));
+        if (inputs.length === 0) return;
+        const idx = inputs.indexOf(inputEl);
+        if (idx < 0) return;
+        const delta = (isUp || (isEnter && e.shiftKey)) ? -1 : 1;
+        const nextIdx = (idx + delta + inputs.length) % inputs.length;
+        const nextInput = inputs[nextIdx];
+        if (nextInput) {
+            nextInput.focus();
+            nextInput.select?.();
+            nextInput.closest('tr')?.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function bindSaF11Shortcut() {
+        if (global.__saPerkiraanF11Bound) return;
+        global.__saPerkiraanF11Bound = true;
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'F11') return;
+            const saveBtn = document.getElementById('sa-perkiraan-save-btn');
+            if (!saveBtn || saveBtn.offsetParent === null) return;
+            if (state.confirmPullOpen) return;
+            if (document.querySelector('.fixed.inset-0:not(.hidden)')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            saveSaldoAwal();
+        });
     }
 
     function setDraftVal(code, val) {
@@ -384,23 +782,18 @@
         const parsed = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
         draft[code] = Math.round(isNaN(parsed) ? 0 : parsed);
         const bal = calcBalanceCheck(coa, draft);
-        const strip = document.getElementById('sa-balance-strip');
-        if (strip) {
-            strip.innerHTML = `
-                <div class="ipos5-summary-item">
-                    <span class="ipos5-summary-lbl">Total Aktiva</span>
-                    <span class="ipos5-summary-val font-mono tabular-nums text-[#14532d]">Rp ${S.fmtRp(bal.aktiva)}</span>
-                </div>
-                <div class="ipos5-summary-item">
-                    <span class="ipos5-summary-lbl">Total Kewajiban + Modal</span>
-                    <span class="ipos5-summary-val font-mono tabular-nums text-[#1d4ed8]">Rp ${S.fmtRp(bal.pasivaModal)}</span>
-                </div>
-                <div class="ipos5-summary-item">
-                    <span class="ipos5-summary-lbl">Selisih (Otomatis ke 3-9000 jika tidak 0)</span>
-                    <span class="ipos5-summary-val font-mono tabular-nums ${bal.diff === 0 ? 'text-[#166534]' : 'text-[#b45309]'}">
-                        ${bal.diff === 0 ? 'SEIMBANG (Rp 0)' : `Rp ${S.fmtRp(bal.diff)}`}
-                    </span>
-                </div>
+        const totAktivaEl = document.getElementById('sa-total-aktiva');
+        if (totAktivaEl) totAktivaEl.textContent = S.fmtRp(bal.aktiva);
+        const totPasivaEl = document.getElementById('sa-total-pasiva');
+        if (totPasivaEl) totPasivaEl.textContent = S.fmtRp(bal.pasivaModal);
+        const diffEl = document.getElementById('sa-diff-indicator');
+        if (diffEl) {
+            diffEl.className = `ipos5-sa-diff-box ${bal.diff === 0 ? 'is-balanced' : 'is-unbalanced'}`;
+            diffEl.innerHTML = `
+                <span class="font-semibold">Selisih (Otomatis ke 3-9000 jika tidak 0):</span>
+                <span class="font-mono font-bold tabular-nums ml-1.5">
+                    ${bal.diff === 0 ? '<i class="fas fa-check-circle mr-1"></i>SEIMBANG (Rp 0)' : `<i class="fas fa-exclamation-triangle mr-1"></i>Rp ${S.fmtRp(bal.diff)}`}
+                </span>
             `;
         }
     }
@@ -496,9 +889,27 @@
         state.saDraft = null;
     }
 
+    function cancelDraft() {
+        state.saDraft = null;
+        state.saDate = '';
+        if (typeof global.showToast === 'function') {
+            global.showToast('Perubahan draft saldo awal dibatalkan.', 'info');
+        }
+        global.AkuntansiModule.render();
+    }
+
+    function closeTab() {
+        if (typeof global.closeActiveTab === 'function') {
+            global.closeActiveTab();
+        }
+    }
+
     global.AkuntansiSaldoAwalSetting = {
         render,
         setSaDate,
+        onRowFocus,
+        onRowBlur,
+        handleGridKeyDown,
         setDraftVal,
         requestFillFromLiveWallets,
         closeFillLiveConfirm,
@@ -508,6 +919,8 @@
         saveSettings,
         setCloseYear,
         executeCloseYear,
-        resetDraft
+        resetDraft,
+        cancelDraft,
+        closeTab
     };
 })(window);
