@@ -42,6 +42,21 @@
         search: ''
     });
 
+    const createDefaultTransferState = () => ({
+        editId: '',
+        noTransaksi: 'Auto',
+        editNoTransaksi: '',
+        date: '',
+        kasAccountCode: '',
+        transferToCode: '',
+        amount: 0,
+        note: '',
+        timeStr: '',
+        user: '',
+        dept: '',
+        filter: createDefaultTransferFilter()
+    });
+
     const state = {
         activeMode: 'kas_masuk',
         busy: false,
@@ -52,34 +67,28 @@
             search: '',
             category: 'ALL'
         },
-        // State terpisah untuk Kas Masuk & Kas Keluar (masing-masing 2 tab internal: daftar | tambah)
+        // State terpisah untuk Kas Masuk, Kas Keluar, & Mutasi Kas (masing-masing 2 tab: daftar | tambah)
         subTabByMode: {
             kas_masuk: 'daftar',
-            kas_keluar: 'daftar'
+            kas_keluar: 'daftar',
+            kas_transfer: 'daftar'
         },
         selectedIdByMode: {
             kas_masuk: '',
-            kas_keluar: ''
+            kas_keluar: '',
+            kas_transfer: ''
         },
         listFilterByMode: {
             kas_masuk: createDefaultListFilter(),
-            kas_keluar: createDefaultListFilter()
+            kas_keluar: createDefaultListFilter(),
+            kas_transfer: createDefaultListFilter()
         },
         formByMode: {
             kas_masuk: createDefaultFormState(),
             kas_keluar: createDefaultFormState()
         },
         // State khusus Mutasi Kas (kas_transfer)
-        transfer: {
-            date: '',
-            kasAccountCode: '',
-            transferToCode: '',
-            amount: '',
-            note: '',
-            editId: '',
-            editNoTransaksi: '',
-            filter: createDefaultTransferFilter()
-        }
+        transfer: createDefaultTransferState()
     };
 
     let keyListenerBound = false;
@@ -159,9 +168,16 @@
     function ensureLiveClock() {
         if (clockIntervalId) return;
         clockIntervalId = setInterval(() => {
+            const tab = global.AkuntansiModule?.getActiveTab?.();
+            if (tab === 'tambah_kas_transfer') {
+                const elTrf = document.getElementById('kas-trf-jam');
+                if (elTrf && state.transfer && !state.transfer.editId) {
+                    elTrf.value = formatTimeNow();
+                }
+                return;
+            }
             const el = document.getElementById('kas-hdr-jam');
             if (!el) return;
-            const tab = global.AkuntansiModule?.getActiveTab?.();
             if (tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') return;
             const mode = tab === 'tambah_kas_keluar' ? 'kas_keluar' : 'kas_masuk';
             const form = state.formByMode[mode];
@@ -210,6 +226,28 @@
         };
     }
 
+    function getTransferAccountPair(j) {
+        const S = global.AccountingStore;
+        const lines = Array.isArray(j?.lines) ? j.lines : [];
+        const fromLine = lines.find(l => (Number(l.kredit) || 0) > 0) || lines[1] || lines[0];
+        const toLine = lines.find(l => (Number(l.debit) || 0) > 0) || lines[0] || lines[1];
+        const fmtPair = (ln) => {
+            if (!ln) return { code: '', name: '-', display: '-' };
+            const acc = S.getAccountByCode(ln.accountCode);
+            const code = ln.accountCode || '';
+            const name = acc?.name || ln.accountName || code || '-';
+            return {
+                code,
+                name,
+                display: code ? `${code} - ${name}` : name
+            };
+        };
+        return {
+            from: fmtPair(fromLine),
+            to: fmtPair(toLine)
+        };
+    }
+
     function getFilteredListRows(mode) {
         const S = global.AccountingStore;
         const f = state.listFilterByMode[mode] || createDefaultListFilter();
@@ -222,9 +260,16 @@
             if (f.startDate && (!day || day < f.startDate)) return false;
             if (f.endDate && (!day || day > f.endDate)) return false;
             if (q) {
-                const cashInfo = getPrimaryCashAccountFromJournal(j, mode);
                 const linesText = (j.lines || []).map(l => `${l.accountCode} ${l.accountName} ${l.memo || ''}`).join(' ');
-                const hay = `${j.noTransaksi || j.id || ''} ${j.description || ''} ${cashInfo.code} ${cashInfo.name} ${j.user || ''} ${j.updatedBy || ''} ${linesText}`.toLowerCase();
+                let extraText = '';
+                if (mode === 'kas_transfer') {
+                    const pair = getTransferAccountPair(j);
+                    extraText = `${pair.from.code} ${pair.from.name} ${pair.to.code} ${pair.to.name}`;
+                } else {
+                    const cashInfo = getPrimaryCashAccountFromJournal(j, mode);
+                    extraText = `${cashInfo.code} ${cashInfo.name}`;
+                }
+                const hay = `${j.noTransaksi || j.id || ''} ${j.description || ''} ${extraText} ${j.user || ''} ${j.updatedBy || ''} ${linesText}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -310,17 +355,19 @@
     }
 
     // =========================================================================
-    // RENDER: TAB 1 - DAFTAR KAS MASUK / DAFTAR KAS KELUAR
+    // RENDER: TAB 1 - DAFTAR KAS MASUK / KAS KELUAR / KAS TRANSFER
     // =========================================================================
     function buildDaftarRowsHtml(rows, mode) {
         const S = global.AccountingStore;
         const esc = S.esc;
+        const isTransfer = mode === 'kas_transfer';
+        const colSpan = isTransfer ? 10 : 9;
         if (!rows.length) {
-            const label = mode === 'kas_keluar' ? 'Kas Keluar' : 'Kas Masuk';
+            const label = isTransfer ? 'Kas Transfer' : (mode === 'kas_keluar' ? 'Kas Keluar' : 'Kas Masuk');
             return `
                 <tr>
-                    <td colspan="9" class="text-center py-8 text-slate-500 bg-white">
-                        Tidak ada data ${label} yang ditemukan. Klik <b>+ Tambah</b> untuk membuat transaksi baru.
+                    <td colspan="${colSpan}" class="text-center py-8 text-slate-500 bg-white">
+                        Tidak ada data ${label} yang ditemukan. Klik <b>+ Tambah (F9)</b> untuk membuat transaksi baru.
                     </td>
                 </tr>
             `;
@@ -328,12 +375,25 @@
 
         return rows.map(j => {
             const tot = (j.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0);
-            const cashInfo = getPrimaryCashAccountFromJournal(j, mode);
             const isSelected = state.selectedIdByMode[mode] === j.id;
             const rowMode = resolveJournalKasMode(j);
             const canModify = Boolean(!j.isAuto && rowMode);
             const detailTooltip = (j.lines || []).map(l => `${l.accountCode} ${l.accountName}: Rp ${fmtNominalId(l.debit || l.kredit)}`).join(' | ');
-            const kasDisplay = cashInfo.code ? `${cashInfo.code} - ${cashInfo.name}` : cashInfo.name;
+
+            let accountColsHtml = '';
+            if (isTransfer) {
+                const pair = getTransferAccountPair(j);
+                accountColsHtml = `
+                    <td class="whitespace-nowrap truncate max-w-[190px]" title="${esc(pair.from.display)}">${esc(pair.from.display)}</td>
+                    <td class="whitespace-nowrap truncate max-w-[190px]" title="${esc(pair.to.display)}">${esc(pair.to.display)}</td>
+                `;
+            } else {
+                const cashInfo = getPrimaryCashAccountFromJournal(j, mode);
+                const kasDisplay = cashInfo.code ? `${cashInfo.code} - ${cashInfo.name}` : cashInfo.name;
+                accountColsHtml = `
+                    <td class="whitespace-nowrap truncate max-w-[200px]" title="${esc(kasDisplay)}">${esc(kasDisplay)}</td>
+                `;
+            }
 
             return `
                 <tr data-kas-id="${esc(j.id)}"
@@ -343,7 +403,7 @@
                     <td class="text-center font-mono text-[#1B5E20] font-bold">${isSelected ? '&#9654;' : ''}</td>
                     <td class="font-mono font-bold text-[#14532d] whitespace-nowrap" title="${esc(j.noTransaksi || j.id)}">${esc(j.noTransaksi || j.id)}</td>
                     <td class="font-mono whitespace-nowrap">${esc(fmtDisplayDate(j.date))}</td>
-                    <td class="whitespace-nowrap truncate max-w-[200px]" title="${esc(kasDisplay)}">${esc(kasDisplay)}</td>
+                    ${accountColsHtml}
                     <td class="truncate max-w-[260px]" title="${esc(j.description + (detailTooltip ? ' — ' + detailTooltip : ''))}">${esc(j.description || '-')}</td>
                     <td class="text-center font-mono whitespace-nowrap">${esc(j.currency || 'IDR')}</td>
                     <td class="text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#133b22]">${fmtNominalId(tot)}</td>
@@ -356,7 +416,7 @@
 
     function updateDaftarDomOnly() {
         const mode = state.activeMode;
-        if (mode !== 'kas_masuk' && mode !== 'kas_keluar') return;
+        if (mode !== 'kas_masuk' && mode !== 'kas_keluar' && mode !== 'kas_transfer') return;
         const tbody = document.getElementById('kas-daftar-tbody');
         if (!tbody) {
             global.AkuntansiModule?.render?.();
@@ -404,7 +464,9 @@
     function renderDaftarTab(mode) {
         const S = global.AccountingStore;
         const esc = S.esc;
+        const isTransfer = mode === 'kas_transfer';
         const isMasuk = mode === 'kas_masuk';
+        const moduleLabel = isTransfer ? 'Kas Transfer' : (isMasuk ? 'Kas Masuk' : 'Kas Keluar');
         const f = state.listFilterByMode[mode] || createDefaultListFilter();
         const { totalModuleCount, rows, totalNominal } = getFilteredListRows(mode);
 
@@ -495,14 +557,19 @@
                 </div>
 
                 <!-- Tabel Riwayat (Header Hijau Tua #1B5E20) -->
-                <div id="kas-daftar-grid-wrap" tabindex="0" class="ipos5-table-box kas-grid-box" aria-label="Tabel Daftar ${isMasuk ? 'Kas Masuk' : 'Kas Keluar'}">
+                <div id="kas-daftar-grid-wrap" tabindex="0" class="ipos5-table-box kas-grid-box" aria-label="Tabel Daftar ${moduleLabel}">
                     <table class="ipos5-table kas-ipos5-table">
                         <thead>
                             <tr>
                                 <th class="w-7 text-center"></th>
                                 <th class="w-36 text-left">No Transaksi</th>
                                 <th class="w-24 text-left">Tanggal</th>
-                                <th class="w-48 text-left">${isMasuk ? 'Masuk ke Akun' : 'Keluar dari Akun'}</th>
+                                ${isTransfer ? `
+                                    <th class="w-44 text-left">Trf dari Akun</th>
+                                    <th class="w-44 text-left">Trf ke Akun</th>
+                                ` : `
+                                    <th class="w-48 text-left">${isMasuk ? 'Masuk ke Akun' : 'Keluar dari Akun'}</th>
+                                `}
                                 <th class="text-left">Keterangan</th>
                                 <th class="w-20 text-center">Mata Uang</th>
                                 <th class="w-32 text-right">Jumlah</th>
@@ -538,7 +605,7 @@
                                 onclick="AkuntansiKasTransaksi.openNewForm()"
                                 class="kas-action-btn kas-action-primary">
                                 <i class="fas fa-plus-circle"></i>
-                                <span>Tambah</span>
+                                <span>+ Tambah (F9)</span>
                             </button>
                             <button type="button"
                                 id="kas-btn-daftar-edit"
@@ -546,7 +613,7 @@
                                 ${canModify ? '' : 'disabled'}
                                 class="kas-action-btn kas-action-secondary ${canModify ? '' : 'opacity-45 cursor-not-allowed'}">
                                 <i class="fas fa-edit text-[#1B5E20]"></i>
-                                <span>Edit</span>
+                                <span>Edit (F11)</span>
                             </button>
                             <button type="button"
                                 id="kas-btn-daftar-delete"
@@ -554,7 +621,7 @@
                                 ${canModify ? '' : 'disabled'}
                                 class="kas-action-btn kas-action-danger ${canModify ? '' : 'opacity-45 cursor-not-allowed'}">
                                 <i class="fas fa-minus-circle text-red-600"></i>
-                                <span>Hapus</span>
+                                <span>Hapus (F12)</span>
                             </button>
                         </div>
                         <div class="kas-bottom-right">
@@ -567,9 +634,11 @@
                         </div>
                     </div>
                     <div class="kas-shortcut-hint">
-                        <span><b>[Enter]</b> : Edit</span>
-                        <span><b>[F9]</b> : Tambah</span>
+                        <span><b>[F9]</b> : Baru</span>
+                        <span><b>[F11]</b> : Edit</span>
                         <span><b>[F12]</b> : Hapus</span>
+                        <span><b>[F5]</b> : Kata Kunci</span>
+                        <span><b>[F6]</b> : Grid</span>
                         <span><b>[&uarr;/&darr;]</b> : Pilih Baris</span>
                         <span><b>[CTRL+END]</b> : Keluar</span>
                     </div>
@@ -1028,191 +1097,242 @@
     }
 
     // =========================================================================
-    // RENDER: MUTASI KAS (kas_transfer) - TETAP DIPERTAHANKAN UTUH
+    // RENDER: TAB 2 - TAMBAH / EDIT KAS TRANSFER (MUTASI KAS ALA iPOS 5)
     // =========================================================================
-    function matchesTransferAccountFilter(j, accountFilter, cfg, coaByCode) {
-        if (!accountFilter) return true;
+    function getTransferFormState() {
         const S = global.AccountingStore;
-        const lines = Array.isArray(j.lines) ? j.lines : [];
-        if (accountFilter.startsWith('KIND:')) {
-            const wantKind = accountFilter.slice(5);
-            return lines.some(l => {
-                const code = String(l.accountCode || '').trim();
-                const acc = coaByCode.get(code) || S.getAccountByCode?.(code);
-                if (!acc || !S.isCashBankCoaAccount?.(acc, cfg)) return false;
-                return S.inferCashAccountKind?.(acc, cfg) === wantKind;
-            });
+        const walletAccounts = typeof S.getCashBankAccounts === 'function' ? S.getCashBankAccounts() : [];
+        const t = state.transfer;
+        const today = S.todayIso();
+
+        if (!t.noTransaksi) t.noTransaksi = t.editNoTransaksi || 'Auto';
+        if (!t.date) t.date = today;
+        if (t.date > today) t.date = today;
+
+        if (!t.kasAccountCode || !walletAccounts.some(a => a.code === t.kasAccountCode)) {
+            t.kasAccountCode = walletAccounts[0]?.code || S.getFirstCashAccountCode?.() || '';
         }
-        return lines.some(l => String(l.accountCode || '').trim() === accountFilter);
+        if (!t.transferToCode || !walletAccounts.some(a => a.code === t.transferToCode) || (!t.editId && t.transferToCode === t.kasAccountCode && walletAccounts.length > 1)) {
+            t.transferToCode = (walletAccounts.find(a => a.code !== t.kasAccountCode) || walletAccounts[0])?.code || '';
+        }
+        if (!t.timeStr) t.timeStr = formatTimeNow();
+        if (!t.user) t.user = getActiveUserLabel();
+        if (!t.dept) t.dept = getActiveDeptLabel();
+        return t;
     }
 
-    function getFilteredTransferHistory() {
-        const S = global.AccountingStore;
-        const cfg = typeof S.getAccountingSettings === 'function' ? S.getAccountingSettings() : {};
-        const coaByCode = new Map(S.getCoaList().map(a => [String(a.code || '').trim(), a]));
-        const f = state.transfer.filter;
-        const allModuleRows = S.getAllJournals({ category: 'KAS' })
-            .filter(j => resolveJournalKasMode(j) === 'kas_transfer');
-        const q = String(f.search || '').trim().toLowerCase();
-        const filtered = allModuleRows.filter(j => {
-            const day = S.toIsoDay(j.date);
-            if (f.startDate && (!day || day < f.startDate)) return false;
-            if (f.endDate && (!day || day > f.endDate)) return false;
-            if (!matchesTransferAccountFilter(j, f.accountFilter, cfg, coaByCode)) return false;
-            if (q) {
-                const noStr = String(j.noTransaksi || j.id || '').toLowerCase();
-                const descStr = String(j.description || '').toLowerCase();
-                if (!noStr.includes(q) && !descStr.includes(q)) return false;
-            }
-            return true;
-        });
-        const totalNominal = filtered.reduce((sum, j) => sum + (j.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0), 0);
-        return { totalModuleCount: allModuleRows.length, rows: filtered, totalNominal };
-    }
-
-    function renderMutasiKas() {
+    function renderTransferTambahTab() {
         const S = global.AccountingStore;
         const esc = S.esc;
         const fmtRp = S.fmtRp;
+        const today = S.todayIso();
         const coa = S.getCoaList().filter(a => !a.isHeader);
         const walletAccounts = typeof S.getCashBankAccounts === 'function'
             ? S.getCashBankAccounts()
             : coa.filter(a => S.isCashBankCoaAccount?.(a));
-        const tState = state.transfer;
-        const today = S.todayIso();
-        const kasDate = tState.date || today;
-        if (!tState.kasAccountCode || !walletAccounts.some(a => a.code === tState.kasAccountCode)) {
-            tState.kasAccountCode = walletAccounts[0]?.code || S.getFirstCashAccountCode?.() || '';
-        }
-        if (!walletAccounts.some(a => a.code === tState.transferToCode) || tState.transferToCode === tState.kasAccountCode) {
-            tState.transferToCode = (walletAccounts.find(a => a.code !== tState.kasAccountCode) || walletAccounts[0])?.code || '';
-        }
+        const tState = getTransferFormState();
+        const fromBalance = tState.kasAccountCode ? S.getAccountCurrentBalance(tState.kasAccountCode) : 0;
+        const toBalance = tState.transferToCode ? S.getAccountCurrentBalance(tState.transferToCode) : 0;
+        const amt = parseMoneyInput(tState.amount);
         const isEditing = Boolean(tState.editId);
-        const f = tState.filter;
-        const { totalModuleCount, rows: filteredRows, totalNominal } = getFilteredTransferHistory();
 
         return `
-            <div class="ipos5-page-wrap">
+            <div class="kas-tab-panel">
                 ${isEditing ? `
-                    <div class="bg-amber-50 border border-amber-300 rounded-[2px] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
-                        <div>
+                    <div class="mx-2 mt-1.5 bg-amber-50 border border-amber-300 rounded-[2px] px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950 shrink-0">
+                        <span>
                             <i class="fas fa-edit mr-1 text-amber-700"></i>
-                            <b>Mode Edit Mutasi Kas (${esc(tState.editNoTransaksi)})</b>
-                        </div>
-                        <button type="button" onclick="AkuntansiKasTransaksi.cancelTransferEdit()" class="ipos5-btn border-amber-400 bg-white text-amber-900">Batal Edit</button>
+                            <b>Mode Edit (${esc(tState.noTransaksi || tState.editNoTransaksi)})</b> — Perubahan akan memperbarui jurnal &amp; saldo akun Kas/Bank asal &amp; tujuan secara otomatis.
+                        </span>
                     </div>
                 ` : ''}
 
-                <form id="kas-trx-form" onsubmit="AkuntansiKasTransaksi.submitTransfer(event)" class="ipos5-card p-2.5 space-y-2">
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div class="sm:col-span-2">
-                            <label class="ipos5-lbl">Tanggal</label>
-                            <input type="date" id="kas-f-date" value="${esc(kasDate)}" max="${esc(today)}" required class="ipos5-input w-full font-mono">
+                <div class="kas-trf-form-body">
+                    <div class="kas-trf-layout">
+                        <!-- Kiri: No Transaksi, Tanggal, Dari Akun + Saldo, Transfer Ke + Saldo, Jumlah, Keterangan -->
+                        <div class="kas-trf-left">
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-no" class="kas-trf-lbl">No Transaksi :</label>
+                                <input type="text"
+                                    id="kas-trf-no"
+                                    value="${esc(tState.noTransaksi || 'Auto')}"
+                                    readonly
+                                    class="kas-hdr-input font-mono font-semibold w-44">
+                            </div>
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-date" class="kas-trf-lbl">Tanggal :</label>
+                                <input type="date"
+                                    id="kas-trf-date"
+                                    value="${esc(tState.date || today)}"
+                                    max="${esc(today)}"
+                                    onchange="AkuntansiKasTransaksi.setTransferDate(this.value)"
+                                    onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('kas-trf-from')?.focus?.();}"
+                                    title="Maksimal tanggal hari ini (${esc(fmtDisplayDate(today))})"
+                                    class="kas-hdr-input font-mono w-44">
+                            </div>
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-from" class="kas-trf-lbl">Dari Akun :</label>
+                                <div class="flex flex-1 items-center gap-1.5 min-w-0">
+                                    <select id="kas-trf-from"
+                                        onchange="AkuntansiKasTransaksi.setTransferFrom(this.value)"
+                                        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('kas-trf-to')?.focus?.();}"
+                                        class="kas-hdr-select font-semibold flex-1 min-w-[160px]">
+                                        ${walletAccounts.map(a => `
+                                            <option value="${esc(a.code)}" ${tState.kasAccountCode === a.code ? 'selected' : ''}>
+                                                ${esc(a.code)} - ${esc(a.name)}
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                    <input type="text"
+                                        id="kas-trf-from-bal"
+                                        value="${esc(fmtNominalId(fromBalance))}"
+                                        readonly
+                                        title="Saldo akun asal saat ini"
+                                        class="kas-hdr-input kas-wallet-bal-box font-mono tabular-nums text-right w-32 shrink-0">
+                                </div>
+                            </div>
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-to" class="kas-trf-lbl">Transfer Ke :</label>
+                                <div class="flex flex-1 items-center gap-1.5 min-w-0">
+                                    <select id="kas-trf-to"
+                                        onchange="AkuntansiKasTransaksi.setTransferTo(this.value)"
+                                        onkeydown="if(event.key==='Enter'){event.preventDefault();var a=document.getElementById('kas-trf-amount');a?.focus?.();a?.select?.();}"
+                                        class="kas-hdr-select font-semibold flex-1 min-w-[160px]">
+                                        ${walletAccounts.map(a => `
+                                            <option value="${esc(a.code)}" ${tState.transferToCode === a.code ? 'selected' : ''}>
+                                                ${esc(a.code)} - ${esc(a.name)}
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                    <input type="text"
+                                        id="kas-trf-to-bal"
+                                        value="${esc(fmtNominalId(toBalance))}"
+                                        readonly
+                                        title="Saldo akun tujuan saat ini"
+                                        class="kas-hdr-input kas-wallet-bal-box font-mono tabular-nums text-right w-32 shrink-0">
+                                </div>
+                            </div>
+                            <div class="kas-hdr-field-row pt-1">
+                                <label for="kas-trf-amount" class="kas-trf-lbl font-bold">Jumlah (Rp) :</label>
+                                <input type="text"
+                                    id="kas-trf-amount"
+                                    inputmode="numeric"
+                                    data-money
+                                    data-min="1"
+                                    autocomplete="off"
+                                    value="${amt > 0 ? esc(fmtRp(amt)) : '0'}"
+                                    onfocus="this.select?.();"
+                                    oninput="AkuntansiKasTransaksi.setTransferAmount(this.value)"
+                                    onblur="AkuntansiKasTransaksi.onTransferAmountBlur(this)"
+                                    onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('kas-trf-note')?.focus?.();}"
+                                    class="kas-hdr-input font-mono font-bold tabular-nums text-right w-44 kas-total-box ${amt > 0 ? 'is-positive' : 'is-zero'}">
+                            </div>
+                            <div class="flex items-start gap-1.5 pt-1 min-w-0">
+                                <label for="kas-trf-note" class="kas-trf-lbl kas-trf-lbl-top">Keterangan :</label>
+                                <textarea id="kas-trf-note"
+                                    rows="3"
+                                    oninput="AkuntansiKasTransaksi.setTransferNote(this.value)"
+                                    placeholder="Contoh: Setoran kas laci toko ke rekening bank / top up saldo server..."
+                                    class="kas-trf-textarea flex-1 min-w-0">${esc(tState.note)}</textarea>
+                            </div>
                         </div>
-                        <div class="sm:col-span-3">
-                            <label class="ipos5-lbl">Dari Dompet / Kas Asal</label>
-                            <select id="kas-f-wallet" onchange="AkuntansiKasTransaksi.setTransferFrom(this.value)" class="ipos5-select w-full font-semibold">
-                                ${walletAccounts.map(a => `<option value="${esc(a.code)}" ${tState.kasAccountCode === a.code ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)} (Rp ${fmtRp(S.getAccountCurrentBalance(a.code))})</option>`).join('')}
-                            </select>
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="ipos5-lbl">Ke Dompet / Tujuan Dana</label>
-                            <select id="kas-f-contra" onchange="AkuntansiKasTransaksi.setTransferTo(this.value)" class="ipos5-select w-full font-semibold">
-                                ${walletAccounts.map(a => `<option value="${esc(a.code)}" ${tState.transferToCode === a.code ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)} (Rp ${fmtRp(S.getAccountCurrentBalance(a.code))})</option>`).join('')}
-                            </select>
-                        </div>
-                        <div class="sm:col-span-3">
-                            <label class="ipos5-lbl">Nominal (Rp)</label>
-                            <input type="text" inputmode="numeric" data-money data-min="1" autocomplete="off" id="kas-f-amount" required value="${tState.amount ? fmtRp(tState.amount) : ''}" placeholder="0" onfocus="this.select?.()" class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-end gap-2">
-                        <div class="flex-1 min-w-[220px]">
-                            <label class="ipos5-lbl">Keterangan Transaksi</label>
-                            <input type="text" id="kas-f-note" value="${esc(tState.note)}" placeholder="Contoh: Top-Up Deposit Server Pulsa dari Kas Laci Toko" class="ipos5-input w-full">
-                        </div>
-                        ${isEditing ? `<button type="button" onclick="AkuntansiKasTransaksi.cancelTransferEdit()" class="ipos5-btn px-3">Batal</button>` : ''}
-                        <button type="submit" class="ipos5-btn-primary px-3">
-                            <i class="fas fa-save mr-1"></i>${isEditing ? 'Simpan Perubahan' : 'Simpan Mutasi Kas'}
-                        </button>
-                    </div>
-                </form>
 
-                <div class="ipos5-table-box">
-                    <div class="px-2.5 py-1.5 bg-[#e5e7eb] border-b border-[#D0D7D4] flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5">
-                            <span class="font-bold text-[#14532d] text-[11px]">Riwayat Transaksi Mutasi Kas</span>
-                            <span class="px-1.5 py-0.5 rounded-[2px] bg-[#E8F5E9] border border-[#1B5E20]/30 text-[#1B5E20] font-bold text-[10px] tabular-nums">
-                                ${filteredRows.length === totalModuleCount ? `${filteredRows.length} data` : `${filteredRows.length} / ${totalModuleCount} data`}
-                            </span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-1 justify-end">
-                            <input type="date" value="${esc(f.startDate)}" onchange="AkuntansiKasTransaksi.setTransferFilter('startDate', this.value)" class="ipos5-input font-mono w-[112px]">
-                            <span class="text-[10px] text-slate-500">-</span>
-                            <input type="date" value="${esc(f.endDate)}" onchange="AkuntansiKasTransaksi.setTransferFilter('endDate', this.value)" class="ipos5-input font-mono w-[112px]">
-                            <input type="text" value="${esc(f.search)}" oninput="AkuntansiKasTransaksi.setTransferFilter('search', this.value)" placeholder="Cari keterangan / no..." class="ipos5-input w-[150px]">
-                            <button type="button" onclick="AkuntansiModule.setTab('daftar_jurnal')" class="ipos5-btn-xs whitespace-nowrap">Buka Daftar Jurnal</button>
+                        <!-- Kanan: Jam, User, Dept/Gudang -->
+                        <div class="kas-trf-right">
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-jam" class="kas-hdr-lbl-sm">Jam :</label>
+                                <input type="text"
+                                    id="kas-trf-jam"
+                                    value="${esc(tState.timeStr || formatTimeNow())}"
+                                    readonly
+                                    class="kas-hdr-input font-mono text-center flex-1 min-w-0">
+                            </div>
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-user" class="kas-hdr-lbl-sm">User :</label>
+                                <input type="text"
+                                    id="kas-trf-user"
+                                    value="${esc(tState.user || getActiveUserLabel())}"
+                                    readonly
+                                    class="kas-hdr-input font-mono flex-1 min-w-0">
+                            </div>
+                            <div class="kas-hdr-field-row">
+                                <label for="kas-trf-dept" class="kas-hdr-lbl-sm">Dept. :</label>
+                                <input type="text"
+                                    id="kas-trf-dept"
+                                    value="${esc(tState.dept || getActiveDeptLabel())}"
+                                    readonly
+                                    class="kas-hdr-input font-mono flex-1 min-w-0">
+                            </div>
                         </div>
                     </div>
-                    <table class="ipos5-table ipos5-kas-table w-full table-fixed">
-                        <thead>
-                            <tr>
-                                <th class="w-28 text-left">No. Transaksi</th>
-                                <th class="w-[84px] text-left">Tanggal</th>
-                                <th class="text-left">Keterangan</th>
-                                <th class="w-44 text-left">Rincian Debit / Kredit</th>
-                                <th class="w-24 text-right">Nominal</th>
-                                <th class="w-16 text-left">User</th>
-                                <th class="w-[104px] text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${filteredRows.length ? filteredRows.map(j => {
-                                const tot = (j.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0);
-                                const detailStr = (j.lines || []).map(l => `${l.debit > 0 ? 'D' : 'K'}: ${l.accountCode} ${l.accountName}`).join(' | ');
-                                const canModify = Boolean(!j.isAuto);
-                                return `
-                                    <tr class="whitespace-nowrap">
-                                        <td class="font-mono font-bold text-[#14532d] truncate">${esc(j.noTransaksi || j.id)}</td>
-                                        <td class="font-mono">${esc(S.toIsoDay(j.date))}</td>
-                                        <td class="truncate">${esc(j.description)}</td>
-                                        <td class="text-slate-600 truncate" title="${esc(detailStr)}">${esc(detailStr)}</td>
-                                        <td class="text-right font-mono font-bold tabular-nums">${fmtNominalId(tot)}</td>
-                                        <td class="truncate">${esc(j.user || '-')}</td>
-                                        <td class="text-center">
-                                            <div class="inline-flex items-center gap-1">
-                                                <button type="button" onclick="AkuntansiKasTransaksi.startTransferEdit('${esc(j.id)}')" ${canModify ? '' : 'disabled'} class="ipos5-btn-xs border-amber-300 bg-amber-50 text-amber-800 ${canModify ? '' : 'opacity-40 cursor-not-allowed'}">Edit</button>
-                                                <button type="button" onclick="AkuntansiKasTransaksi.requestDelete('${esc(j.id)}')" ${canModify ? '' : 'disabled'} class="ipos5-btn-xs border-red-300 bg-red-50 text-red-700 ${canModify ? '' : 'opacity-40 cursor-not-allowed'}">Hapus</button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                `;
-                            }).join('') : `<tr><td colspan="7" class="text-center py-4 text-slate-500">Tidak ada transaksi Mutasi Kas yang sesuai filter.</td></tr>`}
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="4" class="text-right">TOTAL NOMINAL (${filteredRows.length} transaksi)</td>
-                                <td class="text-right font-mono font-bold tabular-nums">${fmtNominalId(totalNominal)}</td>
-                                <td colspan="2"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
                 </div>
-                ${renderDeleteModal()}
+
+                <!-- Bar Tombol Bawah (Docked) -->
+                <div class="kas-footer-dock">
+                    <div class="kas-bottom-bar">
+                        <div class="kas-bottom-actions">
+                            <button type="button"
+                                onclick="AkuntansiKasTransaksi.resetTransferFormToNew()"
+                                class="kas-action-btn kas-action-secondary">
+                                <i class="fas fa-plus-circle text-[#1B5E20]"></i>
+                                <span>+ Tambah</span>
+                            </button>
+                            <button type="button"
+                                onclick="AkuntansiKasTransaksi.saveTransferDoc()"
+                                ${state.busy ? 'disabled' : ''}
+                                class="kas-action-btn kas-action-primary">
+                                <i class="fas fa-save text-[#fbbf24]"></i>
+                                <span>${state.busy ? 'Menyimpan...' : 'Simpan (F11)'}</span>
+                            </button>
+                            <button type="button"
+                                onclick="AkuntansiKasTransaksi.cancelTransferForm()"
+                                class="kas-action-btn kas-action-secondary">
+                                <i class="fas fa-undo-alt text-red-600"></i>
+                                <span>Batal</span>
+                            </button>
+                            <button type="button"
+                                onclick="AkuntansiKasTransaksi.printTransferDoc()"
+                                class="kas-action-btn kas-action-secondary">
+                                <i class="fas fa-print text-[#1B5E20]"></i>
+                                <span>Cetak</span>
+                            </button>
+                        </div>
+                        <div class="kas-bottom-right">
+                            <button type="button"
+                                onclick="AkuntansiKasTransaksi.closePage()"
+                                class="ipos-btn px-4 py-1 rounded text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="ipos-close-icon" aria-hidden="true"></i>
+                                <span>Tutup</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="kas-shortcut-hint">
+                        <span><b>[Enter]</b> : Kolom Berikutnya</span>
+                        <span><b>[F11]</b> : Simpan</span>
+                        <span><b>[CTRL+END]</b> : Tutup</span>
+                    </div>
+                </div>
             </div>
         `;
     }
 
     // =========================================================================
-    // MAIN RENDER (NAVIGASI TAB TUNGGAL TANPA SUB-TAB BERTINGKAT)
+    // MAIN RENDER (NAVIGASI 2 TAB PER MODUL ALA iPOS 5)
     // =========================================================================
     function render(mode = 'kas_masuk') {
         ensureKeyListener();
         ensureLiveClock();
 
-        if (mode === 'kas_transfer') {
+        if (mode === 'kas_transfer' || mode === 'tambah_kas_transfer') {
+            const isTambahTransfer = mode === 'tambah_kas_transfer';
             state.activeMode = 'kas_transfer';
-            return renderMutasiKas();
+            state.subTabByMode.kas_transfer = isTambahTransfer ? 'tambah' : 'daftar';
+            return `
+                <div class="kas-ipos5-shell">
+                    ${isTambahTransfer ? renderTransferTambahTab() : renderDaftarTab('kas_transfer')}
+                    ${renderDeleteModal()}
+                </div>
+            `;
         }
 
         const isTambahView = mode === 'tambah_kas_masuk' || mode === 'tambah_kas_keluar';
@@ -1234,9 +1354,9 @@
     // =========================================================================
     function setSubTab(subTab) {
         const mode = state.activeMode;
-        if (mode !== 'kas_masuk' && mode !== 'kas_keluar') return;
+        if (mode !== 'kas_masuk' && mode !== 'kas_keluar' && mode !== 'kas_transfer') return;
         const targetTab = subTab === 'tambah'
-            ? (mode === 'kas_keluar' ? 'tambah_kas_keluar' : 'tambah_kas_masuk')
+            ? (mode === 'kas_transfer' ? 'tambah_kas_transfer' : (mode === 'kas_keluar' ? 'tambah_kas_keluar' : 'tambah_kas_masuk'))
             : mode;
         state.subTabByMode[mode] = subTab === 'tambah' ? 'tambah' : 'daftar';
         if (global.AkuntansiModule?.setTab) {
@@ -1247,6 +1367,10 @@
     }
 
     function openNewForm() {
+        if (state.activeMode === 'kas_transfer') {
+            openNewTransferForm();
+            return;
+        }
         const mode = state.activeMode === 'kas_keluar' ? 'kas_keluar' : 'kas_masuk';
         const prevKas = state.formByMode[mode]?.kasAccountCode || '';
         state.formByMode[mode] = createDefaultFormState();
@@ -2083,9 +2207,9 @@
                 global.AkuntansiModule.render();
                 return;
             }
-            ['kas_masuk', 'kas_keluar'].forEach(m => {
+            ['kas_masuk', 'kas_keluar', 'kas_transfer'].forEach(m => {
                 if (state.selectedIdByMode[m] === targetId) state.selectedIdByMode[m] = '';
-                if (state.formByMode[m]?.editId === targetId) {
+                if (m !== 'kas_transfer' && state.formByMode[m]?.editId === targetId) {
                     state.formByMode[m] = createDefaultFormState();
                 }
             });
@@ -2105,111 +2229,316 @@
     }
 
     // =========================================================================
-    // MUTASI KAS (kas_transfer) HANDLERS
+    // MUTASI KAS (kas_transfer & tambah_kas_transfer) HANDLERS
     // =========================================================================
-    function syncTransferDraftFromDom() {
-        const dEl = document.getElementById('kas-f-date');
-        const cEl = document.getElementById('kas-f-contra');
-        const aEl = document.getElementById('kas-f-amount');
-        const nEl = document.getElementById('kas-f-note');
-        if (dEl) state.transfer.date = dEl.value || '';
-        if (cEl && cEl.value) state.transfer.transferToCode = cEl.value;
-        if (aEl) {
-            const parsed = parseMoneyInput(aEl.value);
-            state.transfer.amount = parsed > 0 ? parsed : '';
+    function openNewTransferForm() {
+        const S = global.AccountingStore;
+        const walletAccounts = typeof S.getCashBankAccounts === 'function' ? S.getCashBankAccounts() : [];
+        const prevFrom = state.transfer?.kasAccountCode || walletAccounts[0]?.code || S.getFirstCashAccountCode?.() || '';
+        const prevTo = (state.transfer?.transferToCode && state.transfer.transferToCode !== prevFrom)
+            ? state.transfer.transferToCode
+            : ((walletAccounts.find(a => a.code !== prevFrom) || walletAccounts[0])?.code || '');
+
+        state.transfer = createDefaultTransferState();
+        state.transfer.noTransaksi = 'Auto';
+        state.transfer.date = S.todayIso();
+        state.transfer.kasAccountCode = prevFrom;
+        state.transfer.transferToCode = prevTo;
+        state.transfer.amount = 0;
+        state.transfer.note = '';
+        state.transfer.timeStr = formatTimeNow();
+        state.transfer.user = getActiveUserLabel();
+        state.transfer.dept = getActiveDeptLabel();
+        state.subTabByMode.kas_transfer = 'tambah';
+
+        if (global.AkuntansiModule?.getActiveTab?.() !== 'tambah_kas_transfer' && global.AkuntansiModule?.setTab) {
+            global.AkuntansiModule.setTab('tambah_kas_transfer');
+        } else {
+            global.AkuntansiModule?.render?.();
         }
-        if (nEl) state.transfer.note = nEl.value || '';
+        requestAnimationFrame(() => {
+            const amtEl = document.getElementById('kas-trf-amount');
+            if (amtEl) {
+                amtEl.focus?.();
+                amtEl.select?.();
+            }
+        });
+    }
+
+    function resetTransferFormToNew() {
+        openNewTransferForm();
+    }
+
+    function cancelTransferForm() {
+        const t = getTransferFormState();
+        if (t.editId) {
+            state.transfer = createDefaultTransferState();
+            state.subTabByMode.kas_transfer = 'daftar';
+            if (global.AkuntansiModule?.setTab) {
+                global.AkuntansiModule.setTab('kas_transfer');
+            } else {
+                global.AkuntansiModule?.render?.();
+            }
+            return;
+        }
+        openNewTransferForm();
+    }
+
+    function setTransferDate(val) {
+        const S = global.AccountingStore;
+        const today = S.todayIso();
+        const t = getTransferFormState();
+        const clean = String(val || '').trim();
+        if (clean && clean > today) {
+            t.date = today;
+            const el = document.getElementById('kas-trf-date');
+            if (el) el.value = today;
+            if (typeof global.showToast === 'function') {
+                global.showToast('Tanggal transaksi maksimal adalah tanggal hari ini (tidak bisa input tanggal masa depan).', 'error');
+            }
+            return;
+        }
+        t.date = clean || today;
     }
 
     function setTransferFrom(val) {
-        syncTransferDraftFromDom();
-        state.transfer.kasAccountCode = val;
-        global.AkuntansiModule.render();
+        const S = global.AccountingStore;
+        const t = getTransferFormState();
+        t.kasAccountCode = val;
+        const balEl = document.getElementById('kas-trf-from-bal');
+        if (balEl) {
+            const bal = val ? S.getAccountCurrentBalance(val) : 0;
+            balEl.value = fmtNominalId(bal);
+        }
     }
 
     function setTransferTo(val) {
-        state.transfer.transferToCode = val;
+        const S = global.AccountingStore;
+        const t = getTransferFormState();
+        t.transferToCode = val;
+        const balEl = document.getElementById('kas-trf-to-bal');
+        if (balEl) {
+            const bal = val ? S.getAccountCurrentBalance(val) : 0;
+            balEl.value = fmtNominalId(bal);
+        }
+    }
+
+    function setTransferAmount(val) {
+        const t = getTransferFormState();
+        const amt = parseMoneyInput(val);
+        t.amount = amt;
+        const amtEl = document.getElementById('kas-trf-amount');
+        if (amtEl) {
+            amtEl.classList.toggle('is-zero', amt <= 0);
+            amtEl.classList.toggle('is-positive', amt > 0);
+        }
+    }
+
+    function onTransferAmountBlur(inputEl) {
+        const S = global.AccountingStore;
+        const t = getTransferFormState();
+        const amt = parseMoneyInput(inputEl?.value);
+        t.amount = amt;
+        if (inputEl) {
+            inputEl.value = amt > 0 ? S.fmtRp(amt) : '0';
+            inputEl.classList.toggle('is-zero', amt <= 0);
+            inputEl.classList.toggle('is-positive', amt > 0);
+        }
+    }
+
+    function setTransferNote(val) {
+        const t = getTransferFormState();
+        t.note = val ?? '';
     }
 
     function setTransferFilter(key, val) {
-        state.transfer.filter[key] = String(val ?? '');
-        global.AkuntansiModule.render();
+        if (!state.listFilterByMode.kas_transfer) state.listFilterByMode.kas_transfer = createDefaultListFilter();
+        state.listFilterByMode.kas_transfer[key] = String(val ?? '');
+        global.AkuntansiModule?.render?.();
     }
 
     function startTransferEdit(journalId) {
         const S = global.AccountingStore;
         const j = S.getAllJournals({ category: 'KAS' }).find(x => x && x.id === journalId);
-        if (!j || j.isAuto) return;
+        if (!j || j.isAuto) {
+            if (typeof global.showToast === 'function') global.showToast('Transaksi otomatis dari modul lain tidak dapat diedit di sini.', 'error');
+            return;
+        }
         const lines = Array.isArray(j.lines) ? j.lines : [];
         const dLine = lines.find(l => (Number(l.debit) || 0) > 0);
         const kLine = lines.find(l => (Number(l.kredit) || 0) > 0);
         const amt = Math.round(Number(dLine?.debit || kLine?.kredit || 0));
-        state.transfer.editId = j.id;
-        state.transfer.editNoTransaksi = j.noTransaksi || j.id;
-        state.transfer.date = S.toIsoDay(j.date);
-        state.transfer.kasAccountCode = kLine?.accountCode || '';
-        state.transfer.transferToCode = dLine?.accountCode || '';
-        state.transfer.amount = amt > 0 ? amt : '';
-        state.transfer.note = j.description || '';
-        global.AkuntansiModule.setTab('kas_transfer');
+
+        state.selectedIdByMode.kas_transfer = j.id;
+        state.transfer = {
+            ...createDefaultTransferState(),
+            editId: j.id,
+            noTransaksi: j.noTransaksi || j.id,
+            editNoTransaksi: j.noTransaksi || j.id,
+            date: S.toIsoDay(j.date),
+            kasAccountCode: kLine?.accountCode || '',
+            transferToCode: dLine?.accountCode || '',
+            amount: amt,
+            note: j.description || '',
+            timeStr: formatTimeNow(j.date),
+            user: j.user || getActiveUserLabel(),
+            dept: j.location || getActiveDeptLabel()
+        };
+        state.subTabByMode.kas_transfer = 'tambah';
+        if (global.AkuntansiModule?.getActiveTab?.() !== 'tambah_kas_transfer') {
+            global.AkuntansiModule.setTab('tambah_kas_transfer');
+        } else {
+            global.AkuntansiModule.render();
+        }
     }
 
     function cancelTransferEdit(rerender = true) {
-        state.transfer.editId = '';
-        state.transfer.editNoTransaksi = '';
-        state.transfer.date = '';
-        state.transfer.amount = '';
-        state.transfer.note = '';
-        if (rerender) global.AkuntansiModule.render();
+        state.transfer = createDefaultTransferState();
+        if (rerender) global.AkuntansiModule?.render?.();
+    }
+
+    async function saveTransferDoc() {
+        if (state.busy) return;
+        const S = global.AccountingStore;
+        const t = getTransferFormState();
+
+        const date = document.getElementById('kas-trf-date')?.value || t.date || S.todayIso();
+        const today = S.todayIso();
+        if (date > today) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Tanggal transaksi maksimal adalah tanggal hari ini (tidak bisa input tanggal masa depan).', 'error');
+            }
+            return;
+        }
+
+        const kasAccountCode = document.getElementById('kas-trf-from')?.value || t.kasAccountCode;
+        const contraAccountCode = document.getElementById('kas-trf-to')?.value || t.transferToCode;
+        const amount = parseMoneyInput(document.getElementById('kas-trf-amount')?.value ?? t.amount);
+        const note = document.getElementById('kas-trf-note')?.value ?? t.note;
+        const isEditing = Boolean(t.editId);
+
+        t.date = date;
+        t.kasAccountCode = kasAccountCode;
+        t.transferToCode = contraAccountCode;
+        t.amount = amount;
+        t.note = note;
+
+        state.busy = true;
+        global.AkuntansiModule?.render?.();
+        try {
+            const res = await S.saveKasTransaksi({
+                editId: isEditing ? t.editId : '',
+                noTransaksi: isEditing ? (t.noTransaksi || t.editNoTransaksi) : 'Auto',
+                mode: 'kas_transfer',
+                date,
+                kasAccountCode,
+                contraAccountCode,
+                amount,
+                note
+            });
+            state.busy = false;
+            if (!res.ok) {
+                if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menyimpan mutasi kas.', 'error');
+                global.AkuntansiModule?.render?.();
+                return;
+            }
+
+            t.editId = res.id || t.editId;
+            t.noTransaksi = res.noTransaksi || t.noTransaksi;
+            t.editNoTransaksi = res.noTransaksi || t.editNoTransaksi;
+            state.selectedIdByMode.kas_transfer = t.editId;
+
+            if (typeof global.showToast === 'function') {
+                global.showToast(
+                    res.isEdit
+                        ? `Transaksi ${res.noTransaksi} diperbarui & saldo dompet disinkronkan!`
+                        : `Transaksi ${res.noTransaksi} tersimpan & saldo dompet diperbarui!`,
+                    'success'
+                );
+            }
+            global.AkuntansiModule?.render?.();
+        } catch (err) {
+            state.busy = false;
+            if (typeof global.showToast === 'function') global.showToast(err?.message || 'Gagal menyimpan mutasi kas.', 'error');
+            global.AkuntansiModule?.render?.();
+        }
     }
 
     async function submitTransfer(e) {
-        e.preventDefault();
-        const S = global.AccountingStore;
-        const date = document.getElementById('kas-f-date')?.value || S.todayIso();
-        const kasAccountCode = document.getElementById('kas-f-wallet')?.value || state.transfer.kasAccountCode;
-        const contraAccountCode = document.getElementById('kas-f-contra')?.value || '';
-        const amount = parseMoneyInput(document.getElementById('kas-f-amount')?.value || '');
-        const note = document.getElementById('kas-f-note')?.value || '';
-        const isEditing = Boolean(state.transfer.editId);
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        await saveTransferDoc();
+    }
 
-        const res = await S.saveKasTransaksi({
-            editId: isEditing ? state.transfer.editId : '',
-            noTransaksi: isEditing ? state.transfer.editNoTransaksi : '',
-            mode: 'kas_transfer',
-            date,
-            kasAccountCode,
-            contraAccountCode,
-            amount,
-            note
-        });
-        if (!res.ok) {
-            if (typeof global.showToast === 'function') global.showToast(res.error, 'error');
+    function printTransferDoc() {
+        const S = global.AccountingStore;
+        const t = getTransferFormState();
+        const amt = parseMoneyInput(document.getElementById('kas-trf-amount')?.value ?? t.amount);
+        if (amt <= 0) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Isi jumlah nominal transfer lebih dari 0 sebelum mencetak.', 'warning');
+            }
             return;
         }
-        if (!isEditing) cancelTransferEdit(false);
-        else {
-            state.transfer.editNoTransaksi = res.noTransaksi || state.transfer.editNoTransaksi;
+        const fromCode = document.getElementById('kas-trf-from')?.value || t.kasAccountCode;
+        const toCode = document.getElementById('kas-trf-to')?.value || t.transferToCode;
+        const fromAcc = S.getAccountByCode(fromCode);
+        const toAcc = S.getAccountByCode(toCode);
+        const fromLabel = fromAcc ? `${fromAcc.code} - ${fromAcc.name}` : (fromCode || '-');
+        const toLabel = toAcc ? `${toAcc.code} - ${toAcc.name}` : (toCode || '-');
+        const noDoc = t.noTransaksi && t.noTransaksi !== 'Auto' ? t.noTransaksi : '(DRAFT)';
+        const noteText = document.getElementById('kas-trf-note')?.value ?? t.note;
+
+        const reportData = {
+            title: 'BUKTI KAS TRANSFER / MUTASI KAS',
+            periodText: `No: ${noDoc} | Tgl: ${fmtDisplayDate(t.date)} ${t.timeStr || ''} | User: ${t.user || '-'} | Dept: ${t.dept || 'UTM'}`,
+            summary: [
+                { l: 'No Transaksi', v: noDoc },
+                { l: 'Tanggal', v: fmtDisplayDate(t.date) },
+                { l: 'Dari Akun', v: fromLabel },
+                { l: 'Transfer Ke', v: toLabel },
+                { l: 'Jumlah (IDR)', v: amt, money: true }
+            ],
+            sections: [{
+                title: `Rincian Mutasi Kas — ${noteText || 'Transfer Dana Internal'}`,
+                cols: [
+                    { h: 'No', a: 'center' },
+                    { h: 'Dari Akun (Kredit)' },
+                    { h: 'Transfer Ke (Debit)' },
+                    { h: 'Keterangan' },
+                    { h: 'Jumlah (Rp)', a: 'right' }
+                ],
+                rows: [[
+                    '1',
+                    fromLabel,
+                    toLabel,
+                    noteText || '-',
+                    amt
+                ]],
+                foot: ['', 'TOTAL', '', '', amt]
+            }]
+        };
+
+        const sheet = document.getElementById('doc-print-sheet');
+        const titleEl = document.getElementById('doc-preview-title');
+        if (titleEl) {
+            titleEl.innerHTML = `<i class="fas fa-print text-emerald-700 mr-1.5"></i> Cetak BUKTI KAS TRANSFER: ${S.esc(noDoc)}`;
         }
-        if (typeof global.showToast === 'function') {
-            global.showToast(
-                res.isEdit
-                    ? `Transaksi ${res.noTransaksi} diperbarui & saldo dompet disinkronkan!`
-                    : `Transaksi ${res.noTransaksi} tersimpan & saldo dompet diperbarui!`,
-                'success'
-            );
+        if (sheet && typeof global.buildCompactReportPrintHtml === 'function') {
+            sheet.innerHTML = global.buildCompactReportPrintHtml(reportData);
+            document.getElementById('doc-preview-modal')?.classList.remove('hidden');
+        } else {
+            global.print?.();
         }
-        global.AkuntansiModule.render();
     }
 
     // =========================================================================
-    // KEYBOARD SHORTCUTS (F9, F11, F12, F3, Delete, ArrowUp/Down, Ctrl+End)
+    // KEYBOARD SHORTCUTS (F5, F6, F9, F11, F12, F3, Delete, ArrowUp/Down, Ctrl+End)
     // =========================================================================
     function isViewActive() {
         const viewEl = document.getElementById('view-akuntansi');
         if (!viewEl || viewEl.classList.contains('hidden')) return false;
         const tab = global.AkuntansiModule?.getActiveTab?.();
-        if (tab !== 'kas_masuk' && tab !== 'kas_keluar' && tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') return false;
+        if (tab !== 'kas_masuk' && tab !== 'kas_keluar' && tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar' && tab !== 'kas_transfer' && tab !== 'tambah_kas_transfer') return false;
         const hasOtherModal = Boolean(document.querySelector('#doc-preview-modal:not(.hidden), .fixed.inset-0:not(.hidden)'));
         if (hasOtherModal) return false;
         return true;
@@ -2237,8 +2566,10 @@
             }
 
             const tab = global.AkuntansiModule?.getActiveTab?.();
-            const isTambahView = tab === 'tambah_kas_masuk' || tab === 'tambah_kas_keluar';
-            const mode = (tab === 'kas_keluar' || tab === 'tambah_kas_keluar') ? 'kas_keluar' : 'kas_masuk';
+            const isTambahView = tab === 'tambah_kas_masuk' || tab === 'tambah_kas_keluar' || tab === 'tambah_kas_transfer';
+            const mode = (tab === 'kas_transfer' || tab === 'tambah_kas_transfer')
+                ? 'kas_transfer'
+                : ((tab === 'kas_keluar' || tab === 'tambah_kas_keluar') ? 'kas_keluar' : 'kas_masuk');
 
             if (e.ctrlKey && e.key === 'End') {
                 e.preventDefault();
@@ -2247,6 +2578,20 @@
             }
 
             if (!isTambahView) {
+                if (e.key === 'F5') {
+                    e.preventDefault();
+                    const inp = document.getElementById('kas-flt-search');
+                    if (inp) {
+                        inp.focus();
+                        inp.select?.();
+                    }
+                    return;
+                }
+                if (e.key === 'F6') {
+                    e.preventDefault();
+                    document.getElementById('kas-daftar-grid-wrap')?.focus?.();
+                    return;
+                }
                 if (e.key === 'F9') {
                     e.preventDefault();
                     openNewForm();
@@ -2284,16 +2629,17 @@
             } else {
                 if (e.key === 'F11') {
                     e.preventDefault();
-                    saveCurrentDoc();
+                    if (mode === 'kas_transfer') saveTransferDoc();
+                    else saveCurrentDoc();
                     return;
                 }
-                if (e.key === 'F3') {
+                if (mode !== 'kas_transfer' && e.key === 'F3') {
                     e.preventDefault();
                     const form = getFormState(mode);
                     openCoaPicker(form.activeLineIdx || 0);
                     return;
                 }
-                if (e.key === 'Delete') {
+                if (mode !== 'kas_transfer' && e.key === 'Delete') {
                     const activeEl = document.activeElement;
                     const tag = String(activeEl?.tagName || '').toUpperCase();
                     const inGrid = Boolean(activeEl?.closest?.('#kas-detail-grid-wrap'));
@@ -2362,12 +2708,21 @@
         requestDelete,
         closeDeleteModal,
         executeConfirmedDelete,
+        openNewTransferForm,
+        resetTransferFormToNew,
+        cancelTransferForm,
+        setTransferDate,
         setTransferFrom,
         setTransferTo,
+        setTransferAmount,
+        onTransferAmountBlur,
+        setTransferNote,
         setTransferFilter,
         startTransferEdit,
         cancelTransferEdit,
+        saveTransferDoc,
         submitTransfer,
+        printTransferDoc,
         closePage
     };
 })(window);

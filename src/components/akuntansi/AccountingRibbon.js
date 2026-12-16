@@ -273,7 +273,8 @@
         const renderItem = (item) => {
             const active = activeTabId === item.id
                 || (item.id === 'kas_masuk' && activeTabId === 'tambah_kas_masuk')
-                || (item.id === 'kas_keluar' && activeTabId === 'tambah_kas_keluar');
+                || (item.id === 'kas_keluar' && activeTabId === 'tambah_kas_keluar')
+                || (item.id === 'kas_transfer' && activeTabId === 'tambah_kas_transfer');
             const labelHtml = esc(item.label).replace(/\n/g, '<br>');
             const ico = getIconSvg(item.iconKey);
             if (item.small) {

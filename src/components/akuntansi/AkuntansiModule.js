@@ -12,7 +12,8 @@
         tambah_kas_masuk: { id: 'akuntansi-tambah-kas-masuk', title: 'Tambah Kas Masuk' },
         kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Daftar Kas Keluar' },
         tambah_kas_keluar: { id: 'akuntansi-tambah-kas-keluar', title: 'Tambah Kas Keluar' },
-        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Mutasi Kas' },
+        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Daftar Kas Transfer' },
+        tambah_kas_transfer: { id: 'akuntansi-tambah-kas-transfer', title: 'Tambah Kas Transfer' },
         deposit_pelanggan: { id: 'akuntansi-deposit-pelanggan', title: 'Deposit Pelanggan' },
         deposit_supplier: { id: 'akuntansi-deposit-supplier', title: 'Deposit Supplier' },
         deposit_saldo: { id: 'akuntansi-deposit-saldo', title: 'Deposit Saldo PPOB' },
@@ -979,15 +980,15 @@
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-select:focus,
             .kas-hdr-input:focus,
             .kas-hdr-select:focus {
-                border-color: #0284c7 !important;
-                box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.25) !important;
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.25) !important;
                 outline: none !important;
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-wallet-bal-box,
             .kas-wallet-bal-box {
                 background: #E8F5E9 !important;
                 color: #1B5E20 !important;
-                border-color: #86efac !important;
+                border-color: #81c784 !important;
                 font-weight: 700;
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-total-box.is-zero,
@@ -1004,8 +1005,8 @@
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input.kas-total-box:not([readonly]):focus,
             .kas-hdr-input.kas-total-box:not([readonly]):focus {
-                border-color: #0284c7 !important;
-                box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.35) !important;
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.35) !important;
             }
             .kas-detail-section-title {
                 margin-top: 6px;
@@ -1071,12 +1072,12 @@
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr:hover:not(.kas-detail-row-active),
             .kas-detail-table tbody tr:hover:not(.kas-detail-row-active) {
-                background-color: #f0f9ff !important;
+                background-color: #f3faf3 !important;
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active,
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active:hover,
             .kas-detail-table tbody tr.kas-detail-row-active {
-                background-color: #e0f2fe !important;
+                background-color: #E8F5E9 !important;
             }
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody td,
             .kas-detail-table tbody td {
@@ -1104,7 +1105,7 @@
                 cursor: pointer;
             }
             .kas-ind-cell {
-                color: #0284c7;
+                color: #1B5E20;
                 font-weight: 700;
             }
             .kas-no-cell {
@@ -1140,7 +1141,7 @@
             #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input:focus,
             .kas-detail-table .kas-cell-input:focus {
                 background: #fefce8 !important;
-                box-shadow: inset 0 0 0 1px #0ea5e9 !important;
+                box-shadow: inset 0 0 0 1px #1B5E20 !important;
                 border: none !important;
                 border-radius: 0 !important;
                 outline: none !important;
@@ -1159,7 +1160,7 @@
                 border: none;
                 border-left: 1px solid #d1d5db;
                 border-radius: 0;
-                background: #f1f5f9;
+                background: #F4F6F4;
                 color: #334155;
                 font-size: 10px;
                 line-height: 20px;
@@ -1170,18 +1171,102 @@
                 flex-shrink: 0;
             }
             .kas-cell-lookup-btn:hover {
-                background: #e0f2fe;
-                color: #0284c7;
+                background: #E8F5E9;
+                color: #1B5E20;
             }
 
-            /* Footer & Tombol Aksi di Bawah Tabel */
+            /* Form Tambah Kas Transfer (2 Kolom Bersih ala iPOS 5) */
+            .kas-trf-form-body {
+                flex: 1 1 0%;
+                min-height: 0;
+                overflow: auto;
+                padding: 12px 14px;
+                background: #ffffff;
+            }
+            .kas-trf-layout {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                justify-content: space-between;
+            }
+            @media (min-width: 768px) {
+                .kas-trf-layout {
+                    flex-direction: row;
+                    align-items: flex-start;
+                    gap: 24px;
+                }
+            }
+            .kas-trf-left {
+                flex: 1 1 auto;
+                max-width: 600px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kas-trf-right {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                flex-shrink: 0;
+            }
+            @media (min-width: 768px) {
+                .kas-trf-right {
+                    width: 168px;
+                }
+            }
+            .kas-trf-lbl {
+                width: 96px;
+                height: 21px;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1f2937;
+                white-space: nowrap;
+            }
+            .kas-trf-lbl-top {
+                align-items: flex-start;
+                padding-top: 3px;
+                height: auto;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-trf-textarea,
+            .kas-trf-textarea {
+                width: 100%;
+                min-height: 58px;
+                padding: 4px 6px !important;
+                font-size: 11px !important;
+                line-height: 1.4 !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                border: 1px solid #9ca3af !important;
+                border-radius: 2px !important;
+                background: #ffffff !important;
+                color: #111827 !important;
+                resize: vertical;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-trf-textarea:focus,
+            .kas-trf-textarea:focus {
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.25) !important;
+                outline: none !important;
+            }
+
+            /* Docked Footer Menempel Rata (Tanpa Mengambang) */
             .kas-footer-dock {
                 flex-shrink: 0;
+                width: 100%;
+                margin: 0;
                 margin-top: auto;
                 display: flex;
                 flex-direction: column;
-                background: #f1f5f9;
-                border-top: 1px solid #d1d5db;
+                background: #F4F6F4;
+                border-top: 1px solid #CBD5E1;
+                border-radius: 0;
+                box-shadow: none;
             }
             .kas-detail-summary-bar {
                 display: flex;
@@ -1189,9 +1274,11 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                padding: 4px 10px;
-                background: #f8fafc;
-                border-bottom: 1px solid #d1d5db;
+                width: 100%;
+                margin: 0;
+                padding: 5px 12px;
+                background: #F8FAF8;
+                border-bottom: 1px solid #CBD5E1;
             }
             .kas-hapus-detail-btn {
                 display: inline-flex;
@@ -1219,8 +1306,12 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                background: #f1f5f9;
-                padding: 6px 10px;
+                width: 100%;
+                margin: 0;
+                background: #F4F6F4;
+                padding: 6px 12px;
+                border-radius: 0;
+                box-shadow: none;
             }
             .kas-bottom-actions {
                 display: flex;
@@ -1294,11 +1385,13 @@
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 10px;
+                width: 100%;
+                margin: 0;
                 font-size: 10.5px;
-                color: #334155;
-                background: #e2e8f0;
-                border-top: 1px solid #cbd5e1;
-                padding: 3px 10px;
+                color: #1E2923;
+                background: #E8F5E9;
+                border-top: 1px solid #CBD5E1;
+                padding: 4px 12px;
             }
         `;
         const st = document.createElement('style');
@@ -1637,7 +1730,7 @@
 
         let pageHtml = '';
         if (activeTab === 'daftar_perkiraan') pageHtml = global.AkuntansiDaftarPerkiraan.render();
-        else if (activeTab === 'kas_masuk' || activeTab === 'tambah_kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'tambah_kas_keluar' || activeTab === 'kas_transfer') {
+        else if (activeTab === 'kas_masuk' || activeTab === 'tambah_kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'tambah_kas_keluar' || activeTab === 'kas_transfer' || activeTab === 'tambah_kas_transfer') {
             pageHtml = global.AkuntansiKasTransaksi.render(activeTab);
         } else if (activeTab === 'deposit_pelanggan' || activeTab === 'deposit_supplier' || activeTab === 'deposit_saldo') {
             pageHtml = global.AkuntansiDepositSaldo.render(activeTab);
@@ -1649,7 +1742,7 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar'].includes(activeTab);
+        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeTab);
         const viewSec = document.getElementById('view-akuntansi');
         const viewsShell = document.getElementById('mdi-views-shell');
         if (viewSec) {

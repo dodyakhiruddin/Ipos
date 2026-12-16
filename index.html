@@ -19346,7 +19346,7 @@ END $$;</div>
                 const isOpnameView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'opname';
                 const isSaldoAwalItemView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'saldoawalitem';
                 const isKartuStokView = target.viewId === 'masterdata' && (target.subOpt || activeSubState.masterdata) === 'kartustok';
-                const isLockedAccView = target.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar'].includes(target.subOpt || activeSubState.akuntansi || 'daftar_perkiraan');
+                const isLockedAccView = target.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(target.subOpt || activeSubState.akuntansi || 'daftar_perkiraan');
                 const isLockedShellView = isOpnameView
                     || isSaldoAwalItemView
                     || isKartuStokView
@@ -21046,7 +21046,7 @@ END $$;</div>
                 if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
                 if (cur.viewId === 'masterdata' && ['saldoawalitem', 'kartustok'].includes(cur.subOpt || activeSubState.masterdata)) return true;
-                if (cur.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar'].includes(cur.subOpt || activeSubState.akuntansi || 'daftar_perkiraan')) return true;
+                if (cur.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(cur.subOpt || activeSubState.akuntansi || 'daftar_perkiraan')) return true;
                 if (cur.viewId === 'laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(cur.subOpt || activeReportTab)) return true;
                 return false;
             }
@@ -21056,7 +21056,7 @@ END $$;</div>
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher' || sec.id === 'view-servicehp' || sec.id === 'view-persediaan') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
             if (sec.id === 'view-masterdata' && ['saldoawalitem', 'kartustok'].includes(activeSubState.masterdata)) return true;
-            if (sec.id === 'view-akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar'].includes(activeSubState.akuntansi || 'daftar_perkiraan')) return true;
+            if (sec.id === 'view-akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeSubState.akuntansi || 'daftar_perkiraan')) return true;
             if (sec.id === 'view-laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(activeReportTab)) return true;
             return false;
         }
@@ -21374,7 +21374,7 @@ END $$;</div>
                         grp('Kas', [
                             g(C.purple, 'acc:kas_masuk', 'Kas Masuk', () => switchAccSubTab('kas_masuk'), isAccActive('kas_masuk') || isAccActive('tambah_kas_masuk'), null, false, hasPermission('acc.view')),
                             g(C.orange, 'acc:kas_keluar', 'Kas Keluar', () => switchAccSubTab('kas_keluar'), isAccActive('kas_keluar') || isAccActive('tambah_kas_keluar'), null, false, hasAnyPermission(['acc.biaya', 'acc.view'])),
-                            g(C.sky, 'acc:kas_transfer', 'Mutasi Kas', () => switchAccSubTab('kas_transfer'), isAccActive('kas_transfer'), null, false, hasPermission('acc.view'))
+                            g(C.sky, 'acc:kas_transfer', 'Mutasi Kas', () => switchAccSubTab('kas_transfer'), isAccActive('kas_transfer') || isAccActive('tambah_kas_transfer'), null, false, hasPermission('acc.view'))
                         ]),
                         grp('Deposit', [
                             g(C.teal, 'acc:deposit_pelanggan', 'Deposit\nPelanggan', () => switchAccSubTab('deposit_pelanggan'), isAccActive('deposit_pelanggan'), null, false, hasPermission('acc.view')),
@@ -21622,7 +21622,8 @@ END $$;</div>
                         { key: 'tambah_kas_masuk', label: 'Tambah Kas Masuk', fn: () => switchTab('akuntansi', 'tambah_kas_masuk'), allow: hasPermission('acc.view') },
                         { key: 'kas_keluar', label: 'Daftar Kas Keluar', fn: () => switchTab('akuntansi', 'kas_keluar'), allow: hasAnyPermission(['acc.biaya', 'acc.view']) },
                         { key: 'tambah_kas_keluar', label: 'Tambah Kas Keluar', fn: () => switchTab('akuntansi', 'tambah_kas_keluar'), allow: hasAnyPermission(['acc.biaya', 'acc.view']) },
-                        { key: 'kas_transfer', label: 'Mutasi Kas', fn: () => switchTab('akuntansi', 'kas_transfer'), allow: hasPermission('acc.view') },
+                        { key: 'kas_transfer', label: 'Daftar Kas Transfer', fn: () => switchTab('akuntansi', 'kas_transfer'), allow: hasPermission('acc.view') },
+                        { key: 'tambah_kas_transfer', label: 'Tambah Kas Transfer', fn: () => switchTab('akuntansi', 'tambah_kas_transfer'), allow: hasPermission('acc.view') },
                         { key: 'deposit_pelanggan', label: 'Deposit Pelanggan', fn: () => switchTab('akuntansi', 'deposit_pelanggan'), allow: hasPermission('acc.view') },
                         { key: 'deposit_supplier', label: 'Deposit Supplier', fn: () => switchTab('akuntansi', 'deposit_supplier'), allow: hasPermission('acc.view') },
                         { key: 'deposit_saldo', label: 'Deposit Saldo PPOB & BRILink', fn: () => switchTab('akuntansi', 'deposit_saldo'), allow: hasPermission('acc.view') },
