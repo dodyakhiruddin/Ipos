@@ -477,6 +477,246 @@
                 align-items: center;
                 justify-content: space-between;
             }
+            /* Daftar Perkiraan (Chart of Accounts) iPOS 5 Layout - Tema Hijau Tua (#1B5E20 / #E8F5E9) */
+            .coa-ipos5-shell {
+                gap: 6px;
+            }
+            .coa-filter-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                justify-content: space-between;
+                gap: 8px;
+                border-bottom: 2px solid #1B5E20;
+                padding-top: 2px;
+            }
+            .coa-category-tabs {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 2px;
+            }
+            .coa-cat-tab {
+                height: 26px;
+                line-height: 24px;
+                padding: 0 11px;
+                font-size: 11px;
+                font-weight: 600;
+                background: #f1f5f9;
+                border: 1px solid #cbd5e1;
+                border-bottom: none;
+                border-radius: 3px 3px 0 0;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+            }
+            .coa-cat-tab:hover:not(.active) {
+                background: #E8F5E9;
+                color: #1B5E20;
+                border-color: #81c784;
+            }
+            .coa-cat-tab.active {
+                background: #1B5E20;
+                border-color: #1B5E20;
+                color: #ffffff;
+                font-weight: 700;
+            }
+            .coa-filter-actions {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding-bottom: 4px;
+                flex-shrink: 0;
+            }
+            .coa-search-field {
+                width: 215px;
+                padding-left: 22px !important;
+                padding-right: 18px !important;
+            }
+            .coa-saldo-awal-btn {
+                border-color: #1B5E20 !important;
+                color: #1B5E20 !important;
+                background: #E8F5E9 !important;
+            }
+            .coa-saldo-awal-btn:hover {
+                background: #c8e6c9 !important;
+            }
+            .coa-tree-grid-box {
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                max-height: calc(100vh - 300px);
+                min-height: 280px;
+                outline: none;
+            }
+            .coa-tree-grid-box:focus {
+                box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.25);
+            }
+            .coa-tree-table th {
+                background: #1B5E20 !important;
+                border: 1px solid #14532d !important;
+                color: #ffffff !important;
+                padding: 5px 8px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .coa-tree-table td {
+                border: 1px solid #d1d5db;
+                padding: 4px 8px;
+                cursor: pointer;
+                user-select: none;
+            }
+            .coa-tree-table tbody tr.coa-row-header {
+                background-color: #E8F5E9;
+            }
+            .coa-tree-table tbody tr.coa-row-detail {
+                background-color: #ffffff;
+            }
+            .coa-tree-table tbody tr.coa-row-header:hover:not(.coa-row-selected) {
+                background-color: #d7eed9;
+            }
+            .coa-tree-table tbody tr.coa-row-detail:hover:not(.coa-row-selected) {
+                background-color: #f3faf3;
+            }
+            .coa-tree-table tbody tr.coa-row-selected {
+                background-color: #2E7D32 !important;
+                color: #ffffff;
+            }
+            .coa-tree-table tbody tr.coa-row-selected td {
+                border-color: #1B5E20;
+            }
+            .coa-tree-toggle {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 16px;
+                height: 16px;
+                margin-right: 6px;
+                border-radius: 9999px;
+                border: 1px solid #1B5E20;
+                background: #ffffff;
+                color: #1B5E20;
+                font-size: 8.5px;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+            .coa-tree-toggle:hover {
+                background: #1B5E20;
+                color: #ffffff;
+            }
+            .coa-tree-toggle-sel {
+                border-color: #ffffff;
+                background: #1B5E20;
+                color: #ffffff;
+            }
+            .coa-tree-leaf-spacer {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 16px;
+                height: 16px;
+                margin-right: 6px;
+                flex-shrink: 0;
+            }
+            .coa-ledger-quick {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 20px;
+                height: 18px;
+                border-radius: 2px;
+                border: 1px solid transparent;
+                color: #1B5E20;
+                opacity: 0.45;
+                font-size: 10px;
+                cursor: pointer;
+                flex-shrink: 0;
+                background: transparent;
+            }
+            .coa-tree-table tbody tr:hover .coa-ledger-quick,
+            .coa-ledger-quick:focus-visible {
+                opacity: 1;
+                background: #E8F5E9;
+                border-color: #81c784;
+            }
+            .coa-ledger-quick-sel {
+                opacity: 0.9 !important;
+                color: #ffffff !important;
+            }
+            .coa-ledger-quick-sel:hover {
+                background: #1B5E20 !important;
+                border-color: #ffffff !important;
+            }
+            .coa-bottom-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                padding: 6px 8px;
+            }
+            .coa-bottom-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .coa-bottom-right {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .coa-action-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 26px;
+                padding: 0 11px;
+                font-size: 11px;
+                font-weight: 700;
+                border-radius: 2px;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .coa-action-primary {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .coa-action-primary:hover:not(:disabled) {
+                background: #14532d;
+            }
+            .coa-action-secondary,
+            .coa-action-danger {
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                color: #1e293b;
+            }
+            .coa-action-secondary:hover:not(:disabled) {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .coa-action-danger:hover:not(:disabled) {
+                background: #fef2f2;
+                border-color: #dc2626;
+                color: #b91c1c;
+            }
+            .coa-shortcut-hint {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px;
+                font-size: 10.5px;
+                color: #475569;
+                padding: 0 2px;
+            }
         `;
         const st = document.createElement('style');
         st.id = 'ipos5-akuntansi-styles';
@@ -829,6 +1069,7 @@
         host.className = 'ipos5-acc-root p-2';
         host.innerHTML = global.AccountingRibbon.render(activeTab) + pageHtml;
         syncLegacySahpPane(activeTab, isTabChanged);
+        if (typeof global.syncCloseBar === 'function') global.syncCloseBar();
     }
 
     function getSubMeta(subOpt) {
