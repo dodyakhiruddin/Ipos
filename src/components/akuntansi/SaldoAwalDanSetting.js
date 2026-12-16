@@ -15,15 +15,11 @@
 
     function getDraftMap(coa) {
         const S = global.AccountingStore;
-        const hasOpeningJournal = (global.appState?.accountingJournals || []).some(j => j && j.noTransaksi === '0001/SA/UTM');
         const resolveInitVal = (a) => {
-            if (hasOpeningJournal) {
-                return Number(a.openingBalance) || 0;
+            if (typeof S.getAccountOpeningBalance === 'function') {
+                return Math.round(Number(S.getAccountOpeningBalance(a.code)) || 0);
             }
-            const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
-            return wid && global.appState?.wallets?.[wid] !== undefined
-                ? (Number(global.appState.wallets[wid]) || 0)
-                : (Number(a.openingBalance) || 0);
+            return Math.round(Number(a.openingBalance) || 0);
         };
         if (!state.saDraft) {
             state.saDraft = {};
@@ -432,9 +428,12 @@
         coa.filter(a => !a.isHeader).forEach(a => {
             const wid = S.isCashBankCoaAccount?.(a) ? S.getWalletIdForCoa?.(a) : '';
             if (wid && global.appState?.wallets?.[wid] !== undefined) {
-                draft[a.code] = Math.round(Number(global.appState.wallets[wid]) || 0);
+                const netMov = typeof S.computeWalletNetMovements === 'function'
+                    ? S.computeWalletNetMovements(global.appState, wid)
+                    : S.getJournalMovementForAccount(a.code);
+                draft[a.code] = Math.round(Number(global.appState.wallets[wid]) || 0) - Math.round(netMov);
             } else if (a.code === cfg.persediaan && typeof global.getTotalPhysicalStockAssetValue === 'function') {
-                draft[a.code] = Math.round(Number(global.getTotalPhysicalStockAssetValue()) || 0);
+                draft[a.code] = Math.round(Number(global.getTotalPhysicalStockAssetValue()) || 0) - Math.round(S.getJournalMovementForAccount(a.code));
             } else {
                 draft[a.code] = Math.round(Number(a.openingBalance) || 0);
             }
