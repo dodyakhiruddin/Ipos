@@ -1796,7 +1796,7 @@
             ? 'ipos5-acc-root flex-1 min-h-0 flex flex-col h-full p-0'
             : 'ipos5-acc-root p-2';
         host.innerHTML = global.AccountingRibbon.render(activeTab) + pageHtml;
-        syncLegacySahpPane(activeTab, isTabChanged);
+        syncLegacySahpPane();
         if (typeof global.syncCloseBar === 'function') global.syncCloseBar();
     }
 
