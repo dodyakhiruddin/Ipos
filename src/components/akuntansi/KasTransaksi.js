@@ -131,14 +131,39 @@
         return Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
     }
 
+    function isBlankLine(ln) {
+        if (!ln) return true;
+        const code = String(ln.accountCode || '').trim();
+        const name = String(ln.accountName || '').trim();
+        const memo = String(ln.memo || '').trim();
+        const amt = Math.max(0, Math.round(Number(ln.amount) || 0));
+        return !code && !name && !memo && amt <= 0;
+    }
+
+    function ensureTrailingBlankLine(form) {
+        if (!form) return;
+        if (!Array.isArray(form.lines)) form.lines = [];
+        while (form.lines.length > 1 && isBlankLine(form.lines[form.lines.length - 1]) && isBlankLine(form.lines[form.lines.length - 2])) {
+            form.lines.pop();
+        }
+        if (form.lines.length === 0 || !isBlankLine(form.lines[form.lines.length - 1])) {
+            form.lines.push(createBlankLine());
+        }
+    }
+
+    function isTrailingBlankRow(form, idx) {
+        if (!form || !Array.isArray(form.lines)) return false;
+        return idx === form.lines.length - 1 && isBlankLine(form.lines[idx]);
+    }
+
     function ensureLiveClock() {
         if (clockIntervalId) return;
         clockIntervalId = setInterval(() => {
             const el = document.getElementById('kas-hdr-jam');
             if (!el) return;
-            const mode = state.activeMode;
-            if (mode !== 'kas_masuk' && mode !== 'kas_keluar') return;
-            if (state.subTabByMode[mode] !== 'tambah') return;
+            const tab = global.AkuntansiModule?.getActiveTab?.();
+            if (tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') return;
+            const mode = tab === 'tambah_kas_keluar' ? 'kas_keluar' : 'kas_masuk';
             const form = state.formByMode[mode];
             if (form && !form.editId) {
                 el.value = formatTimeNow();
@@ -251,6 +276,7 @@
         if (!Array.isArray(form.lines) || form.lines.length === 0) {
             form.lines = [createBlankLine()];
         }
+        ensureTrailingBlankLine(form);
         if (!form.timeStr) form.timeStr = formatTimeNow();
         if (!form.user) form.user = getActiveUserLabel();
         if (!form.dept) form.dept = getActiveDeptLabel();
@@ -548,6 +574,84 @@
     // =========================================================================
     // RENDER: TAB 2 - TAMBAH / EDIT KAS MASUK & KAS KELUAR (MULTI-BARIS)
     // =========================================================================
+    function buildDetailRowHtml(form, idx) {
+        const S = global.AccountingStore;
+        const esc = S.esc;
+        const fmtRp = S.fmtRp;
+        const ln = form.lines[idx] || createBlankLine();
+        const isActive = form.activeLineIdx === idx;
+        const isTrailingBlank = isTrailingBlankRow(form, idx);
+        const indicator = isTrailingBlank ? '&#9998;' : (isActive ? '&#9654;' : '');
+        const noLabel = isTrailingBlank ? '' : String(idx + 1);
+
+        return `
+            <tr data-line-idx="${idx}"
+                onclick="AkuntansiKasTransaksi.setActiveLine(${idx})"
+                class="${isActive ? 'kas-detail-row-active' : ''}">
+                <td tabindex="0"
+                    onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true)"
+                    onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'row')">
+                    <div class="kas-ind-cell" title="${isTrailingBlank ? 'Baris baru otomatis' : 'Baris aktif'}">${indicator}</div>
+                </td>
+                <td tabindex="0"
+                    onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true)"
+                    onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'row')">
+                    <div class="kas-no-cell">${noLabel}</div>
+                </td>
+                <td>
+                    <div class="kas-cell-code-wrap">
+                        <input type="text"
+                            id="kas-line-code-${idx}"
+                            value="${esc(ln.accountCode)}"
+                            onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true)"
+                            oninput="AkuntansiKasTransaksi.onLineCodeInput(${idx}, this.value)"
+                            onblur="AkuntansiKasTransaksi.onLineCodeBlur(${idx}, this.value)"
+                            onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'code')"
+                            autocomplete="off"
+                            class="kas-cell-input uppercase font-mono">
+                        <button type="button"
+                            tabindex="-1"
+                            onclick="event.stopPropagation(); AkuntansiKasTransaksi.openCoaPicker(${idx})"
+                            title="Pilih Kode Akun (F3)"
+                            class="kas-cell-lookup-btn">&#9662;</button>
+                    </div>
+                </td>
+                <td>
+                    <input type="text"
+                        id="kas-line-name-${idx}"
+                        value="${esc(ln.accountName)}"
+                        readonly
+                        tabindex="-1"
+                        onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true)"
+                        onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'row')"
+                        class="kas-cell-input">
+                </td>
+                <td>
+                    <input type="text"
+                        id="kas-line-memo-${idx}"
+                        value="${esc(ln.memo)}"
+                        onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true)"
+                        oninput="AkuntansiKasTransaksi.onLineMemoInput(${idx}, this.value)"
+                        onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'memo')"
+                        class="kas-cell-input">
+                </td>
+                <td>
+                    <input type="text"
+                        id="kas-line-amount-${idx}"
+                        inputmode="numeric"
+                        data-money
+                        autocomplete="off"
+                        value="${ln.amount > 0 ? esc(fmtRp(ln.amount)) : ''}"
+                        onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, true); this.select?.();"
+                        oninput="AkuntansiKasTransaksi.onLineAmountInput(${idx}, this.value)"
+                        onblur="AkuntansiKasTransaksi.onLineAmountBlur(${idx}, this)"
+                        onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'amount')"
+                        class="kas-cell-input text-right font-mono font-semibold tabular-nums">
+                </td>
+            </tr>
+        `;
+    }
+
     function renderTambahTab(mode) {
         const S = global.AccountingStore;
         const esc = S.esc;
@@ -574,27 +678,27 @@
                     </div>
                 ` : ''}
 
-                <!-- Header Form 3-Kolom ala iPOS 5 -->
+                <!-- Header Form 3-Kolom Sejajar ala iPOS 5 -->
                 <div class="kas-form-header-card">
                     <div class="kas-form-hdr-grid">
                         <!-- Kiri: No Transaksi & Tanggal -->
                         <div class="kas-hdr-col">
                             <div class="kas-hdr-field-row">
-                                <label for="kas-frm-no" class="kas-hdr-lbl">No Transaksi :</label>
+                                <label for="kas-frm-no" class="kas-hdr-lbl kas-hdr-lbl-left">No Transaksi :</label>
                                 <input type="text"
                                     id="kas-frm-no"
                                     value="${esc(form.noTransaksi || 'Auto')}"
                                     readonly
-                                    class="ipos5-input font-mono font-semibold bg-slate-100 text-slate-700 w-full max-w-[170px]">
+                                    class="kas-hdr-input font-mono font-semibold flex-1 min-w-0">
                             </div>
                             <div class="kas-hdr-field-row">
-                                <label for="kas-frm-date" class="kas-hdr-lbl">Tanggal :</label>
+                                <label for="kas-frm-date" class="kas-hdr-lbl kas-hdr-lbl-left">Tanggal :</label>
                                 <input type="date"
                                     id="kas-frm-date"
                                     value="${esc(form.date || today)}"
                                     max="${esc(today)}"
                                     onchange="AkuntansiKasTransaksi.setFormDate(this.value)"
-                                    class="ipos5-input font-mono w-full max-w-[170px]"
+                                    class="kas-hdr-input font-mono flex-1 min-w-0"
                                     title="Maksimal tanggal hari ini (${esc(fmtDisplayDate(today))})">
                             </div>
                         </div>
@@ -606,7 +710,7 @@
                                 <div class="flex flex-1 items-center gap-1.5 min-w-0">
                                     <select id="kas-frm-wallet"
                                         onchange="AkuntansiKasTransaksi.setFormKasAccount(this.value)"
-                                        class="ipos5-select font-semibold flex-1 min-w-[150px]">
+                                        class="kas-hdr-select font-semibold flex-1 min-w-[140px]">
                                         ${walletAccounts.map(a => `
                                             <option value="${esc(a.code)}" ${form.kasAccountCode === a.code ? 'selected' : ''}>
                                                 ${esc(a.code)} - ${esc(a.name)}
@@ -618,7 +722,7 @@
                                         value="${esc(fmtNominalId(selectedWalletBalance))}"
                                         readonly
                                         title="Saldo akun saat ini"
-                                        class="ipos5-input font-mono font-bold tabular-nums text-right w-32 shrink-0 bg-[#E8F5E9] text-[#1B5E20] border-[#1B5E20]/40">
+                                        class="kas-hdr-input kas-wallet-bal-box font-mono tabular-nums text-right w-28 shrink-0">
                                 </div>
                             </div>
                             <div class="kas-hdr-field-row">
@@ -627,7 +731,7 @@
                                     id="kas-hdr-total"
                                     value="${esc(fmtRp(total))}"
                                     readonly
-                                    class="ipos5-input font-mono font-bold tabular-nums text-right w-40 kas-total-box ${total > 0 ? 'is-positive' : 'is-zero'}">
+                                    class="kas-hdr-input font-mono font-bold tabular-nums text-right w-40 kas-total-box ${total > 0 ? 'is-positive' : 'is-zero'}">
                             </div>
                             <div class="kas-hdr-field-row">
                                 <label for="kas-frm-note" class="kas-hdr-lbl">Keterangan :</label>
@@ -636,7 +740,7 @@
                                     value="${esc(form.note)}"
                                     oninput="AkuntansiKasTransaksi.setFormNote(this.value)"
                                     placeholder="${isMasuk ? 'Keterangan umum kas masuk...' : 'Keterangan umum kas keluar...'}"
-                                    class="ipos5-input flex-1">
+                                    class="kas-hdr-input flex-1 min-w-0">
                             </div>
                         </div>
 
@@ -648,7 +752,7 @@
                                     id="kas-hdr-jam"
                                     value="${esc(form.timeStr || formatTimeNow())}"
                                     readonly
-                                    class="ipos5-input font-mono text-center bg-slate-100 text-slate-700 w-24">
+                                    class="kas-hdr-input font-mono text-center flex-1 min-w-0">
                             </div>
                             <div class="kas-hdr-field-row">
                                 <label for="kas-hdr-user" class="kas-hdr-lbl-sm">User :</label>
@@ -656,7 +760,7 @@
                                     id="kas-hdr-user"
                                     value="${esc(form.user || getActiveUserLabel())}"
                                     readonly
-                                    class="ipos5-input font-mono bg-slate-100 text-slate-700 w-24">
+                                    class="kas-hdr-input font-mono flex-1 min-w-0">
                             </div>
                             <div class="kas-hdr-field-row">
                                 <label for="kas-hdr-dept" class="kas-hdr-lbl-sm">Dept. :</label>
@@ -664,7 +768,7 @@
                                     id="kas-hdr-dept"
                                     value="${esc(form.dept || getActiveDeptLabel())}"
                                     readonly
-                                    class="ipos5-input font-mono bg-slate-100 text-slate-700 w-24">
+                                    class="kas-hdr-input font-mono flex-1 min-w-0">
                             </div>
                         </div>
                     </div>
@@ -674,114 +778,52 @@
                     </div>
                 </div>
 
-                <!-- Tabel Detail Multi-Baris -->
-                <div class="ipos5-table-box kas-grid-box" id="kas-detail-grid-wrap">
-                    <table class="ipos5-table kas-ipos5-table kas-detail-table">
+                <!-- DataGrid Detail Multi-Baris Datar (Tanpa Kolom dalam Kolom) -->
+                <div class="kas-detail-grid-wrap" id="kas-detail-grid-wrap">
+                    <table class="kas-detail-table">
+                        <colgroup>
+                            <col style="width: 24px;">
+                            <col style="width: 34px;">
+                            <col style="width: 150px;">
+                            <col style="width: 230px;">
+                            <col>
+                            <col style="width: 130px;">
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th class="w-7 text-center"></th>
-                                <th class="w-11 text-center">No</th>
-                                <th class="w-44 text-left">Kode Akun</th>
-                                <th class="w-64 text-left">Nama Akun</th>
+                                <th style="width: 24px;" class="text-center"></th>
+                                <th style="width: 34px;" class="text-center">No</th>
+                                <th style="width: 150px;" class="text-left">Kode Akun</th>
+                                <th style="width: 230px;" class="text-left">Nama Akun</th>
                                 <th class="text-left">Keterangan Rincian</th>
-                                <th class="w-40 text-right">Total (Rp)</th>
+                                <th style="width: 130px;" class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody id="kas-detail-tbody">
-                            ${form.lines.map((ln, idx) => {
-                                const isActive = form.activeLineIdx === idx;
-                                const isLast = idx === form.lines.length - 1;
-                                const indicator = isActive ? '&#9654;' : (isLast && !ln.accountCode && !ln.amount ? '*' : '');
-                                return `
-                                    <tr data-line-idx="${idx}"
-                                        onclick="AkuntansiKasTransaksi.setActiveLine(${idx})"
-                                        class="${isActive ? 'kas-detail-row-active' : ''}">
-                                        <td class="text-center font-mono text-[#1B5E20] font-bold select-none">${indicator}</td>
-                                        <td class="text-center font-mono text-slate-600 select-none">${idx + 1}</td>
-                                        <td>
-                                            <div class="flex items-center gap-1">
-                                                <input type="text"
-                                                    id="kas-line-code-${idx}"
-                                                    value="${esc(ln.accountCode)}"
-                                                    onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, false)"
-                                                    oninput="AkuntansiKasTransaksi.onLineCodeInput(${idx}, this.value)"
-                                                    onblur="AkuntansiKasTransaksi.onLineCodeBlur(${idx}, this.value)"
-                                                    onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'code')"
-                                                    placeholder="Kode / Cari..."
-                                                    autocomplete="off"
-                                                    class="ipos5-input w-full font-mono uppercase">
-                                                <button type="button"
-                                                    onclick="event.stopPropagation(); AkuntansiKasTransaksi.openCoaPicker(${idx})"
-                                                    title="Pilih Kode Akun (F3)"
-                                                    class="ipos5-btn px-1.5 shrink-0 border-[#1B5E20]/40 text-[#1B5E20] hover:bg-[#E8F5E9]">
-                                                    <i class="fas fa-search text-[10px]"></i>
-                                                </button>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <input type="text"
-                                                id="kas-line-name-${idx}"
-                                                value="${esc(ln.accountName)}"
-                                                readonly
-                                                tabindex="-1"
-                                                placeholder="Otomatis dari Kode Akun"
-                                                class="ipos5-input w-full bg-[#F4F9F6] text-slate-800">
-                                        </td>
-                                        <td>
-                                            <input type="text"
-                                                id="kas-line-memo-${idx}"
-                                                value="${esc(ln.memo)}"
-                                                onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, false)"
-                                                oninput="AkuntansiKasTransaksi.onLineMemoInput(${idx}, this.value)"
-                                                onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'memo')"
-                                                placeholder="Keterangan rincian..."
-                                                class="ipos5-input w-full">
-                                        </td>
-                                        <td>
-                                            <input type="text"
-                                                id="kas-line-amount-${idx}"
-                                                inputmode="numeric"
-                                                data-money
-                                                autocomplete="off"
-                                                value="${ln.amount > 0 ? esc(fmtRp(ln.amount)) : ''}"
-                                                placeholder="0"
-                                                onfocus="AkuntansiKasTransaksi.setActiveLine(${idx}, false); this.select?.();"
-                                                oninput="AkuntansiKasTransaksi.onLineAmountInput(${idx}, this.value)"
-                                                onblur="AkuntansiKasTransaksi.onLineAmountBlur(${idx}, this)"
-                                                onkeydown="AkuntansiKasTransaksi.onLineKeyDown(event, ${idx}, 'amount')"
-                                                class="ipos5-input w-full text-right font-mono font-bold tabular-nums">
-                                        </td>
-                                    </tr>
-                                `;
-                            }).join('')}
+                            ${form.lines.map((_, idx) => buildDetailRowHtml(form, idx)).join('')}
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Footer & Tombol Aksi Tab 2 -->
+                <!-- Footer Divider & Tombol Aksi Utama -->
                 <div class="kas-footer-dock">
                     <div class="kas-detail-summary-bar">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center">
                             <button type="button"
                                 onclick="AkuntansiKasTransaksi.deleteActiveDetailLine()"
-                                class="kas-action-btn kas-action-secondary">
-                                <i class="fas fa-trash-alt text-red-600"></i>
+                                title="Hapus baris detail aktif (Del)"
+                                class="kas-hapus-detail-btn">
+                                <span class="text-red-600 font-bold">&#10005;</span>
                                 <span>Hapus Detail</span>
-                            </button>
-                            <button type="button"
-                                onclick="AkuntansiKasTransaksi.addDetailLine(true)"
-                                class="kas-action-btn kas-action-secondary">
-                                <i class="fas fa-plus text-[#1B5E20]"></i>
-                                <span>Tambah Baris</span>
                             </button>
                         </div>
                         <div class="flex items-center gap-2">
-                            <label for="kas-ftr-total" class="font-bold text-[#14532d] text-[11.5px]">Total (IDR) :</label>
+                            <label for="kas-ftr-total" class="font-bold text-[#14532d]">Total (IDR) :</label>
                             <input type="text"
                                 id="kas-ftr-total"
                                 value="${esc(fmtRp(total))}"
                                 readonly
-                                class="ipos5-input font-mono font-bold tabular-nums text-right w-40 kas-total-box ${total > 0 ? 'is-positive' : 'is-zero'}">
+                                class="kas-hdr-input font-mono font-bold tabular-nums text-right w-36 kas-total-box ${total > 0 ? 'is-positive' : 'is-zero'}">
                         </div>
                     </div>
 
@@ -791,7 +833,7 @@
                                 onclick="AkuntansiKasTransaksi.resetFormToNew()"
                                 class="kas-action-btn kas-action-secondary">
                                 <i class="fas fa-plus-circle text-[#1B5E20]"></i>
-                                <span>Tambah</span>
+                                <span>+ Tambah</span>
                             </button>
                             <button type="button"
                                 onclick="AkuntansiKasTransaksi.saveCurrentDoc()"
@@ -824,10 +866,12 @@
                     </div>
 
                     <div class="kas-shortcut-hint">
-                        <span>Pilih Kode Akun, <b>[Enter]</b> : Kolom Berikut / Baris Baru</span>
+                        <span><b>[Enter]</b> : Kolom Berikutnya</span>
+                        <span><b>[&uarr;/&darr;]</b> : Pindah Baris</span>
                         <span><b>[F3]</b> : Cari Kode Akun</span>
+                        <span><b>[Del]</b> : Hapus Detail</span>
                         <span><b>[F11]</b> : Simpan</span>
-                        <span><b>[CTRL+END]</b> : Keluar</span>
+                        <span><b>[CTRL+END]</b> : Tutup</span>
                     </div>
                 </div>
             </div>
@@ -1147,48 +1191,25 @@
     }
 
     // =========================================================================
-    // MAIN RENDER (2 TAB INTERNAL UNTUK KAS MASUK & KAS KELUAR)
+    // MAIN RENDER (NAVIGASI TAB TUNGGAL TANPA SUB-TAB BERTINGKAT)
     // =========================================================================
     function render(mode = 'kas_masuk') {
         ensureKeyListener();
         ensureLiveClock();
-        state.activeMode = mode;
 
         if (mode === 'kas_transfer') {
+            state.activeMode = 'kas_transfer';
             return renderMutasiKas();
         }
 
-        const S = global.AccountingStore;
-        const esc = S.esc;
-        const isMasuk = mode === 'kas_masuk';
-        const subTab = state.subTabByMode[mode] === 'tambah' ? 'tambah' : 'daftar';
-        state.subTabByMode[mode] = subTab;
-
-        const daftarLabel = isMasuk ? 'Daftar Kas Masuk' : 'Daftar Kas Keluar';
-        const tambahLabel = isMasuk ? 'Tambah Kas Masuk' : 'Tambah Kas Keluar';
+        const isTambahView = mode === 'tambah_kas_masuk' || mode === 'tambah_kas_keluar';
+        const baseMode = (mode === 'kas_keluar' || mode === 'tambah_kas_keluar') ? 'kas_keluar' : 'kas_masuk';
+        state.activeMode = baseMode;
+        state.subTabByMode[baseMode] = isTambahView ? 'tambah' : 'daftar';
 
         return `
             <div class="kas-ipos5-shell">
-                <div class="kas-subtabs-bar" role="tablist" aria-label="Navigasi ${isMasuk ? 'Kas Masuk' : 'Kas Keluar'}">
-                    <div class="kas-subtabs-group">
-                        <button type="button"
-                            role="tab"
-                            aria-selected="${subTab === 'daftar' ? 'true' : 'false'}"
-                            onclick="AkuntansiKasTransaksi.setSubTab('daftar')"
-                            class="kas-subtab-btn ${subTab === 'daftar' ? 'active' : ''}">
-                            <i class="fas fa-list-ul mr-1.5"></i>${esc(daftarLabel)}
-                        </button>
-                        <button type="button"
-                            role="tab"
-                            aria-selected="${subTab === 'tambah' ? 'true' : 'false'}"
-                            onclick="AkuntansiKasTransaksi.setSubTab('tambah')"
-                            class="kas-subtab-btn ${subTab === 'tambah' ? 'active' : ''}">
-                            <i class="fas fa-plus-circle mr-1.5"></i>${esc(tambahLabel)}
-                        </button>
-                    </div>
-                </div>
-
-                ${subTab === 'daftar' ? renderDaftarTab(mode) : renderTambahTab(mode)}
+                ${isTambahView ? renderTambahTab(baseMode) : renderDaftarTab(baseMode)}
                 ${renderCoaPickerModal()}
                 ${renderDeleteModal()}
             </div>
@@ -1201,13 +1222,19 @@
     function setSubTab(subTab) {
         const mode = state.activeMode;
         if (mode !== 'kas_masuk' && mode !== 'kas_keluar') return;
+        const targetTab = subTab === 'tambah'
+            ? (mode === 'kas_keluar' ? 'tambah_kas_keluar' : 'tambah_kas_masuk')
+            : mode;
         state.subTabByMode[mode] = subTab === 'tambah' ? 'tambah' : 'daftar';
-        global.AkuntansiModule?.render?.();
+        if (global.AkuntansiModule?.setTab) {
+            global.AkuntansiModule.setTab(targetTab);
+        } else {
+            global.AkuntansiModule?.render?.();
+        }
     }
 
     function openNewForm() {
-        const mode = state.activeMode;
-        if (mode !== 'kas_masuk' && mode !== 'kas_keluar') return;
+        const mode = state.activeMode === 'kas_keluar' ? 'kas_keluar' : 'kas_masuk';
         const prevKas = state.formByMode[mode]?.kasAccountCode || '';
         state.formByMode[mode] = createDefaultFormState();
         state.formByMode[mode].date = global.AccountingStore.todayIso();
@@ -1215,8 +1242,14 @@
         state.formByMode[mode].timeStr = formatTimeNow();
         state.formByMode[mode].user = getActiveUserLabel();
         state.formByMode[mode].dept = getActiveDeptLabel();
+        ensureTrailingBlankLine(state.formByMode[mode]);
         state.subTabByMode[mode] = 'tambah';
-        global.AkuntansiModule?.render?.();
+        const targetTab = mode === 'kas_keluar' ? 'tambah_kas_keluar' : 'tambah_kas_masuk';
+        if (global.AkuntansiModule?.getActiveTab?.() !== targetTab && global.AkuntansiModule?.setTab) {
+            global.AkuntansiModule.setTab(targetTab);
+        } else {
+            global.AkuntansiModule?.render?.();
+        }
         requestAnimationFrame(() => {
             document.getElementById('kas-line-code-0')?.focus?.();
         });
@@ -1355,9 +1388,11 @@
             activeLineIdx: 0,
             lines: detailLines.length ? detailLines : [createBlankLine()]
         };
+        ensureTrailingBlankLine(state.formByMode[targetMode]);
         state.subTabByMode[targetMode] = 'tambah';
-        if (global.AkuntansiModule?.getActiveTab?.() !== targetMode) {
-            global.AkuntansiModule.setTab(targetMode);
+        const targetTab = targetMode === 'kas_keluar' ? 'tambah_kas_keluar' : 'tambah_kas_masuk';
+        if (global.AkuntansiModule?.getActiveTab?.() !== targetTab) {
+            global.AkuntansiModule.setTab(targetTab);
         } else {
             global.AkuntansiModule.render();
         }
@@ -1421,21 +1456,59 @@
 
     function setActiveLine(idx, updateRowClasses = true) {
         const form = getFormState();
-        form.activeLineIdx = idx;
+        const safeIdx = Math.max(0, Math.min(form.lines.length - 1, Number(idx) || 0));
+        form.activeLineIdx = safeIdx;
         if (!updateRowClasses) return;
         const tbody = document.getElementById('kas-detail-tbody');
         if (!tbody) return;
         const rows = tbody.querySelectorAll('tr[data-line-idx]');
         rows.forEach((tr, rIdx) => {
-            const active = rIdx === idx;
+            const active = rIdx === safeIdx;
             tr.classList.toggle('kas-detail-row-active', active);
-            const indCell = tr.firstElementChild;
-            if (indCell) {
-                const ln = form.lines[rIdx];
-                const isLast = rIdx === form.lines.length - 1;
-                indCell.innerHTML = active ? '&#9654;' : (isLast && !ln?.accountCode && !ln?.amount ? '*' : '');
+            const isTrailingBlank = isTrailingBlankRow(form, rIdx);
+            const indDiv = tr.querySelector('.kas-ind-cell');
+            const noDiv = tr.querySelector('.kas-no-cell');
+            if (indDiv) {
+                indDiv.innerHTML = isTrailingBlank ? '&#9998;' : (active ? '&#9654;' : '');
+            }
+            if (noDiv) {
+                noDiv.textContent = isTrailingBlank ? '' : String(rIdx + 1);
             }
         });
+    }
+
+    function syncAutoAppendRowDom(idx) {
+        const form = getFormState();
+        const tbody = document.getElementById('kas-detail-tbody');
+        if (!tbody || !Array.isArray(form.lines)) return;
+
+        const lastIdx = form.lines.length - 1;
+        if (idx === lastIdx && !isBlankLine(form.lines[idx])) {
+            form.lines.push(createBlankLine());
+            const newIdx = form.lines.length - 1;
+            const currRow = tbody.querySelector(`tr[data-line-idx="${idx}"]`);
+            if (currRow) {
+                const indDiv = currRow.querySelector('.kas-ind-cell');
+                const noDiv = currRow.querySelector('.kas-no-cell');
+                if (indDiv) indDiv.innerHTML = form.activeLineIdx === idx ? '&#9654;' : '';
+                if (noDiv) noDiv.textContent = String(idx + 1);
+            }
+            tbody.insertAdjacentHTML('beforeend', buildDetailRowHtml(form, newIdx));
+            return;
+        }
+
+        if (idx === lastIdx - 1 && isBlankLine(form.lines[idx]) && isBlankLine(form.lines[lastIdx])) {
+            form.lines.pop();
+            const extraRow = tbody.querySelector(`tr[data-line-idx="${lastIdx}"]`);
+            extraRow?.remove?.();
+            const currRow = tbody.querySelector(`tr[data-line-idx="${idx}"]`);
+            if (currRow) {
+                const indDiv = currRow.querySelector('.kas-ind-cell');
+                const noDiv = currRow.querySelector('.kas-no-cell');
+                if (indDiv) indDiv.innerHTML = '&#9998;';
+                if (noDiv) noDiv.textContent = '';
+            }
+        }
     }
 
     function onLineCodeInput(idx, val) {
@@ -1454,6 +1527,7 @@
         }
         const nameEl = document.getElementById(`kas-line-name-${idx}`);
         if (nameEl) nameEl.value = ln.accountName;
+        syncAutoAppendRowDom(idx);
     }
 
     function onLineCodeBlur(idx, val) {
@@ -1467,6 +1541,7 @@
             ln.accountName = '';
             const nameEl = document.getElementById(`kas-line-name-${idx}`);
             if (nameEl) nameEl.value = '';
+            syncAutoAppendRowDom(idx);
             return;
         }
         const acc = S.getAccountByCode(clean);
@@ -1478,17 +1553,21 @@
             if (codeEl) codeEl.value = acc.code;
             if (nameEl) nameEl.value = acc.name;
         }
+        syncAutoAppendRowDom(idx);
     }
 
     function onLineMemoInput(idx, val) {
         const form = getFormState();
-        if (form.lines[idx]) form.lines[idx].memo = val ?? '';
+        if (!form.lines[idx]) return;
+        form.lines[idx].memo = val ?? '';
+        syncAutoAppendRowDom(idx);
     }
 
     function onLineAmountInput(idx, val) {
         const form = getFormState();
         if (!form.lines[idx]) return;
         form.lines[idx].amount = parseMoneyInput(val);
+        syncAutoAppendRowDom(idx);
         refreshFormTotalsDom();
     }
 
@@ -1499,22 +1578,64 @@
         const amt = parseMoneyInput(inputEl.value);
         form.lines[idx].amount = amt;
         inputEl.value = amt > 0 ? S.fmtRp(amt) : '';
+        syncAutoAppendRowDom(idx);
         refreshFormTotalsDom();
     }
 
+    function focusDetailColumn(rowIdx, field) {
+        const colField = (field === 'memo' || field === 'amount') ? field : 'code';
+        const target = document.getElementById(`kas-line-${colField}-${rowIdx}`);
+        if (!target) return;
+        setActiveLine(rowIdx, true);
+        target.focus?.();
+        if (colField === 'amount') {
+            target.select?.();
+        }
+    }
+
     function onLineKeyDown(e, idx, field) {
+        const form = getFormState();
+        const ln = form.lines[idx];
+        if (!ln) return;
+
         if (e.key === 'F3') {
             e.preventDefault();
             openCoaPicker(idx);
             return;
         }
+
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (idx > 0) focusDetailColumn(idx - 1, field);
+            return;
+        }
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (idx < form.lines.length - 1) focusDetailColumn(idx + 1, field);
+            return;
+        }
+
+        if (e.key === 'Delete') {
+            const el = e.target;
+            const isRowCell = field === 'row' || el?.readOnly;
+            const val = String(el?.value ?? '');
+            const selStart = typeof el?.selectionStart === 'number' ? el.selectionStart : 0;
+            const selEnd = typeof el?.selectionEnd === 'number' ? el.selectionEnd : 0;
+            const allSelected = val.length > 0 && selStart === 0 && selEnd === val.length;
+            const atEnd = selStart === val.length && selEnd === val.length;
+            if (isRowCell || e.ctrlKey || val === '' || allSelected || atEnd) {
+                e.preventDefault();
+                setActiveLine(idx, true);
+                deleteActiveDetailLine();
+                return;
+            }
+        }
+
         if (e.key !== 'Enter') return;
         e.preventDefault();
 
         const S = global.AccountingStore;
-        const form = getFormState();
-        const ln = form.lines[idx];
-        if (!ln) return;
 
         if (field === 'code') {
             const codeVal = String(e.target.value || '').trim().toUpperCase();
@@ -1524,10 +1645,10 @@
                 ln.accountName = exact.name;
                 const nameEl = document.getElementById(`kas-line-name-${idx}`);
                 if (nameEl) nameEl.value = exact.name;
+                syncAutoAppendRowDom(idx);
                 document.getElementById(`kas-line-memo-${idx}`)?.focus?.();
                 return;
             }
-            // Cek jika cocok tepat 1 akun dari keyword
             const matches = S.getCoaList().filter(a =>
                 !a.isHeader
                 && a.code !== form.kasAccountCode
@@ -1540,6 +1661,7 @@
                 const nameEl = document.getElementById(`kas-line-name-${idx}`);
                 if (codeEl) codeEl.value = matches[0].code;
                 if (nameEl) nameEl.value = matches[0].name;
+                syncAutoAppendRowDom(idx);
                 document.getElementById(`kas-line-memo-${idx}`)?.focus?.();
                 return;
             }
@@ -1558,26 +1680,23 @@
             const amt = parseMoneyInput(e.target.value);
             ln.amount = amt;
             e.target.value = amt > 0 ? S.fmtRp(amt) : '';
+            syncAutoAppendRowDom(idx);
             refreshFormTotalsDom();
 
             if (idx === form.lines.length - 1) {
                 form.lines.push(createBlankLine());
-                form.activeLineIdx = idx + 1;
-                global.AkuntansiModule?.render?.();
-                requestAnimationFrame(() => {
-                    document.getElementById(`kas-line-code-${idx + 1}`)?.focus?.();
-                });
-            } else {
-                form.activeLineIdx = idx + 1;
-                setActiveLine(idx + 1);
-                document.getElementById(`kas-line-code-${idx + 1}`)?.focus?.();
+                const tbody = document.getElementById('kas-detail-tbody');
+                if (tbody) {
+                    tbody.insertAdjacentHTML('beforeend', buildDetailRowHtml(form, idx + 1));
+                }
             }
+            focusDetailColumn(idx + 1, 'code');
         }
     }
 
     function addDetailLine(focusNew = false) {
         const form = getFormState();
-        form.lines.push(createBlankLine());
+        ensureTrailingBlankLine(form);
         const nextIdx = form.lines.length - 1;
         form.activeLineIdx = nextIdx;
         global.AkuntansiModule?.render?.();
@@ -1591,14 +1710,19 @@
     function deleteActiveDetailLine() {
         const form = getFormState();
         const idx = Math.max(0, Math.min(form.lines.length - 1, Number(form.activeLineIdx) || 0));
-        if (form.lines.length <= 1) {
-            form.lines[0] = createBlankLine();
-            form.activeLineIdx = 0;
-        } else {
-            form.lines.splice(idx, 1);
-            form.activeLineIdx = Math.max(0, Math.min(form.lines.length - 1, idx));
+        if (isTrailingBlankRow(form, idx)) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Baris kosong paling bawah tidak dapat dihapus.', 'info');
+            }
+            return;
         }
+        form.lines.splice(idx, 1);
+        ensureTrailingBlankLine(form);
+        form.activeLineIdx = Math.max(0, Math.min(form.lines.length - 1, idx));
         global.AkuntansiModule?.render?.();
+        requestAnimationFrame(() => {
+            document.getElementById(`kas-line-code-${form.activeLineIdx}`)?.focus?.();
+        });
     }
 
     function resetFormToNew() {
@@ -1606,13 +1730,16 @@
     }
 
     function cancelCurrentForm() {
-        const mode = state.activeMode;
+        const mode = state.activeMode === 'kas_keluar' ? 'kas_keluar' : 'kas_masuk';
         const form = getFormState(mode);
         if (form.editId) {
-            // Kembali ke Daftar jika batal Edit
             state.formByMode[mode] = createDefaultFormState();
             state.subTabByMode[mode] = 'daftar';
-            global.AkuntansiModule?.render?.();
+            if (global.AkuntansiModule?.setTab) {
+                global.AkuntansiModule.setTab(mode);
+            } else {
+                global.AkuntansiModule?.render?.();
+            }
             return;
         }
         openNewForm();
@@ -1661,6 +1788,7 @@
             });
             state.busy = false;
             if (!res.ok) {
+                ensureTrailingBlankLine(form);
                 if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menyimpan transaksi kas.', 'error');
                 global.AkuntansiModule?.render?.();
                 return;
@@ -1672,6 +1800,7 @@
             form.date = dateVal;
             form.kasAccountCode = kasAccountCode;
             form.note = note;
+            ensureTrailingBlankLine(form);
             state.selectedIdByMode[mode] = form.editId;
 
             if (typeof global.showToast === 'function') {
@@ -1685,6 +1814,7 @@
             global.AkuntansiModule?.render?.();
         } catch (err) {
             state.busy = false;
+            ensureTrailingBlankLine(form);
             if (typeof global.showToast === 'function') global.showToast(err?.message || 'Gagal menyimpan transaksi kas.', 'error');
             global.AkuntansiModule?.render?.();
         }
@@ -1825,6 +1955,7 @@
             form.lines[idx].accountCode = acc.code;
             form.lines[idx].accountName = acc.name;
             form.activeLineIdx = idx;
+            ensureTrailingBlankLine(form);
         }
         global.AkuntansiModule?.render?.();
         if (idx >= 0) {
@@ -1988,13 +2119,13 @@
     }
 
     // =========================================================================
-    // KEYBOARD SHORTCUTS (F9, F11, F12, F3, ArrowUp/Down, Ctrl+End)
+    // KEYBOARD SHORTCUTS (F9, F11, F12, F3, Delete, ArrowUp/Down, Ctrl+End)
     // =========================================================================
     function isViewActive() {
         const viewEl = document.getElementById('view-akuntansi');
         if (!viewEl || viewEl.classList.contains('hidden')) return false;
         const tab = global.AkuntansiModule?.getActiveTab?.();
-        if (tab !== 'kas_masuk' && tab !== 'kas_keluar') return false;
+        if (tab !== 'kas_masuk' && tab !== 'kas_keluar' && tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') return false;
         const hasOtherModal = Boolean(document.querySelector('#doc-preview-modal:not(.hidden), .fixed.inset-0:not(.hidden)'));
         if (hasOtherModal) return false;
         return true;
@@ -2021,8 +2152,9 @@
                 return;
             }
 
-            const mode = state.activeMode;
-            const subTab = state.subTabByMode[mode] || 'daftar';
+            const tab = global.AkuntansiModule?.getActiveTab?.();
+            const isTambahView = tab === 'tambah_kas_masuk' || tab === 'tambah_kas_keluar';
+            const mode = (tab === 'kas_keluar' || tab === 'tambah_kas_keluar') ? 'kas_keluar' : 'kas_masuk';
 
             if (e.ctrlKey && e.key === 'End') {
                 e.preventDefault();
@@ -2030,7 +2162,7 @@
                 return;
             }
 
-            if (subTab === 'daftar') {
+            if (!isTambahView) {
                 if (e.key === 'F9') {
                     e.preventDefault();
                     openNewForm();
@@ -2075,6 +2207,16 @@
                     e.preventDefault();
                     const form = getFormState(mode);
                     openCoaPicker(form.activeLineIdx || 0);
+                    return;
+                }
+                if (e.key === 'Delete') {
+                    const activeEl = document.activeElement;
+                    const tag = String(activeEl?.tagName || '').toUpperCase();
+                    const inGrid = Boolean(activeEl?.closest?.('#kas-detail-grid-wrap'));
+                    if (inGrid && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+                        e.preventDefault();
+                        deleteActiveDetailLine();
+                    }
                 }
             }
         });

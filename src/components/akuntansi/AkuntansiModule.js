@@ -8,8 +8,10 @@
 
     const SUB_META = {
         daftar_perkiraan: { id: 'akuntansi-daftar-perkiraan', title: 'Daftar Perkiraan' },
-        kas_masuk: { id: 'akuntansi-kas-masuk', title: 'Kas Masuk' },
-        kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Kas Keluar' },
+        kas_masuk: { id: 'akuntansi-kas-masuk', title: 'Daftar Kas Masuk' },
+        tambah_kas_masuk: { id: 'akuntansi-tambah-kas-masuk', title: 'Tambah Kas Masuk' },
+        kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Daftar Kas Keluar' },
+        tambah_kas_keluar: { id: 'akuntansi-tambah-kas-keluar', title: 'Tambah Kas Keluar' },
         kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Mutasi Kas' },
         deposit_pelanggan: { id: 'akuntansi-deposit-pelanggan', title: 'Deposit Pelanggan' },
         deposit_supplier: { id: 'akuntansi-deposit-supplier', title: 'Deposit Supplier' },
@@ -755,67 +757,37 @@
                 border-top: 1px solid #D1E2D8;
                 padding: 4px 10px;
             }
-            /* Kas Masuk & Kas Keluar 2-Tab iPOS 5 Layout - Tema Hijau Tua (#1B5E20 / #E8F5E9) */
+            /* Kas Masuk & Kas Keluar Desktop iPOS 5 Layout (Single-Tab MDI, 11px Tahoma, Flat DataGrid) */
+            .kas-ipos5-shell,
+            .kas-ipos5-shell * {
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+            }
             .kas-ipos5-shell {
                 flex: 1 1 0%;
                 min-height: 0;
                 height: 100%;
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
-                padding-top: 6px;
-                background: #F4F9F6;
+                gap: 0;
+                padding-top: 0;
+                background: #ffffff;
+                color: #111827;
             }
-            .kas-subtabs-bar {
-                flex-shrink: 0;
-                display: flex;
-                align-items: flex-end;
-                justify-content: space-between;
-                padding: 0 8px;
-                border-bottom: 2px solid #1B5E20;
-            }
-            .kas-subtabs-group {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: flex-end;
-                gap: 3px;
-            }
-            .kas-subtab-btn {
-                height: 27px;
-                line-height: 25px;
-                padding: 0 13px;
-                font-size: 11.5px;
-                font-weight: 600;
-                background: #f1f5f9;
-                border: 1px solid #cbd5e1;
-                border-bottom: none;
-                border-radius: 3px 3px 0 0;
-                color: #334155;
-                cursor: pointer;
-                white-space: nowrap;
-                transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-            }
-            .kas-subtab-btn:hover:not(.active) {
-                background: #E8F5E9;
-                color: #1B5E20;
-                border-color: #81c784;
-            }
-            .kas-subtab-btn.active {
-                background: #1B5E20;
-                border-color: #1B5E20;
-                color: #ffffff;
-                font-weight: 700;
+            .kas-ipos5-shell .tabular-nums {
+                font-variant-numeric: tabular-nums;
             }
             .kas-tab-panel {
                 flex: 1 1 0%;
                 min-height: 0;
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
+                gap: 0;
+                background: #ffffff;
             }
             .kas-filter-card {
                 flex-shrink: 0;
-                margin: 0 8px;
+                margin: 6px 8px 6px 8px;
                 padding: 7px 10px;
                 background: #ffffff;
                 border: 1px solid #D1E2D8;
@@ -862,7 +834,7 @@
             }
             .kas-grid-box {
                 flex: 1 1 0%;
-                margin: 0 8px;
+                margin: 0 8px 6px 8px;
                 border: 1px solid #1B5E20;
                 border-radius: 2px;
                 min-height: 220px;
@@ -884,13 +856,13 @@
                 background: #1B5E20 !important;
                 border: 1px solid #14532d !important;
                 color: #ffffff !important;
-                padding: 5px 8px;
+                padding: 4px 7px;
                 font-size: 11px;
                 font-weight: 700;
             }
             .kas-ipos5-table td {
                 border: 1px solid #D0D7D4;
-                padding: 4px 7px;
+                padding: 3px 7px;
                 font-size: 11px;
                 vertical-align: middle;
             }
@@ -918,90 +890,293 @@
             .kas-ipos5-table tbody tr.kas-row-selected td {
                 border-color: #9dc5ad !important;
             }
-            .kas-detail-table td {
-                padding: 3px 5px;
-            }
-            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr,
-            .kas-detail-table tbody tr {
-                background-color: #ffffff !important;
-            }
-            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active,
-            .kas-detail-table tbody tr.kas-detail-row-active {
-                background-color: #E8F5E9 !important;
-            }
+
+            /* Header Form 3 Kolom Sejajar Desktop (Input 21px, Label rata kanan & vertically centered) */
             .kas-form-header-card {
                 flex-shrink: 0;
-                margin: 0 8px;
-                padding: 8px 10px 4px 10px;
-                background: #ffffff;
-                border: 1px solid #D1E2D8;
-                border-radius: 2px;
+                margin: 0;
+                padding: 8px 10px 5px 10px;
+                background: #f8fafc;
+                border-bottom: 1px solid #d1d5db;
             }
             .kas-form-hdr-grid {
                 display: grid;
                 grid-template-columns: 1fr;
                 gap: 8px;
+                align-items: start;
             }
-            @media (min-width: 960px) {
+            @media (min-width: 768px) {
                 .kas-form-hdr-grid {
-                    grid-template-columns: 265px minmax(360px, 1fr) 168px;
+                    grid-template-columns: 235px minmax(340px, 1fr) 152px;
                     gap: 14px;
                 }
             }
             .kas-hdr-col {
                 display: flex;
                 flex-direction: column;
-                gap: 5px;
+                gap: 4px;
                 min-width: 0;
             }
             .kas-hdr-field-row {
                 display: flex;
                 align-items: center;
                 gap: 6px;
+                min-height: 21px;
                 min-width: 0;
             }
             .kas-hdr-lbl {
-                width: 108px;
+                width: 96px;
+                height: 21px;
                 flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
                 text-align: right;
                 font-size: 11px;
                 font-weight: 600;
-                color: #1E2923;
+                color: #1f2937;
                 white-space: nowrap;
+            }
+            .kas-hdr-lbl-left {
+                width: 82px;
             }
             .kas-hdr-lbl-sm {
-                width: 44px;
+                width: 40px;
+                height: 21px;
                 flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
                 text-align: right;
                 font-size: 11px;
                 font-weight: 600;
-                color: #1E2923;
+                color: #1f2937;
                 white-space: nowrap;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-select,
+            .kas-hdr-input,
+            .kas-hdr-select {
+                height: 21px !important;
+                min-height: 21px !important;
+                max-height: 21px !important;
+                line-height: 19px !important;
+                padding: 0 5px !important;
+                font-size: 11px !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                border: 1px solid #9ca3af !important;
+                border-radius: 2px !important;
+                background: #ffffff !important;
+                color: #111827 !important;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input[readonly],
+            .kas-hdr-input[readonly] {
+                background: #f1f5f9 !important;
+                color: #334155 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input:focus,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-select:focus,
+            .kas-hdr-input:focus,
+            .kas-hdr-select:focus {
+                border-color: #0284c7 !important;
+                box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.25) !important;
+                outline: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-wallet-bal-box,
+            .kas-wallet-bal-box {
+                background: #E8F5E9 !important;
+                color: #1B5E20 !important;
+                border-color: #86efac !important;
+                font-weight: 700;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-total-box.is-zero,
             .kas-total-box.is-zero {
                 background: #fef2f2 !important;
                 color: #991b1b !important;
                 border-color: #fca5a5 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-total-box.is-positive,
             .kas-total-box.is-positive {
                 background: #E8F5E9 !important;
                 color: #1B5E20 !important;
                 border-color: #1B5E20 !important;
             }
             .kas-detail-section-title {
-                margin-top: 7px;
-                padding-top: 3px;
-                font-size: 11.5px;
+                margin-top: 6px;
+                padding-top: 2px;
+                font-size: 11px;
                 font-weight: 700;
                 color: #1B5E20;
             }
+
+            /* DataGrid Detail Tanpa Bingkai Luar & Tanpa "Kolom dalam Kolom" */
+            .kas-detail-grid-wrap {
+                flex: 1 1 0%;
+                min-height: 180px;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                overflow: auto;
+                outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .kas-detail-grid-wrap {
+                    min-height: 0;
+                }
+            }
+            .kas-detail-table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+                background: #ffffff;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table thead th,
+            .kas-detail-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                height: 22px;
+                padding: 0 5px !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                background: #1B5E20 !important;
+                color: #ffffff !important;
+                border: none !important;
+                border-right: 1px solid #14532d !important;
+                border-bottom: 1px solid #14532d !important;
+                vertical-align: middle !important;
+                white-space: nowrap;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table thead th:last-child,
+            .kas-detail-table thead th:last-child {
+                border-right: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr,
+            .kas-detail-table tbody tr {
+                height: 20px !important;
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr:nth-child(even),
+            .kas-detail-table tbody tr:nth-child(even) {
+                background-color: #f8fafc !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr:hover:not(.kas-detail-row-active),
+            .kas-detail-table tbody tr:hover:not(.kas-detail-row-active) {
+                background-color: #f0f9ff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active:hover,
+            .kas-detail-table tbody tr.kas-detail-row-active {
+                background-color: #e0f2fe !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody td,
+            .kas-detail-table tbody td {
+                padding: 0 !important;
+                height: 20px !important;
+                line-height: 20px !important;
+                border: none !important;
+                border-right: 1px solid #d1d5db !important;
+                vertical-align: middle !important;
+                overflow: hidden;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody td:last-child,
+            .kas-detail-table tbody td:last-child {
+                border-right: none !important;
+            }
+            .kas-ind-cell,
+            .kas-no-cell {
+                width: 100%;
+                height: 20px;
+                line-height: 20px;
+                text-align: center;
+                font-size: 11px;
+                user-select: none;
+                outline: none;
+                cursor: pointer;
+            }
+            .kas-ind-cell {
+                color: #0284c7;
+                font-weight: 700;
+            }
+            .kas-no-cell {
+                color: #475569;
+                font-variant-numeric: tabular-nums;
+            }
+            .kas-cell-code-wrap {
+                display: flex;
+                align-items: center;
+                width: 100%;
+                height: 20px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input,
+            .kas-detail-table .kas-cell-input {
+                display: block;
+                width: 100% !important;
+                height: 20px !important;
+                min-height: 20px !important;
+                max-height: 20px !important;
+                line-height: 20px !important;
+                padding: 0 5px !important;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                outline: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                font-size: 11px !important;
+                color: #111827 !important;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input:focus,
+            .kas-detail-table .kas-cell-input:focus {
+                background: #fefce8 !important;
+                box-shadow: inset 0 0 0 1px #0ea5e9 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                outline: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input[readonly],
+            .kas-detail-table .kas-cell-input[readonly] {
+                background: transparent !important;
+                color: #334155 !important;
+                cursor: default;
+            }
+            .kas-cell-lookup-btn {
+                width: 18px;
+                height: 20px;
+                padding: 0;
+                margin: 0;
+                border: none;
+                border-left: 1px solid #d1d5db;
+                border-radius: 0;
+                background: #f1f5f9;
+                color: #334155;
+                font-size: 10px;
+                line-height: 20px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+            .kas-cell-lookup-btn:hover {
+                background: #e0f2fe;
+                color: #0284c7;
+            }
+
+            /* Footer & Tombol Aksi di Bawah Tabel */
             .kas-footer-dock {
                 flex-shrink: 0;
                 margin-top: auto;
                 display: flex;
                 flex-direction: column;
-                background: #F4F9F6;
-                border-top: 1px solid #D1E2D8;
+                background: #f1f5f9;
+                border-top: 1px solid #d1d5db;
             }
             .kas-detail-summary-bar {
                 display: flex;
@@ -1009,9 +1184,29 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                padding: 5px 10px;
+                padding: 4px 10px;
+                background: #f8fafc;
+                border-bottom: 1px solid #d1d5db;
+            }
+            .kas-hapus-detail-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                height: 21px;
+                padding: 0 8px;
+                font-size: 11px;
+                font-weight: 600;
                 background: #ffffff;
-                border-bottom: 1px solid #D1E2D8;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .kas-hapus-detail-btn:hover {
+                background: #fef2f2;
+                border-color: #fca5a5;
+                color: #b91c1c;
             }
             .kas-bottom-bar {
                 display: flex;
@@ -1019,7 +1214,7 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                background: #F4F9F6;
+                background: #f1f5f9;
                 padding: 6px 10px;
             }
             .kas-bottom-actions {
@@ -1035,7 +1230,7 @@
             }
             .kas-nav-btn {
                 width: 24px;
-                height: 26px;
+                height: 24px;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -1055,8 +1250,8 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
-                height: 26px;
-                padding: 0 11px;
+                height: 24px;
+                padding: 0 10px;
                 font-size: 11px;
                 font-weight: 700;
                 border-radius: 2px;
@@ -1095,10 +1290,10 @@
                 align-items: center;
                 gap: 10px;
                 font-size: 10.5px;
-                color: #1E2923;
-                background: #E6F2EB;
-                border-top: 1px solid #D1E2D8;
-                padding: 4px 10px;
+                color: #334155;
+                background: #e2e8f0;
+                border-top: 1px solid #cbd5e1;
+                padding: 3px 10px;
             }
         `;
         const st = document.createElement('style');
@@ -1437,7 +1632,7 @@
 
         let pageHtml = '';
         if (activeTab === 'daftar_perkiraan') pageHtml = global.AkuntansiDaftarPerkiraan.render();
-        else if (activeTab === 'kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'kas_transfer') {
+        else if (activeTab === 'kas_masuk' || activeTab === 'tambah_kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'tambah_kas_keluar' || activeTab === 'kas_transfer') {
             pageHtml = global.AkuntansiKasTransaksi.render(activeTab);
         } else if (activeTab === 'deposit_pelanggan' || activeTab === 'deposit_supplier' || activeTab === 'deposit_saldo') {
             pageHtml = global.AkuntansiDepositSaldo.render(activeTab);
@@ -1449,7 +1644,7 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'kas_keluar'].includes(activeTab);
+        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar'].includes(activeTab);
         const viewSec = document.getElementById('view-akuntansi');
         const viewsShell = document.getElementById('mdi-views-shell');
         if (viewSec) {
