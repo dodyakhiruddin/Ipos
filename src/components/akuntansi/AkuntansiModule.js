@@ -1002,6 +1002,11 @@
                 color: #1B5E20 !important;
                 border-color: #1B5E20 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input.kas-total-box:not([readonly]):focus,
+            .kas-hdr-input.kas-total-box:not([readonly]):focus {
+                border-color: #0284c7 !important;
+                box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.35) !important;
+            }
             .kas-detail-section-title {
                 margin-top: 6px;
                 padding-top: 2px;

@@ -287,19 +287,26 @@
         return (form?.lines || []).reduce((s, l) => s + (Math.max(0, Math.round(Number(l.amount) || 0))), 0);
     }
 
-    function refreshFormTotalsDom(mode = state.activeMode) {
+    function refreshFormTotalsDom(mode = state.activeMode, opts = {}) {
         const S = global.AccountingStore;
         const form = getFormState(mode);
         const total = getFormTotal(form);
         const fmtTotal = S.fmtRp(total);
         const hdrTotal = document.getElementById('kas-hdr-total');
         const ftrTotal = document.getElementById('kas-ftr-total');
-        [hdrTotal, ftrTotal].forEach(el => {
-            if (!el) return;
-            el.value = fmtTotal;
-            el.classList.toggle('is-zero', total <= 0);
-            el.classList.toggle('is-positive', total > 0);
-        });
+        if (hdrTotal) {
+            if (!opts.skipHeaderValue && document.activeElement !== hdrTotal) {
+                hdrTotal.value = fmtTotal;
+            }
+            const hdrAmt = opts.skipHeaderValue ? parseMoneyInput(hdrTotal.value) : total;
+            hdrTotal.classList.toggle('is-zero', hdrAmt <= 0);
+            hdrTotal.classList.toggle('is-positive', hdrAmt > 0);
+        }
+        if (ftrTotal) {
+            ftrTotal.value = fmtTotal;
+            ftrTotal.classList.toggle('is-zero', total <= 0);
+            ftrTotal.classList.toggle('is-positive', total > 0);
+        }
     }
 
     // =========================================================================
@@ -729,8 +736,14 @@
                                 <label for="kas-hdr-total" class="kas-hdr-lbl font-bold">Jumlah :</label>
                                 <input type="text"
                                     id="kas-hdr-total"
-                                    value="${esc(fmtRp(total))}"
-                                    readonly
+                                    inputmode="numeric"
+                                    data-money
+                                    autocomplete="off"
+                                    value="${total > 0 ? esc(fmtRp(total)) : '0'}"
+                                    onfocus="this.select?.();"
+                                    oninput="AkuntansiKasTransaksi.onHeaderAmountInput(this.value)"
+                                    onblur="AkuntansiKasTransaksi.onHeaderAmountBlur(this)"
+                                    onkeydown="AkuntansiKasTransaksi.onHeaderAmountKeyDown(event)"
                                     class="kas-hdr-input font-mono font-bold tabular-nums text-right w-40 kas-total-box ${total > 0 ? 'is-positive' : 'is-zero'}">
                             </div>
                             <div class="kas-hdr-field-row">
@@ -1452,6 +1465,77 @@
     function setFormNote(val) {
         const form = getFormState();
         form.note = val ?? '';
+    }
+
+    function getHeaderTargetLineIdx(form) {
+        if (!form || !Array.isArray(form.lines) || !form.lines.length) return 0;
+        const lastIdx = form.lines.length - 1;
+        const nonTrailingCount = isTrailingBlankRow(form, lastIdx) ? lastIdx : form.lines.length;
+        if (nonTrailingCount <= 1) return 0;
+        return Math.max(0, Math.min(nonTrailingCount - 1, Number(form.activeLineIdx) || 0));
+    }
+
+    function onHeaderAmountInput(val) {
+        const S = global.AccountingStore;
+        const form = getFormState();
+        if (!Array.isArray(form.lines) || form.lines.length === 0) {
+            form.lines = [createBlankLine()];
+        }
+        const amt = parseMoneyInput(val);
+        const targetIdx = getHeaderTargetLineIdx(form);
+        const otherSum = form.lines.reduce((s, l, i) => (
+            i === targetIdx ? s : s + Math.max(0, Math.round(Number(l?.amount) || 0))
+        ), 0);
+
+        if (amt >= otherSum) {
+            const targetAmt = amt - otherSum;
+            form.lines[targetIdx].amount = targetAmt;
+            const lineAmtEl = document.getElementById(`kas-line-amount-${targetIdx}`);
+            if (lineAmtEl) lineAmtEl.value = targetAmt > 0 ? S.fmtRp(targetAmt) : '';
+            syncAutoAppendRowDom(targetIdx);
+        }
+        refreshFormTotalsDom(state.activeMode, { skipHeaderValue: true });
+    }
+
+    function onHeaderAmountBlur(inputEl) {
+        const S = global.AccountingStore;
+        const form = getFormState();
+        if (!Array.isArray(form.lines) || form.lines.length === 0) {
+            form.lines = [createBlankLine()];
+        }
+        const amt = parseMoneyInput(inputEl?.value);
+        const targetIdx = getHeaderTargetLineIdx(form);
+        const otherSum = form.lines.reduce((s, l, i) => (
+            i === targetIdx ? s : s + Math.max(0, Math.round(Number(l?.amount) || 0))
+        ), 0);
+
+        if (amt < otherSum) {
+            if (typeof global.showToast === 'function') {
+                global.showToast(`Jumlah minimal harus sebesar total rincian baris lain (${S.fmtRp(otherSum)}).`, 'warning');
+            }
+        } else {
+            const targetAmt = amt - otherSum;
+            form.lines[targetIdx].amount = targetAmt;
+            const lineAmtEl = document.getElementById(`kas-line-amount-${targetIdx}`);
+            if (lineAmtEl) lineAmtEl.value = targetAmt > 0 ? S.fmtRp(targetAmt) : '';
+            syncAutoAppendRowDom(targetIdx);
+        }
+
+        const total = getFormTotal(form);
+        if (inputEl) {
+            inputEl.value = S.fmtRp(total);
+            inputEl.classList.toggle('is-zero', total <= 0);
+            inputEl.classList.toggle('is-positive', total > 0);
+        }
+        refreshFormTotalsDom();
+    }
+
+    function onHeaderAmountKeyDown(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            onHeaderAmountBlur(e.target);
+            document.getElementById('kas-frm-note')?.focus?.();
+        }
     }
 
     function setActiveLine(idx, updateRowClasses = true) {
@@ -2253,6 +2337,9 @@
         setFormDate,
         setFormKasAccount,
         setFormNote,
+        onHeaderAmountInput,
+        onHeaderAmountBlur,
+        onHeaderAmountKeyDown,
         setActiveLine,
         onLineCodeInput,
         onLineCodeBlur,
