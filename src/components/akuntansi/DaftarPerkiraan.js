@@ -343,61 +343,63 @@
         }, 0);
 
         return `
-            <div class="ipos5-page-wrap coa-ipos5-shell">
-                <div class="ipos5-summary-strip">
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Total Aktiva</span>
-                        <span class="ipos5-summary-val text-[#1B5E20] font-mono tabular-nums">Rp ${fmtRp(totalAktiva)}</span>
-                    </div>
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Total Kewajiban</span>
-                        <span class="ipos5-summary-val text-[#b91c1c] font-mono tabular-nums">Rp ${fmtRp(totalKewajiban)}</span>
-                    </div>
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Total Modal Tercatat</span>
-                        <span class="ipos5-summary-val text-[#1d4ed8] font-mono tabular-nums">Rp ${fmtRp(totalModal)}</span>
-                    </div>
-                    <div class="ipos5-summary-item">
-                        <span class="ipos5-summary-lbl">Jumlah Akun</span>
-                        <span class="ipos5-summary-val text-[#1B5E20] tabular-nums">${categoryFiltered.length} Perkiraan</span>
-                    </div>
-                </div>
-
-                <div class="coa-filter-bar">
-                    <div class="coa-category-tabs" role="tablist" aria-label="Kelompok Akun Perkiraan">
-                        ${CATEGORY_TABS.map(tab => {
-                            const isActive = state.filterType === tab.key;
-                            return `
-                                <button type="button"
-                                    role="tab"
-                                    aria-selected="${isActive ? 'true' : 'false'}"
-                                    onclick="AkuntansiDaftarPerkiraan.setFilterType('${tab.key}')"
-                                    class="coa-cat-tab ${isActive ? 'active' : ''}">
-                                    ${esc(tab.label)}
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
-
-                    <div class="coa-filter-actions">
-                        <div class="relative flex items-center">
-                            <i class="fas fa-search text-[#1B5E20]/70 text-[10px] absolute left-2 pointer-events-none"></i>
-                            <input type="text"
-                                id="coa-search-input"
-                                value="${esc(state.search)}"
-                                oninput="AkuntansiDaftarPerkiraan.setSearch(this.value)"
-                                placeholder="Cari kode / nama perkiraan..."
-                                class="ipos5-input coa-search-field">
-                            ${state.search ? `
-                                <button type="button"
-                                    onclick="AkuntansiDaftarPerkiraan.setSearch('')"
-                                    title="Bersihkan pencarian"
-                                    class="absolute right-1 text-slate-400 hover:text-[#1B5E20] px-1 text-xs leading-none cursor-pointer">&times;</button>
-                            ` : ''}
+            <div class="coa-ipos5-shell">
+                <div class="coa-top-area">
+                    <div class="ipos5-summary-strip">
+                        <div class="ipos5-summary-item">
+                            <span class="ipos5-summary-lbl">Total Aktiva</span>
+                            <span class="ipos5-summary-val text-[#1B5E20] font-mono tabular-nums">Rp ${fmtRp(totalAktiva)}</span>
                         </div>
-                        <button type="button" onclick="AkuntansiModule.setTab('saldo_awal_perkiraan')" class="ipos5-btn coa-saldo-awal-btn">
-                            <i class="fas fa-coins mr-1 text-[#1B5E20]"></i>Atur Saldo Awal
-                        </button>
+                        <div class="ipos5-summary-item">
+                            <span class="ipos5-summary-lbl">Total Kewajiban</span>
+                            <span class="ipos5-summary-val text-[#b91c1c] font-mono tabular-nums">Rp ${fmtRp(totalKewajiban)}</span>
+                        </div>
+                        <div class="ipos5-summary-item">
+                            <span class="ipos5-summary-lbl">Total Modal Tercatat</span>
+                            <span class="ipos5-summary-val text-[#1d4ed8] font-mono tabular-nums">Rp ${fmtRp(totalModal)}</span>
+                        </div>
+                        <div class="ipos5-summary-item">
+                            <span class="ipos5-summary-lbl">Jumlah Akun</span>
+                            <span class="ipos5-summary-val text-[#1B5E20] tabular-nums">${categoryFiltered.length} Perkiraan</span>
+                        </div>
+                    </div>
+
+                    <div class="coa-filter-bar">
+                        <div class="coa-category-tabs" role="tablist" aria-label="Kelompok Akun Perkiraan">
+                            ${CATEGORY_TABS.map(tab => {
+                                const isActive = state.filterType === tab.key;
+                                return `
+                                    <button type="button"
+                                        role="tab"
+                                        aria-selected="${isActive ? 'true' : 'false'}"
+                                        onclick="AkuntansiDaftarPerkiraan.setFilterType('${tab.key}')"
+                                        class="coa-cat-tab ${isActive ? 'active' : ''}">
+                                        ${esc(tab.label)}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div class="coa-filter-actions">
+                            <div class="relative flex items-center">
+                                <i class="fas fa-search text-[#1B5E20]/70 text-[10px] absolute left-2 pointer-events-none"></i>
+                                <input type="text"
+                                    id="coa-search-input"
+                                    value="${esc(state.search)}"
+                                    oninput="AkuntansiDaftarPerkiraan.setSearch(this.value)"
+                                    placeholder="Cari kode / nama perkiraan..."
+                                    class="ipos5-input coa-search-field">
+                                ${state.search ? `
+                                    <button type="button"
+                                        onclick="AkuntansiDaftarPerkiraan.setSearch('')"
+                                        title="Bersihkan pencarian"
+                                        class="absolute right-1 text-slate-400 hover:text-[#1B5E20] px-1 text-xs leading-none cursor-pointer">&times;</button>
+                                ` : ''}
+                            </div>
+                            <button type="button" onclick="AkuntansiModule.setTab('saldo_awal_perkiraan')" class="ipos5-btn coa-saldo-awal-btn">
+                                <i class="fas fa-coins mr-1 text-[#1B5E20]"></i>Atur Saldo Awal
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -425,13 +427,15 @@
                                     a.isHeader ? 'coa-row-header' : 'coa-row-detail',
                                     isSelected ? 'coa-row-selected' : ''
                                 ].filter(Boolean).join(' ');
+                                const headerDarkGreen = 'text-[#0f3d16]';
+                                const detailTextCls = isSelected ? 'text-[#133b22] font-semibold' : 'text-slate-800';
 
                                 return `
                                     <tr data-coa-code="${esc(a.code)}"
                                         onclick="AkuntansiDaftarPerkiraan.selectRow('${esc(a.code)}', { focusGridEl: true })"
                                         ondblclick="AkuntansiDaftarPerkiraan.openEdit('${esc(a.code)}')"
                                         class="${rowClass}">
-                                        <td class="font-mono font-bold whitespace-nowrap ${isSelected ? 'text-white' : 'text-[#1B5E20]'}">
+                                        <td class="font-mono font-bold whitespace-nowrap ${a.isHeader ? headerDarkGreen : 'text-[#14532d]'}">
                                             ${esc(a.code)}
                                         </td>
                                         <td>
@@ -446,11 +450,11 @@
                                                             <i class="fas ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>
                                                         </button>
                                                     ` : (a.isHeader ? `
-                                                        <span class="coa-tree-leaf-spacer"><i class="fas fa-folder text-[10px] ${isSelected ? 'text-emerald-100' : 'text-[#1B5E20]/70'}"></i></span>
+                                                        <span class="coa-tree-leaf-spacer"><i class="fas fa-folder text-[10px] text-[#0f3d16]/80"></i></span>
                                                     ` : `
                                                         <span class="coa-tree-leaf-spacer"></span>
                                                     `)}
-                                                    <span class="truncate ${a.isHeader ? 'font-bold' : 'font-normal'} ${isSelected ? 'text-white' : (a.isHeader ? 'text-[#1B5E20]' : 'text-slate-800')}">
+                                                    <span class="truncate ${a.isHeader ? `font-bold ${headerDarkGreen}` : `font-normal ${detailTextCls}`}">
                                                         ${esc(a.name)}
                                                     </span>
                                                 </div>
@@ -464,18 +468,18 @@
                                                 ` : ''}
                                             </div>
                                         </td>
-                                        <td class="whitespace-nowrap ${isSelected ? 'text-emerald-50' : (a.isHeader ? 'font-bold text-[#1B5E20]' : 'text-slate-700')}">
+                                        <td class="whitespace-nowrap ${a.isHeader ? `font-bold ${headerDarkGreen}` : (isSelected ? 'text-[#133b22] font-semibold' : 'text-slate-700')}">
                                             ${esc(a.type)}
                                         </td>
-                                        <td class="text-center font-mono font-bold ${isSelected ? 'text-white' : (a.isHeader ? 'text-[#1B5E20]' : 'text-slate-700')}">
+                                        <td class="text-center font-mono font-bold ${a.isHeader ? headerDarkGreen : (isSelected ? 'text-[#133b22]' : 'text-slate-700')}">
                                             ${tipeChar}
                                         </td>
-                                        <td class="text-center whitespace-nowrap ${isSelected ? 'text-emerald-50' : (a.isHeader ? 'font-bold text-[#1B5E20]' : 'text-slate-700')}">
+                                        <td class="text-center whitespace-nowrap ${a.isHeader ? `font-bold ${headerDarkGreen}` : (isSelected ? 'text-[#133b22] font-semibold' : 'text-slate-700')}">
                                             ${esc(a.normalBalance)}
                                         </td>
-                                        <td class="text-right font-mono tabular-nums whitespace-nowrap ${isSelected
-                                            ? (bal < 0 ? 'text-red-200 font-bold' : 'text-white font-bold')
-                                            : (bal < 0 ? 'text-red-700 font-semibold' : (a.isHeader ? 'font-bold text-[#1B5E20]' : 'font-semibold text-slate-900'))}">
+                                        <td class="text-right font-mono tabular-nums whitespace-nowrap ${bal < 0
+                                            ? 'text-red-700 font-bold'
+                                            : (a.isHeader ? `font-bold ${headerDarkGreen}` : (isSelected ? 'font-bold text-[#133b22]' : 'font-semibold text-slate-900'))}">
                                             ${fmtRp(bal)}
                                         </td>
                                     </tr>
@@ -491,49 +495,51 @@
                     </table>
                 </div>
 
-                <div class="coa-bottom-bar">
-                    <div class="coa-bottom-actions">
-                        <button type="button"
-                            onclick="AkuntansiDaftarPerkiraan.openCreate()"
-                            aria-label="+ Kode Baru (F9)"
-                            class="coa-action-btn coa-action-primary">
-                            <i class="fas fa-plus-circle"></i>
-                            <span>Kode Baru (F9)</span>
-                        </button>
-                        <button type="button"
-                            onclick="AkuntansiDaftarPerkiraan.editSelected()"
-                            ${selectedAccount ? '' : 'disabled'}
-                            title="${selectedAccount ? `Edit akun ${esc(selectedAccount.code)} (F11)` : 'Pilih akun di tabel terlebih dahulu'}"
-                            class="coa-action-btn coa-action-secondary ${selectedAccount ? '' : 'opacity-45 cursor-not-allowed'}">
-                            <i class="fas fa-edit text-[#1B5E20]"></i>
-                            <span>Edit Akun (F11)</span>
-                        </button>
-                        <button type="button"
-                            onclick="AkuntansiDaftarPerkiraan.deleteSelected()"
-                            ${deleteStatus.allowed ? '' : 'disabled'}
-                            title="${esc(deleteStatus.reason)}"
-                            class="coa-action-btn coa-action-danger ${deleteStatus.allowed ? '' : 'opacity-45 cursor-not-allowed'}">
-                            <i class="fas fa-minus-circle ${deleteStatus.allowed ? 'text-red-600' : 'text-slate-400'}"></i>
-                            <span>Hapus Akun (F12)</span>
-                        </button>
+                <div class="coa-footer-dock">
+                    <div class="coa-bottom-bar">
+                        <div class="coa-bottom-actions">
+                            <button type="button"
+                                onclick="AkuntansiDaftarPerkiraan.openCreate()"
+                                aria-label="+ Kode Baru (F9)"
+                                class="coa-action-btn coa-action-primary">
+                                <i class="fas fa-plus-circle"></i>
+                                <span>Kode Baru (F9)</span>
+                            </button>
+                            <button type="button"
+                                onclick="AkuntansiDaftarPerkiraan.editSelected()"
+                                ${selectedAccount ? '' : 'disabled'}
+                                title="${selectedAccount ? `Edit akun ${esc(selectedAccount.code)} (F11)` : 'Pilih akun di tabel terlebih dahulu'}"
+                                class="coa-action-btn coa-action-secondary ${selectedAccount ? '' : 'opacity-45 cursor-not-allowed'}">
+                                <i class="fas fa-edit text-[#1B5E20]"></i>
+                                <span>Edit Akun (F11)</span>
+                            </button>
+                            <button type="button"
+                                onclick="AkuntansiDaftarPerkiraan.deleteSelected()"
+                                ${deleteStatus.allowed ? '' : 'disabled'}
+                                title="${esc(deleteStatus.reason)}"
+                                class="coa-action-btn coa-action-danger ${deleteStatus.allowed ? '' : 'opacity-45 cursor-not-allowed'}">
+                                <i class="fas fa-minus-circle ${deleteStatus.allowed ? 'text-red-600' : 'text-slate-400'}"></i>
+                                <span>Hapus Akun (F12)</span>
+                            </button>
+                        </div>
+                        <div class="coa-bottom-right">
+                            <button type="button"
+                                onclick="AkuntansiDaftarPerkiraan.closePage()"
+                                class="ipos-btn px-4 py-1 rounded text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="ipos-close-icon" aria-hidden="true"></i>
+                                <span>Tutup</span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="coa-bottom-right">
-                        <button type="button"
-                            onclick="AkuntansiDaftarPerkiraan.closePage()"
-                            class="ipos-btn px-4 py-1 rounded text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-                            <i class="ipos-close-icon" aria-hidden="true"></i>
-                            <span>Tutup</span>
-                        </button>
-                    </div>
-                </div>
 
-                <div class="coa-shortcut-hint">
-                    <span><b>[F9]</b> : Baru</span>
-                    <span><b>[F11]</b> : Edit</span>
-                    <span><b>[F12]</b> : Hapus</span>
-                    <span><b>[F5]</b> : Tab Kelompok Akun</span>
-                    <span><b>[F6]</b> : Grid</span>
-                    <span><b>[CTRL+END]</b> : Keluar</span>
+                    <div class="coa-shortcut-hint">
+                        <span><b>[F9]</b> : Baru</span>
+                        <span><b>[F11]</b> : Edit</span>
+                        <span><b>[F12]</b> : Hapus</span>
+                        <span><b>[F5]</b> : Tab Kelompok Akun</span>
+                        <span><b>[F6]</b> : Grid</span>
+                        <span><b>[CTRL+END]</b> : Keluar</span>
+                    </div>
                 </div>
 
                 ${state.modalOpen ? renderModal() : ''}

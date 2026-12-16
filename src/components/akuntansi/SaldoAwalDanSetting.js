@@ -69,11 +69,22 @@
             return;
         }
         const css = `
+            .ipos5-sa-shell {
+                flex: 1 1 0%;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
             .ipos5-sa-grid {
                 display: grid;
                 grid-template-columns: 1fr;
                 gap: 10px;
                 align-items: stretch;
+                margin: 0 8px;
+                flex: 1 1 0%;
+                min-height: 0;
             }
             @media (min-width: 1024px) {
                 .ipos5-sa-grid {
@@ -84,8 +95,15 @@
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
+                min-height: 0;
+            }
+            @media (min-width: 1024px) {
+                .ipos5-sa-col {
+                    height: 100%;
+                }
             }
             .ipos5-sa-col-title {
+                flex-shrink: 0;
                 font-size: 12px;
                 font-weight: 700;
                 color: #1B5E20;
@@ -98,9 +116,16 @@
                 border-radius: 2px;
                 overflow-y: auto;
                 overflow-x: auto;
-                height: 410px;
-                max-height: 54vh;
-                min-height: 260px;
+                height: 300px;
+                min-height: 220px;
+            }
+            @media (min-width: 1024px) {
+                .ipos5-sa-table-box {
+                    flex: 1 1 0%;
+                    min-height: 0;
+                    height: auto;
+                    max-height: none;
+                }
             }
             .ipos5-sa-table {
                 width: 100%;
@@ -112,32 +137,39 @@
                 position: sticky;
                 top: 0;
                 z-index: 3;
-                background: #1B5E20;
-                color: #ffffff;
+                background: #1B5E20 !important;
+                color: #ffffff !important;
                 border-top: none;
                 border-left: none;
-                border-bottom: 1px solid #14532d;
-                border-right: 1px solid #2e7d32;
+                border-bottom: 1px solid #14532d !important;
+                border-right: 1px solid #2e7d32 !important;
                 padding: 5px 7px;
                 font-weight: 700;
                 white-space: nowrap;
             }
             .ipos5-sa-table thead th:last-child {
-                border-right: none;
+                border-right: none !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr:nth-child(odd),
             .ipos5-sa-table tbody tr {
-                background-color: #ffffff;
+                background-color: #ffffff !important;
                 transition: background-color 0.1s ease;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr:nth-child(even),
             .ipos5-sa-table tbody tr:nth-child(even) {
-                background-color: #E8F5E9;
+                background-color: #E8F5E9 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr.ipos5-sa-row-group,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr.ipos5-sa-row-group:hover,
             .ipos5-sa-table tbody tr.ipos5-sa-row-group {
-                background-color: #dcedc8;
+                background-color: #dcedc8 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr:not(.ipos5-sa-row-group):hover,
             .ipos5-sa-table tbody tr:not(.ipos5-sa-row-group):hover {
-                background-color: #dcfce7;
+                background-color: #dcfce7 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr.ipos5-sa-row-active,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .ipos5-sa-table tbody tr.ipos5-sa-row-active:hover,
             .ipos5-sa-table tbody tr.ipos5-sa-row-active {
                 background-color: #c8e6c9 !important;
             }
@@ -197,6 +229,7 @@
                 box-shadow: inset 0 -2px 0 #1B5E20 !important;
             }
             .ipos5-sa-total-row {
+                flex-shrink: 0;
                 display: flex;
                 align-items: center;
                 justify-content: flex-end;
@@ -221,18 +254,25 @@
                 color: #1B5E20;
                 font-variant-numeric: tabular-nums;
             }
+            .ipos5-sa-footer-dock {
+                flex-shrink: 0;
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                background: #F4F9F6;
+                border-top: 1px solid #D1E2D8;
+            }
             .ipos5-sa-status-bar {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                background: #ffffff;
-                border: 1px solid #cbd5e1;
-                border-radius: 2px;
-                padding: 5px 9px;
+                background: #E6F2EB;
+                border-bottom: 1px solid #D1E2D8;
+                padding: 5px 10px;
                 font-size: 11px;
-                color: #334155;
+                color: #1E2923;
             }
             .ipos5-sa-diff-box {
                 display: inline-flex;
@@ -258,8 +298,8 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                padding-top: 8px;
-                border-top: 1px solid #cbd5e1;
+                background: #F4F9F6;
+                padding: 6px 10px;
             }
             .ipos5-sa-ftr-btn {
                 display: inline-flex;
@@ -376,8 +416,8 @@
         const pasivaModalAccounts = coa.filter(a => a.type === 'KEWAJIBAN' || a.type === 'MODAL' || String(a.code || '').startsWith('2-') || String(a.code || '').startsWith('3-'));
 
         return `
-            <div class="ipos5-page-wrap">
-                <div class="ipos5-toolbar">
+            <div class="ipos5-sa-shell">
+                <div class="ipos5-toolbar mx-2 mt-2 shrink-0">
                     <div class="ipos5-toolbar-left flex-wrap">
                         <span class="ipos5-page-title" style="color:#1B5E20;">
                             <i class="fas fa-coins mr-1.5"></i>Saldo Awal Perkiraan
@@ -451,38 +491,39 @@
                     </div>
                 </div>
 
-                <!-- Baris Info & Indikator Selisih -->
-                <div class="ipos5-sa-status-bar">
-                    <div>
-                        Saldo Awal per Tanggal : <b id="sa-footer-date-text" class="text-[#1B5E20] font-mono">${esc(fmtIndoDateLabel(saDate))}</b>
-                        <span class="mx-1 text-slate-300">|</span>
-                        Mengubah saldo akun <b>Kas &amp; Bank</b> langsung memperbarui dompet aktif &amp; membentuk jurnal <b>0001/SA/UTM</b>.
+                <!-- Footer Dokumen (Info Selisih + Tombol Aksi) -->
+                <div class="ipos5-sa-footer-dock">
+                    <div class="ipos5-sa-status-bar">
+                        <div>
+                            Saldo Awal per Tanggal : <b id="sa-footer-date-text" class="text-[#1B5E20] font-mono">${esc(fmtIndoDateLabel(saDate))}</b>
+                            <span class="mx-1 text-slate-400">|</span>
+                            Mengubah saldo akun <b>Kas &amp; Bank</b> langsung memperbarui dompet aktif &amp; membentuk jurnal <b>0001/SA/UTM</b>.
+                        </div>
+                        <div id="sa-diff-indicator" class="ipos5-sa-diff-box ${bal.diff === 0 ? 'is-balanced' : 'is-unbalanced'}">
+                            <span class="font-semibold">Selisih (Otomatis ke 3-9000 jika tidak 0):</span>
+                            <span class="font-mono font-bold tabular-nums ml-1.5">
+                                ${bal.diff === 0 ? '<i class="fas fa-check-circle mr-1"></i>SEIMBANG (Rp 0)' : `<i class="fas fa-exclamation-triangle mr-1"></i>Rp ${fmtRp(bal.diff)}`}
+                            </span>
+                        </div>
                     </div>
-                    <div id="sa-diff-indicator" class="ipos5-sa-diff-box ${bal.diff === 0 ? 'is-balanced' : 'is-unbalanced'}">
-                        <span class="font-semibold">Selisih (Otomatis ke 3-9000 jika tidak 0):</span>
-                        <span class="font-mono font-bold tabular-nums ml-1.5">
-                            ${bal.diff === 0 ? '<i class="fas fa-check-circle mr-1"></i>SEIMBANG (Rp 0)' : `<i class="fas fa-exclamation-triangle mr-1"></i>Rp ${fmtRp(bal.diff)}`}
-                        </span>
-                    </div>
-                </div>
 
-                <!-- Footer Tombol Aksi -->
-                <div class="ipos5-sa-footer">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" id="sa-perkiraan-save-btn" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-primary">
-                            <i class="fas fa-save text-[#fbbf24]"></i>
-                            <span>Simpan</span>
-                            <span class="text-[10px] text-[#E8F5E9] font-normal">[F11]</span>
-                        </button>
-                        <button type="button" onclick="AkuntansiSaldoAwalSetting.cancelDraft()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-secondary">
-                            <i class="fas fa-undo-alt text-[#b91c1c]"></i>
-                            <span>Batal</span>
+                    <div class="ipos5-sa-footer">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="sa-perkiraan-save-btn" onclick="AkuntansiSaldoAwalSetting.saveSaldoAwal()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-primary">
+                                <i class="fas fa-save text-[#fbbf24]"></i>
+                                <span>Simpan</span>
+                                <span class="text-[10px] text-[#E8F5E9] font-normal">[F11]</span>
+                            </button>
+                            <button type="button" onclick="AkuntansiSaldoAwalSetting.cancelDraft()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-secondary">
+                                <i class="fas fa-undo-alt text-[#b91c1c]"></i>
+                                <span>Batal</span>
+                            </button>
+                        </div>
+                        <button type="button" onclick="AkuntansiSaldoAwalSetting.closeTab()" class="ipos-btn px-4 py-1 rounded text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ml-auto">
+                            <i class="ipos-close-icon" aria-hidden="true"></i>
+                            <span>Tutup</span>
                         </button>
                     </div>
-                    <button type="button" onclick="AkuntansiSaldoAwalSetting.closeTab()" class="ipos5-sa-ftr-btn ipos5-sa-ftr-btn-secondary ml-auto">
-                        <i class="fas fa-times-circle text-[#b91c1c]"></i>
-                        <span>Tutup</span>
-                    </button>
                 </div>
 
                 ${renderPullLiveConfirmModal()}

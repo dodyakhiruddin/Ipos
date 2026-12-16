@@ -479,6 +479,18 @@
             }
             /* Daftar Perkiraan (Chart of Accounts) iPOS 5 Layout - Tema Hijau Tua (#1B5E20 / #E8F5E9) */
             .coa-ipos5-shell {
+                flex: 1 1 0%;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .coa-top-area {
+                flex-shrink: 0;
+                padding: 8px 8px 0 8px;
+                display: flex;
+                flex-direction: column;
                 gap: 6px;
             }
             .coa-filter-bar {
@@ -544,11 +556,20 @@
                 background: #c8e6c9 !important;
             }
             .coa-tree-grid-box {
+                flex: 1 1 0%;
+                margin: 0 8px;
                 border: 1px solid #1B5E20;
                 border-radius: 2px;
-                max-height: calc(100vh - 300px);
-                min-height: 280px;
+                min-height: 220px;
+                max-height: none;
+                overflow: auto;
                 outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .coa-tree-grid-box {
+                    min-height: 0;
+                }
             }
             .coa-tree-grid-box:focus {
                 box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.25);
@@ -567,24 +588,33 @@
                 cursor: pointer;
                 user-select: none;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-header,
             .coa-tree-table tbody tr.coa-row-header {
-                background-color: #E8F5E9;
+                background-color: #E8F5E9 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-detail,
             .coa-tree-table tbody tr.coa-row-detail {
-                background-color: #ffffff;
+                background-color: #ffffff !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-header:hover:not(.coa-row-selected),
             .coa-tree-table tbody tr.coa-row-header:hover:not(.coa-row-selected) {
-                background-color: #d7eed9;
+                background-color: #d7eed9 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-detail:hover:not(.coa-row-selected),
             .coa-tree-table tbody tr.coa-row-detail:hover:not(.coa-row-selected) {
-                background-color: #f3faf3;
+                background-color: #f3faf3 !important;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected:hover,
             .coa-tree-table tbody tr.coa-row-selected {
-                background-color: #2E7D32 !important;
-                color: #ffffff;
+                background-color: #CBE6D6 !important;
+                color: #0f3d16 !important;
+                outline: 1.5px solid #1B5E20;
+                outline-offset: -1px;
             }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected td,
             .coa-tree-table tbody tr.coa-row-selected td {
-                border-color: #1B5E20;
+                border-color: #9dc5ad !important;
             }
             .coa-tree-toggle {
                 display: inline-flex;
@@ -606,7 +636,7 @@
                 color: #ffffff;
             }
             .coa-tree-toggle-sel {
-                border-color: #ffffff;
+                border-color: #14532d;
                 background: #1B5E20;
                 color: #ffffff;
             }
@@ -642,11 +672,19 @@
             }
             .coa-ledger-quick-sel {
                 opacity: 0.9 !important;
-                color: #ffffff !important;
+                color: #14532d !important;
             }
             .coa-ledger-quick-sel:hover {
-                background: #1B5E20 !important;
-                border-color: #ffffff !important;
+                background: #E8F5E9 !important;
+                border-color: #1B5E20 !important;
+            }
+            .coa-footer-dock {
+                flex-shrink: 0;
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                background: #F4F9F6;
+                border-top: 1px solid #D1E2D8;
             }
             .coa-bottom-bar {
                 display: flex;
@@ -654,10 +692,8 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                background: #ffffff;
-                border: 1px solid #cbd5e1;
-                border-radius: 2px;
-                padding: 6px 8px;
+                background: #F4F9F6;
+                padding: 6px 10px;
             }
             .coa-bottom-actions {
                 display: flex;
@@ -714,8 +750,10 @@
                 align-items: center;
                 gap: 10px;
                 font-size: 10.5px;
-                color: #475569;
-                padding: 0 2px;
+                color: #1E2923;
+                background: #E6F2EB;
+                border-top: 1px solid #D1E2D8;
+                padding: 4px 10px;
             }
         `;
         const st = document.createElement('style');
@@ -1066,7 +1104,33 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        host.className = 'ipos5-acc-root p-2';
+        const isFullHeightTab = activeTab === 'daftar_perkiraan' || activeTab === 'saldo_awal_perkiraan';
+        const viewSec = document.getElementById('view-akuntansi');
+        const viewsShell = document.getElementById('mdi-views-shell');
+        if (viewSec) {
+            const wasHidden = viewSec.classList.contains('hidden');
+            if (isFullHeightTab) {
+                viewSec.className = (wasHidden ? 'hidden ' : '')
+                    + 'w-full flex-1 h-full min-h-0 flex flex-col '
+                    + (activeTab === 'saldo_awal_perkiraan' ? 'overflow-y-auto lg:overflow-hidden' : 'overflow-y-auto sm:overflow-hidden')
+                    + ' bg-[#F4F9F6]';
+            } else {
+                viewSec.className = (wasHidden ? 'hidden ' : '') + 'w-full bg-[#f3f4f6] min-h-full space-y-2 pb-4';
+            }
+        }
+        if (viewsShell && viewSec && !viewSec.classList.contains('hidden')) {
+            if (isFullHeightTab) {
+                viewsShell.className = activeTab === 'saldo_awal_perkiraan'
+                    ? 'flex flex-col flex-1 h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[#F4F9F6]'
+                    : 'flex flex-col flex-1 h-full min-h-0 overflow-y-auto sm:overflow-hidden bg-[#F4F9F6]';
+            } else {
+                viewsShell.className = 'flex flex-col flex-1 h-full overflow-y-auto bg-[#F4F9F6]';
+            }
+        }
+
+        host.className = isFullHeightTab
+            ? 'ipos5-acc-root flex-1 min-h-0 flex flex-col h-full p-0'
+            : 'ipos5-acc-root p-2';
         host.innerHTML = global.AccountingRibbon.render(activeTab) + pageHtml;
         syncLegacySahpPane(activeTab, isTabChanged);
         if (typeof global.syncCloseBar === 'function') global.syncCloseBar();
