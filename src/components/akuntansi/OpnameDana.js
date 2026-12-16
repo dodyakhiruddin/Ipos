@@ -374,6 +374,36 @@
         rerender();
     }
 
+    function syncDateTimeDraft(val) {
+        const clean = String(val || '').trim();
+        if (!clean) return;
+        state.dateTime = clean;
+        state.dateTimeManuallyEdited = true;
+        if (!state.refManuallyEdited && !state.editingRecordId && /^\d{4}-\d{2}-\d{2}/.test(clean)) {
+            state.refNo = global.AccountingStore.generateNextFundOpnameRef(state.dateTime);
+        }
+    }
+
+    function onTabOpened() {
+        if (state.editingRecordId) return;
+        const S = global.AccountingStore;
+        if (!S) return;
+        state.dateTime = getLocalDateTimeValue();
+        state.dateTimeManuallyEdited = false;
+        if (!state.refManuallyEdited) {
+            state.refNo = S.generateNextFundOpnameRef(state.dateTime);
+        }
+    }
+
+    function onTabClosed() {
+        if (state.editingRecordId) return;
+        state.dateTime = '';
+        state.dateTimeManuallyEdited = false;
+        if (!state.refManuallyEdited) {
+            state.refNo = '';
+        }
+    }
+
     function setDateTime(val) {
         state.dateTime = val || getLocalDateTimeValue();
         state.dateTimeManuallyEdited = Boolean(val);
@@ -1410,6 +1440,7 @@
                         <label class="ipos5-lbl">Tanggal &amp; Jam Opname</label>
                         <input type="datetime-local"
                             value="${esc(state.dateTime)}"
+                            oninput="AkuntansiOpnameDana.syncDateTimeDraft(this.value)"
                             onchange="AkuntansiOpnameDana.setDateTime(this.value)"
                             class="ipos5-input w-full font-mono">
                     </div>
@@ -1669,6 +1700,9 @@
     global.AkuntansiOpnameDana = {
         render,
         setSubTab,
+        syncDateTimeDraft,
+        onTabOpened,
+        onTabClosed,
         setDateTime,
         setRefNo,
         setCategoryFilter,

@@ -19995,6 +19995,18 @@ END $$;</div>
             const idx = globalTabs.findIndex(t => t.id === tabId);
             if (idx < 0) return;
             const tab = globalTabs[idx];
+            if (
+                (tab.viewId === 'laporan' && tab.subOpt === 'opname_dana') ||
+                (tab.viewId === 'akuntansi' && tab.subOpt === 'opname_dana') ||
+                (tab.viewId === 'ppob' && tab.subOpt === 'opname_saldo')
+            ) {
+                if (typeof AkuntansiOpnameDana !== 'undefined' && typeof AkuntansiOpnameDana.onTabClosed === 'function') {
+                    AkuntansiOpnameDana.onTabClosed();
+                }
+                if (tab.viewId === 'ppob' && typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.onOpnameTabClosed === 'function') {
+                    PpobTransferModule.onOpnameTabClosed();
+                }
+            }
             cleanupFormTabPane(tab);
             globalTabs.splice(idx, 1);
             tabHistory = tabHistory.filter(x => x !== tabId);
@@ -41359,6 +41371,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ? 'opname_saldo'
                 : (mode === 'riwayat' ? 'riwayat' : 'jasa');
             activeSubState.ppob = norm;
+            if (norm === 'opname_saldo' && (!targetTab || !targetTab._renderedOnce)) {
+                if (typeof AkuntansiOpnameDana !== 'undefined' && typeof AkuntansiOpnameDana.onTabOpened === 'function') {
+                    AkuntansiOpnameDana.onTabOpened();
+                }
+                if (typeof PpobTransferModule !== 'undefined' && typeof PpobTransferModule.onOpnameTabOpened === 'function') {
+                    PpobTransferModule.onOpnameTabOpened();
+                }
+            }
             if (typeof PpobTransferModule !== 'undefined') {
                 if (targetTab && restorePpobTabViewState(targetTab)) {
                     if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
@@ -47171,6 +47191,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const norm = typeof AkuntansiModule !== 'undefined' ? AkuntansiModule.normalizeSub(k) : (k || 'daftar_perkiraan');
             accSub = norm;
             activeSubState.akuntansi = norm;
+            if (norm === 'opname_dana' && (!targetTab || !targetTab._renderedOnce)) {
+                if (typeof AkuntansiOpnameDana !== 'undefined' && typeof AkuntansiOpnameDana.onTabOpened === 'function') {
+                    AkuntansiOpnameDana.onTabOpened();
+                }
+            }
             if (targetTab && typeof restoreAkuntansiTabViewState === 'function') restoreAkuntansiTabViewState(targetTab);
             renderAccounting(targetTab);
         }
@@ -48916,6 +48941,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 resetRlrFiltersToDefault(defRlr);
             }
 
+            if (activeReportTab === 'opname_dana' && (!targetTab || !targetTab._renderedOnce)) {
+                if (typeof AkuntansiOpnameDana !== 'undefined' && typeof AkuntansiOpnameDana.onTabOpened === 'function') {
+                    AkuntansiOpnameDana.onTabOpened();
+                }
+            }
             renderReportTopBar();
             renderReport();
             if (targetTab && typeof saveLaporanTabViewState === 'function') {

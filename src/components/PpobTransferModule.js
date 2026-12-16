@@ -2367,6 +2367,34 @@
         render();
     }
 
+    function syncMobileOpnameDateTimeDraft(val) {
+        const clean = String(val || '').trim();
+        if (!clean) return;
+        state.mobileOpname.dateTime = clean;
+        state.mobileOpname.dateTimeManuallyEdited = true;
+        if (!state.mobileOpname.refManuallyEdited && !state.mobileOpname.editingRecordId && /^\d{4}-\d{2}-\d{2}/.test(clean) && global.AccountingStore?.generateNextFundOpnameRef) {
+            state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+        }
+    }
+
+    function onOpnameTabOpened() {
+        if (state.mobileOpname.editingRecordId) return;
+        state.mobileOpname.dateTime = getLocalDateTimeValue();
+        state.mobileOpname.dateTimeManuallyEdited = false;
+        if (!state.mobileOpname.refManuallyEdited && global.AccountingStore?.generateNextFundOpnameRef) {
+            state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+        }
+    }
+
+    function onOpnameTabClosed() {
+        if (state.mobileOpname.editingRecordId) return;
+        state.mobileOpname.dateTime = '';
+        state.mobileOpname.dateTimeManuallyEdited = false;
+        if (!state.mobileOpname.refManuallyEdited) {
+            state.mobileOpname.refNo = '';
+        }
+    }
+
     function setMobileOpnameDateTime(val) {
         state.mobileOpname.dateTime = val || getLocalDateTimeValue();
         state.mobileOpname.dateTimeManuallyEdited = Boolean(val);
@@ -3251,6 +3279,7 @@
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal &amp; Jam</label>
                             <input type="datetime-local" value="${escHtml(m.dateTime)}"
+                                oninput="PpobTransferModule.syncMobileOpnameDateTimeDraft(this.value)"
                                 onchange="PpobTransferModule.setMobileOpnameDateTime(this.value)"
                                 class="w-full min-h-[40px] px-2 rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-mono outline-none">
                         </div>
@@ -4180,6 +4209,9 @@
         setMobileOpnameCategory,
         setMobileOpnameSearch,
         setMobileOpnameHistorySearch,
+        syncMobileOpnameDateTimeDraft,
+        onOpnameTabOpened,
+        onOpnameTabClosed,
         setMobileOpnameDateTime,
         setMobileOpnameRef,
         refreshMobileOpnameBalances,
