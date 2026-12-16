@@ -519,7 +519,11 @@
                 }
                 pushJ(t.id, t.date, 'PPOB_BRILINK', t.description || `${mod} ${t.customer || ''}`, t.cashier || t.user, lines, mod);
             } else if (mod === 'SERVICE') {
-                const tkt = activeServiceDpById.get(String(t.id).trim()) || (app.serviceTickets || []).find(x => x && x.id === t.id);
+                const linkedKey = String(t.serviceTicketId || t.id || '').trim();
+                const tkt = activeServiceDpById.get(linkedKey)
+                    || activeServiceDpById.get(String(t.id || '').trim())
+                    || (app.serviceTickets || []).find(x => x && (x.id === linkedKey || x.id === t.id));
+                const dpKey = tkt ? String(tkt.id || '').trim() : linkedKey;
                 const dpAmt = Math.max(0, Number(t.dp ?? tkt?.dp) || 0);
                 const remAmt = total - dpAmt;
                 const lines = [];
@@ -539,7 +543,7 @@
                     });
                 }
                 if (dpAmt > 0) {
-                    if (activeServiceDpById.has(String(t.id).trim())) {
+                    if (activeServiceDpById.has(dpKey)) {
                         lines.push({
                             accountCode: cfg.depositPelanggan,
                             debit: dpAmt,
