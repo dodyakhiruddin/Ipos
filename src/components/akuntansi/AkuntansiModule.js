@@ -1393,6 +1393,44 @@
                 border-top: 1px solid #CBD5E1;
                 padding: 4px 12px;
             }
+            /* Saldo Awal Piutang & Utang Combobox + DataGridView */
+            .sahp-combo-menu {
+                position: absolute;
+                left: 0;
+                right: 28px;
+                top: 22px;
+                z-index: 45;
+                max-height: 230px;
+                overflow-y: auto;
+                background: #ffffff;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+            }
+            .sahp-combo-item {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                padding: 4px 7px;
+                text-align: left;
+                font-size: 11px;
+                background: #ffffff;
+                border: none;
+                border-bottom: 1px solid #e5e7eb;
+                cursor: pointer;
+            }
+            .sahp-combo-item:last-child {
+                border-bottom: none;
+            }
+            .sahp-combo-item:hover,
+            .sahp-combo-item.is-hi {
+                background: #E8F5E9;
+                color: #14532d;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .sahp-grid-table tbody td,
+            .sahp-grid-table tbody td {
+                border-bottom: 1px solid #e2e8f0 !important;
+            }
         `;
         const st = document.createElement('style');
         st.id = 'ipos5-akuntansi-styles';
@@ -1699,23 +1737,10 @@
         render();
     }
 
-    function syncLegacySahpPane(norm, isTabChanged) {
+    function syncLegacySahpPane() {
         const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
-        if (!sahpPane) return;
-        const isHp = norm === 'saldo_awal_hutang' || norm === 'saldo_awal_piutang';
-        sahpPane.classList.toggle('hidden', !isHp);
-        if (isHp) {
-            if (typeof global.initSahpFormIfNeeded === 'function') global.initSahpFormIfNeeded();
-            if (isTabChanged && typeof global.resetSahpForm === 'function') {
-                const wantType = norm === 'saldo_awal_piutang' ? 'PIUTANG' : 'UTANG';
-                const wantCat = norm === 'saldo_awal_piutang' ? 'CUSTOMER' : 'SUPPLIER';
-                const curEdit = (document.getElementById('sahp-edit-id')?.value || '').trim();
-                if (!curEdit) global.resetSahpForm(wantType, wantCat, 'SALDO_AWAL');
-            }
-            if (typeof global.populateSahpPartyOptions === 'function') global.populateSahpPartyOptions(true);
-            if (typeof global.populateSahpNonDagangDatalist === 'function') global.populateSahpNonDagangDatalist();
-            if (typeof global.syncSahpModeAndCategoryUi === 'function') global.syncSahpModeAndCategoryUi();
-            if (typeof global.renderSahpTableAndSummary === 'function') global.renderSahpTableAndSummary();
+        if (sahpPane) {
+            sahpPane.classList.add('hidden');
         }
     }
 
@@ -1725,7 +1750,6 @@
         if (subOpt) activeTab = normalizeSub(subOpt);
         const host = document.getElementById('acc-ipos5-host');
         if (!host) return;
-        const isTabChanged = lastRenderedTab !== activeTab;
         lastRenderedTab = activeTab;
 
         let pageHtml = '';
@@ -1734,6 +1758,8 @@
             pageHtml = global.AkuntansiKasTransaksi.render(activeTab);
         } else if (activeTab === 'deposit_pelanggan' || activeTab === 'deposit_supplier' || activeTab === 'deposit_saldo') {
             pageHtml = global.AkuntansiDepositSaldo.render(activeTab);
+        } else if (activeTab === 'saldo_awal_hutang' || activeTab === 'saldo_awal_piutang') {
+            pageHtml = global.AkuntansiSaldoAwalHP.render(activeTab);
         } else if (activeTab === 'daftar_jurnal') pageHtml = global.AkuntansiDaftarJurnal.render();
         else if (activeTab === 'buku_besar') pageHtml = global.AkuntansiBukuBesar.render();
         else if (activeTab === 'opname_dana') pageHtml = global.AkuntansiOpnameDana.render();
@@ -1742,7 +1768,7 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeTab);
+        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeTab);
         const viewSec = document.getElementById('view-akuntansi');
         const viewsShell = document.getElementById('mdi-views-shell');
         if (viewSec) {

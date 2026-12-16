@@ -46672,9 +46672,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 ? 'NON_DAGANG'
                 : (activeUpSubTab === 'utang' ? 'SUPPLIER' : 'CUSTOMER');
             const targetType = activeUpSubTab === 'utang' ? 'UTANG' : 'PIUTANG';
-            switchTab('akuntansi', 'saldoawal_hp');
+            if (targetCat === 'NON_DAGANG' && typeof openDebtModal === 'function') {
+                openDebtModal(targetType);
+                return;
+            }
+            switchTab('akuntansi', targetType === 'PIUTANG' ? 'saldo_awal_piutang' : 'saldo_awal_hutang');
             setTimeout(() => {
-                resetSahpForm(targetType, targetCat, targetCat === 'NON_DAGANG' ? 'TRANSAKSI_BARU' : 'SALDO_AWAL');
+                document.getElementById('sahp-party-combo')?.focus();
             }, 30);
         }
 
@@ -47318,22 +47322,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
         function renderAccounting(targetTab = null) {
             if (typeof AkuntansiModule !== 'undefined' && document.getElementById('acc-ipos5-host')) {
+                const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
+                if (sahpPane) sahpPane.classList.add('hidden');
                 const sub = targetTab?.subOpt || activeSubState.akuntansi || accSub || 'daftar_perkiraan';
                 const norm = AkuntansiModule.normalizeSub(sub);
                 accSub = norm;
                 activeSubState.akuntansi = norm;
                 AkuntansiModule.render(norm);
                 return;
-            }
-            const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
-            const isSahp = accSub === 'saldoawal_hp' || accSub === 'saldo_awal_hutang' || accSub === 'saldo_awal_piutang';
-            if (sahpPane) sahpPane.classList.toggle('hidden', !isSahp);
-            if (isSahp) {
-                initSahpFormIfNeeded();
-                populateSahpPartyOptions(true);
-                populateSahpNonDagangDatalist();
-                syncSahpModeAndCategoryUi();
-                renderSahpTableAndSummary();
             }
         }
 
@@ -47357,11 +47353,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function openOpeningDebtFromMaster(defaultType = 'UTANG') {
-            switchAccSubTab('saldoawal_hp');
+            const isP = defaultType === 'PIUTANG';
+            switchAccSubTab(isP ? 'saldo_awal_piutang' : 'saldo_awal_hutang');
             setTimeout(() => {
-                const isP = defaultType === 'PIUTANG';
-                resetSahpForm(isP ? 'PIUTANG' : 'UTANG', isP ? 'CUSTOMER' : 'SUPPLIER', 'SALDO_AWAL');
-                document.getElementById('sahp-party-ac')?.focus();
+                document.getElementById('sahp-party-combo')?.focus();
             }, 30);
         }
 
@@ -47753,8 +47748,16 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         function editSahpEntry(id) { return editOpeningDebtEntry(id); }
 
         function openOpeningDebtEditFromAnywhere(id) {
-            switchAccSubTab('saldoawal_hp');
-            setTimeout(() => editOpeningDebtEntry(id), 30);
+            const rec = (appState.debtsReceivables || []).find(d => d && d.id === id);
+            if (rec && rec.isOpeningBalance && !rec.isNonTrade && typeof AkuntansiSaldoAwalHP !== 'undefined') {
+                const mode = rec.type === 'PIUTANG' ? 'piutang' : 'hutang';
+                switchAccSubTab(mode === 'piutang' ? 'saldo_awal_piutang' : 'saldo_awal_hutang');
+                setTimeout(() => AkuntansiSaldoAwalHP.openForParty(mode, rec.party, rec.id), 30);
+                return;
+            }
+            if (typeof openDebtEditModal === 'function') {
+                openDebtEditModal(id);
+            }
         }
 
         async function saveOpeningDebtEntry(e) {
@@ -62227,6 +62230,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/akuntansi/DaftarJurnal.js"></script>
     <script src="src/components/akuntansi/BukuBesar.js"></script>
     <script src="src/components/akuntansi/SaldoAwalDanSetting.js"></script>
+    <script src="src/components/akuntansi/SaldoAwalHutangPiutang.js"></script>
     <script src="src/components/akuntansi/TutupBukuBulanan.js"></script>
     <script src="src/components/akuntansi/OpnameDana.js"></script>
     <script src="src/components/akuntansi/AkuntansiModule.js"></script>

@@ -15,6 +15,7 @@
         { id: 'KAS', label: 'Kas' },
         { id: 'DEPOSIT', label: 'Deposit' },
         { id: 'PENYESUAIAN', label: 'Penyesuaian' },
+        { id: 'SALDO_AWAL', label: 'Saldo Awal' },
         { id: 'MANUAL', label: 'Input Manual' },
         { id: 'SEMUA', label: 'Semua Jurnal' }
     ];

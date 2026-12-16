@@ -723,17 +723,54 @@
             ], 'MUTASI_DANA');
         });
 
-        // 9. Pelunasan & Transaksi Baru Utang/Piutang -> Kas
+        // 9. Saldo Awal Piutang & Utang -> Posting ke Jurnal & Buku Besar (Lawan: Modal / Ekuitas Saldo Awal)
+        //    Serta Pelunasan & Transaksi Baru Utang/Piutang -> Kas
+        const openingCutOffDay = getOpeningCutOffDateIso(app);
         (app.debtsReceivables || []).forEach(d => {
             if (!d || !d.id) return;
             const isP = d.type === 'PIUTANG';
-            const debtAcc = d.isNonTrade
-                ? (isP ? cfg.piutangNonDagang : cfg.hutangNonDagang)
-                : (isP ? cfg.piutangUsaha : cfg.hutangUsaha);
+            const customAcc = d.accountCode && getAccountByCode(d.accountCode);
+            const debtAcc = (customAcc && !customAcc.isHeader)
+                ? customAcc.code
+                : (d.isNonTrade
+                    ? (isP ? cfg.piutangNonDagang : cfg.hutangNonDagang)
+                    : (isP ? cfg.piutangUsaha : cfg.hutangUsaha));
             const srvKey = String(d.id).replace(/^PIU/i, 'SRV');
             const hasActiveServiceDp = isP && (activeServiceDpById.has(srvKey) || activeServiceDpById.has(String(d.id)));
 
-            if (d.manual && !d.isOpeningBalance && d.initWallet && d.initWallet !== 'NONE') {
+            if (d.isOpeningBalance) {
+                const amt = Math.max(0, Math.round(Number(d.totalAmount) || 0));
+                if (amt > 0) {
+                    const eqAcc = cfg.ekuitasSaldoAwal || '3-9000';
+                    const invNo = String(d.sourceDocNo || d.id).trim();
+                    const jDate = d.openingDate ? toIsoDay(d.openingDate) : openingCutOffDay;
+                    const invDateIso = d.date ? toIsoDay(d.date) : jDate;
+                    const memoTxt = `${isP ? 'Saldo Awal Piutang' : 'Saldo Awal Utang'} ${d.party || ''} (${invNo}, Tgl ${invDateIso})`.trim();
+                    const lines = isP
+                        ? [
+                            { accountCode: debtAcc, debit: amt, kredit: 0, memo: memoTxt },
+                            { accountCode: eqAcc, debit: 0, kredit: amt, memo: memoTxt }
+                        ]
+                        : [
+                            { accountCode: eqAcc, debit: amt, kredit: 0, memo: memoTxt },
+                            { accountCode: debtAcc, debit: 0, kredit: amt, memo: memoTxt }
+                        ];
+                    pushJ(
+                        invNo,
+                        jDate,
+                        'SALDO_AWAL',
+                        `${isP ? 'Saldo Awal Piutang' : 'Saldo Awal Utang'} - ${d.party || '-'} (${invNo})`,
+                        d.user || 'ADMIN',
+                        lines,
+                        isP ? 'SALDO_AWAL_PIUTANG' : 'SALDO_AWAL_HUTANG',
+                        {
+                            isSubLedgerOpening: true,
+                            subType: isP ? 'saldo_awal_piutang' : 'saldo_awal_hutang',
+                            sortRef: `SA#${invNo}`
+                        }
+                    );
+                }
+            } else if (d.manual && d.initWallet && d.initWallet !== 'NONE') {
                 const amt = Math.max(0, Number(d.totalAmount) || 0);
                 const wAcc = resolveAccountForWallet(d.initWallet);
                 if (amt > 0) {
@@ -845,7 +882,7 @@
         if (!acc) return 0;
         let net = 0;
         getAllJournals().forEach(j => {
-            if (!j || j.category === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM' || j.category === 'TUTUP_TAHUN') return;
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening) || j.category === 'TUTUP_TAHUN') return;
             (j.lines || []).forEach(l => {
                 if (l.accountCode !== acc.code) return;
                 net += (Number(l.debit) || 0) - (Number(l.kredit) || 0);
@@ -1020,7 +1057,7 @@
         let bal = getAccountOpeningBalance(code);
 
         journals.forEach(j => {
-            if (!j || j.category === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM') return;
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
             (j.lines || []).forEach(l => {
                 if (l.accountCode !== code) return;
                 const d = Number(l.debit) || 0;
@@ -1046,7 +1083,7 @@
         if (!acc) return 0;
         let bal = 0;
         getAllJournals().forEach(j => {
-            if (!j || j.category === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM') return;
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
             (j.lines || []).forEach(l => {
                 if (l.accountCode !== code) return;
                 const d = Number(l.debit) || 0;
@@ -1162,7 +1199,7 @@
         let seq = 0;
 
         allJournals.forEach(j => {
-            if (!j || j.category === 'SALDO_AWAL' || j.noTransaksi === '0001/SA/UTM') return;
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
             (j.lines || []).forEach(l => {
                 if (l.accountCode !== accountCode) return;
                 const d = Number(l.debit) || 0;
@@ -1722,6 +1759,386 @@
 
         await persistAndSyncModules();
         return { ok: true, totalAktiva, totalPasivaModal, balanced: totalAktiva === totalPasivaModal };
+    }
+
+    function getOpeningCutOffDateIso(targetApp = null) {
+        const app = targetApp || ensureAccountingState();
+        if (!app) return todayIso();
+        const tsa = app.settings?.tanggal_saldo_awal;
+        if (tsa) return toIsoDay(tsa);
+        const obDate = app.openingBalances?.date;
+        if (obDate) return toIsoDay(obDate);
+        const saJ = (app.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+        if (saJ?.date) return toIsoDay(saJ.date);
+        const periods = Array.isArray(app.accountingPeriods) ? app.accountingPeriods : [];
+        const closed = periods.filter(p => p && p.isClosed).sort((a, b) => (b.year * 100 + b.month) - (a.year * 100 + a.month));
+        if (closed.length) {
+            const top = closed[0];
+            const nextMonth = top.month === 12 ? 1 : (top.month + 1);
+            const nextYear = top.month === 12 ? (top.year + 1) : top.year;
+            return `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+        }
+        return todayIso();
+    }
+
+    function resolveDefaultOpeningAccountCode(debtType = 'PIUTANG') {
+        const cfg = getAccountingSettings();
+        if (String(debtType || '').toUpperCase() === 'UTANG') {
+            const c21100 = getAccountByCode('2-1100');
+            if (c21100 && !c21100.isHeader) return c21100.code;
+            return cfg.hutangUsaha || '2-1100';
+        }
+        const c11220 = getAccountByCode('1-1220');
+        if (c11220 && !c11220.isHeader) return c11220.code;
+        return cfg.piutangUsaha || '1-1400';
+    }
+
+    async function saveOpeningDebtBatch({ type = 'PIUTANG', party = '', partyCode = '', rows = [], deletedIds = [], forceReversePayments = false } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        const cleanParty = String(party || '').trim();
+        if (!cleanParty) {
+            return { ok: false, error: `Pilih ${cleanType === 'PIUTANG' ? 'Pelanggan' : 'Supplier'} terlebih dahulu.` };
+        }
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        if (!Array.isArray(app.debtsReceivables)) app.debtsReceivables = [];
+
+        const cleanDeletedSet = new Set((deletedIds || []).map(x => String(x || '').trim()).filter(Boolean));
+        const usedInBatch = new Set();
+        const normalizedRows = [];
+
+        for (let i = 0; i < (rows || []).length; i++) {
+            const r = rows[i] || {};
+            const noTrx = String(r.noTransaksi || '').trim();
+            const origId = String(r.origId || '').trim();
+            const amt = Math.max(0, Math.round((Number(r.amount) || 0) * 100) / 100);
+            const accCode = String(r.accountCode || '').trim().toUpperCase() || resolveDefaultOpeningAccountCode(cleanType);
+            const dateIso = String(r.dateIso || '').trim();
+            const dueDateIso = String(r.dueDateIso || '').trim() || dateIso;
+
+            if (!noTrx) {
+                return { ok: false, error: `Baris ${i + 1}: No Transaksi wajib diisi.` };
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Format Tanggal tidak valid (gunakan DD/MM/YYYY).` };
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDateIso)) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Format Tanggal JT tidak valid (gunakan DD/MM/YYYY).` };
+            }
+            const acc = getAccountByCode(accCode);
+            if (!acc || acc.isHeader) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Kode Akun ${accCode} tidak ditemukan atau merupakan akun Header.` };
+            }
+            if (amt <= 0) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Nominal Jumlah harus lebih dari 0.` };
+            }
+
+            const batchKey = noTrx.toUpperCase();
+            if (usedInBatch.has(batchKey)) {
+                return { ok: false, error: `No Transaksi "${noTrx}" duplikat di dalam tabel.` };
+            }
+            usedInBatch.add(batchKey);
+
+            // Cek konflik No Transaksi di debtsReceivables lain (yang bukan dirinya sendiri dan tidak sedang dihapus)
+            const conflict = app.debtsReceivables.find(d => {
+                if (!d) return false;
+                if (origId && d.id === origId) return false;
+                if (cleanDeletedSet.has(d.id)) return false;
+                const dIdUp = String(d.id || '').trim().toUpperCase();
+                const dSrcUp = String(d.sourceDocNo || '').trim().toUpperCase();
+                return dIdUp === batchKey || (dSrcUp && dSrcUp === batchKey);
+            });
+            if (conflict) {
+                return { ok: false, error: `No Transaksi "${noTrx}" sudah digunakan pada transaksi lain (${conflict.party || '-'}).` };
+            }
+
+            const existing = origId ? app.debtsReceivables.find(d => d && d.id === origId) : null;
+            const paid = Math.max(0, Number(existing?.paidAmount) || 0);
+            if (existing && amt < paid) {
+                return { ok: false, error: `No Transaksi "${noTrx}" sudah dibayar Rp ${fmtRp(paid)}. Jumlah baru tidak boleh lebih kecil dari nominal yang sudah dibayar.` };
+            }
+
+            normalizedRows.push({
+                origId,
+                existing,
+                noTransaksi: noTrx,
+                dateIso,
+                dueDateIso,
+                accountCode: acc.code,
+                amount: Math.round(amt)
+            });
+        }
+
+        // Validasi entri yang dihapus bila sudah ada pembayaran
+        const deletedWithPay = [];
+        cleanDeletedSet.forEach(delId => {
+            const rec = app.debtsReceivables.find(d => d && d.id === delId && d.isOpeningBalance);
+            if (rec && ((Number(rec.paidAmount) || 0) > 0 || (Array.isArray(rec.payments) && rec.payments.length > 0))) {
+                deletedWithPay.push(rec);
+            }
+        });
+        if (deletedWithPay.length > 0 && !forceReversePayments) {
+            return {
+                ok: false,
+                needsPaymentConfirm: true,
+                paidDocs: deletedWithPay.map(x => ({ id: x.sourceDocNo || x.id, paidAmount: Number(x.paidAmount) || 0 })),
+                error: `${deletedWithPay.length} transaksi sudah memiliki pembayaran.`
+            };
+        }
+
+        // Hapus entri yang ditandai dihapus (tidak menyentuh stok/FIFO)
+        cleanDeletedSet.forEach(delId => {
+            const idx = app.debtsReceivables.findIndex(d => d && d.id === delId && d.isOpeningBalance);
+            if (idx < 0) return;
+            const rec = app.debtsReceivables[idx];
+            if (typeof global.removeLinkedDebt === 'function') {
+                global.removeLinkedDebt(delId);
+            } else {
+                (Array.isArray(rec.payments) ? rec.payments : []).forEach(p => {
+                    const pAmt = Number(p.amount) || 0;
+                    if (p.wallet && app.wallets && app.wallets[p.wallet] !== undefined) {
+                        if (rec.type === 'PIUTANG') app.wallets[p.wallet] -= pAmt;
+                        else app.wallets[p.wallet] += pAmt;
+                    }
+                });
+                app.debtsReceivables.splice(idx, 1);
+            }
+        });
+
+        const defaultLabel = cleanType === 'PIUTANG' ? 'Saldo Awal Piutang' : 'Saldo Awal Utang';
+        const nowIso = new Date().toISOString();
+        const activeUser = getActiveUser();
+
+        normalizedRows.forEach(r => {
+            const recDate = `${r.dateIso}T12:00:00.000Z`;
+            if (r.existing) {
+                const ex = r.existing;
+                const paid = Math.max(0, Number(ex.paidAmount) || 0);
+                const hasPay = paid > 0 || (Array.isArray(ex.payments) && ex.payments.length > 0);
+                if (!hasPay) {
+                    ex.id = r.noTransaksi;
+                }
+                ex.sourceDocNo = r.noTransaksi;
+                ex.type = cleanType;
+                ex.party = cleanParty;
+                ex.partyCode = partyCode || ex.partyCode || '';
+                ex.partyCategory = 'DAGANG';
+                ex.isNonTrade = false;
+                ex.date = recDate;
+                ex.dueDate = r.dueDateIso;
+                ex.openingDate = cutOffDate;
+                ex.accountCode = r.accountCode;
+                ex.totalAmount = r.amount;
+                ex.status = paid >= r.amount ? 'LUNAS' : 'BELUM_LUNAS';
+                ex.manual = true;
+                ex.fromSahp = true;
+                ex.isOpeningBalance = true;
+                ex.initWallet = 'NONE';
+                ex.entryMode = 'SALDO_AWAL';
+                ex.contraAccount = 'MODAL_SALDO_AWAL';
+                ex.openingNote = ex.openingNote || defaultLabel;
+                ex.description = `${defaultLabel} (${r.noTransaksi})`;
+                ex.updatedAt = nowIso;
+                ex.updatedBy = activeUser;
+            } else {
+                app.debtsReceivables.unshift({
+                    id: r.noTransaksi,
+                    sourceDocNo: r.noTransaksi,
+                    type: cleanType,
+                    partyCategory: 'DAGANG',
+                    isNonTrade: false,
+                    date: recDate,
+                    dueDate: r.dueDateIso,
+                    openingDate: cutOffDate,
+                    accountCode: r.accountCode,
+                    party: cleanParty,
+                    partyCode: partyCode || '',
+                    openingNote: defaultLabel,
+                    description: `${defaultLabel} (${r.noTransaksi})`,
+                    totalAmount: r.amount,
+                    paidAmount: 0,
+                    status: 'BELUM_LUNAS',
+                    payments: [],
+                    manual: true,
+                    fromSahp: true,
+                    initWallet: 'NONE',
+                    isOpeningBalance: true,
+                    entryMode: 'SALDO_AWAL',
+                    contraAccount: 'MODAL_SALDO_AWAL',
+                    user: activeUser,
+                    createdAt: nowIso
+                });
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, savedCount: normalizedRows.length, deletedCount: cleanDeletedSet.size };
+    }
+
+    async function deleteOpeningDebtsByParty({ type = 'PIUTANG', party = '', partyCode = '', forceReversePayments = false } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        const pKey = String(party || '').trim().toLowerCase();
+        const cKey = String(partyCode || '').trim().toLowerCase();
+        if (!pKey && !cKey) return { ok: false, error: 'Pilih pihak terlebih dahulu.' };
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        const targets = (app.debtsReceivables || []).filter(d => {
+            if (!d || !d.isOpeningBalance || d.isNonTrade || d.type !== cleanType) return false;
+            const dParty = String(d.party || '').trim().toLowerCase();
+            const dCode = String(d.partyCode || '').trim().toLowerCase();
+            return (pKey && dParty === pKey) || (cKey && (dCode === cKey || dParty === cKey));
+        });
+        if (!targets.length) {
+            return { ok: false, error: 'Tidak ada data saldo awal tersimpan untuk pihak ini.' };
+        }
+
+        const paidDocs = targets.filter(d => (Number(d.paidAmount) || 0) > 0 || (Array.isArray(d.payments) && d.payments.length > 0));
+        if (paidDocs.length > 0 && !forceReversePayments) {
+            return {
+                ok: false,
+                needsPaymentConfirm: true,
+                paidDocs: paidDocs.map(x => ({ id: x.sourceDocNo || x.id, paidAmount: Number(x.paidAmount) || 0 })),
+                error: `${paidDocs.length} transaksi sudah memiliki cicilan/pelunasan.`
+            };
+        }
+
+        targets.forEach(rec => {
+            if (typeof global.removeLinkedDebt === 'function') {
+                global.removeLinkedDebt(rec.id);
+            } else {
+                (Array.isArray(rec.payments) ? rec.payments : []).forEach(p => {
+                    const pAmt = Number(p.amount) || 0;
+                    if (p.wallet && app.wallets && app.wallets[p.wallet] !== undefined) {
+                        if (rec.type === 'PIUTANG') app.wallets[p.wallet] -= pAmt;
+                        else app.wallets[p.wallet] += pAmt;
+                    }
+                });
+                app.debtsReceivables = app.debtsReceivables.filter(x => x && x.id !== rec.id);
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, deletedCount: targets.length };
+    }
+
+    async function importOpeningDebtsBulk({ type = 'PIUTANG', entries = [] } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        if (!Array.isArray(entries) || !entries.length) {
+            return { ok: false, error: 'Tidak ada baris valid untuk diimpor.' };
+        }
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        if (!Array.isArray(app.debtsReceivables)) app.debtsReceivables = [];
+        const defaultAcc = resolveDefaultOpeningAccountCode(cleanType);
+        const defaultLabel = cleanType === 'PIUTANG' ? 'Saldo Awal Piutang' : 'Saldo Awal Utang';
+        const nowIso = new Date().toISOString();
+        const activeUser = getActiveUser();
+
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        entries.forEach(item => {
+            const noTrx = String(item.noTransaksi || '').trim();
+            const party = String(item.party || '').trim();
+            const partyCode = String(item.partyCode || '').trim();
+            const dateIso = String(item.dateIso || '').trim();
+            const dueDateIso = String(item.dueDateIso || '').trim() || dateIso;
+            const accCode = String(item.accountCode || '').trim().toUpperCase() || defaultAcc;
+            const amt = Math.round(Math.max(0, Number(item.amount) || 0));
+
+            if (!noTrx || !party || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || amt <= 0) {
+                skipped++;
+                return;
+            }
+            const acc = getAccountByCode(accCode);
+            const finalAcc = (acc && !acc.isHeader) ? acc.code : defaultAcc;
+            const recDate = `${dateIso}T12:00:00.000Z`;
+
+            const existing = app.debtsReceivables.find(d =>
+                d && (String(d.id || '').trim().toUpperCase() === noTrx.toUpperCase()
+                    || String(d.sourceDocNo || '').trim().toUpperCase() === noTrx.toUpperCase())
+            );
+            if (existing) {
+                if (!existing.isOpeningBalance || existing.type !== cleanType) {
+                    skipped++;
+                    return;
+                }
+                const paid = Math.max(0, Number(existing.paidAmount) || 0);
+                if (amt < paid) {
+                    skipped++;
+                    return;
+                }
+                existing.sourceDocNo = noTrx;
+                existing.party = party;
+                existing.partyCode = partyCode || existing.partyCode || '';
+                existing.date = recDate;
+                existing.dueDate = dueDateIso;
+                existing.openingDate = cutOffDate;
+                existing.accountCode = finalAcc;
+                existing.totalAmount = amt;
+                existing.status = paid >= amt ? 'LUNAS' : 'BELUM_LUNAS';
+                existing.updatedAt = nowIso;
+                existing.updatedBy = activeUser;
+                updated++;
+            } else {
+                app.debtsReceivables.unshift({
+                    id: noTrx,
+                    sourceDocNo: noTrx,
+                    type: cleanType,
+                    partyCategory: 'DAGANG',
+                    isNonTrade: false,
+                    date: recDate,
+                    dueDate: dueDateIso,
+                    openingDate: cutOffDate,
+                    accountCode: finalAcc,
+                    party,
+                    partyCode,
+                    openingNote: defaultLabel,
+                    description: `${defaultLabel} (${noTrx})`,
+                    totalAmount: amt,
+                    paidAmount: 0,
+                    status: 'BELUM_LUNAS',
+                    payments: [],
+                    manual: true,
+                    fromSahp: true,
+                    initWallet: 'NONE',
+                    isOpeningBalance: true,
+                    entryMode: 'SALDO_AWAL',
+                    contraAccount: 'MODAL_SALDO_AWAL',
+                    user: activeUser,
+                    createdAt: nowIso
+                });
+                added++;
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, added, updated, skipped };
     }
 
     function resolveKasJournalMode(j) {
@@ -3262,6 +3679,11 @@
         hasExplicitOpeningBalanceForWallet,
         getAccountOpeningBalance,
         getAccountOpeningBalanceByWalletId,
-        syncOpeningJournalBalanceForAccount
+        syncOpeningJournalBalanceForAccount,
+        getOpeningCutOffDateIso,
+        resolveDefaultOpeningAccountCode,
+        saveOpeningDebtBatch,
+        deleteOpeningDebtsByParty,
+        importOpeningDebtsBulk
     };
 })(window);
