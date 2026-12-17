@@ -71,17 +71,17 @@
     };
 
     const NAV_ICON_MAP = {
-        masterdata:   'Database',
-        pembelian:    'ShoppingBag',
-        kasir:        'ShoppingCart',
-        cetakvoucher: 'Cpu',
-        ppob:         'Zap',
+        masterdata:   'FolderOpen',
+        pembelian:    'ShoppingCart',
+        kasir:        'Banknote',
+        cetakvoucher: 'Cog',
+        ppob:         'Smartphone',
         servicehp:    'Wrench',
-        persediaan:   'Boxes',
+        persediaan:   'Package',
         sumberdana:   'Wallet',
-        akuntansi:    'Scale',
+        akuntansi:    'Calculator',
         laporan:      'BarChart3',
-        pengaturan:   'Settings',
+        pengaturan:   'SlidersHorizontal',
         petunjuk:     'BookOpen'
     };
 
@@ -90,12 +90,13 @@
         'fa-boxes': 'Boxes',
         'fa-truck': 'Truck',
         'fa-users': 'Users',
+        'fa-user-tie': 'Briefcase',
         'fa-layer-group': 'Layers',
         'fa-clipboard-list': 'ClipboardList',
         'fa-tasks': 'LayoutGrid',
         'fa-print': 'Printer',
         'fa-tags': 'Tags',
-        'fa-plus-circle': 'PlusCircle',
+        'fa-plus-circle': 'SquarePlus',
         'fa-cash-register': 'Calculator',
         'fa-bolt': 'Zap',
         'fa-university': 'Landmark',
@@ -104,10 +105,11 @@
         'fa-file-invoice-dollar': 'FileSpreadsheet',
         'fa-tools': 'Wrench',
         'fa-wallet': 'Wallet',
-        'fa-chart-line': 'TrendingUp',
+        'fa-chart-line': 'LineChart',
         'fa-chart-pie': 'PieChart',
         'fa-chart-bar': 'BarChart3',
         'fa-undo-alt': 'Undo2',
+        'fa-undo': 'Undo2',
         'fa-hand-holding-usd': 'Coins',
         'fa-coins': 'Coins',
         'fa-search': 'Search',
@@ -116,7 +118,7 @@
         'fa-money-bill-wave': 'Banknote',
         'fa-money-check-alt': 'CreditCard',
         'fa-receipt': 'Receipt',
-        'fa-list-alt': 'List',
+        'fa-list-alt': 'ClipboardList',
         'fa-sim-card': 'Cpu',
         'fa-book': 'Book',
         'fa-book-open': 'BookOpen',
@@ -135,20 +137,30 @@
         'fa-history': 'History',
         'fa-clipboard-check': 'ClipboardCheck',
         'fa-sign-out-alt': 'LogOut',
-        'fa-sliders-h': 'Sliders',
-        'fa-calendar-alt': 'Calendar',
+        'fa-sign-in-alt': 'LogIn',
+        'fa-sliders-h': 'SlidersHorizontal',
+        'fa-calendar-alt': 'CalendarRange',
         'fa-hashtag': 'Hash',
+        'fa-id-badge': 'IdCard',
         'fa-desktop': 'Monitor',
         'fa-palette': 'Palette',
         'fa-info-circle': 'Info',
         'fa-exclamation-triangle': 'AlertTriangle',
         'fa-window-restore': 'AppWindow',
-        'fa-question-circle': 'HelpCircle',
+        'fa-question-circle': 'BookOpenCheck',
         'fa-file-export': 'FileOutput',
         'fa-shield-alt': 'ShieldCheck',
         'fa-sitemap': 'Layers',
         'fa-lock': 'Lock',
-        'fa-sync-alt': 'RotateCcw'
+        'fa-sync-alt': 'RotateCcw',
+        'fa-check-circle': 'BadgeCheck',
+        'fa-moon': 'Moon',
+        'fa-leaf': 'Leaf',
+        'fa-toggle-on': 'ToggleRight',
+        'fa-download': 'Download',
+        'fa-upload': 'Upload',
+        'fa-clock': 'Clock',
+        'fa-eraser': 'Eraser'
     };
 
     const PREFIX_TO_LUCIDE = {
@@ -173,16 +185,16 @@
             labarugi: 'TrendingUp',
             neraca: 'Scale',
             saldo_awal_pencil: 'PenLine',
-            setting_perkiraan: 'Sliders',
+            setting_perkiraan: 'SlidersHorizontal',
             tutup_buku_bulanan: 'Lock',
             tutup_tahun: 'CalendarCheck2',
             opname_dana: 'ClipboardCheck'
         },
         pgt: {
             data_user: 'UserCog',
-            data_perusahaan: 'Store',
-            pengaturan_umum: 'Settings',
-            periode: 'Calendar',
+            data_perusahaan: 'Building2',
+            pengaturan_umum: 'Settings2',
+            periode: 'CalendarRange',
             setting_nomor: 'Hash',
             printer: 'Printer',
             customer_display: 'Monitor',
@@ -192,10 +204,10 @@
             log_aktivitas: 'Activity',
             analisa_sistem: 'AlertTriangle',
             modul_terbuka: 'AppWindow',
-            panduan: 'HelpCircle',
-            import_excel: 'FileInput',
+            panduan: 'BookOpenCheck',
+            import_excel: 'FileUp',
             versi_lama: 'History',
-            export_excel: 'FileOutput',
+            export_excel: 'FileDown',
             backup_restore: 'HardDrive',
             kosongkan_data: 'Trash2',
             pengaturan_db: 'Database',
@@ -228,7 +240,7 @@
     }
 
     function resolveLucideName(ic) {
-        if (!ic) return 'Circle';
+        if (!ic) return 'LayoutGrid';
         const s = String(ic).trim();
         if (s.includes(':')) {
             const idx = s.indexOf(':');
@@ -239,21 +251,58 @@
             }
         }
         if (FA_TO_LUCIDE[s]) return FA_TO_LUCIDE[s];
-        if (global.lucide && global.lucide[s]) return s;
-        return 'Circle';
+        const nodes = global.LucideIconNodes;
+        const L = global.lucide;
+        if ((nodes && nodes[s]) || (L && (L[s] || L.icons?.[s]))) return s;
+        return 'LayoutGrid';
+    }
+
+    function escapeAttr(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function serializeIconNodes(nodes) {
+        if (!Array.isArray(nodes)) return '';
+        return nodes.map(node => {
+            if (!Array.isArray(node) || !node[0]) return '';
+            const tag = String(node[0]).replace(/[^a-zA-Z0-9_-]/g, '');
+            const attrs = node[1] && typeof node[1] === 'object' ? node[1] : {};
+            const attrStr = Object.entries(attrs)
+                .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
+                .join('');
+            const children = Array.isArray(node[2]) ? serializeIconNodes(node[2]) : '';
+            return children ? `<${tag}${attrStr}>${children}</${tag}>` : `<${tag}${attrStr}/>`;
+        }).join('');
     }
 
     function renderLucide(pascalName, size = 24, strokeWidth = 1.8, extraClass = '') {
         const sw = Number(strokeWidth) || 1.8;
         const sz = Number(size) || 24;
-        const cacheKey = `${pascalName}|${sz}|${sw}|${extraClass}`;
+        const requested = String(pascalName || '').trim() || 'LayoutGrid';
+        const cacheKey = `${requested}|${sz}|${sw}|${extraClass}`;
         if (_svgCache.has(cacheKey)) return _svgCache.get(cacheKey);
 
+        const nodesMap = global.LucideIconNodes;
         const L = global.lucide;
-        const iconDef = L && (L[pascalName] || L.icons?.[pascalName] || L.Circle);
-        if (L && typeof L.createElement === 'function' && iconDef) {
+        const iconNodes =
+            (nodesMap && (nodesMap[requested] || nodesMap.LayoutGrid)) ||
+            (L && (L[requested] || L.icons?.[requested] || L.LayoutGrid || L.icons?.LayoutGrid));
+
+        if (Array.isArray(iconNodes) && iconNodes.length > 0) {
+            const cls = `lucide-theme-svg${extraClass ? ' ' + extraClass : ''}`;
+            const inner = serializeIconNodes(iconNodes);
+            const html = `<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="${escapeAttr(cls)}">${inner}</svg>`;
+            _svgCache.set(cacheKey, html);
+            return html;
+        }
+
+        if (L && typeof L.createElement === 'function' && iconNodes) {
             try {
-                const el = L.createElement(iconDef, {
+                const el = L.createElement(iconNodes, {
                     width: sz,
                     height: sz,
                     'stroke-width': sw,
@@ -265,7 +314,9 @@
                 return html;
             } catch (_) {}
         }
-        return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>`;
+
+        // Fallback ikon grid terstruktur (bukan lingkaran)
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide-theme-svg"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>`;
     }
 
     function renderRibbonIcon(ic, small = false, themeId = null) {

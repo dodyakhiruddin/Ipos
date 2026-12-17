@@ -954,15 +954,15 @@
         const ITM = global.IconThemeManager;
         const renderIco = (name, size, sw) => ITM ? ITM.renderLucide(name, size, sw) : '';
         const navSamples = [
-            { label: 'Master', icon: 'Database', color: '#D97706', bold: '#B45309', soft: 'rgba(217,119,6,0.14)' },
-            { label: 'Beli', icon: 'ShoppingBag', color: '#EA580C', bold: '#C2410C', soft: 'rgba(234,88,12,0.14)' },
-            { label: 'Jual', icon: 'ShoppingCart', color: '#16A34A', bold: '#15803D', soft: 'rgba(22,163,74,0.14)' },
-            { label: 'PPOB', icon: 'Zap', color: '#2563EB', bold: '#1D4ED8', soft: 'rgba(37,99,235,0.14)' }
+            { label: 'Master', icon: 'FolderOpen', color: '#D97706', bold: '#B45309', soft: 'rgba(217,119,6,0.14)' },
+            { label: 'Beli', icon: 'ShoppingCart', color: '#EA580C', bold: '#C2410C', soft: 'rgba(234,88,12,0.14)' },
+            { label: 'Jual', icon: 'Banknote', color: '#16A34A', bold: '#15803D', soft: 'rgba(22,163,74,0.14)' },
+            { label: 'PPOB', icon: 'Smartphone', color: '#2563EB', bold: '#1D4ED8', soft: 'rgba(37,99,235,0.14)' }
         ];
         const ribbonSamples = [
             { label: 'Service', icon: 'Wrench', color: '#0D9488', bold: '#0F766E', soft: 'rgba(13,148,136,0.14)', active: false },
-            { label: 'Stok', icon: 'Boxes', color: '#A16207', bold: '#78350F', soft: 'rgba(161,98,7,0.15)', active: true },
-            { label: 'Akuntansi', icon: 'Scale', color: '#4F46E5', bold: '#4338CA', soft: 'rgba(79,70,229,0.14)', active: false },
+            { label: 'Persediaan', icon: 'Package', color: '#A16207', bold: '#78350F', soft: 'rgba(161,98,7,0.15)', active: true },
+            { label: 'Akuntansi', icon: 'Calculator', color: '#4F46E5', bold: '#4338CA', soft: 'rgba(79,70,229,0.14)', active: false },
             { label: 'Laporan', icon: 'BarChart3', color: '#E11D48', bold: '#BE123C', soft: 'rgba(225,29,72,0.14)', active: false }
         ];
 
@@ -1030,7 +1030,7 @@
 
         const cardsHtml = themes.map((th, idx) => {
             const isActive = th.id === activeId;
-            const checkSvg = ITM ? ITM.renderLucide('CheckCircle2', 16, 2.2) : '';
+            const checkSvg = ITM ? ITM.renderLucide('BadgeCheck', 16, 2.2) : '';
             return `
                 <button type="button"
                     onclick="PengaturanCoreModules.selectIconTheme('${esc(th.id)}')"

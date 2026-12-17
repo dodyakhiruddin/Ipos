@@ -209,7 +209,7 @@
                 g('customer_display', 'Customer Display', () => openModule('customer_display'), sub === 'customer_display', null, true, canGeneral),
                 g('tema', 'Tema', null, sub === 'tema', [
                     { id: 'tema_custom', label: 'Kustomisasi Tema & Ukuran Font', ic: 'fa-palette', active: sub === 'tema', fn: () => openModule('tema') },
-                    { id: 'tema_ikon', label: 'Tema Ikon Menu & Ribbon', ic: 'fa-palette', active: sub === 'tema_ikon', fn: () => openModule('tema_ikon') },
+                    { id: 'tema_ikon', label: 'Tema Ikon Menu & Ribbon', ic: 'pgt:tema_ikon', active: sub === 'tema_ikon', fn: () => openModule('tema_ikon') },
                     { id: 'tema_green', label: 'Preset: Hijau Tua & Emas (Default)', ic: 'fa-check-circle', active: false, fn: () => global.PengaturanModule?.applyThemePreset('emerald-gold') },
                     { id: 'tema_dark', label: 'Preset: Mode Gelap (Dark Mode)', ic: 'fa-moon', active: false, fn: () => global.PengaturanModule?.applyThemePreset('dark-mode') },
                     { id: 'tema_sage', label: 'Preset: Hijau Sage Terang', ic: 'fa-leaf', active: false, fn: () => global.PengaturanModule?.applyThemePreset('light-sage') },
