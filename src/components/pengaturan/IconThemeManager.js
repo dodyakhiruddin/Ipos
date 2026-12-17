@@ -93,6 +93,7 @@
         cetakvoucher: { color: '#0891B2', bold: '#0E7490', bright: '#E2E8F0', t6: '#475569', softBg: 'rgba(8, 145, 178, 0.14)',  softBorder: 'rgba(8, 145, 178, 0.28)' },   // Cyan / Slate
         ppob:         { color: '#2563EB', bold: '#1D4ED8', bright: '#7DD3FC', t6: '#2563EB', softBg: 'rgba(37, 99, 235, 0.14)',  softBorder: 'rgba(37, 99, 235, 0.28)' },   // Biru / Sky
         servicehp:    { color: '#0D9488', bold: '#0F766E', bright: '#5EEAD4', t6: '#0D9488', softBg: 'rgba(13, 148, 136, 0.14)', softBorder: 'rgba(13, 148, 136, 0.28)' },  // Toska
+        ppob_service: { color: '#2563EB', bold: '#1D4ED8', bright: '#7DD3FC', t6: '#2563EB', softBg: 'rgba(37, 99, 235, 0.14)',  softBorder: 'rgba(37, 99, 235, 0.28)' },   // Biru / Sky
         persediaan:   { color: '#A16207', bold: '#78350F', bright: '#FDE047', t6: '#B45309', softBg: 'rgba(161, 98, 7, 0.15)',  softBorder: 'rgba(161, 98, 7, 0.30)' },   // Cokelat Emas / Kuning Pasir
         sumberdana:   { color: '#059669', bold: '#047857', bright: '#6EE7B7', t6: '#059669', softBg: 'rgba(5, 150, 105, 0.14)',  softBorder: 'rgba(5, 150, 105, 0.28)' },  // Emerald
         akuntansi:    { color: '#4F46E5', bold: '#4338CA', bright: '#C7D2FE', t6: '#4F46E5', softBg: 'rgba(79, 70, 229, 0.14)',  softBorder: 'rgba(79, 70, 229, 0.28)' },  // Indigo
@@ -108,6 +109,7 @@
         cetakvoucher: 'Cog',
         ppob:         'Smartphone',
         servicehp:    'Wrench',
+        ppob_service: 'Smartphone',
         persediaan:   'Package',
         sumberdana:   'Wallet',
         akuntansi:    'Calculator',
@@ -246,6 +248,13 @@
             kosongkan_data: 'Trash2',
             pengaturan_db: 'Database',
             cloud_sync: 'Cloud'
+        },
+        ps: {
+            jasa_transfer_ppob: 'ArrowLeftRight',
+            riwayat_transaksi: 'History',
+            data_service: 'ClipboardList',
+            terima_service: 'Smartphone',
+            nota_service: 'Receipt'
         }
     };
 
@@ -380,6 +389,10 @@
         }
         if (typeof ic === 'string' && ic.startsWith('acc:') && global.AkuntansiIcons && typeof global.AkuntansiIcons.getIconSvg === 'function') {
             const flatSvg = global.AkuntansiIcons.getIconSvg(ic.slice(4));
+            if (flatSvg) return flatSvg;
+        }
+        if (typeof ic === 'string' && ic.startsWith('ps:') && global.PpobServiceIcons && typeof global.PpobServiceIcons.getIconSvg === 'function') {
+            const flatSvg = global.PpobServiceIcons.getIconSvg(ic.slice(3));
             if (flatSvg) return flatSvg;
         }
         const tId = normalizeThemeId(themeId || getTheme());
@@ -577,6 +590,18 @@
             html body #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-ico-sm svg.ipos5-flat-akuntansi-sm {
                 width: 16px !important;
                 height: 16px !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico {
+                width: 36px !important;
+                height: 36px !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico svg.ipos5-flat-svg,
+            html body #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico svg.ipos5-flat-ppob-service {
+                width: 36px !important;
+                height: 36px !important;
             }
 
             /* -----------------------------------------------------------------------
@@ -1291,11 +1316,100 @@
                 width: 16px !important;
                 height: 16px !important;
             }
+            /* PPOB & Service Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 */
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service {
+                height: 94px !important;
+                min-height: 92px !important;
+                max-height: 96px !important;
+                background: #1B5E20 !important;
+                border-top: 1px solid rgba(102, 187, 106, 0.35) !important;
+                border-bottom: 1px solid #103A14 !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                display: flex !important;
+                align-items: stretch !important;
+                padding: 0 4px !important;
+                gap: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-group {
+                padding: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                align-items: stretch !important;
+                height: 100% !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-group-items {
+                display: flex !important;
+                align-items: stretch !important;
+                gap: 2px !important;
+                padding: 2px 6px 1px 6px !important;
+                height: auto !important;
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-group-label {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+                height: 18px !important;
+                background: #144718 !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                border-radius: 2px !important;
+                margin: 0 5px 3px 5px !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 10px !important;
+                font-weight: 500 !important;
+                line-height: 1.1 !important;
+                color: rgba(255, 255, 255, 0.72) !important;
+                text-align: center !important;
+                padding: 0 10px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-sep {
+                display: block !important;
+                width: 0 !important;
+                border-left: none !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                margin: 4px 0 !important;
+                align-self: stretch !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-btn {
+                width: auto !important;
+                min-width: 62px !important;
+                max-width: none !important;
+                height: 100% !important;
+                padding: 4px 6px !important;
+                gap: 2px !important;
+                justify-content: flex-start !important;
+                align-items: center !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico svg.ipos5-flat-svg,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-ico svg.ipos5-flat-ppob-service {
+                width: 36px !important;
+                height: 36px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-lbl {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 11px !important;
+                font-weight: 400 !important;
+                color: #FFFFFF !important;
+                line-height: 1.15 !important;
+                text-align: center !important;
+                white-space: nowrap !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-btn.active .ipos-rib-lbl {
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+            }
             @media (max-width: 639px) {
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan,
-                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi {
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service {
                     display: none !important;
                 }
             }

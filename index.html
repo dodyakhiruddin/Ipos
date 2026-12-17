@@ -36,6 +36,7 @@
     <script src="src/components/penjualan/PenjualanModule.js"></script>
     <script src="src/components/persediaan/PersediaanIcons.js"></script>
     <script src="src/components/akuntansi/AkuntansiIcons.js"></script>
+    <script src="src/components/ppob/PpobServiceIcons.js"></script>
     <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
@@ -5270,18 +5271,6 @@
                     </button>
                     <div id="mobile-sub-cetakvoucher" class="mobile-sub-list hidden"></div>
 
-                    <button onclick="handleSidebarNavClick('ppob')" id="nav-ppob" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Transaksi PPOB & BRILink">
-                        <i class="fas fa-bolt w-4 text-center text-sky-300"></i>
-                        <span>PPOB</span>
-                    </button>
-                    <div id="mobile-sub-ppob" class="mobile-sub-list hidden"></div>
-
-                    <button onclick="handleSidebarNavClick('servicehp')" id="nav-servicehp" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="Service">
-                        <i class="fas fa-tools w-4 text-center text-rose-400"></i>
-                        <span>Service</span>
-                    </button>
-                    <div id="mobile-sub-servicehp" class="mobile-sub-list hidden"></div>
-
                     <button onclick="handleSidebarNavClick('persediaan')" id="nav-persediaan" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left">
                         <i class="fas fa-boxes w-4 text-center text-amber-300"></i>
                         <span>Persediaan</span>
@@ -5298,6 +5287,11 @@
                         <span>Akuntansi</span>
                     </button>
                     <div id="mobile-sub-akuntansi" class="mobile-sub-list hidden"></div>
+
+                    <button onclick="handleSidebarNavClick('ppob_service')" id="nav-ppob_service" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left" title="PPOB &amp; Service">
+                        <span>PPOB &amp; Service</span>
+                    </button>
+                    <div id="mobile-sub-ppob_service" class="mobile-sub-list hidden"></div>
 
                     <button onclick="handleSidebarNavClick('laporan')" id="nav-laporan" class="ipos-sidebar-item w-full flex items-center gap-3 px-3.5 py-2 text-left">
                         <i class="fas fa-chart-bar w-4 text-center text-sky-300"></i>
@@ -17437,8 +17431,7 @@ END $$;</div>
             setVis('nav-kasir', hasAnyPermission(['sales.kasir', 'sales.faktur']));
             setVis('nav-persediaan', hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']));
             setVis('nav-cetakvoucher', hasPermission('voucher.assemble'));
-            setVis('nav-ppob', hasPermission('ppob.transact'));
-            setVis('nav-servicehp', hasPermission('service.manage'));
+            setVis('nav-ppob_service', hasAnyPermission(['ppob.transact', 'service.manage']));
             setVis('nav-sumberdana', hasPermission('wallet.view'));
             setVis('nav-akuntansi', hasAnyPermission(['acc.view', 'acc.biaya', 'acc.saldo_awal', 'debt.manage']));
             setVis('nav-laporan', hasAnyPermission(['report.view', 'report.profit']));
@@ -19453,7 +19446,16 @@ END $$;</div>
                     riwayat: { id: 'ppob-riwayat', title: 'Riwayat Transaksi PPOB' }
                 };
                 const m = map[sub] || map.jasa;
-                return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob' };
+                return { id: m.id, viewId: 'ppob', subOpt: sub, title: m.title, ribbonTab: 'ppob_service' };
+            }
+            if (viewId === 'servicehp') {
+                return {
+                    id: 'servicehp',
+                    viewId: 'servicehp',
+                    subOpt: subOpt || null,
+                    title: TAB_LABELS.servicehp || 'Data Service',
+                    ribbonTab: 'ppob_service'
+                };
             }
             if (viewId === 'persediaan') {
                 const rawSub = subOpt || activeSubState.persediaan || 'item_masuk';
@@ -19724,7 +19726,8 @@ END $$;</div>
                 });
                 restoreTabIds(target.paneEl);
                 restoreFormTabDraftState(target);
-                activeRibbonTab = target.ribbonTab || activeRibbonTab;
+                const rawFormRib = target.ribbonTab || activeRibbonTab;
+                activeRibbonTab = (rawFormRib === 'ppob' || rawFormRib === 'servicehp') ? 'ppob_service' : rawFormRib;
                 if (target.modalId === 'service-intake-modal') activeSubState.servicehp = 'terima';
                 else if (target.modalId === 'service-kwitansi-modal') activeSubState.servicehp = 'nota';
                 else if (target.modalId === 'vf-form-modal') activeSubState.cetakvoucher = target.assemblyType === 'PERDANA' ? 'baru_perdana' : 'baru_voucher';
@@ -19769,7 +19772,8 @@ END $$;</div>
                 if (viewId === 'dashboard') {
                     masterdataRibbonSub = 'dashboard';
                 } else {
-                    activeRibbonTab = target.ribbonTab || viewId;
+                    const rawViewRib = target.ribbonTab || viewId;
+                    activeRibbonTab = (rawViewRib === 'ppob' || rawViewRib === 'servicehp') ? 'ppob_service' : rawViewRib;
                 }
                 if (viewId === 'servicehp') activeSubState.servicehp = 'daftar';
                 else if (viewId === 'cetakvoucher') activeSubState.cetakvoucher = 'daftar';
@@ -19801,7 +19805,9 @@ END $$;</div>
             }
 
             activeRibbonMenu = activeRibbonTab;
-            const navHighlightId = activeRibbonTab === 'sumberdana' ? 'akuntansi' : activeRibbonTab;
+            const navHighlightId = activeRibbonTab === 'sumberdana'
+                ? 'akuntansi'
+                : ((activeRibbonTab === 'ppob' || activeRibbonTab === 'servicehp') ? 'ppob_service' : activeRibbonTab);
             document.querySelectorAll('.ipos-sidebar-item').forEach(btn => btn.classList.remove('active'));
             document.getElementById(`nav-${navHighlightId}`)?.classList.add('active');
             document.getElementById('ribbon-help-btn')?.classList.toggle('ring-2', activeRibbonTab === 'petunjuk');
@@ -21806,29 +21812,33 @@ END $$;</div>
                         ])
                     ]);
                 }
-                case 'ppob': {
+                case 'ppob':
+                case 'servicehp':
+                case 'ppob_service': {
+                    const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
                     const isPpobActive = (k) => {
-                        const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
-                        const normActive = (activeSubState.ppob === 'opname_saldo' || activeSubState.ppob === 'opname_dana')
-                            ? 'opname_saldo'
-                            : (activeSubState.ppob === 'riwayat' ? 'riwayat' : 'jasa');
+                        const normActive = activeSubState.ppob === 'riwayat' ? 'riwayat' : 'jasa';
                         return Boolean(cur && cur.viewId === 'ppob' && normActive === k);
                     };
+                    const isServiceActive = (k) => {
+                        if (!cur) return false;
+                        if (k === 'daftar') return cur.viewId === 'servicehp';
+                        if (k === 'terima') return cur.kind === 'form' && cur.modalId === 'service-intake-modal';
+                        if (k === 'nota') return cur.kind === 'form' && cur.modalId === 'service-kwitansi-modal';
+                        return false;
+                    };
                     return pack([
-                        grp('Menu PPOB', [
-                            g(C.blue, 'fa-exchange-alt', 'Jasa Transfer\n& PPOB', () => setPpobMode('jasa'), isPpobActive('jasa'), null, false, hasPermission('ppob.transact')),
-                            g(C.indigo, 'fa-history', 'Riwayat\nTransaksi', () => setPpobMode('riwayat'), isPpobActive('riwayat'), null, false, hasPermission('ppob.transact'))
+                        grp('PPOB & Transfer', [
+                            g(C.blue, 'ps:jasa_transfer_ppob', 'Jasa Transfer\n& PPOB', () => setPpobMode('jasa'), isPpobActive('jasa'), null, false, hasPermission('ppob.transact')),
+                            g(C.indigo, 'ps:riwayat_transaksi', 'Riwayat\nTransaksi', () => setPpobMode('riwayat'), isPpobActive('riwayat'), null, false, hasPermission('ppob.transact'))
+                        ]),
+                        grp('Service', [
+                            g(C.rose, 'ps:data_service', 'Data\nService', () => switchTab('servicehp'), isServiceActive('daftar'), null, false, hasPermission('service.manage')),
+                            g(C.blue, 'ps:terima_service', 'Terima\nService', () => openServiceIntakeFormTab(), isServiceActive('terima'), null, false, hasPermission('service.manage')),
+                            g(C.emerald, 'ps:nota_service', 'Nota\nService', () => openServiceKwitansiTab(), isServiceActive('nota'), null, false, hasPermission('service.manage'))
                         ])
                     ]);
                 }
-                case 'servicehp':
-                    return pack([
-                        grp('Service', [
-                            g(C.rose, 'fa-list-alt', 'Data\nService', () => switchTab('servicehp'), activeSubState.servicehp === 'daftar', null, false, hasPermission('service.manage')),
-                            g(C.blue, 'fa-receipt', 'Terima\nService', () => openServiceIntakeFormTab(), activeSubState.servicehp === 'terima', null, false, hasPermission('service.manage')),
-                            g(C.emerald, 'fa-file-invoice-dollar', 'Nota\nService', () => openServiceKwitansiTab(), activeSubState.servicehp === 'nota', null, false, hasPermission('service.manage'))
-                        ])
-                    ]);
                 case 'cetakvoucher':
                     return pack([
                         grp('Perakitan', [
@@ -21970,11 +21980,13 @@ END $$;</div>
             const isPembelianRibbon = activeRibbonTab === 'pembelian';
             const isPenjualanRibbon = activeRibbonTab === 'kasir';
             const isPengaturanRibbon = activeRibbonTab === 'pengaturan';
+            const isPpobServiceRibbon = activeRibbonTab === 'ppob_service' || activeRibbonTab === 'ppob' || activeRibbonTab === 'servicehp';
             bar.classList.toggle('ipos-ribbon-classic-akuntansi', isClassicAcc);
             bar.classList.toggle('ipos-ribbon-persediaan', isPersediaanRibbon);
             bar.classList.toggle('ipos-ribbon-pembelian', isPembelianRibbon);
             bar.classList.toggle('ipos-ribbon-penjualan', isPenjualanRibbon);
             bar.classList.toggle('ipos-ribbon-pengaturan', isPengaturanRibbon);
+            bar.classList.toggle('ipos-ribbon-ppob-service', isPpobServiceRibbon);
             document.getElementById('app-sidebar')?.classList.toggle('ipos-sidebar-akuntansi-classic', isClassicAcc);
             const groups = getDesktopRibbonGroups(activeRibbonTab);
             bar.classList.toggle('ribbon-empty', !groups.length);
@@ -22001,6 +22013,10 @@ END $$;</div>
                 }
                 if (typeof ic === 'string' && ic.startsWith('acc:') && typeof AkuntansiIcons !== 'undefined' && typeof AkuntansiIcons.getIconSvg === 'function') {
                     const flat = AkuntansiIcons.getIconSvg(ic.slice(4));
+                    if (flat) return flat;
+                }
+                if (typeof ic === 'string' && ic.startsWith('ps:') && typeof PpobServiceIcons !== 'undefined' && typeof PpobServiceIcons.getIconSvg === 'function') {
+                    const flat = PpobServiceIcons.getIconSvg(ic.slice(3));
                     if (flat) return flat;
                 }
                 if (ITM && typeof ITM.renderRibbonIcon === 'function') {
@@ -22044,7 +22060,7 @@ END $$;</div>
                     <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▾</span>' : ''}</span>
                 </button>`;
             };
-            const sepHtml = (isClassicAcc || isPersediaanRibbon || isPembelianRibbon || isPenjualanRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
+            const sepHtml = (isClassicAcc || isPersediaanRibbon || isPembelianRibbon || isPenjualanRibbon || isPengaturanRibbon || isPpobServiceRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
             bar.innerHTML = groups.map((rawGrp) => {
                 const grpTitle = Array.isArray(rawGrp) ? '' : (rawGrp.title || '');
                 const items = Array.isArray(rawGrp) ? rawGrp : (rawGrp.items || []);
@@ -22065,7 +22081,7 @@ END $$;</div>
                 });
                 flushSmall();
                 return `<div class="ipos-rib-group"><div class="ipos-rib-group-items">${chunks.join('')}</div>${grpTitle ? `<div class="ipos-rib-group-label">${esc(grpTitle)}</div>` : ''}</div>`;
-            }).join(sepHtml) + ((isPembelianRibbon || isPenjualanRibbon || isClassicAcc) && groups.length ? sepHtml : '');
+            }).join(sepHtml) + ((isPembelianRibbon || isPenjualanRibbon || isClassicAcc || isPpobServiceRibbon) && groups.length ? sepHtml : '');
             bar.onscroll = closeRibbonDropdown;
             if (typeof renderMobileDrawerSubmenus === 'function') renderMobileDrawerSubmenus();
         }
@@ -22129,15 +22145,15 @@ END $$;</div>
                     ]);
                 }
                 case 'ppob':
-                    return list([
-                        { key: 'jasa', label: 'Jasa Transfer & PPOB', fn: () => setPpobMode('jasa'), allow: hasPermission('ppob.transact') }
-                    ]);
                 case 'servicehp':
-                    return hasPermission('service.manage') ? [
-                        { key: 'daftar', label: 'Data Service', fn: () => switchTab('servicehp') },
-                        { key: 'terima', label: 'Terima Service', fn: () => openServiceIntakeFormTab() },
-                        { key: 'nota', label: 'Nota Service', fn: () => openServiceKwitansiTab() }
-                    ] : [];
+                case 'ppob_service':
+                    return list([
+                        { key: 'jasa', label: 'Jasa Transfer & PPOB', fn: () => setPpobMode('jasa'), allow: hasPermission('ppob.transact') },
+                        { key: 'riwayat', label: 'Riwayat Transaksi', fn: () => setPpobMode('riwayat'), allow: hasPermission('ppob.transact') },
+                        { key: 'daftar', label: 'Data Service', fn: () => switchTab('servicehp'), allow: hasPermission('service.manage') },
+                        { key: 'terima', label: 'Terima Service', fn: () => openServiceIntakeFormTab(), allow: hasPermission('service.manage') },
+                        { key: 'nota', label: 'Nota Service', fn: () => openServiceKwitansiTab(), allow: hasPermission('service.manage') }
+                    ]);
                 case 'cetakvoucher':
                     return hasPermission('voucher.assemble') ? [
                         { key: 'daftar', label: 'Daftar Perakitan', fn: () => switchTab('cetakvoucher') },
@@ -22243,7 +22259,7 @@ END $$;</div>
             const clr = document.getElementById('mobile-menu-search-clear');
             if (clr) clr.classList.toggle('hidden', !q);
             _mobileSubHandlers = [];
-            const tabs = ['masterdata', 'pembelian', 'kasir', 'persediaan', 'ppob', 'servicehp', 'cetakvoucher', 'sumberdana', 'akuntansi', 'laporan', 'pengaturan', 'petunjuk'];
+            const tabs = ['masterdata', 'pembelian', 'kasir', 'cetakvoucher', 'persediaan', 'sumberdana', 'akuntansi', 'ppob_service', 'laporan', 'pengaturan', 'petunjuk'];
             tabs.forEach(tabId => {
                 const btn = document.getElementById('nav-' + tabId);
                 const subBox = document.getElementById('mobile-sub-' + tabId);
@@ -22260,7 +22276,10 @@ END $$;</div>
                     const caret = btn.querySelector('.mobile-sub-caret i');
                     if (caret) caret.className = isOpen ? 'fas fa-chevron-down' : 'fas fa-chevron-right';
                     if (isOpen && matchedSubs.length > 0) {
-                        const activeKey = activeSubState[tabId] || '';
+                        const curTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                        const activeKey = tabId === 'ppob_service'
+                            ? (curTab?.viewId === 'ppob' ? (activeSubState.ppob || '') : (curTab?.viewId === 'servicehp' || curTab?.modalId === 'service-intake-modal' || curTab?.modalId === 'service-kwitansi-modal' ? (activeSubState.servicehp || '') : ''))
+                            : (activeSubState[tabId] || '');
                         subBox.innerHTML = matchedSubs.map(item => {
                             const idx = _mobileSubHandlers.length;
                             _mobileSubHandlers.push(item.fn);
@@ -22292,7 +22311,7 @@ END $$;</div>
         }
         function handleSidebarNavClick(tabId) {
             setActiveRibbonMenu(tabId);
-            if (tabId === 'ppob' || tabId === 'servicehp' || tabId === 'sumberdana' || tabId === 'petunjuk') {
+            if (tabId === 'sumberdana' || tabId === 'petunjuk') {
                 switchTab(tabId);
             }
             if (isMobileViewport() && document.getElementById('app-sidebar')?.classList.contains('mobile-open')) {
@@ -22440,10 +22459,9 @@ END $$;</div>
                     item(C.blue, 'fa-sim-card', 'Perakitan Voucher Baru', () => startNewVoucherAssembly('VOUCHER'), hasPermission('voucher.assemble')),
                     item(C.teal, 'fa-plus-circle', 'Perakitan Perdana Baru', () => startNewVoucherAssembly('PERDANA'), hasPermission('voucher.assemble'))
                 ]),
-                sec('PPOB', [
-                    item(C.blue, 'fa-exchange-alt', 'Jasa Transfer & PPOB', () => switchTab('ppob', 'jasa'), hasPermission('ppob.transact'))
-                ]),
-                sec('Service', [
+                sec('PPOB & Service', [
+                    item(C.blue, 'fa-exchange-alt', 'Jasa Transfer & PPOB', () => switchTab('ppob', 'jasa'), hasPermission('ppob.transact')),
+                    item(C.indigo, 'fa-history', 'Riwayat Transaksi', () => switchTab('ppob', 'riwayat'), hasPermission('ppob.transact')),
                     item(C.rose, 'fa-list-alt', 'Data Service', () => switchTab('servicehp'), hasPermission('service.manage')),
                     item(C.blue, 'fa-receipt', 'Terima Service', () => openServiceIntakeFormTab(), hasPermission('service.manage')),
                     item(C.emerald, 'fa-file-invoice-dollar', 'Nota Service', () => openServiceKwitansiTab(), hasPermission('service.manage'))
@@ -42542,7 +42560,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 id: isEdit ? `terima-service-${sanitizeTabId(cleanId)}` : 'service-intake-form',
                 title: isEdit ? `Edit Terima: ${cleanId}` : 'Terima Service',
                 isEdit
-            }, 'servicehp');
+            }, 'ppob_service');
             populateServiceCustomerDatalist();
             populateServiceDpWalletSelect('srv-dp-wallet');
             if (isEdit) {
@@ -43589,7 +43607,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 id: isEdit ? `edit-nota-${sanitizeTabId(trxObj.id)}` : 'nota-service-baru',
                 title: isEdit ? `Edit Nota : ${trxObj.id}` : 'Nota Service',
                 isEdit
-            }, 'servicehp');
+            }, 'ppob_service');
 
             populateServiceCustomerDatalist();
             populateServiceTicketDatalist();
