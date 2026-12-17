@@ -34,6 +34,7 @@
     <script src="src/components/pembelian/PembelianIcons.js"></script>
     <script src="src/components/penjualan/PenjualanIcons.js"></script>
     <script src="src/components/penjualan/PenjualanModule.js"></script>
+    <script src="src/components/persediaan/PersediaanIcons.js"></script>
     <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
@@ -21733,21 +21734,45 @@ END $$;</div>
                     const isPrsActive = (k) => {
                         const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
                         if (k === 'perbaikan_saldo') return Boolean(document.getElementById('prs-perbaikan-saldo-modal'));
+                        if (k === 'serial_manajemen') return Boolean(document.getElementById('prs-serial-modal'));
+                        if (k === 'transfer_beda_lokasi') return Boolean(document.getElementById('prs-tbl-modal'));
                         if (k === 'saldo_awal_item') return Boolean(cur && cur.id === 'saldo-awal-item');
                         if (k === 'stok_opname') return Boolean(cur && cur.id === 'stok-opname');
                         return Boolean(cur && cur.viewId === 'persediaan' && activeSubState.persediaan === k);
                     };
                     const canPrs = hasAnyPermission(['persediaan.view', 'persediaan.manage', 'master.view', 'master.opname', 'master.saldo_awal']);
+                    const prsBtn = (color, ic, label, fn, active, dropdownItems = null, small = false, allow = true, sepBefore = false) => ({
+                        ...g(color, ic, label, fn, active, dropdownItems, small, allow),
+                        sepBefore
+                    });
                     return pack([
-                        grp('Transaksi Persediaan', [
-                            g(C.amber, 'prs:item_masuk', 'Daftar Item\nMasuk', () => switchPersediaanSubTab('item_masuk'), isPrsActive('item_masuk'), null, false, canPrs),
-                            g(C.orange, 'prs:item_keluar', 'Daftar Item\nKeluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs),
-                            g(C.teal, 'prs:item_transfer', 'Transfer\nGudang', () => switchPersediaanSubTab('item_transfer'), isPrsActive('item_transfer'), null, false, canPrs)
+                        grp('Penyesuaian', [
+                            prsBtn(C.emerald, 'prs:item_masuk', 'Daftar\nItem Masuk', () => switchPersediaanSubTab('item_masuk'), isPrsActive('item_masuk'), null, false, canPrs),
+                            prsBtn(C.rose, 'prs:item_keluar', 'Daftar Item\nKeluar', () => switchPersediaanSubTab('item_keluar'), isPrsActive('item_keluar'), null, false, canPrs),
+                            prsBtn(C.blue, 'prs:saldo_awal_item', 'Saldo\nAwal Item', () => openSaldoAwalFromPersediaan(), isPrsActive('saldo_awal_item'), null, false, hasPermission('master.saldo_awal')),
+                            prsBtn(C.emerald, 'prs:stok_opname', 'Stok Opname', () => switchMasterSubTab('opname'), isPrsActive('stok_opname'), null, false, hasPermission('master.opname')),
+                            prsBtn(C.orange, 'prs:serial_manajemen', 'Serial\nManajemen', () => PersediaanModule.openSerialManajemenModal(), isPrsActive('serial_manajemen'), null, false, canPrs),
+                            prsBtn(C.slate, 'prs:perbaikan_saldo', 'Proses\nPerbaikan Saldo', () => switchPersediaanSubTab('perbaikan_saldo'), isPrsActive('perbaikan_saldo'), null, false, canPrs)
                         ]),
-                        grp('Saldo & Opname', [
-                            g(C.emerald, 'prs:saldo_awal_item', 'Saldo Awal\nItem', () => openSaldoAwalFromPersediaan(), isPrsActive('saldo_awal_item'), null, false, hasPermission('master.saldo_awal')),
-                            g(C.indigo, 'prs:stok_opname', 'Stock\nOpname', () => switchMasterSubTab('opname'), isPrsActive('stok_opname'), null, false, hasPermission('master.opname')),
-                            g(C.sky, 'prs:perbaikan_saldo', 'Perbaikan Saldo\n& Hitung Ulang HPP', () => switchPersediaanSubTab('perbaikan_saldo'), isPrsActive('perbaikan_saldo'), null, false, canPrs)
+                        grp('Transfer', [
+                            prsBtn(C.teal, 'prs:item_transfer', 'Transfer\nItem', () => switchPersediaanSubTab('item_transfer'), isPrsActive('item_transfer'), null, false, canPrs),
+                            prsBtn(C.blue, 'prs:transfer_beda_lokasi', 'Transfer Item\nBeda Lokasi', () => PersediaanModule.openTransferBedaLokasiModal(), isPrsActive('transfer_beda_lokasi'), null, false, canPrs, true),
+                            prsBtn(C.rose, 'prs:export_import', 'Export/Import Transfer Item', null, false, [
+                                { id: 'exp_transfer_xlsx', label: 'Export Transfer Item (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.exportTransferExcel() },
+                                { id: 'exp_transfer_json', label: 'Export File Beda Lokasi (.json)', ic: 'prs:export_import', fn: () => PersediaanModule.exportTransferJson(-1) },
+                                { id: 'imp_transfer_lokasi', label: 'Kelola Transfer Beda Lokasi', ic: 'prs:export_import', fn: () => PersediaanModule.openTransferBedaLokasiModal() }
+                            ], true, canPrs),
+                            prsBtn(C.rose, 'prs:export_import', 'Export/Import Transaksi', null, false, [
+                                { id: 'exp_trx_prs', label: 'Export Transaksi Persediaan (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.exportPersediaanTransaksiExcel() },
+                                { id: 'exp_trx_jual', label: 'Export Transaksi Penjualan (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('export', 'transaksi') },
+                                { id: 'imp_trx_excel', label: 'Import Data dari Excel (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('import', 'barang') }
+                            ], true, canPrs),
+                            prsBtn(C.rose, 'prs:export_import', 'Export/Import Master', null, false, [
+                                { id: 'exp_master_barang', label: 'Export Master Barang (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('export', 'barang') },
+                                { id: 'imp_master_barang', label: 'Import Master Barang (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('import', 'barang') },
+                                { id: 'exp_master_sup', label: 'Export Master Suplier (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('export', 'suplier') },
+                                { id: 'exp_master_plg', label: 'Export Master Pelanggan (.xlsx)', ic: 'prs:export_import', fn: () => PersediaanModule.openMasterExportImport('export', 'pelanggan') }
+                            ], true, canPrs)
                         ])
                     ]);
                 }
@@ -21913,11 +21938,13 @@ END $$;</div>
             closeRibbonDropdown();
             const bar = document.getElementById('desktop-ipos-ribbon');
             if (!bar) return;
-            const isClassicAcc = activeRibbonTab === 'akuntansi' || activeRibbonTab === 'persediaan';
+            const isClassicAcc = activeRibbonTab === 'akuntansi';
+            const isPersediaanRibbon = activeRibbonTab === 'persediaan';
             const isPembelianRibbon = activeRibbonTab === 'pembelian';
             const isPenjualanRibbon = activeRibbonTab === 'kasir';
             const isPengaturanRibbon = activeRibbonTab === 'pengaturan';
             bar.classList.toggle('ipos-ribbon-classic-akuntansi', isClassicAcc);
+            bar.classList.toggle('ipos-ribbon-persediaan', isPersediaanRibbon);
             bar.classList.toggle('ipos-ribbon-pembelian', isPembelianRibbon);
             bar.classList.toggle('ipos-ribbon-penjualan', isPenjualanRibbon);
             bar.classList.toggle('ipos-ribbon-pengaturan', isPengaturanRibbon);
@@ -21939,6 +21966,10 @@ END $$;</div>
                 }
                 if (typeof ic === 'string' && ic.startsWith('pj:') && typeof PenjualanIcons !== 'undefined' && typeof PenjualanIcons.getIconSvg === 'function') {
                     const flat = PenjualanIcons.getIconSvg(ic.slice(3));
+                    if (flat) return flat;
+                }
+                if (typeof ic === 'string' && ic.startsWith('prs:') && typeof PersediaanIcons !== 'undefined' && typeof PersediaanIcons.getIconSvg === 'function') {
+                    const flat = PersediaanIcons.getIconSvg(ic.slice(4));
                     if (flat) return flat;
                 }
                 if (ITM && typeof ITM.renderRibbonIcon === 'function') {
@@ -21974,15 +22005,15 @@ END $$;</div>
                 if (item.small) {
                     return `<button type="button" ${clickAttr} class="ipos-rib-btn-sm ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                         <span class="ipos-rib-ico-sm" style="${icoStyle}">${renderIco(item.ic, true)}</span>
-                        <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-1.5 text-[8px] leading-none">▼</span>' : ''}
+                        <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-1.5 text-[8px] leading-none">▾</span>' : ''}
                     </button>`;
                 }
                 return `<button type="button" ${clickAttr} class="ipos-rib-btn ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                     <span class="ipos-rib-ico" style="${icoStyle}">${renderIco(item.ic, false)}</span>
-                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▼</span>' : ''}</span>
+                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▾</span>' : ''}</span>
                 </button>`;
             };
-            const sepHtml = (isClassicAcc || isPembelianRibbon || isPenjualanRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
+            const sepHtml = (isClassicAcc || isPersediaanRibbon || isPembelianRibbon || isPenjualanRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
             bar.innerHTML = groups.map((rawGrp) => {
                 const grpTitle = Array.isArray(rawGrp) ? '' : (rawGrp.title || '');
                 const items = Array.isArray(rawGrp) ? rawGrp : (rawGrp.items || []);
@@ -21994,6 +22025,10 @@ END $$;</div>
                     smallBuf = [];
                 };
                 items.forEach(it => {
+                    if (it.sepBefore) {
+                        flushSmall();
+                        chunks.push('<div class="ipos-rib-subsep" aria-hidden="true"></div>');
+                    }
                     if (it.small) smallBuf.push(it);
                     else { flushSmall(); chunks.push(renderBtn(it)); }
                 });
@@ -22054,10 +22089,12 @@ END $$;</div>
                     return list([
                         { key: 'item_masuk', label: 'Daftar Item Masuk', fn: () => switchPersediaanSubTab('item_masuk'), allow: canPrs },
                         { key: 'item_keluar', label: 'Daftar Item Keluar', fn: () => switchPersediaanSubTab('item_keluar'), allow: canPrs },
-                        { key: 'item_transfer', label: 'Transfer Gudang', fn: () => switchPersediaanSubTab('item_transfer'), allow: canPrs },
                         { key: 'saldo_awal_item', label: 'Saldo Awal Item', fn: () => openSaldoAwalFromPersediaan(), allow: hasPermission('master.saldo_awal') },
-                        { key: 'stok_opname', label: 'Stock Opname', fn: () => switchMasterSubTab('opname'), allow: hasPermission('master.opname') },
-                        { key: 'perbaikan_saldo', label: 'Perbaikan Saldo & Hitung Ulang HPP', fn: () => switchPersediaanSubTab('perbaikan_saldo'), allow: canPrs }
+                        { key: 'stok_opname', label: 'Stok Opname', fn: () => switchMasterSubTab('opname'), allow: hasPermission('master.opname') },
+                        { key: 'serial_manajemen', label: 'Serial Manajemen', fn: () => PersediaanModule.openSerialManajemenModal(), allow: canPrs },
+                        { key: 'perbaikan_saldo', label: 'Proses Perbaikan Saldo', fn: () => switchPersediaanSubTab('perbaikan_saldo'), allow: canPrs },
+                        { key: 'item_transfer', label: 'Transfer Item', fn: () => switchPersediaanSubTab('item_transfer'), allow: canPrs },
+                        { key: 'transfer_beda_lokasi', label: 'Transfer Item Beda Lokasi', fn: () => PersediaanModule.openTransferBedaLokasiModal(), allow: canPrs }
                     ]);
                 }
                 case 'ppob':
@@ -47152,6 +47189,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (raw === 'perbaikan_saldo') {
                 if (typeof PersediaanModule !== 'undefined' && typeof PersediaanModule.openPerbaikanSaldoModal === 'function') {
                     PersediaanModule.openPerbaikanSaldoModal();
+                }
+                return;
+            }
+            if (raw === 'serial_manajemen') {
+                if (typeof PersediaanModule !== 'undefined' && typeof PersediaanModule.openSerialManajemenModal === 'function') {
+                    PersediaanModule.openSerialManajemenModal();
+                }
+                return;
+            }
+            if (raw === 'transfer_beda_lokasi') {
+                if (typeof PersediaanModule !== 'undefined' && typeof PersediaanModule.openTransferBedaLokasiModal === 'function') {
+                    PersediaanModule.openTransferBedaLokasiModal();
                 }
                 return;
             }

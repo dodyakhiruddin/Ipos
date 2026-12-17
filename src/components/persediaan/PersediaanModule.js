@@ -361,6 +361,14 @@
             openPerbaikanSaldoModal();
             return;
         }
+        if (s === 'serial_manajemen') {
+            openSerialManajemenModal();
+            return;
+        }
+        if (s === 'transfer_beda_lokasi') {
+            openTransferBedaLokasiModal();
+            return;
+        }
         if (typeof global.switchPersediaanSubTab === 'function') {
             global.switchPersediaanSubTab(normalizeSub(s));
         }
@@ -1416,6 +1424,369 @@
         toast(`Perbaikan Saldo & Hitung Ulang HPP (${res.warehouse}) selesai: ${res.totalItems} item diperiksa, ${res.adjustedCount} disesuaikan.`, 'success');
     }
 
+    // =========================================================================
+    // SERIAL MANAJEMEN & TRANSFER BEDA LOKASI / EXPORT-IMPORT UTILITAS RIBBON
+    // (Terisolasi dari logika FIFO & saldo stok barang)
+    // =========================================================================
+    function closeSerialManajemenModal() {
+        document.getElementById('prs-serial-modal')?.remove();
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
+    function openSerialManajemenModal() {
+        injectStyles();
+        const app = global.appState || {};
+        if (!Array.isArray(app.itemSerials)) app.itemSerials = [];
+        document.getElementById('prs-serial-modal')?.remove();
+
+        const items = (typeof global.getPhysicalStockItems === 'function' ? global.getPhysicalStockItems() : (app.items || []));
+        const warehouses = global.PersediaanStore ? global.PersediaanStore.getWarehouses() : [{ code: 'UTM', name: 'Gudang Utama' }];
+
+        const renderRows = () => {
+            const q = String(document.getElementById('prs-sn-search')?.value || '').trim().toLowerCase();
+            const stFilter = document.getElementById('prs-sn-status-flt')?.value || 'ALL';
+            const serviceImeis = (app.serviceTickets || [])
+                .filter(t => t && String(t.imei || '').trim())
+                .map(t => ({
+                    id: t.id || 'SRV',
+                    serial: String(t.imei || '').trim(),
+                    itemCode: '-',
+                    itemName: t.device || 'Unit Service',
+                    warehouse: 'SERVICE',
+                    status: 'Service',
+                    note: t.customerName || t.issue || '',
+                    readonly: true
+                }));
+            const combined = [
+                ...app.itemSerials.map((s, idx) => ({ ...s, _idx: idx, readonly: false })),
+                ...serviceImeis
+            ].filter(r => {
+                if (stFilter !== 'ALL' && r.status !== stFilter) return false;
+                if (!q) return true;
+                return `${r.serial} ${r.itemCode} ${r.itemName} ${r.note || ''}`.toLowerCase().includes(q);
+            });
+            const tbody = document.getElementById('prs-sn-tbody');
+            if (!tbody) return;
+            if (!combined.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-500">Belum ada data Serial Number / IMEI yang cocok.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = combined.map((r, i) => `
+                <tr>
+                    <td class="text-center font-mono">${i + 1}</td>
+                    <td class="font-mono font-bold text-[#133b22]">${esc(r.serial)}</td>
+                    <td class="font-mono">${esc(r.itemCode || '-')}</td>
+                    <td>${esc(r.itemName || '-')}</td>
+                    <td class="text-center font-mono">${esc(r.warehouse || 'UTM')}</td>
+                    <td class="text-center font-semibold">${esc(r.status || 'Tersedia')}</td>
+                    <td class="text-center whitespace-nowrap">
+                        ${r.readonly
+                            ? '<span class="text-[10px] text-slate-500">Tiket Service</span>'
+                            : `<button type="button" data-sn-del="${r._idx}" class="ipos5-prs-btn ipos5-prs-btn-danger !h-[20px] !min-h-[20px] !px-2 !text-[10.5px]">Hapus</button>`}
+                    </td>
+                </tr>
+            `).join('');
+            tbody.querySelectorAll('[data-sn-del]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const idx = parseInt(btn.dataset.snDel, 10);
+                    if (isNaN(idx) || !app.itemSerials[idx]) return;
+                    app.itemSerials.splice(idx, 1);
+                    await global.saveAppState?.();
+                    renderRows();
+                    toast('Data serial dihapus.', 'info');
+                });
+            });
+        };
+
+        const itemOpts = items.slice(0, 500).map(it => `<option value="${esc(it.code)}">${esc(it.code)} - ${esc(it.name)}</option>`).join('');
+        const whOpts = warehouses.map(w => `<option value="${esc(w.code)}">${esc(w.code)} - ${esc(w.name)}</option>`).join('');
+
+        const backdrop = document.createElement('div');
+        backdrop.id = 'prs-serial-modal';
+        backdrop.className = 'ipos5-psaldo-backdrop';
+        backdrop.innerHTML = `
+            <div class="ipos5-psaldo-win !max-w-[780px]" role="dialog" aria-modal="true" aria-labelledby="prs-sn-title">
+                <div class="ipos5-psaldo-win-hdr">
+                    <div id="prs-sn-title" class="ipos5-psaldo-win-title">
+                        <span>Serial Manajemen (Nomor Seri / IMEI)</span>
+                    </div>
+                    <button type="button" id="prs-sn-close-x" class="ipos5-psaldo-close-x" title="Tutup">&times;</button>
+                </div>
+                <div class="p-4 space-y-3 text-[12px] text-slate-800 bg-[#F4F9F6]">
+                    <div class="ipos5-prs-card grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-semibold mb-1">Barang</label>
+                            <select id="prs-sn-item" class="ipos5-prs-ctrl w-full">${itemOpts || '<option value="">-- Tidak ada barang --</option>'}</select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold mb-1">No. Serial / IMEI</label>
+                            <input type="text" id="prs-sn-code" placeholder="Contoh: SN-882910" class="ipos5-prs-ctrl w-full font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold mb-1">Gudang &amp; Status</label>
+                            <div class="flex gap-1">
+                                <select id="prs-sn-wh" class="ipos5-prs-ctrl w-1/2">${whOpts}</select>
+                                <select id="prs-sn-status" class="ipos5-prs-ctrl w-1/2">
+                                    <option value="Tersedia">Tersedia</option>
+                                    <option value="Terjual">Terjual</option>
+                                    <option value="Rusak">Rusak</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <button type="button" id="prs-sn-add" class="ipos5-prs-btn ipos5-prs-btn-primary w-full justify-center">
+                                <i class="fas fa-plus"></i><span>Catat Serial</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="ipos5-prs-toolbar">
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="prs-sn-search" placeholder="Cari Serial / Kode / Nama Barang..." class="ipos5-prs-ctrl w-60">
+                            <select id="prs-sn-status-flt" class="ipos5-prs-ctrl">
+                                <option value="ALL">Semua Status</option>
+                                <option value="Tersedia">Tersedia</option>
+                                <option value="Terjual">Terjual</option>
+                                <option value="Service">Service</option>
+                                <option value="Rusak">Rusak</option>
+                            </select>
+                        </div>
+                        <button type="button" id="prs-sn-close-btn" class="ipos5-prs-btn">Tutup</button>
+                    </div>
+                    <div class="bg-white border border-[#C2D9CC] max-h-[300px] overflow-auto">
+                        <table class="ipos5-prs-table w-full border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="w-10 text-center">No</th>
+                                    <th>Nomor Serial / IMEI</th>
+                                    <th>Kode Item</th>
+                                    <th>Nama Item</th>
+                                    <th class="text-center">Gudang</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="prs-sn-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+        renderRows();
+
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSerialManajemenModal(); });
+        document.getElementById('prs-sn-close-x')?.addEventListener('click', closeSerialManajemenModal);
+        document.getElementById('prs-sn-close-btn')?.addEventListener('click', closeSerialManajemenModal);
+        document.getElementById('prs-sn-search')?.addEventListener('input', renderRows);
+        document.getElementById('prs-sn-status-flt')?.addEventListener('change', renderRows);
+        document.getElementById('prs-sn-add')?.addEventListener('click', async () => {
+            if (!canManage()) { toast('Akses ditolak.', 'error'); return; }
+            const code = document.getElementById('prs-sn-item')?.value || '';
+            const serial = String(document.getElementById('prs-sn-code')?.value || '').trim();
+            const wh = document.getElementById('prs-sn-wh')?.value || 'UTM';
+            const status = document.getElementById('prs-sn-status')?.value || 'Tersedia';
+            if (!serial) { toast('Masukkan Nomor Serial / IMEI terlebih dahulu.', 'error'); return; }
+            const master = items.find(i => i.code === code);
+            app.itemSerials.unshift({
+                serial,
+                itemCode: code || '-',
+                itemName: master?.name || '-',
+                warehouse: wh,
+                status,
+                createdAt: new Date().toISOString()
+            });
+            document.getElementById('prs-sn-code').value = '';
+            await global.saveAppState?.();
+            renderRows();
+            toast(`Serial ${serial} dicatat.`, 'success');
+        });
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
+    function exportTransferExcel() {
+        if (typeof global.XLSX === 'undefined') {
+            toast('Pustaka Excel (XLSX) belum tersedia.', 'error');
+            return;
+        }
+        const transfers = global.appState?.stockTransfers || [];
+        const rows = [['No Transfer', 'Tanggal', 'Gudang Asal', 'Gudang Tujuan', 'Kode Item', 'Nama Item', 'Satuan', 'Qty', 'Harga Pokok', 'Subtotal', 'Keterangan']];
+        transfers.forEach(tr => {
+            (tr.items || []).forEach(it => {
+                rows.push([
+                    tr.id || '',
+                    String(tr.date || '').slice(0, 10),
+                    tr.fromWarehouse || 'UTM',
+                    tr.toWarehouse || '',
+                    it.code || '',
+                    it.name || '',
+                    it.unit || 'PCS',
+                    Number(it.qty) || 0,
+                    Number(it.cost) || 0,
+                    Number(it.subtotal) || ((Number(it.qty) || 0) * (Number(it.cost) || 0)),
+                    tr.reason || tr.note || ''
+                ]);
+            });
+        });
+        const wb = global.XLSX.utils.book_new();
+        const ws = global.XLSX.utils.aoa_to_sheet(rows);
+        global.XLSX.utils.book_append_sheet(wb, ws, 'Transfer_Item');
+        global.XLSX.writeFile(wb, `Transfer_Item_${todayIso()}.xlsx`);
+        toast(`Berhasil mengekspor ${Math.max(0, rows.length - 1)} baris transfer ke Excel.`, 'success');
+    }
+
+    function exportTransferJson(onlyIdx = -1) {
+        const list = global.appState?.stockTransfers || [];
+        const target = (onlyIdx >= 0 && list[onlyIdx]) ? [list[onlyIdx]] : list;
+        if (!target.length) {
+            toast('Belum ada data Transfer Item untuk diekspor.', 'error');
+            return;
+        }
+        const payload = JSON.stringify({
+            format: 'IPOS5_TRANSFER_BEDA_LOKASI',
+            exportedAt: new Date().toISOString(),
+            transfers: target
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Transfer_Beda_Lokasi_${onlyIdx >= 0 && target[0]?.id ? target[0].id : todayIso()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast(`File Transfer Beda Lokasi (${target.length} dokumen) berhasil diunduh.`, 'success');
+    }
+
+    function exportPersediaanTransaksiExcel() {
+        if (typeof global.XLSX === 'undefined') {
+            toast('Pustaka Excel (XLSX) belum tersedia.', 'error');
+            return;
+        }
+        const st = global.appState || {};
+        const wb = global.XLSX.utils.book_new();
+        const buildRows = (list, isTransfer) => {
+            const header = isTransfer
+                ? ['No Dokumen', 'Tanggal', 'Dari Gudang', 'Ke Gudang', 'Kode Item', 'Nama Item', 'Satuan', 'Qty', 'Harga Pokok', 'Subtotal', 'Keterangan']
+                : ['No Dokumen', 'Tanggal', 'Gudang', 'Kode Item', 'Nama Item', 'Satuan', 'Qty', 'Harga Pokok', 'Subtotal', 'Keterangan'];
+            const out = [header];
+            (list || []).forEach(doc => {
+                (doc.items || []).forEach(it => {
+                    const sub = Number(it.subtotal) || ((Number(it.qty) || 0) * (Number(it.cost) || 0));
+                    if (isTransfer) {
+                        out.push([doc.id || '', String(doc.date || '').slice(0, 10), doc.fromWarehouse || 'UTM', doc.toWarehouse || '', it.code || '', it.name || '', it.unit || 'PCS', Number(it.qty) || 0, Number(it.cost) || 0, sub, doc.reason || doc.note || '']);
+                    } else {
+                        out.push([doc.id || '', String(doc.date || '').slice(0, 10), doc.warehouse || 'UTM', it.code || '', it.name || '', it.unit || 'PCS', Number(it.qty) || 0, Number(it.cost) || 0, sub, doc.reason || doc.note || '']);
+                    }
+                });
+            });
+            return out;
+        };
+        global.XLSX.utils.book_append_sheet(wb, global.XLSX.utils.aoa_to_sheet(buildRows(st.stockIns, false)), 'Item_Masuk');
+        global.XLSX.utils.book_append_sheet(wb, global.XLSX.utils.aoa_to_sheet(buildRows(st.stockOuts, false)), 'Item_Keluar');
+        global.XLSX.utils.book_append_sheet(wb, global.XLSX.utils.aoa_to_sheet(buildRows(st.stockTransfers, true)), 'Transfer_Item');
+        global.XLSX.writeFile(wb, `Transaksi_Persediaan_${todayIso()}.xlsx`);
+        toast('Transaksi Persediaan berhasil diekspor ke Excel.', 'success');
+    }
+
+    function openMasterExportImport(mode = 'export', entity = 'barang') {
+        if (global.PengaturanModule && typeof global.PengaturanModule.open === 'function') {
+            global.PengaturanModule.open(mode === 'import' ? 'import_excel' : 'export_excel', { entity });
+        } else {
+            toast('Modul Export/Import Pengaturan belum tersedia.', 'error');
+        }
+    }
+
+    function closeTransferBedaLokasiModal() {
+        document.getElementById('prs-tbl-modal')?.remove();
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
+    function openTransferBedaLokasiModal() {
+        injectStyles();
+        global.PersediaanStore?.ensurePersediaanState();
+        document.getElementById('prs-tbl-modal')?.remove();
+
+        const transfers = global.appState?.stockTransfers || [];
+        const rowsHtml = transfers.length
+            ? transfers.map((tr, i) => `
+                <tr>
+                    <td class="font-mono font-bold text-[#133b22]">${esc(tr.id)}</td>
+                    <td class="font-mono">${esc(fmtDay(tr.date))}</td>
+                    <td class="text-center font-mono">${esc(tr.fromWarehouse || 'UTM')} &rarr; ${esc(tr.toWarehouse || '-')}</td>
+                    <td class="text-right font-mono">${fmtNum(tr.totalQty || 0)}</td>
+                    <td class="text-right font-mono">${fmtRp(tr.totalValue || 0)}</td>
+                    <td class="text-center">
+                        <button type="button" data-tbl-json="${i}" class="ipos5-prs-btn !h-[21px] !min-h-[21px] !px-2 !text-[10.5px]">Simpan File (.json)</button>
+                    </td>
+                </tr>
+            `).join('')
+            : '<tr><td colspan="6" class="text-center py-6 text-slate-500">Belum ada dokumen Transfer Item. Buat transfer baru terlebih dahulu.</td></tr>';
+
+        const backdrop = document.createElement('div');
+        backdrop.id = 'prs-tbl-modal';
+        backdrop.className = 'ipos5-psaldo-backdrop';
+        backdrop.innerHTML = `
+            <div class="ipos5-psaldo-win !max-w-[740px]" role="dialog" aria-modal="true" aria-labelledby="prs-tbl-title">
+                <div class="ipos5-psaldo-win-hdr">
+                    <div id="prs-tbl-title" class="ipos5-psaldo-win-title">
+                        <span>Transfer Item Beda Lokasi</span>
+                    </div>
+                    <button type="button" id="prs-tbl-close-x" class="ipos5-psaldo-close-x" title="Tutup">&times;</button>
+                </div>
+                <div class="p-4 space-y-3 text-[12px] text-slate-800 bg-[#F4F9F6]">
+                    <div class="text-[11.5px] text-slate-700 bg-white border border-[#C2D9CC] p-2.5 rounded-[2px]">
+                        Simpan dokumen <b>Transfer Item</b> ke file paket lokasi (<code>.json</code> / <code>.xlsx</code>) untuk dikirim ke cabang/lokasi toko lain, atau buat dokumen transfer antar gudang baru.
+                    </div>
+                    <div class="ipos5-prs-toolbar">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="prs-tbl-new-btn" class="ipos5-prs-btn ipos5-prs-btn-primary">
+                                <i class="fas fa-plus"></i><span>Buka Transfer Item</span>
+                            </button>
+                            <button type="button" id="prs-tbl-exp-xlsx" class="ipos5-prs-btn">
+                                <i class="fas fa-file-excel text-emerald-700"></i><span>Export Semua (.xlsx)</span>
+                            </button>
+                            <button type="button" id="prs-tbl-exp-json" class="ipos5-prs-btn">
+                                <i class="fas fa-save text-sky-700"></i><span>Simpan Semua (.json)</span>
+                            </button>
+                        </div>
+                        <button type="button" id="prs-tbl-close-btn" class="ipos5-prs-btn">Tutup</button>
+                    </div>
+                    <div class="bg-white border border-[#C2D9CC] max-h-[280px] overflow-auto">
+                        <table class="ipos5-prs-table w-full border-collapse">
+                            <thead>
+                                <tr>
+                                    <th>No Transfer</th>
+                                    <th>Tanggal</th>
+                                    <th class="text-center">Asal &rarr; Tujuan</th>
+                                    <th class="text-right">Total Qty</th>
+                                    <th class="text-right">Nilai HPP</th>
+                                    <th class="text-center">File Lokasi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeTransferBedaLokasiModal(); });
+        document.getElementById('prs-tbl-close-x')?.addEventListener('click', closeTransferBedaLokasiModal);
+        document.getElementById('prs-tbl-close-btn')?.addEventListener('click', closeTransferBedaLokasiModal);
+        document.getElementById('prs-tbl-exp-xlsx')?.addEventListener('click', exportTransferExcel);
+        document.getElementById('prs-tbl-exp-json')?.addEventListener('click', () => exportTransferJson(-1));
+        document.getElementById('prs-tbl-new-btn')?.addEventListener('click', () => {
+            closeTransferBedaLokasiModal();
+            if (typeof global.switchPersediaanSubTab === 'function') global.switchPersediaanSubTab('item_transfer');
+        });
+        backdrop.querySelectorAll('[data-tbl-json]').forEach(btn => {
+            btn.addEventListener('click', () => exportTransferJson(parseInt(btn.dataset.tblJson, 10)));
+        });
+        if (typeof global.renderDesktopRibbon === 'function') global.renderDesktopRibbon();
+    }
+
     function render(subOpt, resetMode = false) {
         injectStyles();
         global.PersediaanStore?.ensurePersediaanState();
@@ -1451,6 +1822,14 @@
         openDocumentByRef,
         openPerbaikanSaldoModal,
         closePerbaikanSaldoModal,
-        runPerbaikanSaldo
+        runPerbaikanSaldo,
+        openSerialManajemenModal,
+        closeSerialManajemenModal,
+        openTransferBedaLokasiModal,
+        closeTransferBedaLokasiModal,
+        exportTransferExcel,
+        exportTransferJson,
+        exportPersediaanTransaksiExcel,
+        openMasterExportImport
     };
 })(window);
