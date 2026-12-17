@@ -28,8 +28,10 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- Library JsBarcode (Code 128) untuk cetak label barcode tajam -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <!-- Library Lucide Icons & Global Icon Theme Manager -->
+    <!-- Library Lucide Icons, Master Data IPOS 5 Icons & Modals, Global Icon Theme Manager -->
     <script src="/assets/lucide.min.js"></script>
+    <script src="src/components/master/MasterDataIcons.js"></script>
+    <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
     <style>
@@ -17090,6 +17092,36 @@ END $$;</div>
                 stockOuts: [],
                 stockTransfers: [],
                 warehouses: [{ code: 'UTM', name: 'Gudang Utama (Pusat)', address: '', note: 'Gudang default toko', isDefault: true }],
+                units: [
+                    { code: 'PCS', name: 'Pieces / Satuan', note: 'Satuan eceran standar' },
+                    { code: 'BOX', name: 'Box / Kotak', note: 'Kemasan dus / box' },
+                    { code: 'PACK', name: 'Pack / Bungkus', note: 'Kemasan paket' },
+                    { code: 'UNIT', name: 'Unit', note: 'Satuan unit barang' }
+                ],
+                brands: [],
+                salesmen: [{ code: 'SLS-01', name: 'Sales Counter / Toko', phone: '-', area: 'Pusat', commission: 0, status: 'AKTIF' }],
+                customerGroups: [
+                    { code: 'UMUM', name: 'Pelanggan Umum / Retail', priceLevel: 'Umum', discount: 0, note: 'Harga jual eceran standar' },
+                    { code: 'RESELLER', name: 'Reseller / Konter', priceLevel: 'Grosir', discount: 0, note: 'Harga khusus reseller & agen' },
+                    { code: 'VIP', name: 'Pelanggan VIP', priceLevel: 'Grosir', discount: 2, note: 'Pelanggan prioritas' }
+                ],
+                customerPoints: [],
+                customerPointConfig: { nominalPerPoint: 10000, pointValueRp: 100, minRedeem: 10 },
+                regions: [
+                    { code: 'WIL-01', province: 'DKI Jakarta', city: 'Jakarta Pusat', district: 'Gambir', postalCode: '10110' },
+                    { code: 'WIL-02', province: 'Jawa Barat', city: 'Bandung', district: 'Coblong', postalCode: '40132' }
+                ],
+                banks: [
+                    { code: 'BRI', name: 'Bank BRI', accountNo: '-', holder: 'Toko', branch: 'Pusat', note: 'Rekening operasional' },
+                    { code: 'BCA', name: 'Bank BCA', accountNo: '-', holder: 'Toko', branch: 'Pusat', note: 'Transfer pelanggan' }
+                ],
+                shippingRates: [],
+                emoneyAccounts: [
+                    { code: 'EMN-QRIS', provider: 'QRIS Toko', accountId: '-', holder: 'Merchant', adminFee: 0, balance: 0, note: 'Pembayaran QRIS' },
+                    { code: 'EMN-DANA', provider: 'DANA', accountId: '-', holder: 'Akun Toko', adminFee: 0, balance: 0, note: 'Dompet digital DANA' }
+                ],
+                periodDiscounts: [],
+                promoPeriods: [],
                 saldoAwalItems: [],
                 bookClosings: [],
                 accountingCoa: [],
@@ -17300,7 +17332,7 @@ END $$;</div>
             }) || null;
         }
 
-        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','payablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames'];
+        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','payablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','units','brands','salesmen','customerGroups','customerPoints','regions','banks','shippingRates','emoneyAccounts','periodDiscounts','promoPeriods','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
@@ -17432,11 +17464,13 @@ END $$;</div>
                 if (!Array.isArray(appState.customerDeposits)) appState.customerDeposits = [];
                 if (!Array.isArray(appState.supplierDeposits)) appState.supplierDeposits = [];
                 if (!Array.isArray(appState.yearClosings)) appState.yearClosings = [];
+                if (typeof window.MasterDataModals?.ensureCollections === 'function') window.MasterDataModals.ensureCollections();
                 if (typeof window.FifoEngine?.ensureFifoState === 'function') window.FifoEngine.ensureFifoState();
                 if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal();
             } else {
                 appState = createDefaultState(activeDatabaseName);
                 ensureAccessControlState(appState);
+                if (typeof window.MasterDataModals?.ensureCollections === 'function') window.MasterDataModals.ensureCollections();
                 if (typeof window.FifoEngine?.ensureFifoState === 'function') window.FifoEngine.ensureFifoState();
                 if (typeof ensureTanggalSaldoAwal === 'function') ensureTanggalSaldoAwal();
                 await saveStateToIndexedDBForDb(activeDatabaseName, appState);
@@ -19257,7 +19291,9 @@ END $$;</div>
                 }
 
                 const viewId = target.viewId;
-                if (viewId !== 'dashboard') {
+                if (viewId === 'dashboard') {
+                    masterdataRibbonSub = 'dashboard';
+                } else {
                     activeRibbonTab = target.ribbonTab || viewId;
                 }
                 if (viewId === 'servicehp') activeSubState.servicehp = 'daftar';
@@ -21136,19 +21172,55 @@ END $$;</div>
             switch (tabId) {
                 case 'masterdata': {
                     const subKey = masterdataRibbonSub;
+                    const openMgr = (key, opts) => {
+                        if (typeof MasterDataModals !== 'undefined' && typeof MasterDataModals.open === 'function') {
+                            MasterDataModals.open(key, opts);
+                        }
+                    };
+                    const canMasterView = hasPermission('master.view');
+                    const canMasterEdit = hasPermission('master.create_edit');
                     return pack([
                         grp('Menu Utama', [
-                            g(C.orange, 'fa-home', 'Menu Utama', () => { masterdataRibbonSub = 'dashboard'; switchTab('dashboard'); }, subKey === 'dashboard')
+                            g(C.orange, 'md:menu_utama', 'Menu Utama', () => { masterdataRibbonSub = 'dashboard'; switchTab('dashboard'); }, subKey === 'dashboard')
                         ]),
-                        grp('Master Data', [
-                            g(C.orange, 'fa-boxes', 'Daftar Item', () => switchMasterSubTab('items'), subKey === 'items', null, false, hasPermission('master.view')),
-                            g(C.sky, 'fa-truck', 'Daftar Supplier', () => switchMasterSubTab('suppliers'), subKey === 'suppliers', null, false, hasPermission('master.view')),
-                            g(C.indigo, 'fa-users', 'Daftar Pelanggan', () => switchMasterSubTab('customers'), subKey === 'customers', null, false, hasPermission('master.view'))
+                        grp('Item & Promosi', [
+                            g(C.orange, 'md:daftar_item', 'Daftar\nItem', () => switchMasterSubTab('items'), subKey === 'items', null, false, canMasterView),
+                            g(C.emerald, 'md:item_baru', 'Item Baru', null, false, [
+                                { id: 'item_baru_barang', label: 'Item Barang Baru', ic: 'md:item_baru', fn: () => openItemModal(-1) },
+                                { id: 'item_baru_barcode', label: 'Cetak Barcode Item', ic: 'md:barcode', fn: () => openBarcodePrintModalFromSelection() },
+                                { id: 'item_baru_jenis', label: 'Kelola Jenis / Kategori', ic: 'md:jenis', fn: () => openCategoryManagerModal() },
+                                { id: 'item_baru_satuan', label: 'Kelola Satuan Item', ic: 'md:satuan', fn: () => openMgr('satuan') }
+                            ], true, canMasterEdit),
+                            g(C.sky, 'md:kartu_stok', 'Kartu Stok', () => switchMasterSubTab('kartustok'), subKey === 'kartustok', null, true, canMasterView),
+                            g(C.slate, 'md:barcode', 'Barcode', () => openBarcodePrintModalFromSelection(), false, null, true, canMasterView),
+                            g(C.blue, 'md:datasheet', 'Datasheet', () => openMgr('datasheet'), false, null, true, canMasterView),
+                            g(C.rose, 'md:disk_periode', 'Disk. Periode', () => openMgr('disk_periode'), false, null, true, canMasterView),
+                            g(C.emerald, 'md:periode_promosi', 'Periode Promosi', () => openMgr('periode_promosi'), false, null, true, canMasterView)
+                        ]),
+                        grp('Supplier, Pelanggan & Sales', [
+                            g(C.sky, 'md:daftar_supplier', 'Daftar\nSupplier', () => switchMasterSubTab('suppliers'), subKey === 'suppliers', null, false, canMasterView),
+                            g(C.indigo, 'md:daftar_pelanggan', 'Daftar\nPelanggan', () => switchMasterSubTab('customers'), subKey === 'customers', null, false, canMasterView),
+                            g(C.rose, 'md:daftar_sales', 'Daftar\nSales', () => openMgr('daftar_sales'), false, null, false, canMasterView),
+                            g(C.orange, 'md:grup_pelanggan', 'Grup Pelanggan', () => openMgr('grup_pelanggan'), false, null, true, canMasterView),
+                            g(C.amber, 'md:point_pelanggan', 'Point Pelanggan', () => openMgr('point_pelanggan'), false, null, true, canMasterView),
+                            g(C.emerald, 'md:wilayah', 'Wilayah', null, false, [
+                                { id: 'wilayah_semua', label: 'Semua Data Wilayah', ic: 'md:wilayah', fn: () => openMgr('wilayah') },
+                                { id: 'wilayah_kota', label: 'Daftar Kota / Kabupaten', ic: 'md:wilayah', fn: () => openMgr('wilayah', { filter: 'kota' }) },
+                                { id: 'wilayah_kec', label: 'Daftar Kecamatan', ic: 'md:wilayah', fn: () => openMgr('wilayah', { filter: 'kecamatan' }) }
+                            ], true, canMasterView)
+                        ]),
+                        grp('Data Pendukung', [
+                            g(C.rose, 'md:satuan', 'Satuan', () => openMgr('satuan'), false, null, true, canMasterView),
+                            g(C.teal, 'md:jenis', 'Jenis', () => openCategoryManagerModal(), false, null, true, canMasterView),
+                            g(C.purple, 'md:bank', 'Bank', () => openMgr('bank'), false, null, true, canMasterView),
+                            g(C.amber, 'md:dept_gudang', 'Dept/Gudang', () => openMgr('dept_gudang'), false, null, true, canMasterView),
+                            g(C.sky, 'md:merek', 'Merek', () => openMgr('merek'), false, null, true, canMasterView),
+                            g(C.orange, 'md:ongkir', 'Ongkir', () => openMgr('ongkir'), false, null, true, canMasterView),
+                            g(C.emerald, 'md:emoney', 'E-Money', () => openMgr('emoney'), false, null, true, canMasterView)
                         ]),
                         grp('Stok & Harga', [
-                            g(C.sky, 'fa-clipboard-list', 'Kartu Stok', () => switchMasterSubTab('kartustok'), subKey === 'kartustok', null, false, hasPermission('master.view')),
-                            g(C.cyan, 'fa-print', 'Cetak Opname', () => switchMasterSubTab('opnamecetak'), subKey === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
-                            g(C.emerald, 'fa-tags', 'Daftar Harga', () => switchMasterSubTab('daftarharga'), subKey === 'daftarharga', null, false, hasPermission('master.view'))
+                            g(C.cyan, 'md:cetak_opname', 'Cetak\nOpname', () => switchMasterSubTab('opnamecetak'), subKey === 'opnamecetak', null, false, hasAnyPermission(['master.view', 'master.opname'])),
+                            g(C.emerald, 'md:daftar_harga', 'Daftar\nHarga', () => switchMasterSubTab('daftarharga'), subKey === 'daftarharga', null, false, canMasterView)
                         ])
                     ]);
                 }
@@ -21379,7 +21451,12 @@ END $$;</div>
             _ribbonHandlers = [];
             _ribbonDropdownData = [];
             const ITM = typeof IconThemeManager !== 'undefined' ? IconThemeManager : null;
+            const isIpos5Hijau = (ITM && typeof ITM.getTheme === 'function') ? ITM.getTheme() === 'ipos5-hijau' : true;
             const renderIco = (ic, small = false) => {
+                if (typeof ic === 'string' && ic.startsWith('md:') && typeof MasterDataIcons !== 'undefined' && typeof MasterDataIcons.getIconSvg === 'function') {
+                    const flat = MasterDataIcons.getIconSvg(ic.slice(3));
+                    if (flat) return flat;
+                }
                 if (ITM && typeof ITM.renderRibbonIcon === 'function') {
                     return ITM.renderRibbonIcon(ic, small);
                 }
@@ -21413,12 +21490,12 @@ END $$;</div>
                 if (item.small) {
                     return `<button type="button" ${clickAttr} class="ipos-rib-btn-sm ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                         <span class="ipos-rib-ico-sm" style="${icoStyle}">${renderIco(item.ic, true)}</span>
-                        <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-auto pl-1.5 text-[10px] leading-none">▾</span>' : ''}
+                        <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-1.5 text-[8px] leading-none">▼</span>' : ''}
                     </button>`;
                 }
                 return `<button type="button" ${clickAttr} class="ipos-rib-btn ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
                     <span class="ipos-rib-ico" style="${icoStyle}">${renderIco(item.ic, false)}</span>
-                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[10px] leading-none">▾</span>' : ''}</span>
+                    <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▼</span>' : ''}</span>
                 </button>`;
             };
             bar.innerHTML = groups.map((rawGrp) => {
@@ -21427,10 +21504,8 @@ END $$;</div>
                 const chunks = [];
                 let smallBuf = [];
                 const flushSmall = () => {
-                    for (let i = 0; i < smallBuf.length; i += 3) {
-                        const col = smallBuf.slice(i, i + 3).map(renderBtn).join('');
-                        chunks.push(`<div class="ipos-rib-stack">${col}</div>`);
-                    }
+                    if (!smallBuf.length) return;
+                    chunks.push(`<div class="ipos-rib-grid-3">${smallBuf.map(renderBtn).join('')}</div>`);
                     smallBuf = [];
                 };
                 items.forEach(it => {
@@ -21439,7 +21514,7 @@ END $$;</div>
                 });
                 flushSmall();
                 return `<div class="ipos-rib-group"><div class="ipos-rib-group-items">${chunks.join('')}</div>${grpTitle ? `<div class="ipos-rib-group-label">${esc(grpTitle)}</div>` : ''}</div>`;
-            }).join((isClassicAcc || isPengaturanRibbon) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '');
+            }).join((isClassicAcc || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '');
             bar.onscroll = closeRibbonDropdown;
             if (typeof renderMobileDrawerSubmenus === 'function') renderMobileDrawerSubmenus();
         }
