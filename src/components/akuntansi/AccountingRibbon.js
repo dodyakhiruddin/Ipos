@@ -221,7 +221,7 @@
             items: [
                 { id: 'kas_masuk', label: 'Kas Masuk', iconKey: 'kas_masuk', title: 'Kas Masuk' },
                 { id: 'kas_keluar', label: 'Kas Keluar', iconKey: 'kas_keluar', title: 'Kas Keluar' },
-                { id: 'kas_transfer', label: 'Mutasi Kas', iconKey: 'kas_transfer', title: 'Mutasi Kas' }
+                { id: 'kas_transfer', label: 'Kas Transfer', iconKey: 'kas_transfer', title: 'Kas Transfer' }
             ]
         },
         {
@@ -238,9 +238,7 @@
             label: 'Akuntansi',
             items: [
                 { id: 'daftar_jurnal', label: 'Daftar\nJurnal', iconKey: 'daftar_jurnal', title: 'Daftar Jurnal' },
-                { id: 'buku_besar', label: 'Buku Besar', iconKey: 'buku_besar', title: 'Buku Besar' },
-                { id: 'labarugi', label: 'Laba Rugi', iconKey: 'labarugi', title: 'Laporan Laba Rugi', small: true },
-                { id: 'neraca', label: 'Neraca', iconKey: 'neraca', title: 'Neraca Keuangan', small: true }
+                { id: 'buku_besar', label: 'Buku Besar', iconKey: 'buku_besar', title: 'Buku Besar' }
             ]
         },
         {
@@ -257,13 +255,16 @@
             id: 'proses_data',
             label: 'Proses Data',
             items: [
-                { id: 'tutup_buku_bulanan', label: 'Tutup Buku\nBulanan', iconKey: 'tutup_buku_bulanan', title: 'Tutup Buku Bulanan (Kunci Periode)' },
                 { id: 'tutup_tahun', label: 'Proses\nTutup Tahun', iconKey: 'tutup_tahun', title: 'Proses Tutup Tahun' }
             ]
         }
     ];
 
     function getIconSvg(iconKey, small = false) {
+        if (global.AkuntansiIcons && typeof global.AkuntansiIcons.getIconSvg === 'function') {
+            const flat = global.AkuntansiIcons.getIconSvg(iconKey);
+            if (flat) return flat;
+        }
         if (global.IconThemeManager && typeof global.IconThemeManager.renderPrefixedIcon === 'function') {
             return global.IconThemeManager.renderPrefixedIcon('acc', iconKey, small);
         }

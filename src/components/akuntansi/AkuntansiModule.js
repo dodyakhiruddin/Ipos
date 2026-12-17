@@ -75,12 +75,13 @@
                 font-family: 'JetBrains Mono', Consolas, monospace;
             }
             .ipos5-ribbon-bar {
-                background: #18492b;
-                border: 1px solid #133b22;
-                border-bottom: 1px solid #133b22;
+                background: #1B5E20;
+                border: 1px solid #144718;
+                border-bottom: 1px solid #103A14;
                 border-radius: 2px;
                 margin-bottom: 8px;
                 overflow: hidden;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             }
             @media (min-width: 640px) {
                 .ipos5-ribbon-bar {
@@ -91,88 +92,105 @@
                 display: flex;
                 align-items: stretch;
                 overflow-x: auto;
-                height: 105px;
-                padding: 4px 6px 3px 6px;
+                height: 94px;
+                padding: 0 4px;
                 gap: 0;
                 box-sizing: border-box;
+                background: linear-gradient(
+                    to bottom,
+                    #1B5E20 0%,
+                    #1B5E20 calc(100% - 19px),
+                    rgba(255, 255, 255, 0.14) calc(100% - 19px),
+                    rgba(255, 255, 255, 0.14) calc(100% - 18px),
+                    #144718 calc(100% - 18px),
+                    #144718 100%
+                );
             }
             .ipos5-ribbon-group {
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                padding: 0 8px;
+                padding: 0;
                 flex-shrink: 0;
             }
             .ipos5-ribbon-sep {
                 width: 0;
-                border-left: 1px solid rgba(255, 255, 255, 0.16);
-                margin: 3px 2px;
+                border-right: 1px solid rgba(255, 255, 255, 0.2);
+                margin: 0;
                 align-self: stretch;
                 flex-shrink: 0;
             }
             .ipos5-ribbon-items {
                 display: flex;
-                align-items: flex-start;
-                gap: 4px;
+                align-items: stretch;
+                gap: 2px;
+                padding: 2px 6px 1px 6px;
                 flex: 1;
+                min-height: 0;
             }
             .ipos5-rib-btn {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 justify-content: flex-start;
-                min-width: 62px;
-                padding: 3px 6px;
-                height: 72px;
-                min-height: 72px;
+                min-width: 58px;
+                padding: 4px 6px;
+                gap: 2px;
+                height: 100%;
                 border: 1px solid transparent;
-                border-radius: 2px;
+                border-radius: 3px;
                 background: transparent;
-                color: #f8fafc;
+                color: #FFFFFF;
                 cursor: pointer;
                 transition: background-color 0.12s ease, border-color 0.12s ease;
                 text-align: center;
                 box-sizing: border-box;
                 overflow: visible;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             }
             .ipos5-rib-btn:hover,
             .ipos5-rib-btn-sm:hover {
-                background: rgba(255, 255, 255, 0.10);
+                background: rgba(255, 255, 255, 0.12);
                 border-color: rgba(255, 255, 255, 0.18);
                 color: #ffffff;
             }
             .ipos5-rib-btn.active,
             .ipos5-rib-btn-sm.active {
-                background: rgba(15, 46, 34, 0.72);
-                border-color: rgba(251, 191, 36, 0.5);
-                box-shadow: inset 0 -2px 0 #fbbf24;
+                background: #2E7D32;
+                border-color: #81C784;
+                box-shadow: inset 0 -2px 0 #81C784;
                 color: #ffffff;
                 font-weight: 600;
             }
             .ipos5-rib-ico {
-                width: 32px;
-                height: 32px;
+                width: 36px;
+                height: 36px;
                 color: #fbbf24;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                margin-bottom: 3px;
                 flex-shrink: 0;
+            }
+            .ipos5-rib-ico svg.ipos5-flat-svg {
+                width: 36px !important;
+                height: 36px !important;
             }
             .ipos5-rib-lbl {
                 display: block;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
-                color: #f8fafc;
+                color: #FFFFFF;
                 overflow: visible;
+                text-align: center;
             }
             .ipos5-rib-stack {
                 display: flex;
                 flex-direction: column;
                 justify-content: flex-start;
                 gap: 2px;
-                padding: 0 2px;
+                padding: 2px 4px;
                 flex-shrink: 0;
             }
             .ipos5-rib-btn-sm {
@@ -181,12 +199,13 @@
                 align-items: center;
                 justify-content: flex-start;
                 gap: 6px;
-                height: 20px;
-                padding: 1px 6px;
+                height: 21px;
+                padding: 0 5px;
                 border: 1px solid transparent;
-                border-radius: 2px;
+                border-radius: 3px;
                 background: transparent;
-                color: #f8fafc;
+                color: #FFFFFF;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
@@ -203,14 +222,26 @@
                 justify-content: center;
                 flex-shrink: 0;
             }
+            .ipos5-rib-ico-sm svg.ipos5-flat-svg {
+                width: 16px !important;
+                height: 16px !important;
+            }
             .ipos5-ribbon-grp-label {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 18px;
+                background: #144718;
+                border-top: 1px solid rgba(255, 255, 255, 0.14);
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                font-size: 10px;
+                font-weight: 500;
+                line-height: 1.1;
+                color: rgba(255, 255, 255, 0.65);
                 text-align: center;
-                font-size: 10.5px;
-                color: rgba(248, 250, 252, 0.78);
-                margin-top: 2px;
-                padding-top: 2px;
-                letter-spacing: 0.01em;
+                padding: 0 8px;
                 white-space: nowrap;
+                flex-shrink: 0;
             }
             .ipos5-page-wrap {
                 display: flex;
