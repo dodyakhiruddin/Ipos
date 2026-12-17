@@ -31,6 +31,7 @@
     <!-- Library Lucide Icons, Master Data IPOS 5 Icons & Modals, Global Icon Theme Manager -->
     <script src="/assets/lucide.min.js"></script>
     <script src="src/components/master/MasterDataIcons.js"></script>
+    <script src="src/components/pembelian/PembelianIcons.js"></script>
     <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
@@ -6260,9 +6261,6 @@
                                         </button>
                                         <button type="button" onclick="deleteSelectedPurchase()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
                                             <i class="fas fa-trash-alt"></i> Hapus
-                                        </button>
-                                        <button type="button" onclick="openDepositModal()" class="ipos-btn-success px-3 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5" title="Topup Deposit Saldo Agen">
-                                            <i class="fas fa-coins"></i> Deposit Saldo Agen
                                         </button>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-3 ml-auto">
@@ -21222,28 +21220,30 @@ END $$;</div>
                         ])
                     ]);
                 }
-                case 'pembelian':
+                case 'pembelian': {
+                    const curPurchaseTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                    const isPurchaseActive = (k) => Boolean(curPurchaseTab && (curPurchaseTab.viewId === 'pembelian' || curPurchaseTab.ribbonTab === 'pembelian') && activeSubState.pembelian === k);
                     return pack([
                         grp('Pesanan', [
-                            g(C.blue, 'fa-clipboard-list', 'Pesanan\nPembelian', () => switchPurchaseSubTab('po'), activeSubState.pembelian === 'po', null, false, hasPermission('purchase.view'))
+                            g(C.orange, 'pb:pesanan_pembelian', 'Pesanan\nPembelian', () => switchPurchaseSubTab('po'), isPurchaseActive('po'), null, false, hasPermission('purchase.view'))
                         ]),
                         grp('Pembelian', [
-                            g(C.indigo, 'fa-file-invoice', 'Daftar\nPembelian', () => switchPurchaseSubTab('pembelian'), activeSubState.pembelian === 'pembelian', null, false, hasPermission('purchase.view')),
-                            g(C.cyan, 'fa-history', 'History\nHarga Beli', () => switchPurchaseSubTab('history_harga'), activeSubState.pembelian === 'history_harga', null, false, hasPermission('purchase.view'))
+                            g(C.orange, 'pb:daftar_pembelian', 'Daftar\nPembelian', () => switchPurchaseSubTab('pembelian'), isPurchaseActive('pembelian'), null, false, hasPermission('purchase.view')),
+                            g(C.blue, 'pb:history_harga_beli', 'History\nHarga Beli', () => switchPurchaseSubTab('history_harga'), isPurchaseActive('history_harga'), null, false, hasPermission('purchase.view'))
                         ]),
                         grp('Bayar Hutang', [
-                            g(C.emerald, 'fa-hand-holding-usd', 'Daftar\nPembayaran', () => switchPurchaseSubTab('bayar_hutang'), activeSubState.pembelian === 'bayar_hutang', null, false, hasAnyPermission(['purchase.view', 'debt.manage'])),
-                            g(C.teal, 'fa-money-check-alt', 'Status Lunas\nBG/Cek', () => switchPurchaseSubTab('bg_cek_beli'), activeSubState.pembelian === 'bg_cek_beli', null, false, hasAnyPermission(['purchase.view', 'debt.manage']))
+                            g(C.emerald, 'pb:daftar_pembayaran', 'Daftar\nPembayaran', () => switchPurchaseSubTab('bayar_hutang'), isPurchaseActive('bayar_hutang'), null, false, hasAnyPermission(['purchase.view', 'debt.manage'])),
+                            g(C.emerald, 'pb:status_lunas_bg_cek', 'Status Lunas\nBG/Cek', () => switchPurchaseSubTab('bg_cek_beli'), isPurchaseActive('bg_cek_beli'), null, false, hasAnyPermission(['purchase.view', 'debt.manage']))
                         ]),
                         grp('Retur', [
-                            g(C.rose, 'fa-undo-alt', 'Retur\nPembelian', () => switchPurchaseSubTab('retur'), activeSubState.pembelian === 'retur', null, false, hasPermission('purchase.view'))
+                            g(C.rose, 'pb:retur_pembelian', 'Retur\nPembelian', () => switchPurchaseSubTab('retur'), isPurchaseActive('retur'), null, false, hasPermission('purchase.view'))
                         ]),
                         grp('Utilitas', [
-                            g(C.emerald, 'fa-hand-holding-usd', 'Cashback', () => switchPurchaseSubTab('cashback'), activeSubState.pembelian === 'cashback', null, false, hasPermission('purchase.view')),
-                            g(C.teal, 'fa-coins', 'Deposit Agen', () => openDepositModal(), false, null, false, hasPermission('purchase.deposit')),
-                            g(C.sky, 'fa-camera', 'Scan Nota', () => openOcrScannerModal('pembelian'), false, null, false, hasPermission('purchase.deposit'))
+                            g(C.emerald, 'pb:cashback', 'Cashback\nPembelian', () => switchPurchaseSubTab('cashback'), isPurchaseActive('cashback'), null, false, hasPermission('purchase.view')),
+                            g(C.sky, 'pb:scan_nota', 'Scan\nNota', () => openOcrScannerModal('pembelian'), false, null, false, hasPermission('purchase.deposit'))
                         ])
                     ]);
+                }
                 case 'kasir':
                     return pack([
                         grp('Transaksi Penjualan', [
@@ -21439,9 +21439,11 @@ END $$;</div>
             closeRibbonDropdown();
             const bar = document.getElementById('desktop-ipos-ribbon');
             if (!bar) return;
-            const isClassicAcc = activeRibbonTab === 'akuntansi' || activeRibbonTab === 'persediaan' || activeRibbonTab === 'pembelian';
+            const isClassicAcc = activeRibbonTab === 'akuntansi' || activeRibbonTab === 'persediaan';
+            const isPembelianRibbon = activeRibbonTab === 'pembelian';
             const isPengaturanRibbon = activeRibbonTab === 'pengaturan';
             bar.classList.toggle('ipos-ribbon-classic-akuntansi', isClassicAcc);
+            bar.classList.toggle('ipos-ribbon-pembelian', isPembelianRibbon);
             bar.classList.toggle('ipos-ribbon-pengaturan', isPengaturanRibbon);
             document.getElementById('app-sidebar')?.classList.toggle('ipos-sidebar-akuntansi-classic', isClassicAcc);
             const groups = getDesktopRibbonGroups(activeRibbonTab);
@@ -21453,6 +21455,10 @@ END $$;</div>
             const renderIco = (ic, small = false) => {
                 if (typeof ic === 'string' && ic.startsWith('md:') && typeof MasterDataIcons !== 'undefined' && typeof MasterDataIcons.getIconSvg === 'function') {
                     const flat = MasterDataIcons.getIconSvg(ic.slice(3));
+                    if (flat) return flat;
+                }
+                if (typeof ic === 'string' && ic.startsWith('pb:') && typeof PembelianIcons !== 'undefined' && typeof PembelianIcons.getIconSvg === 'function') {
+                    const flat = PembelianIcons.getIconSvg(ic.slice(3));
                     if (flat) return flat;
                 }
                 if (ITM && typeof ITM.renderRibbonIcon === 'function') {
@@ -21496,6 +21502,7 @@ END $$;</div>
                     <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▼</span>' : ''}</span>
                 </button>`;
             };
+            const sepHtml = (isClassicAcc || isPembelianRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
             bar.innerHTML = groups.map((rawGrp) => {
                 const grpTitle = Array.isArray(rawGrp) ? '' : (rawGrp.title || '');
                 const items = Array.isArray(rawGrp) ? rawGrp : (rawGrp.items || []);
@@ -21512,7 +21519,7 @@ END $$;</div>
                 });
                 flushSmall();
                 return `<div class="ipos-rib-group"><div class="ipos-rib-group-items">${chunks.join('')}</div>${grpTitle ? `<div class="ipos-rib-group-label">${esc(grpTitle)}</div>` : ''}</div>`;
-            }).join((isClassicAcc || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '');
+            }).join(sepHtml) + (isPembelianRibbon && groups.length ? sepHtml : '');
             bar.onscroll = closeRibbonDropdown;
             if (typeof renderMobileDrawerSubmenus === 'function') renderMobileDrawerSubmenus();
         }
@@ -21863,7 +21870,6 @@ END $$;</div>
                     item(C.cobalt, 'fa-plus-circle', 'Faktur Beli Baru', () => openPurchaseFormModal(-1), hasPermission('purchase.create_edit')),
                     item(C.rose, 'fa-undo-alt', 'Retur Pembelian', () => switchTab('pembelian', 'retur'), hasPermission('purchase.view')),
                     item(C.teal, 'fa-percent', 'Cashback Pembelian', () => switchTab('pembelian', 'cashback'), hasPermission('purchase.view')),
-                    item(C.purple, 'fa-piggy-bank', 'Deposit Agen', () => openDepositModal(), hasPermission('purchase.deposit')),
                     item(C.amber, 'fa-camera', 'Scan Nota Beli', () => openOcrScannerModal('pembelian'), hasPermission('purchase.deposit'))
                 ]),
                 sec('Penjualan', [
