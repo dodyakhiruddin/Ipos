@@ -954,38 +954,56 @@
         const ITM = global.IconThemeManager;
         const renderIco = (name, size, sw) => ITM ? ITM.renderLucide(name, size, sw) : '';
         const navSamples = [
-            { label: 'Master', icon: 'FolderOpen', color: '#D97706', bold: '#B45309', soft: 'rgba(217,119,6,0.14)' },
-            { label: 'Beli', icon: 'ShoppingCart', color: '#EA580C', bold: '#C2410C', soft: 'rgba(234,88,12,0.14)' },
-            { label: 'Jual', icon: 'Banknote', color: '#16A34A', bold: '#15803D', soft: 'rgba(22,163,74,0.14)' },
-            { label: 'PPOB', icon: 'Smartphone', color: '#2563EB', bold: '#1D4ED8', soft: 'rgba(37,99,235,0.14)' }
+            { label: 'Master', icon: 'FolderOpen', color: '#D97706', bold: '#B45309', bright: '#FCD34D', t6: '#D97706', soft: 'rgba(217,119,6,0.14)' },
+            { label: 'Beli', icon: 'ShoppingCart', color: '#EA580C', bold: '#C2410C', bright: '#FDBA74', t6: '#EA580C', soft: 'rgba(234,88,12,0.14)' },
+            { label: 'Jual', icon: 'Banknote', color: '#16A34A', bold: '#15803D', bright: '#6EE7B7', t6: '#059669', soft: 'rgba(22,163,74,0.14)' },
+            { label: 'PPOB', icon: 'Smartphone', color: '#2563EB', bold: '#1D4ED8', bright: '#7DD3FC', t6: '#2563EB', soft: 'rgba(37,99,235,0.14)' }
         ];
         const ribbonSamples = [
-            { label: 'Service', icon: 'Wrench', color: '#0D9488', bold: '#0F766E', soft: 'rgba(13,148,136,0.14)', active: false },
-            { label: 'Persediaan', icon: 'Package', color: '#A16207', bold: '#78350F', soft: 'rgba(161,98,7,0.15)', active: true },
-            { label: 'Akuntansi', icon: 'Calculator', color: '#4F46E5', bold: '#4338CA', soft: 'rgba(79,70,229,0.14)', active: false },
-            { label: 'Laporan', icon: 'BarChart3', color: '#E11D48', bold: '#BE123C', soft: 'rgba(225,29,72,0.14)', active: false }
+            { label: 'Service', icon: 'Wrench', color: '#0D9488', bold: '#0F766E', bright: '#5EEAD4', t6: '#0D9488', soft: 'rgba(13,148,136,0.14)', active: false },
+            { label: 'Persediaan', icon: 'Package', color: '#A16207', bold: '#78350F', bright: '#FDE047', t6: '#B45309', t6Bright: '#FCD34D', soft: 'rgba(161,98,7,0.15)', active: true },
+            { label: 'Akuntansi', icon: 'Calculator', color: '#4F46E5', bold: '#4338CA', bright: '#C7D2FE', t6: '#4F46E5', soft: 'rgba(79,70,229,0.14)', active: false },
+            { label: 'Laporan', icon: 'BarChart3', color: '#E11D48', bold: '#BE123C', bright: '#FDA4AF', t6: '#E11D48', soft: 'rgba(225,29,72,0.14)', active: false }
         ];
 
         const isMono = theme.id === 'minimalis-monokrom';
         const isSoft = theme.id === 'soft-badge';
         const isBold = theme.id === 'bold-kontras';
+        const isEmeraldColor = theme.id === 'hijau-tua-warna';
+        const isCleanGreen = theme.id === 'clean-hijau-terang';
 
         const navBarStyle = isMono
             ? 'background:#144718;border-bottom:1px solid #0E3311;'
-            : (isSoft ? 'background:#FFFFFF;border-bottom:1px solid #E2E8F0;' : (isBold ? 'background:#FFFFFF;border-bottom:1px solid #94A3B8;' : 'background:#F3F6F4;border-bottom:1px solid #D3DFD8;'));
+            : (isEmeraldColor
+                ? 'background:#1B5E20;border-bottom:1px solid rgba(255,255,255,0.10);'
+                : (isCleanGreen
+                    ? 'background:#F3F6F4;border-bottom:1px solid rgba(6,78,59,0.10);'
+                    : (isSoft ? 'background:#FFFFFF;border-bottom:1px solid #E2E8F0;' : (isBold ? 'background:#FFFFFF;border-bottom:1px solid #94A3B8;' : 'background:#F3F6F4;border-bottom:1px solid #D3DFD8;'))));
 
-        const ribBarStyle = isMono
+        const ribBarStyle = (isMono || isEmeraldColor)
             ? 'background:#1B5E20;'
-            : (isSoft ? 'background:#F8FAFC;' : (isBold ? 'background:#FFFFFF;' : 'background:#F3F6F4;'));
+            : (isCleanGreen
+                ? 'background:#FFFFFF;'
+                : (isSoft ? 'background:#F8FAFC;' : (isBold ? 'background:#FFFFFF;' : 'background:#F3F6F4;')));
 
         const navChips = navSamples.map((s, idx) => {
             const isAct = idx === 0;
-            const icoColor = isMono ? (isAct ? '#FFFFFF' : '#FEF08A') : (isBold ? (isAct ? '#FACC15' : s.bold) : s.color);
+            const icoColor = isMono
+                ? (isAct ? '#FFFFFF' : '#FEF08A')
+                : (isEmeraldColor
+                    ? s.bright
+                    : (isCleanGreen
+                        ? s.t6
+                        : (isBold ? (isAct ? '#FACC15' : s.bold) : s.color)));
             const chipBg = isMono
                 ? (isAct ? 'background:rgba(250,204,21,0.16);border:1px solid #FDE047;color:#FFFFFF;' : 'color:#E2F5E6;')
-                : (isBold
-                    ? (isAct ? 'background:#0F172A;color:#FFFFFF;box-shadow:inset 0 -2px 0 #FACC15;' : 'color:#0F172A;font-weight:700;')
-                    : (isAct ? 'background:#FFFFFF;color:#0F291A;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';' : 'color:#334155;'));
+                : (isEmeraldColor
+                    ? (isAct ? 'background:#2E7D32;color:#FFFFFF;border:1px solid rgba(255,255,255,0.24);box-shadow:inset 0 -2px 0 #86EFAC;font-weight:600;' : 'color:#E2E8F0;')
+                    : (isCleanGreen
+                        ? (isAct ? 'background:#FFFFFF;color:#1B5E20;border:1px solid #D1D5DB;border-bottom-color:#FFFFFF;font-weight:700;' : 'color:#334155;')
+                        : (isBold
+                            ? (isAct ? 'background:#0F172A;color:#FFFFFF;box-shadow:inset 0 -2px 0 #FACC15;' : 'color:#0F172A;font-weight:700;')
+                            : (isAct ? 'background:#FFFFFF;color:#0F291A;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';' : 'color:#334155;'))));
             const icoBox = isSoft
                 ? `width:16px;height:16px;border-radius:4px;background:${s.soft};color:${icoColor};display:inline-flex;align-items:center;justify-content:center;`
                 : `color:${icoColor};display:inline-flex;align-items:center;justify-content:center;`;
@@ -996,23 +1014,43 @@
         }).join('');
 
         const ribItems = ribbonSamples.map(s => {
-            const icoColor = isMono ? (s.active ? '#FFFFFF' : '#FEF08A') : (isBold ? (s.active ? '#FEF08A' : s.bold) : s.color);
+            const icoColor = isMono
+                ? (s.active ? '#FFFFFF' : '#FEF08A')
+                : (isEmeraldColor
+                    ? s.bright
+                    : (isCleanGreen
+                        ? (s.active ? (s.t6Bright || s.bright) : s.t6)
+                        : (isBold ? (s.active ? '#FEF08A' : s.bold) : s.color)));
             const btnStyle = isMono
                 ? (s.active ? 'background:rgba(11,46,16,0.65);border:1px solid rgba(253,224,71,0.5);box-shadow:inset 0 -2px 0 #FEF08A;color:#FEF08A;' : 'color:#F8FAFC;')
-                : (isBold
-                    ? (s.active ? 'background:#1D4ED8;border:1px solid #1E3A8A;box-shadow:inset 0 -2px 0 #FACC15;color:#FFFFFF;' : 'color:#0F172A;')
-                    : (s.active ? 'background:#FFFFFF;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';color:#0F291A;' : 'color:#334155;'));
+                : (isEmeraldColor
+                    ? (s.active ? 'background:#2E7D32;border:1px solid rgba(255,255,255,0.24);box-shadow:inset 0 -2px 0 #86EFAC;color:#FFFFFF;' : 'color:#E2E8F0;')
+                    : (isCleanGreen
+                        ? (s.active ? 'background:#1B5E20;border:1px solid #144718;border-radius:6px;color:#FFFFFF;' : 'color:#334155;')
+                        : (isBold
+                            ? (s.active ? 'background:#1D4ED8;border:1px solid #1E3A8A;box-shadow:inset 0 -2px 0 #FACC15;color:#FFFFFF;' : 'color:#0F172A;')
+                            : (s.active ? 'background:#FFFFFF;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';color:#0F291A;' : 'color:#334155;'))));
             const icoWrapStyle = isSoft
                 ? `width:28px;height:28px;border-radius:7px;background:${s.soft};border:1px solid rgba(15,23,42,0.08);color:${icoColor};display:flex;align-items:center;justify-content:center;`
-                : `width:28px;height:28px;color:${icoColor};display:flex;align-items:center;justify-content:center;`;
-            return `<div class="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-[3px] gap-1" style="${btnStyle}">
-                <span style="${icoWrapStyle}">${renderIco(s.icon, isSoft ? 16 : 19, theme.strokeWidth)}</span>
-                <span class="text-[10px] leading-tight truncate max-w-full ${isBold ? 'font-bold' : 'font-medium'}">${esc(s.label)}</span>
+                : (isEmeraldColor
+                    ? `width:28px;height:28px;border-radius:7px;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.16);color:${icoColor};display:flex;align-items:center;justify-content:center;`
+                    : `width:28px;height:28px;color:${icoColor};display:flex;align-items:center;justify-content:center;`);
+            const icoSize = (isSoft || isEmeraldColor) ? 16 : 19;
+            const radiusClass = isCleanGreen && s.active ? 'rounded-md' : 'rounded-[3px]';
+            const weightClass = isBold ? 'font-bold' : (isCleanGreen && s.active ? 'font-semibold' : 'font-medium');
+            return `<div class="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 ${radiusClass} gap-1" style="${btnStyle}">
+                <span style="${icoWrapStyle}">${renderIco(s.icon, icoSize, theme.strokeWidth)}</span>
+                <span class="text-[10px] leading-tight truncate max-w-full ${weightClass}">${esc(s.label)}</span>
             </div>`;
         }).join('');
 
+        const topBarHtml = isCleanGreen
+            ? `<div class="px-2 py-0.5 flex items-center justify-between text-[9px] leading-tight font-semibold" style="background:#1B5E20;color:#FFFFFF;"><span>EraPOS</span><span style="color:#BBF7D0;font-weight:500;">Header Hijau Tua</span></div>`
+            : '';
+
         return `
             <div class="rounded border border-slate-300/90 overflow-hidden select-none">
+                ${topBarHtml}
                 <div class="px-2 py-1 flex items-center gap-1 overflow-hidden" style="${navBarStyle}">
                     ${navChips}
                 </div>

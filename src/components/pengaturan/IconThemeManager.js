@@ -49,25 +49,45 @@
             navBg: '#FFFFFF',
             ribbonBg: '#FFFFFF',
             previewAccent: '#1D4ED8'
+        },
+        {
+            id: 'hijau-tua-warna',
+            name: 'Hijau Tua Warna',
+            subtitle: 'Menyatu Hijau EraPOS + Ikon Cerah',
+            description: 'Navbar menu utama dan pita ribbon menyatu penuh dalam warna hijau tua EraPOS (#1B5E20) dengan ikon Lucide berwarna cerah di dalam badge kotak semi-transparan.',
+            strokeWidth: 1.85,
+            navBg: '#1B5E20',
+            ribbonBg: '#1B5E20',
+            previewAccent: '#2E7D32'
+        },
+        {
+            id: 'clean-hijau-terang',
+            name: 'Clean Hijau Terang',
+            subtitle: 'Header Hijau Tua + Ribbon Putih Adem',
+            description: 'Bar header tetap hijau tua EraPOS (#1B5E20), dipadukan tab navbar & pita ribbon putih-abu lembut yang lega serta tombol submenu aktif hijau tua tegas.',
+            strokeWidth: 1.8,
+            navBg: '#F3F6F4',
+            ribbonBg: '#FFFFFF',
+            previewAccent: '#1B5E20'
         }
     ];
 
     const VALID_THEME_IDS = THEMES.map(t => t.id);
 
-    // Warna kategori menu utama sesuai spesifikasi
+    // Warna kategori menu utama sesuai spesifikasi (termasuk varian cerah Tema 5 & terang-adem Tema 6)
     const CATEGORY_PALETTE = {
-        masterdata:   { color: '#D97706', bold: '#B45309', softBg: 'rgba(217, 119, 6, 0.14)',  softBorder: 'rgba(217, 119, 6, 0.28)' },   // Amber
-        pembelian:    { color: '#EA580C', bold: '#C2410C', softBg: 'rgba(234, 88, 12, 0.14)',  softBorder: 'rgba(234, 88, 12, 0.28)' },   // Oranye
-        kasir:        { color: '#16A34A', bold: '#15803D', softBg: 'rgba(22, 163, 74, 0.14)',  softBorder: 'rgba(22, 163, 74, 0.28)' },   // Hijau
-        cetakvoucher: { color: '#0891B2', bold: '#0E7490', softBg: 'rgba(8, 145, 178, 0.14)',  softBorder: 'rgba(8, 145, 178, 0.28)' },   // Cyan
-        ppob:         { color: '#2563EB', bold: '#1D4ED8', softBg: 'rgba(37, 99, 235, 0.14)',  softBorder: 'rgba(37, 99, 235, 0.28)' },   // Biru
-        servicehp:    { color: '#0D9488', bold: '#0F766E', softBg: 'rgba(13, 148, 136, 0.14)', softBorder: 'rgba(13, 148, 136, 0.28)' },  // Toska
-        persediaan:   { color: '#A16207', bold: '#78350F', softBg: 'rgba(161, 98, 7, 0.15)',  softBorder: 'rgba(161, 98, 7, 0.30)' },   // Cokelat Emas
-        sumberdana:   { color: '#059669', bold: '#047857', softBg: 'rgba(5, 150, 105, 0.14)',  softBorder: 'rgba(5, 150, 105, 0.28)' },  // Emerald
-        akuntansi:    { color: '#4F46E5', bold: '#4338CA', softBg: 'rgba(79, 70, 229, 0.14)',  softBorder: 'rgba(79, 70, 229, 0.28)' },  // Indigo
-        laporan:      { color: '#E11D48', bold: '#BE123C', softBg: 'rgba(225, 29, 72, 0.14)',  softBorder: 'rgba(225, 29, 72, 0.28)' },  // Merah Koral
-        pengaturan:   { color: '#475569', bold: '#1E293B', softBg: 'rgba(71, 85, 105, 0.13)',  softBorder: 'rgba(71, 85, 105, 0.26)' },  // Slate
-        petunjuk:     { color: '#65A30D', bold: '#4D7C0F', softBg: 'rgba(101, 163, 13, 0.14)', softBorder: 'rgba(101, 163, 13, 0.28)' }   // Lime
+        masterdata:   { color: '#D97706', bold: '#B45309', bright: '#FCD34D', t6: '#D97706', softBg: 'rgba(217, 119, 6, 0.14)',  softBorder: 'rgba(217, 119, 6, 0.28)' },   // Amber
+        pembelian:    { color: '#EA580C', bold: '#C2410C', bright: '#FDBA74', t6: '#EA580C', softBg: 'rgba(234, 88, 12, 0.14)',  softBorder: 'rgba(234, 88, 12, 0.28)' },   // Oranye
+        kasir:        { color: '#16A34A', bold: '#15803D', bright: '#6EE7B7', t6: '#059669', softBg: 'rgba(22, 163, 74, 0.14)',  softBorder: 'rgba(22, 163, 74, 0.28)' },   // Hijau / Emerald
+        cetakvoucher: { color: '#0891B2', bold: '#0E7490', bright: '#E2E8F0', t6: '#475569', softBg: 'rgba(8, 145, 178, 0.14)',  softBorder: 'rgba(8, 145, 178, 0.28)' },   // Cyan / Slate
+        ppob:         { color: '#2563EB', bold: '#1D4ED8', bright: '#7DD3FC', t6: '#2563EB', softBg: 'rgba(37, 99, 235, 0.14)',  softBorder: 'rgba(37, 99, 235, 0.28)' },   // Biru / Sky
+        servicehp:    { color: '#0D9488', bold: '#0F766E', bright: '#5EEAD4', t6: '#0D9488', softBg: 'rgba(13, 148, 136, 0.14)', softBorder: 'rgba(13, 148, 136, 0.28)' },  // Toska
+        persediaan:   { color: '#A16207', bold: '#78350F', bright: '#FDE047', t6: '#B45309', softBg: 'rgba(161, 98, 7, 0.15)',  softBorder: 'rgba(161, 98, 7, 0.30)' },   // Cokelat Emas / Kuning Pasir
+        sumberdana:   { color: '#059669', bold: '#047857', bright: '#6EE7B7', t6: '#059669', softBg: 'rgba(5, 150, 105, 0.14)',  softBorder: 'rgba(5, 150, 105, 0.28)' },  // Emerald
+        akuntansi:    { color: '#4F46E5', bold: '#4338CA', bright: '#C7D2FE', t6: '#4F46E5', softBg: 'rgba(79, 70, 229, 0.14)',  softBorder: 'rgba(79, 70, 229, 0.28)' },  // Indigo
+        laporan:      { color: '#E11D48', bold: '#BE123C', bright: '#FDA4AF', t6: '#E11D48', softBg: 'rgba(225, 29, 72, 0.14)',  softBorder: 'rgba(225, 29, 72, 0.28)' },  // Merah Koral / Rose
+        pengaturan:   { color: '#475569', bold: '#1E293B', bright: '#E5E7EB', t6: '#4B5563', softBg: 'rgba(71, 85, 105, 0.13)',  softBorder: 'rgba(71, 85, 105, 0.26)' },  // Abu-abu
+        petunjuk:     { color: '#65A30D', bold: '#4D7C0F', bright: '#D9F99D', t6: '#65A30D', softBg: 'rgba(101, 163, 13, 0.14)', softBorder: 'rgba(101, 163, 13, 0.28)' }   // Lime
     };
 
     const NAV_ICON_MAP = {
@@ -322,7 +342,8 @@
     function renderRibbonIcon(ic, small = false, themeId = null) {
         const tId = normalizeThemeId(themeId || getTheme());
         const sw = getStrokeWidthForTheme(tId);
-        const size = small ? (tId === 'soft-badge' ? 11 : 15) : (tId === 'soft-badge' ? 19 : 24);
+        const isBadge = tId === 'soft-badge' || tId === 'hijau-tua-warna';
+        const size = small ? (isBadge ? 11 : 15) : (isBadge ? 19 : 24);
         const pascalName = resolveLucideName(ic);
         return renderLucide(pascalName, size, sw);
     }
@@ -347,16 +368,61 @@
         return `#${[r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')}`;
     }
 
-    function getRibbonIconPalette(tabId, itemColor) {
+    const BRIGHT_HEX_MAP = {
+        '#1a73e8': '#93C5FD',
+        '#2563eb': '#7DD3FC',
+        '#0284c7': '#7DD3FC',
+        '#0891b2': '#67E8F9',
+        '#ea580c': '#FDBA74',
+        '#d97706': '#FCD34D',
+        '#a16207': '#FDE047',
+        '#b45309': '#FCD34D',
+        '#16a34a': '#6EE7B7',
+        '#059669': '#6EE7B7',
+        '#0d9488': '#5EEAD4',
+        '#4f46e5': '#C7D2FE',
+        '#7c3aed': '#D8B4FE',
+        '#e11d48': '#FDA4AF',
+        '#1e293b': '#E2E8F0',
+        '#475569': '#E2E8F0',
+        '#4b5563': '#E5E7EB',
+        '#65a30d': '#D9F99D'
+    };
+
+    function getBrightHex(hex, fallback = '#FCD34D') {
+        const k = String(hex || '').trim().toLowerCase();
+        return BRIGHT_HEX_MAP[k] || fallback;
+    }
+
+    function getRibbonIconPalette(tabId, itemColor, itemLabel = '') {
         const catPal = CATEGORY_PALETTE[tabId];
         const base = (itemColor && itemColor !== '#FACC15' && itemColor !== '#fbbf24')
             ? itemColor
             : (catPal ? catPal.color : '#2563EB');
+        const bright = getBrightHex(base, catPal ? catPal.bright : '#7DD3FC');
+
+        const lbl = String(itemLabel || '').replace(/\s+/g, ' ').trim();
+        let t6Color = base;
+        let t6Bright = bright;
+        if (/\b(terima|pesanan)\b/i.test(lbl)) {
+            t6Color = '#D97706';   // text-amber-600
+            t6Bright = '#FCD34D';  // text-amber-300
+        } else if (/\b(nota|transaksi|kwitansi|kasir|penjualan)\b/i.test(lbl)) {
+            t6Color = '#059669';   // text-emerald-600
+            t6Bright = '#6EE7B7';  // text-emerald-300
+        } else if (/\b(daftar|data)\b/i.test(lbl)) {
+            t6Color = '#0284C7';   // text-sky-600
+            t6Bright = '#7DD3FC';  // text-sky-300
+        }
+
         return {
             color: base,
             bold: (itemColor && itemColor !== '#FACC15' && itemColor !== '#fbbf24') ? darkenHex(base) : (catPal ? catPal.bold : '#1E40AF'),
             softBg: hexToRgba(base, 0.14),
-            softBorder: hexToRgba(base, 0.28)
+            softBorder: hexToRgba(base, 0.28),
+            bright,
+            t6Color,
+            t6Bright
         };
     }
 
@@ -1016,6 +1082,389 @@
             body[data-icon-theme="bold-kontras"] .ipos5-ribbon-bar .ipos5-rib-ico-sm svg {
                 stroke-width: 2.5 !important;
             }
+
+            /* -----------------------------------------------------------------------
+             * TEMA 5: HIJAU TUA WARNA (Emerald Full Color)
+             * Navbar & Ribbon menyatu penuh (#1B5E20), tab aktif #2E7D32, ikon cerah + badge bg-white/10
+             * ----------------------------------------------------------------------- */
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar,
+            body[data-icon-theme="hijau-tua-warna"] #navbar-menu-scroll {
+                background: #1B5E20 !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+                color: #FFFFFF !important;
+                box-shadow: none !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar-item {
+                color: #E2E8F0 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar-item:hover {
+                background: rgba(46, 125, 50, 0.65) !important;
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar-item.active {
+                background: #2E7D32 !important;
+                color: #FFFFFF !important;
+                border: 1px solid rgba(255, 255, 255, 0.24) !important;
+                box-shadow: inset 0 -2px 0 #86EFAC !important;
+                font-weight: 600 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar-item > i {
+                color: var(--nav-ico-bright, #FCD34D) !important;
+                background: transparent !important;
+                border: none !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos-sidebar-item > i svg {
+                width: 13px !important;
+                height: 13px !important;
+                stroke-width: 1.85 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #topbar-logout-btn {
+                background: rgba(255, 255, 255, 0.12) !important;
+                border: 1px solid rgba(254, 205, 211, 0.45) !important;
+                color: #FFE4E6 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #topbar-logout-btn:hover {
+                background: #DC2626 !important;
+                border-color: #FCA5A5 !important;
+                color: #FFFFFF !important;
+            }
+
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan,
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar {
+                background: #1B5E20 !important;
+                border-bottom: 1px solid #144718 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-sep,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-sep,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-sep {
+                border-left-color: rgba(255, 255, 255, 0.16) !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-stack {
+                border-right-color: rgba(255, 255, 255, 0.14) !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-stack,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-stack {
+                border-right-color: transparent !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-lbl,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-dd-caret {
+                color: #E2E8F0 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-group-label {
+                color: rgba(226, 232, 240, 0.80) !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn:hover,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm:hover {
+                background: rgba(46, 125, 50, 0.65) !important;
+                border-color: rgba(255, 255, 255, 0.18) !important;
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn:hover .ipos-rib-lbl,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm:hover {
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn.active,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn.open,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm.open {
+                background: #2E7D32 !important;
+                border-color: rgba(255, 255, 255, 0.24) !important;
+                color: #FFFFFF !important;
+                box-shadow: inset 0 -2px 0 #86EFAC !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-lbl,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-dd-caret,
+            body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active .ipos-rib-dd-caret {
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+            }
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-ico,
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico,
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-ico {
+                color: var(--rib-ico-bright, #FCD34D) !important;
+                background: rgba(255, 255, 255, 0.10) !important;
+                border: 1px solid rgba(255, 255, 255, 0.16) !important;
+                border-radius: 8px !important;
+            }
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-ico-sm,
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-ico-sm {
+                color: var(--rib-ico-bright, #FCD34D) !important;
+                background: rgba(255, 255, 255, 0.10) !important;
+                border: 1px solid rgba(255, 255, 255, 0.14) !important;
+                border-radius: 4px !important;
+            }
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-ico svg {
+                width: 19px !important;
+                height: 19px !important;
+                stroke-width: 1.85 !important;
+                color: inherit !important;
+            }
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg {
+                width: 17px !important;
+                height: 17px !important;
+                stroke-width: 1.85 !important;
+                color: inherit !important;
+            }
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon .ipos-rib-ico-sm svg,
+            html body[data-icon-theme="hijau-tua-warna"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg {
+                width: 10px !important;
+                height: 10px !important;
+                stroke-width: 1.9 !important;
+                color: inherit !important;
+            }
+            /* Mobile ribbon bar (.ipos5-ribbon-bar) */
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-ribbon-sep {
+                border-left-color: rgba(255, 255, 255, 0.16) !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-lbl,
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-btn-sm {
+                color: #E2E8F0 !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-ribbon-grp-label {
+                color: rgba(226, 232, 240, 0.80) !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-btn.active,
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-btn-sm.active {
+                background: #2E7D32 !important;
+                border-color: rgba(255, 255, 255, 0.24) !important;
+                box-shadow: inset 0 -2px 0 #86EFAC !important;
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-btn.active .ipos5-rib-lbl {
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-ico,
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-ico-sm {
+                color: #C7D2FE !important;
+                background: rgba(255, 255, 255, 0.10) !important;
+                border: 1px solid rgba(255, 255, 255, 0.16) !important;
+                border-radius: 7px !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-ico-sm {
+                border-radius: 4px !important;
+            }
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-ico svg,
+            body[data-icon-theme="hijau-tua-warna"] .ipos5-ribbon-bar .ipos5-rib-ico-sm svg {
+                stroke-width: 1.85 !important;
+            }
+
+            /* -----------------------------------------------------------------------
+             * TEMA 6: CLEAN HIJAU TERANG (iPos 5 Soft)
+             * Bar header atas tetap #1B5E20, Navbar #F3F6F4 + Ribbon #FFFFFF,
+             * Tab utama aktif putih menyatu ke ribbon, tombol submenu aktif #1B5E20 rounded-md
+             * ----------------------------------------------------------------------- */
+            body[data-icon-theme="clean-hijau-terang"] .ipos-topbar,
+            body[data-icon-theme="clean-hijau-terang"] .ipos-panel-header,
+            body[data-icon-theme="clean-hijau-terang"] .ipos-fulltab-header,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-pgt-root > div:first-child,
+            body[data-icon-theme="clean-hijau-terang"] #app-status-footer {
+                background: #1B5E20 !important;
+                border-color: #144718 !important;
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar,
+            body[data-icon-theme="clean-hijau-terang"] #navbar-menu-scroll {
+                background: #F3F6F4 !important;
+                border-bottom: 1px solid rgba(6, 78, 59, 0.10) !important;
+                color: #1E2923 !important;
+                box-shadow: none !important;
+            }
+            @media (max-width: 639px) {
+                body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar {
+                    background: #1B5E20 !important;
+                    border-bottom: 1px solid #144718 !important;
+                    color: #FFFFFF !important;
+                }
+                body[data-icon-theme="clean-hijau-terang"] #topbar-logout-btn {
+                    background: rgba(255, 255, 255, 0.14) !important;
+                    border: 1px solid rgba(254, 205, 211, 0.45) !important;
+                    color: #FFE4E6 !important;
+                }
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar-item {
+                color: #334155 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar-item:hover {
+                background: rgba(27, 94, 32, 0.07) !important;
+                color: #1B5E20 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar-item.active {
+                background: #FFFFFF !important;
+                color: #1B5E20 !important;
+                border-top: 1px solid #D1D5DB !important;
+                border-left: 1px solid #D1D5DB !important;
+                border-right: 1px solid #D1D5DB !important;
+                border-bottom: 1px solid #FFFFFF !important;
+                box-shadow: none !important;
+                font-weight: 700 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar-item > i {
+                color: var(--nav-ico-t6, #D97706) !important;
+                background: transparent !important;
+                border: none !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos-sidebar-item > i svg {
+                width: 13px !important;
+                height: 13px !important;
+                stroke-width: 1.8 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #topbar-logout-btn {
+                background: #FFF1F2 !important;
+                border: 1px solid #FECDD3 !important;
+                color: #BE123C !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #topbar-logout-btn:hover {
+                background: #FFE4E6 !important;
+                border-color: #FDA4AF !important;
+                color: #9F1239 !important;
+            }
+
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar {
+                background: #FFFFFF !important;
+                border-bottom: 1px solid rgba(6, 78, 59, 0.10) !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-sep,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-sep,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-sep {
+                border-left-color: rgba(6, 78, 59, 0.12) !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-stack {
+                border-right-color: rgba(6, 78, 59, 0.09) !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-stack,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-stack {
+                border-right-color: transparent !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-dd-caret {
+                color: #1E293B !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-group-label {
+                color: #64748B !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn:hover,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm:hover {
+                background: #ECFDF5 !important;
+                border-color: #A7F3D0 !important;
+                border-radius: 6px !important;
+                color: #1B5E20 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn:hover .ipos-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm:hover {
+                color: #1B5E20 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.open,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.open,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.open,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm.open,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn-sm.active {
+                background: #1B5E20 !important;
+                border-color: #144718 !important;
+                border-radius: 6px !important;
+                color: #FFFFFF !important;
+                box-shadow: none !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-dd-caret,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active .ipos-rib-dd-caret,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.active .ipos-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm.active,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn.active .ipos-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn-sm.active {
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+            }
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-ico-sm {
+                color: var(--rib-ico-t6, #0284C7) !important;
+                background: transparent !important;
+                border: none !important;
+            }
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn.open .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-btn-sm.open .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.active .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.open .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm.active .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm.open .ipos-rib-ico-sm,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn.active .ipos-rib-ico,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn-sm.active .ipos-rib-ico-sm {
+                color: var(--rib-ico-t6-bright, #7DD3FC) !important;
+            }
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-ico svg,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg {
+                width: 24px !important;
+                height: 24px !important;
+                stroke-width: 1.8 !important;
+                color: inherit !important;
+            }
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon .ipos-rib-ico-sm svg,
+            html body[data-icon-theme="clean-hijau-terang"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg {
+                width: 14px !important;
+                height: 14px !important;
+                stroke-width: 1.8 !important;
+                color: inherit !important;
+            }
+            /* Mobile ribbon bar (.ipos5-ribbon-bar) */
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-ribbon-sep {
+                border-left-color: rgba(6, 78, 59, 0.12) !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-lbl,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn-sm {
+                color: #1E293B !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-ribbon-grp-label {
+                color: #64748B !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn.active,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn-sm.active {
+                background: #1B5E20 !important;
+                border-color: #144718 !important;
+                border-radius: 6px !important;
+                box-shadow: none !important;
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn.active .ipos5-rib-lbl {
+                color: #FFFFFF !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-ico,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-ico-sm {
+                color: #4F46E5 !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn.active .ipos5-rib-ico,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-btn-sm.active .ipos5-rib-ico-sm {
+                color: #A5B4FC !important;
+            }
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-ico svg,
+            body[data-icon-theme="clean-hijau-terang"] .ipos5-ribbon-bar .ipos5-rib-ico-sm svg {
+                stroke-width: 1.8 !important;
+            }
         `;
     }
 
@@ -1031,6 +1480,8 @@
             btn.style.setProperty('--nav-ico-bold', pal.bold);
             btn.style.setProperty('--nav-ico-soft', pal.softBg);
             btn.style.setProperty('--nav-ico-border', pal.softBorder);
+            btn.style.setProperty('--nav-ico-bright', pal.bright || '#FCD34D');
+            btn.style.setProperty('--nav-ico-t6', pal.t6 || pal.color);
 
             let icoEl = btn.querySelector(':scope > i');
             if (!icoEl) {
