@@ -948,6 +948,165 @@
     }
 
     // =========================================================================
+    // 8B. MODUL TEMA IKON (NAVBAR & PITA RIBBON)
+    // =========================================================================
+    function buildIconThemePreviewHtml(theme) {
+        const ITM = global.IconThemeManager;
+        const renderIco = (name, size, sw) => ITM ? ITM.renderLucide(name, size, sw) : '';
+        const navSamples = [
+            { label: 'Master', icon: 'Database', color: '#D97706', bold: '#B45309', soft: 'rgba(217,119,6,0.14)' },
+            { label: 'Beli', icon: 'ShoppingBag', color: '#EA580C', bold: '#C2410C', soft: 'rgba(234,88,12,0.14)' },
+            { label: 'Jual', icon: 'ShoppingCart', color: '#16A34A', bold: '#15803D', soft: 'rgba(22,163,74,0.14)' },
+            { label: 'PPOB', icon: 'Zap', color: '#2563EB', bold: '#1D4ED8', soft: 'rgba(37,99,235,0.14)' }
+        ];
+        const ribbonSamples = [
+            { label: 'Service', icon: 'Wrench', color: '#0D9488', bold: '#0F766E', soft: 'rgba(13,148,136,0.14)', active: false },
+            { label: 'Stok', icon: 'Boxes', color: '#A16207', bold: '#78350F', soft: 'rgba(161,98,7,0.15)', active: true },
+            { label: 'Akuntansi', icon: 'Scale', color: '#4F46E5', bold: '#4338CA', soft: 'rgba(79,70,229,0.14)', active: false },
+            { label: 'Laporan', icon: 'BarChart3', color: '#E11D48', bold: '#BE123C', soft: 'rgba(225,29,72,0.14)', active: false }
+        ];
+
+        const isMono = theme.id === 'minimalis-monokrom';
+        const isSoft = theme.id === 'soft-badge';
+        const isBold = theme.id === 'bold-kontras';
+
+        const navBarStyle = isMono
+            ? 'background:#144718;border-bottom:1px solid #0E3311;'
+            : (isSoft ? 'background:#FFFFFF;border-bottom:1px solid #E2E8F0;' : (isBold ? 'background:#FFFFFF;border-bottom:1px solid #94A3B8;' : 'background:#F3F6F4;border-bottom:1px solid #D3DFD8;'));
+
+        const ribBarStyle = isMono
+            ? 'background:#1B5E20;'
+            : (isSoft ? 'background:#F8FAFC;' : (isBold ? 'background:#FFFFFF;' : 'background:#F3F6F4;'));
+
+        const navChips = navSamples.map((s, idx) => {
+            const isAct = idx === 0;
+            const icoColor = isMono ? (isAct ? '#FFFFFF' : '#FEF08A') : (isBold ? (isAct ? '#FACC15' : s.bold) : s.color);
+            const chipBg = isMono
+                ? (isAct ? 'background:rgba(250,204,21,0.16);border:1px solid #FDE047;color:#FFFFFF;' : 'color:#E2F5E6;')
+                : (isBold
+                    ? (isAct ? 'background:#0F172A;color:#FFFFFF;box-shadow:inset 0 -2px 0 #FACC15;' : 'color:#0F172A;font-weight:700;')
+                    : (isAct ? 'background:#FFFFFF;color:#0F291A;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';' : 'color:#334155;'));
+            const icoBox = isSoft
+                ? `width:16px;height:16px;border-radius:4px;background:${s.soft};color:${icoColor};display:inline-flex;align-items:center;justify-content:center;`
+                : `color:${icoColor};display:inline-flex;align-items:center;justify-content:center;`;
+            return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[10px] leading-none whitespace-nowrap" style="${chipBg}">
+                <span style="${icoBox}">${renderIco(s.icon, isSoft ? 10 : 11, theme.strokeWidth)}</span>
+                <span>${esc(s.label)}</span>
+            </span>`;
+        }).join('');
+
+        const ribItems = ribbonSamples.map(s => {
+            const icoColor = isMono ? (s.active ? '#FFFFFF' : '#FEF08A') : (isBold ? (s.active ? '#FEF08A' : s.bold) : s.color);
+            const btnStyle = isMono
+                ? (s.active ? 'background:rgba(11,46,16,0.65);border:1px solid rgba(253,224,71,0.5);box-shadow:inset 0 -2px 0 #FEF08A;color:#FEF08A;' : 'color:#F8FAFC;')
+                : (isBold
+                    ? (s.active ? 'background:#1D4ED8;border:1px solid #1E3A8A;box-shadow:inset 0 -2px 0 #FACC15;color:#FFFFFF;' : 'color:#0F172A;')
+                    : (s.active ? 'background:#FFFFFF;border:1px solid #CBD5E1;box-shadow:inset 0 -2px 0 ' + theme.previewAccent + ';color:#0F291A;' : 'color:#334155;'));
+            const icoWrapStyle = isSoft
+                ? `width:28px;height:28px;border-radius:7px;background:${s.soft};border:1px solid rgba(15,23,42,0.08);color:${icoColor};display:flex;align-items:center;justify-content:center;`
+                : `width:28px;height:28px;color:${icoColor};display:flex;align-items:center;justify-content:center;`;
+            return `<div class="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-[3px] gap-1" style="${btnStyle}">
+                <span style="${icoWrapStyle}">${renderIco(s.icon, isSoft ? 16 : 19, theme.strokeWidth)}</span>
+                <span class="text-[10px] leading-tight truncate max-w-full ${isBold ? 'font-bold' : 'font-medium'}">${esc(s.label)}</span>
+            </div>`;
+        }).join('');
+
+        return `
+            <div class="rounded border border-slate-300/90 overflow-hidden select-none">
+                <div class="px-2 py-1 flex items-center gap-1 overflow-hidden" style="${navBarStyle}">
+                    ${navChips}
+                </div>
+                <div class="px-2 py-1.5 flex items-stretch gap-1.5" style="${ribBarStyle}">
+                    ${ribItems}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderTemaIkon() {
+        const ITM = global.IconThemeManager;
+        const themes = ITM ? ITM.THEMES : [];
+        const activeId = ITM ? ITM.getTheme() : 'klasik-warna';
+
+        const cardsHtml = themes.map((th, idx) => {
+            const isActive = th.id === activeId;
+            const checkSvg = ITM ? ITM.renderLucide('CheckCircle2', 16, 2.2) : '';
+            return `
+                <button type="button"
+                    onclick="PengaturanCoreModules.selectIconTheme('${esc(th.id)}')"
+                    data-icon-theme-card="${esc(th.id)}"
+                    aria-pressed="${isActive ? 'true' : 'false'}"
+                    class="text-left rounded-lg border p-3.5 transition-all flex flex-col gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#144524] ${isActive
+                        ? 'bg-emerald-50/70 border-[#144524] ring-1 ring-[#144524]'
+                        : 'bg-white border-slate-200 hover:border-slate-400 hover:bg-slate-50/70'}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-900 text-xs sm:text-[13px] leading-snug">
+                                ${idx + 1}. ${esc(th.name)}
+                            </div>
+                            <div class="text-[11px] font-medium text-slate-500 mt-0.5">
+                                ${esc(th.subtitle)}
+                            </div>
+                        </div>
+                        <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold ${isActive ? 'text-[#144524]' : 'text-slate-400'}">
+                            ${isActive ? `${checkSvg}<span>Aktif</span>` : '<span>Pilih</span>'}
+                        </span>
+                    </div>
+
+                    ${buildIconThemePreviewHtml(th)}
+
+                    <p class="text-[11px] leading-relaxed text-slate-600 m-0">
+                        ${esc(th.description)}
+                    </p>
+                </button>
+            `;
+        }).join('');
+
+        const body = `
+            <div class="space-y-3 max-w-5xl">
+                <div class="bg-white border border-slate-300 rounded p-3 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                        <div>
+                            <div class="font-bold text-slate-800 text-xs sm:text-sm">Pilih Tema Ikon Menu Utama &amp; Pita Ribbon</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">Klik salah satu kartu preview di bawah untuk langsung mengganti suasana warna dan gaya ikon secara instan.</div>
+                        </div>
+                        <span class="text-[11px] font-semibold text-[#144524]">
+                            Tema aktif: ${esc(ITM ? ITM.getThemeMeta(activeId).name : activeId)}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const footerLeft = `<i class="fas fa-swatchbook mr-1 text-[#144524]"></i> Pilihan tersimpan otomatis di browser (erapos_icon_theme)`;
+        const footerRight = `
+            <button type="button" onclick="PengaturanCoreModules.resetIconTheme()" class="ipos-btn px-3 py-1.5 rounded font-semibold">Reset Default</button>
+            <button type="button" onclick="PengaturanModule.close('tema_ikon')" class="ipos-btn px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5"><i class="ipos-close-icon"></i><span>Tutup</span></button>
+        `;
+        return shellWrap('tema_ikon', 'fa-palette', 'Tema Ikon', 'Sesuaikan gaya warna, badge, dan ketebalan ikon Lucide pada Navbar & Ribbon', body, footerLeft, footerRight);
+    }
+
+    async function selectIconTheme(themeId) {
+        const ITM = global.IconThemeManager;
+        const S = global.PengaturanStore;
+        if (!ITM) return;
+        const chosen = ITM.setTheme(themeId);
+        const meta = ITM.getThemeMeta(chosen);
+        if (S) {
+            S.addActivityLog('Tema Ikon', 'Edit', `Mengganti tema ikon menu & ribbon ke "${meta.name}".`);
+            await S.persist();
+        }
+        toast(`Tema ikon "${meta.name}" diterapkan.`, 'success');
+    }
+
+    async function resetIconTheme() {
+        await selectIconTheme(global.IconThemeManager?.DEFAULT_THEME || 'klasik-warna');
+    }
+
+    // =========================================================================
     // 9. MODUL INFORMASI
     // =========================================================================
     function renderInformasi() {
@@ -1250,6 +1409,9 @@
         renderTema,
         previewTemaLive,
         saveTema,
+        renderTemaIkon,
+        selectIconTheme,
+        resetIconTheme,
         renderInformasi,
         renderLogAktivitas,
         applyLogFilter,

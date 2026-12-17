@@ -28,6 +28,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- Library JsBarcode (Code 128) untuk cetak label barcode tajam -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <!-- Library Lucide Icons & Global Icon Theme Manager -->
+    <script src="/node_modules/lucide/dist/umd/lucide.min.js"></script>
+    <script src="src/components/pengaturan/IconThemeManager.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -21371,15 +21374,19 @@ END $$;</div>
             bar.classList.toggle('ribbon-empty', !groups.length);
             _ribbonHandlers = [];
             _ribbonDropdownData = [];
-            const renderIco = (ic) => {
+            const ITM = typeof IconThemeManager !== 'undefined' ? IconThemeManager : null;
+            const renderIco = (ic, small = false) => {
+                if (ITM && typeof ITM.renderRibbonIcon === 'function') {
+                    return ITM.renderRibbonIcon(ic, small);
+                }
                 if (typeof ic === 'string' && ic.startsWith('acc:') && typeof AccountingRibbon !== 'undefined' && typeof AccountingRibbon.getIconSvg === 'function') {
-                    return AccountingRibbon.getIconSvg(ic.slice(4));
+                    return AccountingRibbon.getIconSvg(ic.slice(4), small);
                 }
                 if (typeof ic === 'string' && ic.startsWith('prs:') && typeof PersediaanRibbon !== 'undefined' && typeof PersediaanRibbon.getIconSvg === 'function') {
-                    return PersediaanRibbon.getIconSvg(ic.slice(4));
+                    return PersediaanRibbon.getIconSvg(ic.slice(4), small);
                 }
                 if (typeof ic === 'string' && ic.startsWith('pgt:') && typeof PengaturanRibbon !== 'undefined' && typeof PengaturanRibbon.getIconSvg === 'function') {
-                    return PengaturanRibbon.getIconSvg(ic.slice(4));
+                    return PengaturanRibbon.getIconSvg(ic.slice(4), small);
                 }
                 return RIBBON_OUTLINE_SVGS[ic] || `<i class="fas ${ic}"></i>`;
             };
@@ -21397,14 +21404,16 @@ END $$;</div>
                 }
                 const cleanLabel = String(item.label || '').replace(/\n/g, ' ');
                 const labelHtml = esc(item.label).replace(/\n/g, '<br>');
+                const pal = ITM ? ITM.getRibbonIconPalette(activeRibbonTab, item.color) : { color: item.color || '#1a73e8', bold: item.color || '#1a73e8', softBg: 'rgba(26,115,232,0.12)', softBorder: 'rgba(26,115,232,0.24)' };
+                const icoStyle = `--rib-ico-color:${pal.color};--rib-ico-bold:${pal.bold};--rib-ico-soft:${pal.softBg};--rib-ico-border:${pal.softBorder};color:${pal.color}`;
                 if (item.small) {
                     return `<button type="button" ${clickAttr} class="ipos-rib-btn-sm ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
-                        <span class="ipos-rib-ico-sm" style="color:${item.color || '#1a73e8'}">${renderIco(item.ic)}</span>
+                        <span class="ipos-rib-ico-sm" style="${icoStyle}">${renderIco(item.ic, true)}</span>
                         <span>${labelHtml}</span>${hasDd ? '<span class="ipos-rib-dd-caret ml-auto pl-1.5 text-[10px] leading-none">▾</span>' : ''}
                     </button>`;
                 }
                 return `<button type="button" ${clickAttr} class="ipos-rib-btn ${item.active ? 'active' : ''}" title="${esc(cleanLabel)}">
-                    <span class="ipos-rib-ico" style="color:${item.color || '#1a73e8'}">${renderIco(item.ic)}</span>
+                    <span class="ipos-rib-ico" style="${icoStyle}">${renderIco(item.ic, false)}</span>
                     <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[10px] leading-none">▾</span>' : ''}</span>
                 </button>`;
             };
@@ -21557,6 +21566,7 @@ END $$;</div>
                         items.push({ key: 'customer_display', label: 'Customer Display', fn: () => PengaturanModule.open('customer_display') });
                     }
                     items.push({ key: 'tema', label: 'Tema & Ukuran Font', fn: () => PengaturanModule.open('tema') });
+                    items.push({ key: 'tema_ikon', label: 'Tema Ikon', fn: () => PengaturanModule.open('tema_ikon') });
                     items.push({ key: 'informasi', label: 'Informasi Sistem', fn: () => PengaturanModule.open('informasi') });
                     items.push({ key: 'log_aktivitas', label: 'Log Aktivitas', fn: () => PengaturanModule.open('log_aktivitas') });
                     items.push({ key: 'analisa_sistem', label: 'Analisa Kesalahan Sistem', fn: () => PengaturanModule.open('analisa_sistem') });
@@ -21739,6 +21749,7 @@ END $$;</div>
             }
             settingsItems.push(
                 item(C.purple, 'fa-palette', 'Tema', () => PengaturanModule.open('tema')),
+                item(C.rose, 'pgt:tema_ikon', 'Tema Ikon', () => PengaturanModule.open('tema_ikon')),
                 item(C.blue, 'fa-info-circle', 'Informasi', () => PengaturanModule.open('informasi')),
                 item(C.slate, 'fa-clipboard-list', 'Log Aktivitas', () => PengaturanModule.open('log_aktivitas')),
                 item(C.rose, 'fa-exclamation-triangle', 'Analisa Sistem', () => PengaturanModule.open('analisa_sistem')),
@@ -21862,7 +21873,9 @@ END $$;</div>
                 const cardsHtml = items.map(it => {
                     const idx = _mobileLauncherHandlers.length;
                     _mobileLauncherHandlers.push(it.fn);
-                    const svg = RIBBON_OUTLINE_SVGS[it.ic] || `<i class="fas ${it.ic} text-xl"></i>`;
+                    const svg = (typeof IconThemeManager !== 'undefined' && typeof IconThemeManager.renderRibbonIcon === 'function')
+                        ? IconThemeManager.renderRibbonIcon(it.ic, false)
+                        : (RIBBON_OUTLINE_SVGS[it.ic] || `<i class="fas ${it.ic} text-xl"></i>`);
                     return `<button type="button" onclick="triggerMobileLauncherItem(${idx})" class="mobile-menu-card">
                         <span class="mobile-menu-card-ico" style="color:${it.color}">${svg}</span>
                         <span class="mobile-menu-card-lbl">${esc(it.label)}</span>

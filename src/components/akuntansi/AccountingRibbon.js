@@ -263,7 +263,10 @@
         }
     ];
 
-    function getIconSvg(iconKey) {
+    function getIconSvg(iconKey, small = false) {
+        if (global.IconThemeManager && typeof global.IconThemeManager.renderPrefixedIcon === 'function') {
+            return global.IconThemeManager.renderPrefixedIcon('acc', iconKey, small);
+        }
         return CLASSIC_ICONS[iconKey] || '';
     }
 
@@ -276,7 +279,7 @@
                 || (item.id === 'kas_keluar' && activeTabId === 'tambah_kas_keluar')
                 || (item.id === 'kas_transfer' && activeTabId === 'tambah_kas_transfer');
             const labelHtml = esc(item.label).replace(/\n/g, '<br>');
-            const ico = getIconSvg(item.iconKey);
+            const ico = getIconSvg(item.iconKey, Boolean(item.small));
             if (item.small) {
                 return `
                     <button type="button"

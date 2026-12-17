@@ -125,7 +125,34 @@
             </svg>`
     };
 
-    function getIconSvg(key) {
+    const PGT_ITEM_COLORS = {
+        data_user: '#4F46E5',
+        data_perusahaan: '#2563EB',
+        pengaturan_umum: '#16A34A',
+        periode: '#0D9488',
+        setting_nomor: '#D97706',
+        printer: '#0284C7',
+        customer_display: '#0891B2',
+        tema: '#7C3AED',
+        tema_ikon: '#E11D48',
+        informasi: '#2563EB',
+        log_aktivitas: '#475569',
+        analisa_sistem: '#E11D48',
+        modul_terbuka: '#4F46E5',
+        panduan: '#0D9488',
+        import_excel: '#16A34A',
+        versi_lama: '#D97706',
+        export_excel: '#0284C7',
+        backup_restore: '#0D9488',
+        kosongkan_data: '#E11D48',
+        pengaturan_db: '#0891B2',
+        cloud_sync: '#16A34A'
+    };
+
+    function getIconSvg(key, small = false) {
+        if (global.IconThemeManager && typeof global.IconThemeManager.renderPrefixedIcon === 'function') {
+            return global.IconThemeManager.renderPrefixedIcon('pgt', key, small);
+        }
         return ICONS[key] || ICONS.pengaturan_umum;
     }
 
@@ -139,7 +166,7 @@
         const sub = (global.activeSubState && global.activeSubState.pengaturan) || '';
         const hasPerm = typeof global.hasPermission === 'function' ? global.hasPermission : () => true;
         const g = (ic, label, fn, active = false, dropdownItems = null, small = false, allow = true) => ({
-            color: '#FACC15',
+            color: PGT_ITEM_COLORS[ic] || '#475569',
             ic: 'pgt:' + ic,
             label,
             fn,
@@ -182,6 +209,7 @@
                 g('customer_display', 'Customer Display', () => openModule('customer_display'), sub === 'customer_display', null, true, canGeneral),
                 g('tema', 'Tema', null, sub === 'tema', [
                     { id: 'tema_custom', label: 'Kustomisasi Tema & Ukuran Font', ic: 'fa-palette', active: sub === 'tema', fn: () => openModule('tema') },
+                    { id: 'tema_ikon', label: 'Tema Ikon Menu & Ribbon', ic: 'fa-palette', active: sub === 'tema_ikon', fn: () => openModule('tema_ikon') },
                     { id: 'tema_green', label: 'Preset: Hijau Tua & Emas (Default)', ic: 'fa-check-circle', active: false, fn: () => global.PengaturanModule?.applyThemePreset('emerald-gold') },
                     { id: 'tema_dark', label: 'Preset: Mode Gelap (Dark Mode)', ic: 'fa-moon', active: false, fn: () => global.PengaturanModule?.applyThemePreset('dark-mode') },
                     { id: 'tema_sage', label: 'Preset: Hijau Sage Terang', ic: 'fa-leaf', active: false, fn: () => global.PengaturanModule?.applyThemePreset('light-sage') },
@@ -194,8 +222,9 @@
                 g('analisa_sistem', 'Analisa Kesalahan Sistem', () => openModule('analisa_sistem'), sub === 'analisa_sistem', null, true, true),
                 g('modul_terbuka', 'Daftar Modul Terbuka', () => openModule('modul_terbuka'), sub === 'modul_terbuka', null, true, true),
 
-                // Kolom 4 (1 baris)
-                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true)
+                // Kolom 4 (2 baris)
+                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true),
+                g('tema_ikon', 'Tema Ikon', () => openModule('tema_ikon'), sub === 'tema_ikon', null, true, true)
             ]),
             grp('Data Excel & Versi', [
                 g('import_excel', 'Import Dari\nExcel', null, sub === 'import_excel', [

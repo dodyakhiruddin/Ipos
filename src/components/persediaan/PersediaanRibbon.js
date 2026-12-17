@@ -84,7 +84,10 @@
         }
     ];
 
-    function getIconSvg(key) {
+    function getIconSvg(key, small = false) {
+        if (global.IconThemeManager && typeof global.IconThemeManager.renderPrefixedIcon === 'function') {
+            return global.IconThemeManager.renderPrefixedIcon('prs', key, small);
+        }
         return CLASSIC_ICONS[key] || CLASSIC_ICONS.item_masuk;
     }
 

@@ -12,6 +12,7 @@
         nomor_master: { id: 'pengaturan-nomor_master', title: 'Setting Nomor Master' },
         customer_display: { id: 'pengaturan-customer_display', title: 'Customer Display' },
         tema: { id: 'pengaturan-tema', title: 'Tema & Ukuran Font' },
+        tema_ikon: { id: 'pengaturan-tema_ikon', title: 'Tema Ikon' },
         informasi: { id: 'pengaturan-informasi', title: 'Informasi Sistem' },
         log_aktivitas: { id: 'pengaturan-log_aktivitas', title: 'Log Aktivitas' },
         analisa_sistem: { id: 'pengaturan-analisa_sistem', title: 'Analisa Kesalahan Sistem' },
@@ -272,6 +273,7 @@
             case 'pengaturan_umum': html = C.renderPengaturanUmum(); break;
             case 'customer_display': html = C.renderCustomerDisplay(); break;
             case 'tema': html = C.renderTema(); break;
+            case 'tema_ikon': html = C.renderTemaIkon(); break;
             case 'informasi': html = C.renderInformasi(); break;
             case 'log_aktivitas': html = C.renderLogAktivitas(); break;
             case 'panduan': html = C.renderPanduan(); break;
@@ -319,6 +321,10 @@
             const leg = localStorage.getItem('erapos_legacy_mode') === '1' || Boolean(global.appState?.settings?.pengaturanConfig?.tema?.legacyMode);
             global.PengaturanStore?.applyThemeToDom(p, f);
             global.PengaturanStore?.applyLegacyModeToDom(leg);
+            if (global.IconThemeManager) {
+                const savedIconTheme = localStorage.getItem(global.IconThemeManager.STORAGE_KEY) || global.appState?.settings?.pengaturanConfig?.tema?.iconTheme || global.IconThemeManager.DEFAULT_THEME;
+                global.IconThemeManager.applyThemeToDom(savedIconTheme);
+            }
         } catch (_) {}
     }
 
