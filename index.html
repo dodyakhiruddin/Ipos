@@ -32,6 +32,8 @@
     <script src="/assets/lucide.min.js"></script>
     <script src="src/components/master/MasterDataIcons.js"></script>
     <script src="src/components/pembelian/PembelianIcons.js"></script>
+    <script src="src/components/penjualan/PenjualanIcons.js"></script>
+    <script src="src/components/penjualan/PenjualanModule.js"></script>
     <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
@@ -6668,6 +6670,27 @@
                                 <button type="button" onclick="switchSalesSubTab('kasir')" id="ssub-kasir" class="ipos-tab px-3 py-1 rounded-t font-bold ml-1" title="Kasir cepat dengan struk (F2)">
                                     <i class="fas fa-cash-register text-sky-600 mr-1"></i> Kasir Cepat (F2)
                                 </button>
+                                <button type="button" onclick="switchSalesSubTab('jual_kasir')" id="ssub-jual_kasir" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-receipt text-sky-700 mr-1"></i> Daftar Penjualan Kasir
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('history_harga_jual')" id="ssub-history_harga_jual" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-history text-blue-600 mr-1"></i> History Harga Jual
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('tukar_tambah')" id="ssub-tukar_tambah" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-exchange-alt text-amber-600 mr-1"></i> Tukar Tambah
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('point_penjualan')" id="ssub-point_penjualan" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-star text-amber-500 mr-1"></i> Point Penjualan
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('bayar_komisi')" id="ssub-bayar_komisi" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-user-tie text-emerald-700 mr-1"></i> Dft Pembayaran Sales
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('bg_cek_sales')" id="ssub-bg_cek_sales" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-check-circle text-emerald-600 mr-1"></i> BG/Cek Sales
+                                </button>
+                                <button type="button" onclick="switchSalesSubTab('pengiriman')" id="ssub-pengiriman" class="ipos-tab px-3 py-1 rounded-t font-bold">
+                                    <i class="fas fa-motorcycle text-orange-600 mr-1"></i> Data Pengiriman
+                                </button>
                             </div>
                         </div>
 
@@ -7057,6 +7080,412 @@
                                             Baris Terpilih: <b id="selected-bg-label" class="font-mono text-indigo-800">Belum ada yang dipilih</b>
                                         </div>
                                         <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5" title="Tutup tab ini">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5B: DAFTAR PENJUALAN KASIR -->
+                            <div id="spane-jual_kasir" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="jk-search-input" autocomplete="off" oninput="PenjualanModule.renderKasirSalesTable()" placeholder="No. Struk / Pelanggan / Item..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('jk-search-input').value=''; PenjualanModule.renderKasirSalesTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs" title="Bersihkan">&times;</button>
+                                        </div>
+                                        <select id="jk-channel-filter" onchange="PenjualanModule.renderKasirSalesTable()" class="ipos-history-filter-ctrl font-semibold">
+                                            <option value="ALL">Semua Transaksi POS</option>
+                                            <option value="KASIR">Khusus Kasir Cepat</option>
+                                        </select>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="jk-date-from" onchange="PenjualanModule.renderKasirSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="jk-date-to" onchange="PenjualanModule.renderKasirSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('jk', () => PenjualanModule.renderKasirSalesTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5" title="Reset Periode">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total: <b id="jk-total-count" class="font-mono text-slate-900">0</b> · <b id="jk-total-sum" class="font-mono text-emerald-800">Rp 0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[920px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-40 text-left whitespace-nowrap">Tanggal &amp; Jam</th>
+                                                <th class="w-36 text-left whitespace-nowrap">No. Transaksi</th>
+                                                <th class="min-w-[150px] text-left">Pelanggan</th>
+                                                <th class="w-24 text-center">Sumber</th>
+                                                <th class="w-20 text-right">Qty</th>
+                                                <th class="w-32 text-right">Total Nominal</th>
+                                                <th class="w-44 text-left">Pembayaran / Kasir</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="jk-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="switchSalesSubTab('kasir')" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-cash-register"></i> Buka Kasir Cepat (F2)
+                                        </button>
+                                        <button type="button" onclick="PenjualanModule.printSelectedKasirSale()" class="ipos-btn px-3.5 py-1.5 rounded font-bold text-emerald-800 shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-print"></i> Cetak Struk
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-jk-label" class="font-mono text-emerald-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5C: HISTORY HARGA JUAL -->
+                            <div id="spane-history_harga_jual" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="hhj-search-input" autocomplete="off" oninput="PenjualanModule.renderHistoryHargaJualTable()" placeholder="Cari Kode / Nama Item / Pelanggan / Faktur..." class="ipos-history-filter-ctrl pl-6 pr-6 w-64">
+                                            <button type="button" onclick="document.getElementById('hhj-search-input').value=''; PenjualanModule.renderHistoryHargaJualTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs" title="Bersihkan">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="hhj-date-from" onchange="PenjualanModule.renderHistoryHargaJualTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="hhj-date-to" onchange="PenjualanModule.renderHistoryHargaJualTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('hhj', () => PenjualanModule.renderHistoryHargaJualTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5" title="Reset Periode">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="hhj-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[980px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-12 text-center">No</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="w-36 text-left">No. Faktur</th>
+                                                <th class="min-w-[140px] text-left">Pelanggan</th>
+                                                <th class="w-28 text-left">Kode Item</th>
+                                                <th class="min-w-[180px] text-left">Nama Barang</th>
+                                                <th class="w-20 text-right">Qty</th>
+                                                <th class="w-28 text-right">Harga Jual</th>
+                                                <th class="w-20 text-right">Pot %</th>
+                                                <th class="w-32 text-right">Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="hhj-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex items-center justify-between gap-2">
+                                    <div class="text-[11px] text-slate-600">Riwayat harga jual dari transaksi penjualan tersimpan (read-only).</div>
+                                    <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5 ml-auto">
+                                        <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5D: TUKAR TAMBAH -->
+                            <div id="spane-tukar_tambah" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="tt-search-input" autocomplete="off" oninput="PenjualanModule.renderTradeInTable()" placeholder="No. Dokumen / Pelanggan / Barang..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('tt-search-input').value=''; PenjualanModule.renderTradeInTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="tt-date-from" onchange="PenjualanModule.renderTradeInTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="tt-date-to" onchange="PenjualanModule.renderTradeInTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('tt', () => PenjualanModule.renderTradeInTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="tt-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[960px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="w-36 text-left">No. Transaksi</th>
+                                                <th class="min-w-[140px] text-left">Pelanggan</th>
+                                                <th class="min-w-[150px] text-left">Barang Masuk</th>
+                                                <th class="w-28 text-right">Nilai Tukar</th>
+                                                <th class="min-w-[150px] text-left">Barang Pengganti</th>
+                                                <th class="w-28 text-right">Selisih Bayar</th>
+                                                <th class="min-w-[130px] text-left">Keterangan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tt-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="PenjualanModule.openTradeInModal(-1)" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-plus"></i> Tambah
+                                        </button>
+                                        <button type="button" onclick="PenjualanModule.deleteSelectedTradeIn()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-trash-alt"></i> Hapus
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-tt-label" class="font-mono text-amber-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5E: POINT PENJUALAN -->
+                            <div id="spane-point_penjualan" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="pt-search-input" autocomplete="off" oninput="PenjualanModule.renderPointPenjualanTable()" placeholder="Pelanggan / Mutasi / Keterangan..." class="ipos-history-filter-ctrl pl-6 pr-6 w-60">
+                                            <button type="button" onclick="document.getElementById('pt-search-input').value=''; PenjualanModule.renderPointPenjualanTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs">&times;</button>
+                                        </div>
+                                        <div id="pt-rule-summary" class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1"></div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total mutasi: <b id="pt-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[780px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="min-w-[180px] text-left">Pelanggan</th>
+                                                <th class="w-28 text-center">Jenis Mutasi</th>
+                                                <th class="w-28 text-right">Point</th>
+                                                <th class="min-w-[180px] text-left">Keterangan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="pt-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="openMgr('point_pelanggan')" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-sliders-h"></i> Kelola &amp; Mutasi Point Pelanggan
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-pt-label" class="font-mono text-emerald-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5F: DAFTAR PEMBAYARAN KOMISI SALES -->
+                            <div id="spane-bayar_komisi" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="bk-search-input" autocomplete="off" oninput="PenjualanModule.renderKomisiSalesTable()" placeholder="No. Transaksi / Kode / Nama Sales..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('bk-search-input').value=''; PenjualanModule.renderKomisiSalesTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs">&times;</button>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="bk-date-from" onchange="PenjualanModule.renderKomisiSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="bk-date-to" onchange="PenjualanModule.renderKomisiSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('bk', () => PenjualanModule.renderKomisiSalesTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="bk-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[940px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-36 text-left">No. Transaksi</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="w-24 text-center">Cara Bayar</th>
+                                                <th class="w-24 text-left">Kd Sales</th>
+                                                <th class="min-w-[150px] text-left">Nama Sales</th>
+                                                <th class="min-w-[160px] text-left">Keterangan / No. Ref</th>
+                                                <th class="w-32 text-right">Nominal</th>
+                                                <th class="w-28 text-center">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="bk-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="PenjualanModule.openKomisiModal(-1)" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-plus"></i> Tambah
+                                        </button>
+                                        <button type="button" onclick="PenjualanModule.deleteSelectedKomisi()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-trash-alt"></i> Hapus
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-bk-label" class="font-mono text-emerald-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5G: STATUS LUNAS BG/CEK SALES -->
+                            <div id="spane-bg_cek_sales" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="bgs-search-input" autocomplete="off" oninput="PenjualanModule.renderBgCekSalesTable()" placeholder="No. Transaksi / No. BG / Sales..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('bgs-search-input').value=''; PenjualanModule.renderBgCekSalesTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs">&times;</button>
+                                        </div>
+                                        <select id="bgs-status-filter" onchange="PenjualanModule.renderBgCekSalesTable()" class="ipos-history-filter-ctrl font-semibold">
+                                            <option value="ALL">Semua Status</option>
+                                            <option value="BELUM_CAIR">Belum Cair / Proses</option>
+                                            <option value="CAIR">Sudah Cair (Lunas)</option>
+                                            <option value="TOLAK">Ditolak / Batal</option>
+                                        </select>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="bgs-date-from" onchange="PenjualanModule.renderBgCekSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="bgs-date-to" onchange="PenjualanModule.renderBgCekSalesTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('bgs', () => PenjualanModule.renderBgCekSalesTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="bgs-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[920px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-36 text-left">No. Transaksi</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="w-32 text-left">No. BG / Cek</th>
+                                                <th class="w-24 text-left">Kd Sales</th>
+                                                <th class="min-w-[150px] text-left">Nama Sales</th>
+                                                <th class="w-32 text-right">Nominal</th>
+                                                <th class="w-28 text-center">Status BG/Cek</th>
+                                                <th class="w-36 text-left">Tgl Cair / User</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="bgs-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="PenjualanModule.setBgSalesStatus('CAIR')" class="ipos-btn-success px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-check-circle"></i> Cairkan / Lunas BG
+                                        </button>
+                                        <button type="button" onclick="PenjualanModule.setBgSalesStatus('TOLAK')" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-times-circle"></i> Tolak / Batal BG
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-bgs-label" class="font-mono text-indigo-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SUB-PANE 5H: DATA PENGIRIMAN -->
+                            <div id="spane-pengiriman" class="hidden ipos-fullheight-pane gap-1.5">
+                                <div class="ipos-history-filterbar mx-2 mt-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <i class="fas fa-search text-slate-400 text-[10px] absolute left-2 pointer-events-none"></i>
+                                            <input type="text" id="krm-search-input" autocomplete="off" oninput="PenjualanModule.renderPengirimanTable()" placeholder="No. Kirim / Faktur / Pelanggan / Resi..." class="ipos-history-filter-ctrl pl-6 pr-6 w-56">
+                                            <button type="button" onclick="document.getElementById('krm-search-input').value=''; PenjualanModule.renderPengirimanTable();" class="absolute right-1.5 text-slate-400 hover:text-red-600 text-xs">&times;</button>
+                                        </div>
+                                        <select id="krm-status-filter" onchange="PenjualanModule.renderPengirimanTable()" class="ipos-history-filter-ctrl font-semibold">
+                                            <option value="ALL">Semua Status</option>
+                                            <option value="PROSES">PROSES</option>
+                                            <option value="DIKIRIM">DIKIRIM</option>
+                                            <option value="TERKIRIM">TERKIRIM</option>
+                                            <option value="BATAL">BATAL</option>
+                                        </select>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-slate-600 font-semibold text-[11px]">Periode:</span>
+                                            <input type="date" id="krm-date-from" onchange="PenjualanModule.renderPengirimanTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <span class="text-slate-400">-</span>
+                                            <input type="date" id="krm-date-to" onchange="PenjualanModule.renderPengirimanTable()" class="ipos-history-filter-ctrl font-mono w-32 min-w-[126px]">
+                                            <button type="button" onclick="resetHistoryFilter('krm', () => PenjualanModule.renderPengirimanTable())" class="ipos-history-filter-ctrl text-slate-500 hover:text-red-600 px-1.5">&times;</button>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-slate-700 whitespace-nowrap ml-auto">
+                                        Total data ditemukan: <b id="krm-total-count" class="font-mono text-slate-900">0</b>
+                                    </div>
+                                </div>
+                                <div class="ipos-table-scroll-box mx-2 border border-slate-300 rounded-sm bg-white">
+                                    <table class="ipos-history-table w-full min-w-[960px]">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-14 text-center">No</th>
+                                                <th class="w-36 text-left">No. Pengiriman</th>
+                                                <th class="w-28 text-left">Tanggal</th>
+                                                <th class="w-36 text-left">No. Faktur</th>
+                                                <th class="min-w-[150px] text-left">Pelanggan</th>
+                                                <th class="min-w-[130px] text-left">Kurir / Ekspedisi</th>
+                                                <th class="w-36 text-left">No. Resi</th>
+                                                <th class="w-28 text-right">Ongkir</th>
+                                                <th class="w-28 text-center">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="krm-list-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <div class="ipos-bottom-action-bar flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="PenjualanModule.openDeliveryModal(-1)" class="ipos-btn-primary px-3.5 py-1.5 rounded font-bold shadow flex items-center gap-1.5">
+                                            <i class="fas fa-plus"></i> Tambah
+                                        </button>
+                                        <button type="button" onclick="PenjualanModule.deleteSelectedDelivery()" class="ipos-btn-danger px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
+                                            <i class="fas fa-trash-alt"></i> Hapus
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 ml-auto">
+                                        <div class="text-[11px] text-slate-600 truncate max-w-[260px]">
+                                            Baris Terpilih: <b id="selected-krm-label" class="font-mono text-sky-800">Belum ada yang dipilih</b>
+                                        </div>
+                                        <button type="button" onclick="closeActiveTab()" class="ipos-btn px-3.5 py-1.5 rounded font-bold shadow-sm flex items-center gap-1.5">
                                             <i class="ipos-close-icon" aria-hidden="true"></i> Tutup
                                         </button>
                                     </div>
@@ -16993,6 +17422,13 @@ END $$;</div>
             setVis('ssub-jual', hasPermission('sales.faktur'));
             setVis('ssub-retur', hasPermission('sales.faktur'));
             setVis('ssub-kasir', hasPermission('sales.kasir'));
+            setVis('ssub-jual_kasir', hasAnyPermission(['sales.kasir', 'sales.faktur']));
+            setVis('ssub-history_harga_jual', hasPermission('sales.faktur'));
+            setVis('ssub-tukar_tambah', hasPermission('sales.faktur'));
+            setVis('ssub-point_penjualan', hasPermission('sales.faktur'));
+            setVis('ssub-bayar_komisi', hasAnyPermission(['sales.faktur', 'debt.manage']));
+            setVis('ssub-bg_cek_sales', hasAnyPermission(['sales.faktur', 'debt.manage']));
+            setVis('ssub-pengiriman', hasPermission('sales.faktur'));
             if (typeof renderDesktopRibbon === 'function') renderDesktopRibbon();
             if (typeof renderMobileHomeMenuGrid === 'function') renderMobileHomeMenuGrid();
         }
@@ -17145,6 +17581,9 @@ END $$;</div>
                 purchaseCashbacks: [],
                 salesOrders: [],
                 salesReturns: [],
+                salesTradeIns: [],
+                salesCommissionPayments: [],
+                salesDeliveries: [],
                 receivablePayments: [],
                 payablePayments: [],
                 transactions: [
@@ -17330,7 +17769,7 @@ END $$;</div>
             }) || null;
         }
 
-        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','receivablePayments','payablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','units','brands','salesmen','customerGroups','customerPoints','regions','banks','shippingRates','emoneyAccounts','periodDiscounts','promoPeriods','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames'];
+        const DATA_COLLECTIONS = ['walletDeletions','items','suppliers','customers','voucherProductions','serviceTickets','debtsReceivables','fundTransfers','purchaseOrders','purchaseRecords','purchaseReturns','purchaseCashbacks','salesOrders','salesReturns','salesTradeIns','salesCommissionPayments','salesDeliveries','receivablePayments','payablePayments','transactions','stockLedger','expenses','stockOpnames','stockIns','stockOuts','stockTransfers','warehouses','units','brands','salesmen','customerGroups','customerPoints','regions','banks','shippingRates','emoneyAccounts','periodDiscounts','promoPeriods','saldoAwalItems','bookClosings','accountingCoa','accountingJournals','customerDeposits','supplierDeposits','yearClosings','fundOpnames'];
         function buildStateFromSaved(saved) {
             const d = createDefaultState(activeDatabaseName);
             DATA_COLLECTIONS.forEach(k => { if (!Array.isArray(saved[k])) d[k] = []; }); // koleksi hilang = kosong, BUKAN barang demo
@@ -18957,9 +19396,16 @@ END $$;</div>
                 const map = {
                     so: { id: 'daftar-so', title: 'Pesanan Penjualan' },
                     jual: { id: 'daftar-penjualan', title: 'Daftar Penjualan' },
-                    retur: { id: 'retur-jual', title: 'Retur Jual' },
+                    jual_kasir: { id: 'daftar-penjualan-kasir', title: 'Daftar Penjualan Kasir' },
+                    history_harga_jual: { id: 'history-harga-jual', title: 'History Harga Jual' },
+                    tukar_tambah: { id: 'tukar-tambah', title: 'Tukar Tambah' },
+                    retur: { id: 'retur-jual', title: 'Retur Penjualan' },
                     bayar_piutang: { id: 'daftar-pembayaran-piutang', title: 'Daftar Pembayaran' },
                     bg_cek: { id: 'status-lunas-bg-cek', title: 'Status Lunas BG/Cek' },
+                    point_penjualan: { id: 'point-penjualan', title: 'Point Penjualan' },
+                    bayar_komisi: { id: 'bayar-komisi-sales', title: 'Dft Pembayaran Sales' },
+                    bg_cek_sales: { id: 'status-lunas-bg-cek-sales', title: 'Status Lunas BG/Cek Sales' },
+                    pengiriman: { id: 'data-pengiriman', title: 'Data Pengiriman' },
                     kasir: { id: 'kasir-cepat', title: 'Kasir Cepat (F2)' }
                 };
                 const m = map[sub] || map.so;
@@ -19358,8 +19804,10 @@ END $$;</div>
             if (viewId === 'kasir') {
                 const sub = subOpt || activeSubState.kasir || 'so';
                 if (sub === 'kasir') return { any: ['sales.kasir'], label: 'Kasir Cepat' };
+                if (sub === 'jual_kasir') return { any: ['sales.kasir', 'sales.faktur'], label: 'Daftar Penjualan Kasir' };
                 if (sub === 'bayar_piutang') return { any: ['sales.faktur', 'debt.manage'], label: 'Daftar Pembayaran Piutang' };
                 if (sub === 'bg_cek') return { any: ['sales.faktur', 'debt.manage'], label: 'Status Lunas BG/Cek' };
+                if (sub === 'bayar_komisi' || sub === 'bg_cek_sales') return { any: ['sales.faktur', 'debt.manage'], label: 'Komisi Sales' };
                 return { any: ['sales.faktur'], label: 'Pesanan & Faktur Penjualan' };
             }
             if (viewId === 'ppob') {
@@ -21244,17 +21692,43 @@ END $$;</div>
                         ])
                     ]);
                 }
-                case 'kasir':
+                case 'kasir': {
+                    const curSalesTab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
+                    const isSalesActive = (k) => Boolean(curSalesTab && (curSalesTab.viewId === 'kasir' || curSalesTab.ribbonTab === 'kasir') && activeSubState.kasir === k);
+                    const canSalesFaktur = hasPermission('sales.faktur');
+                    const canSalesPiutang = hasAnyPermission(['sales.faktur', 'debt.manage']);
                     return pack([
-                        grp('Transaksi Penjualan', [
-                            g(C.sky, 'fa-clipboard-list', 'Pesanan\nPenjualan', () => switchSalesSubTab('so'), activeSubState.kasir === 'so', null, false, hasPermission('sales.faktur')),
-                            g(C.emerald, 'fa-file-invoice-dollar', 'Daftar\nPenjualan', () => switchSalesSubTab('jual'), activeSubState.kasir === 'jual', null, false, hasPermission('sales.faktur')),
-                            g(C.rose, 'fa-undo-alt', 'Retur Jual', () => switchSalesSubTab('retur'), activeSubState.kasir === 'retur', null, false, hasPermission('sales.faktur')),
-                            g(C.teal, 'fa-hand-holding-usd', 'Daftar\nPembayaran', () => switchSalesSubTab('bayar_piutang'), activeSubState.kasir === 'bayar_piutang', null, false, hasAnyPermission(['sales.faktur', 'debt.manage'])),
-                            g(C.indigo, 'fa-money-check-alt', 'Status Lunas\nBG/Cek', () => switchSalesSubTab('bg_cek'), activeSubState.kasir === 'bg_cek', null, false, hasAnyPermission(['sales.faktur', 'debt.manage'])),
-                            g(C.blue, 'fa-cash-register', 'Kasir Cepat (F2)', () => switchSalesSubTab('kasir'), activeSubState.kasir === 'kasir', null, false, hasPermission('sales.kasir'))
+                        grp('Pesanan', [
+                            g(C.orange, 'pj:pesanan_penjualan', 'Pesanan\nPenjualan', () => switchSalesSubTab('so'), isSalesActive('so'), null, false, canSalesFaktur)
+                        ]),
+                        grp('Penjualan', [
+                            g(C.blue, 'pj:daftar_penjualan', 'Daftar\nPenjualan', () => switchSalesSubTab('jual'), isSalesActive('jual'), null, false, canSalesFaktur),
+                            g(C.sky, 'pj:daftar_penjualan_kasir', 'Daftar\nPenjualan Kasir', () => switchSalesSubTab('jual_kasir'), isSalesActive('jual_kasir') || isSalesActive('kasir'), null, false, hasAnyPermission(['sales.kasir', 'sales.faktur'])),
+                            g(C.blue, 'pj:history_harga_jual', 'History\nHarga Jual', () => switchSalesSubTab('history_harga_jual'), isSalesActive('history_harga_jual'), null, false, canSalesFaktur),
+                            g(C.amber, 'pj:tukar_tambah', 'Tukar\nTambah', () => switchSalesSubTab('tukar_tambah'), isSalesActive('tukar_tambah'), null, false, canSalesFaktur)
+                        ]),
+                        grp('Bayar Piutang', [
+                            g(C.emerald, 'pj:daftar_pembayaran', 'Daftar\nPembayaran', () => switchSalesSubTab('bayar_piutang'), isSalesActive('bayar_piutang'), null, false, canSalesPiutang),
+                            g(C.emerald, 'pj:status_lunas_bg_cek', 'Status Lunas\nBG/Cek', () => switchSalesSubTab('bg_cek'), isSalesActive('bg_cek'), null, false, canSalesPiutang)
+                        ]),
+                        grp('Retur', [
+                            g(C.orange, 'pj:retur_penjualan', 'Retur\nPenjualan', () => switchSalesSubTab('retur'), isSalesActive('retur'), null, false, canSalesFaktur)
+                        ]),
+                        grp('Point', [
+                            g(C.blue, 'pj:point_penjualan', 'Point\nPenjualan', () => switchSalesSubTab('point_penjualan'), isSalesActive('point_penjualan'), null, false, canSalesFaktur)
+                        ]),
+                        grp('Bayar Komisi', [
+                            g(C.rose, 'pj:dft_pembayaran_sales', 'Dft Pembayaran\nSales', () => switchSalesSubTab('bayar_komisi'), isSalesActive('bayar_komisi'), null, false, canSalesPiutang),
+                            g(C.emerald, 'pj:status_lunas_bg_cek_sales', 'Status Lunas\nBG/Cek Sales', () => switchSalesSubTab('bg_cek_sales'), isSalesActive('bg_cek_sales'), null, false, canSalesPiutang)
+                        ]),
+                        grp('Pengiriman', [
+                            g(C.orange, 'pj:data_pengiriman', 'Data Pengiriman', () => switchSalesSubTab('pengiriman'), isSalesActive('pengiriman'), null, false, canSalesFaktur)
+                        ]),
+                        grp('Pajak', [
+                            g(C.emerald, 'pj:ekspor_csv_pajak', 'Ekspor CSV Faktur\nPajak Keluaran', () => PenjualanModule.openFakturPajakModal(), false, null, false, canSalesFaktur)
                         ])
                     ]);
+                }
                 case 'persediaan': {
                     const isPrsActive = (k) => {
                         const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
@@ -21441,9 +21915,11 @@ END $$;</div>
             if (!bar) return;
             const isClassicAcc = activeRibbonTab === 'akuntansi' || activeRibbonTab === 'persediaan';
             const isPembelianRibbon = activeRibbonTab === 'pembelian';
+            const isPenjualanRibbon = activeRibbonTab === 'kasir';
             const isPengaturanRibbon = activeRibbonTab === 'pengaturan';
             bar.classList.toggle('ipos-ribbon-classic-akuntansi', isClassicAcc);
             bar.classList.toggle('ipos-ribbon-pembelian', isPembelianRibbon);
+            bar.classList.toggle('ipos-ribbon-penjualan', isPenjualanRibbon);
             bar.classList.toggle('ipos-ribbon-pengaturan', isPengaturanRibbon);
             document.getElementById('app-sidebar')?.classList.toggle('ipos-sidebar-akuntansi-classic', isClassicAcc);
             const groups = getDesktopRibbonGroups(activeRibbonTab);
@@ -21459,6 +21935,10 @@ END $$;</div>
                 }
                 if (typeof ic === 'string' && ic.startsWith('pb:') && typeof PembelianIcons !== 'undefined' && typeof PembelianIcons.getIconSvg === 'function') {
                     const flat = PembelianIcons.getIconSvg(ic.slice(3));
+                    if (flat) return flat;
+                }
+                if (typeof ic === 'string' && ic.startsWith('pj:') && typeof PenjualanIcons !== 'undefined' && typeof PenjualanIcons.getIconSvg === 'function') {
+                    const flat = PenjualanIcons.getIconSvg(ic.slice(3));
                     if (flat) return flat;
                 }
                 if (ITM && typeof ITM.renderRibbonIcon === 'function') {
@@ -21502,7 +21982,7 @@ END $$;</div>
                     <span class="ipos-rib-lbl">${labelHtml}${hasDd ? '&nbsp;<span class="ipos-rib-dd-caret text-[8px] leading-none">▼</span>' : ''}</span>
                 </button>`;
             };
-            const sepHtml = (isClassicAcc || isPembelianRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
+            const sepHtml = (isClassicAcc || isPembelianRibbon || isPenjualanRibbon || isPengaturanRibbon || isIpos5Hijau) ? '<div class="ipos-rib-sep" aria-hidden="true"></div>' : '';
             bar.innerHTML = groups.map((rawGrp) => {
                 const grpTitle = Array.isArray(rawGrp) ? '' : (rawGrp.title || '');
                 const items = Array.isArray(rawGrp) ? rawGrp : (rawGrp.items || []);
@@ -21519,7 +21999,7 @@ END $$;</div>
                 });
                 flushSmall();
                 return `<div class="ipos-rib-group"><div class="ipos-rib-group-items">${chunks.join('')}</div>${grpTitle ? `<div class="ipos-rib-group-label">${esc(grpTitle)}</div>` : ''}</div>`;
-            }).join(sepHtml) + (isPembelianRibbon && groups.length ? sepHtml : '');
+            }).join(sepHtml) + ((isPembelianRibbon || isPenjualanRibbon) && groups.length ? sepHtml : '');
             bar.onscroll = closeRibbonDropdown;
             if (typeof renderMobileDrawerSubmenus === 'function') renderMobileDrawerSubmenus();
         }
@@ -21557,9 +22037,16 @@ END $$;</div>
                     return list([
                         { key: 'so', label: 'Pesanan Penjualan', fn: () => switchTab('kasir', 'so'), allow: hasPermission('sales.faktur') },
                         { key: 'jual', label: 'Daftar Penjualan', fn: () => switchTab('kasir', 'jual'), allow: hasPermission('sales.faktur') },
-                        { key: 'retur', label: 'Retur Penjualan', fn: () => switchTab('kasir', 'retur'), allow: hasPermission('sales.faktur') },
+                        { key: 'jual_kasir', label: 'Daftar Penjualan Kasir', fn: () => switchTab('kasir', 'jual_kasir'), allow: hasAnyPermission(['sales.kasir', 'sales.faktur']) },
+                        { key: 'history_harga_jual', label: 'History Harga Jual', fn: () => switchTab('kasir', 'history_harga_jual'), allow: hasPermission('sales.faktur') },
+                        { key: 'tukar_tambah', label: 'Tukar Tambah', fn: () => switchTab('kasir', 'tukar_tambah'), allow: hasPermission('sales.faktur') },
                         { key: 'bayar_piutang', label: 'Daftar Pembayaran', fn: () => switchTab('kasir', 'bayar_piutang'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
                         { key: 'bg_cek', label: 'Status Lunas BG/Cek', fn: () => switchTab('kasir', 'bg_cek'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
+                        { key: 'retur', label: 'Retur Penjualan', fn: () => switchTab('kasir', 'retur'), allow: hasPermission('sales.faktur') },
+                        { key: 'point_penjualan', label: 'Point Penjualan', fn: () => switchTab('kasir', 'point_penjualan'), allow: hasPermission('sales.faktur') },
+                        { key: 'bayar_komisi', label: 'Dft Pembayaran Sales', fn: () => switchTab('kasir', 'bayar_komisi'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
+                        { key: 'bg_cek_sales', label: 'Status Lunas BG/Cek Sales', fn: () => switchTab('kasir', 'bg_cek_sales'), allow: hasAnyPermission(['sales.faktur', 'debt.manage']) },
+                        { key: 'pengiriman', label: 'Data Pengiriman', fn: () => switchTab('kasir', 'pengiriman'), allow: hasPermission('sales.faktur') },
                         { key: 'kasir', label: 'Kasir Cepat (F2)', fn: () => switchTab('kasir', 'kasir'), allow: hasPermission('sales.kasir') }
                     ]);
                 case 'persediaan': {
@@ -22277,6 +22764,7 @@ END $$;</div>
             renderSalesReturnsTable();
             if (typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
             if (typeof renderBgCekTable === 'function') renderBgCekTable();
+            if (typeof PenjualanModule !== 'undefined' && typeof PenjualanModule.renderAllSubTables === 'function') PenjualanModule.renderAllSubTables();
             populatePosCustomerDropdown();
             if (typeof populateSetoranCustomerDropdown === 'function') populateSetoranCustomerDropdown();
             renderPpobRecentList();
@@ -35301,6 +35789,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 warehouse: wh,
                 location: wh,
                 module: 'POS',
+                saleChannel: 'KASIR',
                 description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
                 customer,
                 modal: totalModal,
@@ -35431,9 +35920,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         function applySalesSubPane(sub, targetTab = null) {
-            if (!['so', 'jual', 'retur', 'bayar_piutang', 'bg_cek', 'kasir'].includes(sub)) sub = 'so';
+            const validSalesSubs = ['so', 'jual', 'jual_kasir', 'history_harga_jual', 'tukar_tambah', 'retur', 'bayar_piutang', 'bg_cek', 'point_penjualan', 'bayar_komisi', 'bg_cek_sales', 'pengiriman', 'kasir'];
+            if (!validSalesSubs.includes(sub)) sub = 'so';
             activeSubState.kasir = sub;
-            ['so', 'jual', 'retur', 'bayar_piutang', 'bg_cek', 'kasir'].forEach(s => {
+            validSalesSubs.forEach(s => {
                 document.getElementById(`spane-${s}`)?.classList.add('hidden');
                 document.getElementById(`ssub-${s}`)?.classList.remove('active');
             });
@@ -35462,6 +35952,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 renderSalesReturnsTable();
                 if (typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
                 if (typeof renderBgCekTable === 'function') renderBgCekTable();
+                if (typeof PenjualanModule !== 'undefined' && typeof PenjualanModule.renderAllSubTables === 'function') PenjualanModule.renderAllSubTables();
                 if (sub === 'kasir') {
                     renderPosCart();
                     renderPosQuickGrid();
@@ -35469,6 +35960,13 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             } else {
                 if (sub === 'bayar_piutang' && typeof renderReceivablePaymentsTable === 'function') renderReceivablePaymentsTable();
                 if (sub === 'bg_cek' && typeof renderBgCekTable === 'function') renderBgCekTable();
+                if (sub === 'jual_kasir' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderKasirSalesTable();
+                if (sub === 'history_harga_jual' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderHistoryHargaJualTable();
+                if (sub === 'tukar_tambah' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderTradeInTable();
+                if (sub === 'point_penjualan' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderPointPenjualanTable();
+                if (sub === 'bayar_komisi' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderKomisiSalesTable();
+                if (sub === 'bg_cek_sales' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderBgCekSalesTable();
+                if (sub === 'pengiriman' && typeof PenjualanModule !== 'undefined') PenjualanModule.renderPengirimanTable();
             }
             if (typeof syncCloseBar === 'function') syncCloseBar();
         }
@@ -37984,6 +38482,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     warehouse: saleWh,
                     location: saleWh,
                     module: 'POS',
+                    saleChannel: 'FAKTUR',
                     description: `Penjualan Kasir (${soldItems.map(i => `${i.name} x${i.qty}`).join(', ')})`,
                     customer,
                     modal: totalModal,

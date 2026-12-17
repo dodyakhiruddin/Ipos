@@ -367,6 +367,10 @@
             const flatSvg = global.PembelianIcons.getIconSvg(ic.slice(3));
             if (flatSvg) return flatSvg;
         }
+        if (typeof ic === 'string' && ic.startsWith('pj:') && global.PenjualanIcons && typeof global.PenjualanIcons.getIconSvg === 'function') {
+            const flatSvg = global.PenjualanIcons.getIconSvg(ic.slice(3));
+            if (flatSvg) return flatSvg;
+        }
         const tId = normalizeThemeId(themeId || getTheme());
         const sw = getStrokeWidthForTheme(tId);
         const isBadge = tId === 'soft-badge' || tId === 'hijau-tua-warna';
@@ -517,6 +521,18 @@
                 width: 32px !important;
                 height: 32px !important;
             }
+            html body #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico {
+                width: 36px !important;
+                height: 36px !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico svg.ipos5-flat-penjualan {
+                width: 36px !important;
+                height: 36px !important;
+            }
 
             /* -----------------------------------------------------------------------
              * TEMA 0: IPOS 5 HIJAU TUA (Default — Gaya Desktop Windows IPOS 5)
@@ -526,7 +542,7 @@
                 height: 3px !important;
                 min-height: 3px !important;
                 max-height: 3px !important;
-                background: linear-gradient(90deg, #E65100 0%, #F57C00 50%, #E65100 100%) !important;
+                background: #E65100 !important;
                 box-shadow: none !important;
             }
             @media (min-width: 640px) {
@@ -812,20 +828,28 @@
                 line-height: 1 !important;
                 margin-left: 2px !important;
             }
-            /* Pembelian Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) sama dengan Master Data + label grup tipis di bawah */
+            /* Pembelian Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian {
-                height: 88px !important;
-                min-height: 86px !important;
-                max-height: 90px !important;
-                background: #1B5E20 !important;
+                height: 90px !important;
+                min-height: 88px !important;
+                max-height: 92px !important;
+                background: linear-gradient(
+                    to bottom,
+                    #1B5E20 0%,
+                    #1B5E20 calc(100% - 19px),
+                    #497E4D calc(100% - 19px),
+                    #497E4D calc(100% - 18px),
+                    #17521C calc(100% - 18px),
+                    #17521C 100%
+                ) !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
-                padding: 2px 4px 1px 4px !important;
+                padding: 0 4px !important;
                 gap: 0 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian .ipos-rib-group {
-                padding: 0 10px !important;
+                padding: 0 !important;
                 display: flex !important;
                 flex-direction: column !important;
                 justify-content: space-between !important;
@@ -836,20 +860,26 @@
                 display: flex !important;
                 align-items: stretch !important;
                 gap: 4px !important;
-                padding-bottom: 0 !important;
+                padding: 2px 8px 1px 8px !important;
                 height: auto !important;
                 flex: 1 1 auto !important;
                 min-height: 0 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian .ipos-rib-group-label {
-                display: block !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+                height: 19px !important;
+                background: #17521C !important;
+                border-top: 1px solid #497E4D !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
-                font-weight: 400 !important;
+                font-weight: 600 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.72) !important;
+                color: rgba(255, 255, 255, 0.38) !important;
                 text-align: center !important;
-                padding: 1px 0 2px 0 !important;
+                padding: 0 8px !important;
                 white-space: nowrap !important;
                 flex-shrink: 0 !important;
             }
@@ -857,8 +887,8 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
-                margin: 6px 0 !important;
+                border-right: 1px solid #497E4D !important;
+                margin: 0 0 19px 0 !important;
                 align-self: stretch !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian .ipos-rib-btn {
@@ -884,6 +914,99 @@
                 line-height: 1.12 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
+            }
+            /* Penjualan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah + ikon 36x36 */
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan {
+                height: 94px !important;
+                min-height: 92px !important;
+                max-height: 96px !important;
+                background: linear-gradient(
+                    to bottom,
+                    #1B5E20 0%,
+                    #1B5E20 calc(100% - 19px),
+                    #497E4D calc(100% - 19px),
+                    #497E4D calc(100% - 18px),
+                    #17521C calc(100% - 18px),
+                    #17521C 100%
+                ) !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                display: flex !important;
+                align-items: stretch !important;
+                padding: 0 4px !important;
+                gap: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-group {
+                padding: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                align-items: stretch !important;
+                height: 100% !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-group-items {
+                display: flex !important;
+                align-items: stretch !important;
+                gap: 2px !important;
+                padding: 2px 6px 1px 6px !important;
+                height: auto !important;
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-group-label {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+                height: 19px !important;
+                background: #17521C !important;
+                border-top: 1px solid #497E4D !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 10px !important;
+                font-weight: 600 !important;
+                line-height: 1.1 !important;
+                color: rgba(255, 255, 255, 0.38) !important;
+                text-align: center !important;
+                padding: 0 8px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-sep {
+                display: block !important;
+                width: 0 !important;
+                border-left: none !important;
+                border-right: 1px solid #497E4D !important;
+                margin: 0 0 19px 0 !important;
+                align-self: stretch !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-btn {
+                width: auto !important;
+                min-width: 56px !important;
+                max-width: none !important;
+                height: 100% !important;
+                padding: 4px 6px !important;
+                gap: 2px !important;
+                justify-content: flex-start !important;
+                align-items: center !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-ico svg.ipos5-flat-penjualan {
+                width: 36px !important;
+                height: 36px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-lbl {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 11px !important;
+                color: #FFFFFF !important;
+                line-height: 1.15 !important;
+                text-align: center !important;
+                white-space: nowrap !important;
+            }
+            @media (max-width: 639px) {
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian,
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan {
+                    display: none !important;
+                }
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-ribbon-sep {
                 border-left-color: rgba(255, 255, 255, 0.2) !important;
