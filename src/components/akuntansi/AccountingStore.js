@@ -816,6 +816,46 @@
             });
         });
 
+        // 9b. Saldo Awal Persediaan Barang Dagang -> Debit Persediaan Barang Dagang, Kredit Modal / Ekuitas Saldo Awal
+        const saiList = Array.isArray(app.saldoAwalItems) ? app.saldoAwalItems : [];
+        if (saiList.length > 0) {
+            const openingJournal = (app.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+            const persCode = cfg.persediaan || '1-1500';
+            const hasExplicitPersInOpeningJournal = Boolean(
+                openingJournal && (openingJournal.lines || []).some(l =>
+                    String(l?.accountCode || '').trim().toUpperCase() === String(persCode).trim().toUpperCase()
+                    && ((Number(l.debit) || 0) > 0 || (Number(l.kredit) || 0) > 0)
+                )
+            );
+            if (!hasExplicitPersInOpeningJournal) {
+                const totalSaiValue = Math.round(saiList.reduce((sum, r) => {
+                    const q = Math.max(0, Number(r?.qty) || 0);
+                    const c = Math.max(0, Number(r?.cost) || 0);
+                    return sum + (q * c);
+                }, 0));
+                if (totalSaiValue > 0) {
+                    const eqAcc = cfg.ekuitasSaldoAwal || '3-9000';
+                    pushJ(
+                        'SALDO-AWAL-ITEM',
+                        openingCutOffDay,
+                        'SALDO_AWAL',
+                        `Saldo Awal Persediaan Barang Dagang (${saiList.length} item)`,
+                        'ADMIN',
+                        [
+                            { accountCode: persCode, debit: totalSaiValue, kredit: 0, memo: `Saldo Awal Persediaan (${saiList.length} item)` },
+                            { accountCode: eqAcc, debit: 0, kredit: totalSaiValue, memo: 'Ekuitas Saldo Awal Persediaan' }
+                        ],
+                        'SALDO_AWAL_PERSEDIAAN',
+                        {
+                            isSubLedgerOpening: true,
+                            subType: 'saldo_awal_persediaan',
+                            sortRef: 'SA#INV'
+                        }
+                    );
+                }
+            }
+        }
+
         return projected;
     }
 
