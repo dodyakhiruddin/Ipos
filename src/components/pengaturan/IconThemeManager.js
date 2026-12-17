@@ -493,6 +493,10 @@
                 width: 28px !important;
                 height: 28px !important;
             }
+            .ipos-rib-ico svg.ipos5-flat-svg.ipos5-flat-person {
+                width: 24px !important;
+                height: 24px !important;
+            }
             .ipos-rib-ico-sm svg.ipos5-flat-svg {
                 width: 15px !important;
                 height: 15px !important;
@@ -643,18 +647,18 @@
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn {
                 width: auto !important;
-                min-width: 66px !important;
-                max-width: 96px !important;
+                min-width: 54px !important;
+                max-width: 92px !important;
                 height: 100% !important;
                 min-height: 0 !important;
-                padding: 6px 8px !important;
+                padding: 6px 5px 4px 5px !important;
                 gap: 4px !important;
+                box-sizing: border-box !important;
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
-                justify-content: center !important;
+                justify-content: flex-start !important;
                 border: 1px solid transparent !important;
-                border-right: none !important;
                 border-radius: 3px !important;
                 background: transparent !important;
                 color: #FFFFFF !important;
@@ -680,22 +684,27 @@
                 box-shadow: none !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico {
-                width: 32px !important;
-                height: 32px !important;
+                width: 36px !important;
+                height: 36px !important;
                 background: transparent !important;
                 border: none !important;
                 color: #FEF08A !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
+                flex-shrink: 0 !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico svg.ipos5-flat-svg {
-                width: 32px !important;
-                height: 32px !important;
+                width: 36px !important;
+                height: 36px !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico svg.ipos5-flat-svg.ipos5-flat-person {
+                width: 30px !important;
+                height: 30px !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico svg:not(.ipos5-flat-svg) {
-                width: 26px !important;
-                height: 26px !important;
+                width: 28px !important;
+                height: 28px !important;
                 stroke-width: 1.75 !important;
                 color: inherit !important;
             }
@@ -721,11 +730,11 @@
                 display: grid !important;
                 grid-template-rows: repeat(3, 24px) !important;
                 grid-auto-flow: column !important;
-                column-gap: 12px !important;
+                column-gap: 10px !important;
                 row-gap: 2px !important;
                 align-self: center !important;
                 border-right: none !important;
-                padding: 0 2px !important;
+                padding: 0 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn-sm {
                 display: inline-flex !important;
@@ -735,7 +744,7 @@
                 gap: 6px !important;
                 height: 24px !important;
                 min-height: 24px !important;
-                padding: 0 6px !important;
+                padding: 0 4px !important;
                 border: 1px solid transparent !important;
                 border-radius: 3px !important;
                 background: transparent !important;

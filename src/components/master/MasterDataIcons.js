@@ -1,6 +1,6 @@
 /**
  * MasterDataIcons - Koleksi ikon SVG flat/solid berwarna-warni bergaya desktop IPOS 5
- * untuk Ribbon Master Data (32x32 tombol besar & 16x16 grid kecil).
+ * untuk Ribbon Master Data (36x36 tombol besar & 16x16 grid kecil).
  */
 (function (global) {
     'use strict';
@@ -8,7 +8,7 @@
     const ICONS = {
         // Grup 1
         menu_utama: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="ipos5-flat-svg" width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <rect x="2" y="2" width="28" height="28" rx="6" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
                 <path d="M8.5 15.5V24.5H23.5V15.5L16 9.5L8.5 15.5Z" fill="#FFFFFF"/>
                 <path d="M6 15.2L16 7L26 15.2L24.2 17.2L16 10.4L7.8 17.2L6 15.2Z" fill="#1E88E5"/>
@@ -19,7 +19,7 @@
 
         // Grup 2 - Besar (Daftar Item: Kardus cokelat/oranye terbuka dengan dua panah putih ke atas)
         daftar_item: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="ipos5-flat-svg" width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <polygon points="16,4 27,9.5 16,15 5,9.5" fill="#FFB74D"/>
                 <polygon points="16,6.2 23.5,9.8 16,13.4 8.5,9.8" fill="#BF360C"/>
                 <polygon points="5,9.5 16,15 16,28 5,22.5" fill="#E65100"/>
@@ -96,9 +96,9 @@
                 <rect x="10.6" y="10.4" width="2" height="1.8" rx="0.3" fill="#43A047"/>
             </svg>`,
 
-        // Grup 3 - Besar (32x32)
+        // Grup 3 - Besar (Ikon orang disesuaikan 30x30 agar proporsional & muat)
         daftar_supplier: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="ipos5-flat-svg ipos5-flat-person" width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M5 29C5 23.5 9.5 20.5 16 20.5C22.5 20.5 27 23.5 27 29H5Z" fill="#78909C"/>
                 <polygon points="12.5,20.5 16,28.5 19.5,20.5" fill="#FFFFFF"/>
                 <polygon points="15,21.5 17,21.5 16.7,27.5 16,28.5 15.3,27.5" fill="#E53935"/>
@@ -110,7 +110,7 @@
             </svg>`,
 
         daftar_pelanggan: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="ipos5-flat-svg ipos5-flat-person" width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M6 29C6 23.6 10 20.5 16 20.5C22 20.5 26 23.6 26 29H6Z" fill="#1E88E5"/>
                 <polygon points="13.2,20.5 16,26.8 18.8,20.5" fill="#FFFFFF"/>
                 <path d="M9.5 15.5C9.5 9 11.8 5.2 16 5.2C20.2 5.2 22.5 9 22.5 15.5L23.2 21.2C21.5 21.8 19.8 21.5 19.5 19.5V14.5H12.5V19.5C12.2 21.5 10.5 21.8 8.8 21.2L9.5 15.5Z" fill="#455A64"/>
@@ -121,7 +121,7 @@
             </svg>`,
 
         daftar_sales: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="ipos5-flat-svg ipos5-flat-person" width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M5.5 29C5.5 23.8 9.8 20.5 16 20.5C22.2 20.5 26.5 23.8 26.5 29H5.5Z" fill="#FFFFFF"/>
                 <path d="M9.5 21.5H12V29H9.5V21.5ZM20 21.5H22.5V29H20V21.5Z" fill="#1565C0"/>
                 <rect x="9.5" y="24.5" width="13" height="4.5" fill="#1565C0"/>
@@ -219,26 +219,25 @@
                 <circle cx="8.2" cy="8" r="1.4" fill="none" stroke="#1B5E20" stroke-width="1.2"/>
             </svg>`,
 
-        // Grup 5 - Stok & Harga (32x32, dipertahankan sesuai instruksi)
+        // Grup 4 Kolom 3 - Cetak Opname & Daftar Harga (16x16 di bawah E-Money)
         cetak_opname: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <rect x="8.5" y="4" width="15" height="7" rx="1" fill="#FFFFFF" stroke="#CFD8DC" stroke-width="1"/>
-                <rect x="4" y="10" width="24" height="12" rx="2.2" fill="#0288D1"/>
-                <rect x="4" y="10" width="24" height="3.5" rx="1.5" fill="#0277BD"/>
-                <circle cx="24" cy="14" r="1.2" fill="#81C784"/>
-                <rect x="8" y="16.5" width="16" height="11.5" rx="1" fill="#FFFFFF"/>
-                <rect x="10.5" y="19" width="7" height="1.6" rx="0.6" fill="#546E7A"/>
-                <rect x="10.5" y="22" width="11" height="1.6" rx="0.6" fill="#78909C"/>
-                <rect x="10.5" y="24.8" width="6" height="1.6" rx="0.6" fill="#78909C"/>
-                <path d="M19.2 19.6L20.5 21L23 18.2" stroke="#2E7D32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <svg class="ipos5-flat-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="4" y="1.4" width="8" height="3.4" rx="0.6" fill="#FFFFFF"/>
+                <rect x="1.5" y="4.5" width="13" height="6.2" rx="1.2" fill="#0288D1"/>
+                <rect x="1.5" y="4.5" width="13" height="2" rx="0.8" fill="#0277BD"/>
+                <circle cx="12.3" cy="7" r="0.8" fill="#81C784"/>
+                <rect x="3.8" y="8.2" width="8.4" height="6.4" rx="0.7" fill="#FFFFFF"/>
+                <rect x="5" y="9.8" width="3.5" height="1" rx="0.4" fill="#546E7A"/>
+                <rect x="5" y="11.7" width="6" height="1" rx="0.4" fill="#78909C"/>
+                <path d="M9.6 10.2L10.4 11L11.8 9.4" stroke="#2E7D32" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>`,
 
         daftar_harga: `
-            <svg class="ipos5-flat-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M17.2 4.5H26.5C27.3 4.5 28 5.2 28 6V15.3L15.6 27.7C14.8 28.5 13.5 28.5 12.7 27.7L4.3 19.3C3.5 18.5 3.5 17.2 4.3 16.4L16.7 4C16.9 3.8 17.1 4.5 17.2 4.5Z" fill="#FFB300"/>
-                <path d="M17.2 4.5H26.5C27.3 4.5 28 5.2 28 6V15.3L15.6 27.7C14.8 28.5 13.5 28.5 12.7 27.7L9.5 24.5L23.5 10.5V4.5H17.2Z" fill="#FB8C00"/>
-                <circle cx="23" cy="9.5" r="2.2" fill="#FFFFFF"/>
-                <path d="M11.5 16.5L15.5 12.5M14.2 19.2L19.5 13.9" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <svg class="ipos5-flat-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M8.6 1.8H13.4C13.9 1.8 14.3 2.2 14.3 2.7V7.5L7.8 14C7.3 14.5 6.5 14.5 6 14L1.9 9.9C1.4 9.4 1.4 8.6 1.9 8.1L8.4 1.6C8.5 1.7 8.5 1.8 8.6 1.8Z" fill="#FFB300"/>
+                <path d="M8.6 1.8H13.4C13.9 1.8 14.3 2.2 14.3 2.7V7.5L7.8 14C7.3 14.5 6.5 14.5 6 14L4.4 12.4L12 4.8V1.8H8.6Z" fill="#FB8C00"/>
+                <circle cx="11.5" cy="4.6" r="1.2" fill="#FFFFFF"/>
+                <path d="M5.5 8.5L8 6M7 10L10 7" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
             </svg>`
     };
 
