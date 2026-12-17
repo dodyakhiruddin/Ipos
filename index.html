@@ -40,6 +40,7 @@
     <script src="src/components/master/MasterDataModals.js"></script>
     <script src="src/components/pengaturan/LucideIconNodes.js"></script>
     <script src="src/components/pengaturan/IconThemeManager.js"></script>
+    <script src="src/components/DateTimeIposInput.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -2825,6 +2826,261 @@
         .buy-compact-form .buy-ftr-static button { min-height: unset !important; }
         .buy-compact-form .buy-ftr-static button.po-ftr-action-btn { width: 100px; min-width: 100px; height: 30px; min-height: 30px !important; padding: 0 2px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; overflow: hidden; }
         .buy-compact-form .buy-ftr-static .po-fund-btn { width: 20px; height: 20px; min-height: 20px !important; font-size: 9px; }
+
+        /* ===== iPOS 5 SINGLE DATE-TIME INPUT + POPOVER PICKER (DARK GREEN THEME) ===== */
+        .ipos-dt-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            width: 152px;
+            height: 20px;
+            flex: 0 0 auto;
+        }
+        .po-hdr-compact .ipos-dt-wrap,
+        .buy-compact-form .buy-hdr-static .ipos-dt-wrap {
+            width: 180px !important;
+            flex: 0 0 180px !important;
+            height: 22px !important;
+        }
+        .ipos-dt-wrap .ipos-dt-input {
+            width: 100% !important;
+            max-width: none !important;
+            min-width: 0 !important;
+            height: 100% !important;
+            min-height: 100% !important;
+            padding: 0 22px 0 6px !important;
+            font-size: 11px !important;
+            line-height: 20px !important;
+            font-variant-numeric: tabular-nums;
+        }
+        .ipos-dt-btn {
+            position: absolute;
+            right: 1px;
+            top: 1px;
+            bottom: 1px;
+            width: 19px;
+            border: none;
+            border-left: 1px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #133b22;
+            border-radius: 0 2px 2px 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            cursor: pointer;
+            padding: 0 !important;
+            min-height: 0 !important;
+        }
+        .ipos-dt-btn:hover {
+            background: #edf5f0;
+            color: #18492b;
+        }
+        .ipos-dt-popover {
+            position: fixed;
+            z-index: 99999;
+            width: 248px;
+            background: #ffffff;
+            border: 1px solid #18492b;
+            border-radius: 5px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+            font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+            font-size: 11px;
+            color: #0f172a;
+            overflow: hidden;
+            user-select: none;
+        }
+        .ipos-dt-pop-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            padding: 6px;
+            background: linear-gradient(180deg, #18492b 0%, #133b22 100%);
+            color: #ffffff;
+        }
+        .ipos-dt-nav {
+            width: 22px;
+            height: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border-radius: 3px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            cursor: pointer;
+        }
+        .ipos-dt-nav:hover { background: rgba(255, 255, 255, 0.24); }
+        .ipos-dt-month-title {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex: 1;
+            justify-content: center;
+        }
+        .ipos-dt-sel-month,
+        .ipos-dt-sel-year {
+            height: 22px;
+            padding: 0 4px;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .ipos-dt-sel-month option,
+        .ipos-dt-sel-year option {
+            color: #0f172a;
+            background: #ffffff;
+        }
+        .ipos-dt-weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            background: #edf5f0;
+            border-bottom: 1px solid #cfe0d5;
+            padding: 4px 6px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            color: #133b22;
+        }
+        .ipos-dt-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+            padding: 6px;
+        }
+        .ipos-dt-day {
+            height: 24px;
+            border: 1px solid transparent;
+            border-radius: 3px;
+            background: transparent;
+            color: #0f172a;
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ipos-dt-day:hover { background: #edf5f0; border-color: #9ec3ad; }
+        .ipos-dt-day.other { color: #94a3b8; }
+        .ipos-dt-day.today { border-color: #18492b; font-weight: 700; color: #133b22; }
+        .ipos-dt-day.selected {
+            background: #18492b !important;
+            color: #ffffff !important;
+            border-color: #133b22 !important;
+            font-weight: 700;
+        }
+        .ipos-dt-timebar {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 8px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .ipos-dt-time-lbl {
+            font-size: 11px;
+            font-weight: 700;
+            color: #133b22;
+            margin-right: 2px;
+            white-space: nowrap;
+        }
+        .ipos-dt-time-spin {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            background: #ffffff;
+            overflow: hidden;
+            height: 24px;
+        }
+        .ipos-dt-time-num {
+            width: 26px;
+            height: 22px;
+            border: none;
+            outline: none;
+            text-align: center;
+            font-size: 11.5px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #0f172a;
+            background: transparent;
+            padding: 0;
+        }
+        .ipos-dt-spin-btns {
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #e2e8f0;
+            width: 15px;
+            height: 22px;
+        }
+        .ipos-dt-spin-btns button {
+            flex: 1;
+            border: none;
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 8px;
+            line-height: 1;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ipos-dt-spin-btns button:hover {
+            background: #edf5f0;
+            color: #133b22;
+        }
+        .ipos-dt-time-sep {
+            font-weight: 800;
+            color: #133b22;
+        }
+        .ipos-dt-live-badge {
+            margin-left: auto;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #133b22;
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            border-radius: 3px;
+            padding: 1px 5px;
+        }
+        .ipos-dt-pop-ftr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 8px;
+            background: #ffffff;
+        }
+        .ipos-dt-ftr-btn {
+            height: 24px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #1e293b;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ipos-dt-ftr-btn:hover { background: #edf5f0; border-color: #9ec3ad; color: #133b22; }
+        .ipos-dt-ftr-ok {
+            background: #18492b;
+            border-color: #133b22;
+            color: #ffffff;
+        }
+        .ipos-dt-ftr-ok:hover {
+            background: #133b22;
+            color: #ffffff;
+        }
 
         /* ===== Status Lunas BG/Cek (Font Courier New 11px) ===== */
         #spane-bg_cek {
@@ -10551,7 +10807,10 @@ END $$;</div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="po-form-date">Tanggal :</label>
-                                <input type="date" id="po-form-date" required class="po-hdr-ctrl bg-white border border-slate-300 rounded text-slate-800">
+                                <div class="ipos-dt-wrap" data-ipos-dt-wrap>
+                                    <input type="text" id="po-form-date" data-ipos-dt-input="1" required autocomplete="off" placeholder="DD/MM/YYYY HH.mm" class="po-hdr-ctrl ipos-dt-input bg-white border border-slate-300 rounded text-slate-800">
+                                    <button type="button" class="ipos-dt-btn" tabindex="-1" title="Pilih Tanggal &amp; Jam"><i class="fas fa-chevron-down"></i></button>
+                                </div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="po-form-supplier">Supplier :</label>
@@ -10840,7 +11099,10 @@ END $$;</div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="buy-form-date">Tanggal :</label>
-                                <input type="date" id="buy-form-date" required onchange="updateBuyDueDaysFromDate()" class="po-hdr-ctrl tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                <div class="ipos-dt-wrap" data-ipos-dt-wrap>
+                                    <input type="text" id="buy-form-date" data-ipos-dt-input="1" required autocomplete="off" placeholder="DD/MM/YYYY HH.mm" onchange="updateBuyDueDaysFromDate()" class="po-hdr-ctrl ipos-dt-input tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                    <button type="button" class="ipos-dt-btn" tabindex="-1" title="Pilih Tanggal &amp; Jam"><i class="fas fa-chevron-down"></i></button>
+                                </div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="buy-item-supplier">Supplier :</label>
@@ -10881,7 +11143,7 @@ END $$;</div>
                         <div class="lg:col-span-3 xl:col-span-2 flex flex-col justify-start gap-[2px]">
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="buy-form-time">Jam :</label>
-                                <input type="time" step="1" id="buy-form-time" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800 font-medium">
+                                <input type="text" id="buy-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="buy-form-user">User :</label>
@@ -14050,7 +14312,10 @@ END $$;</div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="so-form-date">Tanggal :</label>
-                                <input type="date" id="so-form-date" required class="po-hdr-ctrl bg-white border border-slate-300 rounded text-slate-800">
+                                <div class="ipos-dt-wrap" data-ipos-dt-wrap>
+                                    <input type="text" id="so-form-date" data-ipos-dt-input="1" required autocomplete="off" placeholder="DD/MM/YYYY HH.mm" class="po-hdr-ctrl ipos-dt-input bg-white border border-slate-300 rounded text-slate-800">
+                                    <button type="button" class="ipos-dt-btn" tabindex="-1" title="Pilih Tanggal &amp; Jam"><i class="fas fa-chevron-down"></i></button>
+                                </div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="so-form-customer">Pelanggan :</label>
@@ -14303,7 +14568,10 @@ END $$;</div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="sale-form-date">Tanggal :</label>
-                                <input type="date" id="sale-form-date" required onchange="updateSaleDueDaysFromDate()" class="po-hdr-ctrl tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                <div class="ipos-dt-wrap" data-ipos-dt-wrap>
+                                    <input type="text" id="sale-form-date" data-ipos-dt-input="1" required autocomplete="off" placeholder="DD/MM/YYYY HH.mm" onchange="updateSaleDueDaysFromDate()" class="po-hdr-ctrl ipos-dt-input tabular-nums bg-white border border-slate-300 rounded text-slate-800">
+                                    <button type="button" class="ipos-dt-btn" tabindex="-1" title="Pilih Tanggal &amp; Jam"><i class="fas fa-chevron-down"></i></button>
+                                </div>
                             </div>
                             <div class="grid grid-cols-[90px_auto] items-center gap-1.5 h-[22px]">
                                 <label class="po-hdr-lbl" for="sale-form-customer">Pelanggan :</label>
@@ -14344,7 +14612,7 @@ END $$;</div>
                         <div class="lg:col-span-3 xl:col-span-2 flex flex-col justify-start gap-[2px]">
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-time">Jam :</label>
-                                <input type="time" step="1" id="sale-form-time" class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-white border border-slate-300 rounded text-slate-800 font-medium">
+                                <input type="text" id="sale-form-time" readonly class="w-full min-w-0 h-[22px] px-1.5 text-[11px] tabular-nums bg-slate-100 border border-slate-300 rounded text-slate-700 font-medium">
                             </div>
                             <div class="grid grid-cols-[44px_1fr] items-center gap-1 h-[22px]">
                                 <label class="text-[11px] text-right font-semibold text-slate-700 whitespace-nowrap" for="sale-form-user">User :</label>
@@ -14693,11 +14961,10 @@ END $$;</div>
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl" for="vf-form-date">Tanggal</label>
-                            <input type="date" id="vf-form-date" required class="ipos-tx-ctrl font-mono">
-                        </div>
-                        <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="vf-form-time">Jam</label>
-                            <input type="time" step="1" id="vf-form-time" class="ipos-tx-ctrl font-mono tabular-nums">
+                            <div class="ipos-dt-wrap" data-ipos-dt-wrap>
+                                <input type="text" id="vf-form-date" data-ipos-dt-input="1" required autocomplete="off" placeholder="DD/MM/YYYY HH.mm" class="ipos-tx-ctrl ipos-dt-input font-mono">
+                                <button type="button" class="ipos-dt-btn" tabindex="-1" title="Pilih Tanggal &amp; Jam"><i class="fas fa-chevron-down"></i></button>
+                            </div>
                         </div>
                         <div class="ipos-tx-row">
                             <label class="ipos-tx-lbl">Bagian / Unit</label>
@@ -18742,11 +19009,15 @@ END $$;</div>
             const pad = n => String(n).padStart(2, '0');
             const ymdOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
             if (ymdOnly) {
-                return `${ymdOnly[3]}/${ymdOnly[2]}/${ymdOnly[1]} 00:00:00`;
+                return `${ymdOnly[3]}/${ymdOnly[2]}/${ymdOnly[1]} 00.00`;
+            }
+            const ymdTime = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2})[.:](\d{2})(?:[.:](\d{2}))?/.exec(s);
+            if (ymdTime && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) {
+                return `${ymdTime[3]}/${ymdTime[2]}/${ymdTime[1]} ${ymdTime[4]}.${ymdTime[5]}`;
             }
             const d = new Date(s);
             if (!isNaN(d.getTime())) {
-                return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+                return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
             }
             return s;
         }
@@ -19133,7 +19404,6 @@ END $$;</div>
                     warehouse: getVal('po-form-warehouse'),
                     ppn: getVal('po-form-ppn'),
                     deliveryDate: getVal('po-form-delivery-date'),
-                    time: getVal('po-form-time'),
                     discPct: getVal('po-disc-pct'),
                     discNom: getVal('po-disc-nom'),
                     discNota: getVal('po-disc-nota')
@@ -19157,7 +19427,6 @@ END $$;</div>
                     warehouse: getVal('so-form-warehouse'),
                     ppn: getVal('so-form-ppn'),
                     deliveryDate: getVal('so-form-delivery-date'),
-                    time: getVal('so-form-time'),
                     discPct: getVal('so-disc-pct'),
                     discNom: getVal('so-disc-nom'),
                     discNota: getVal('so-disc-nota')
@@ -19176,6 +19445,7 @@ END $$;</div>
                     const el = tab.paneEl?.querySelector(`#${id}, [data-orig-id="${id}"]`);
                     return el ? el.value : '';
                 };
+                const vfDateEl = tab.paneEl?.querySelector('#vf-form-date, [data-orig-id="vf-form-date"]');
                 tab.draftState.vfDraftItems = Array.isArray(vfDraftItems) ? vfDraftItems.map(r => ({ ...r })) : [];
                 tab.draftState.vfAssemblyType = typeof getActiveVoucherAssemblyType === 'function' ? getActiveVoucherAssemblyType() : (tab.assemblyType || 'VOUCHER');
                 tab.draftState.vfEditIndex = getVfVal('vf-edit-index');
@@ -19183,7 +19453,7 @@ END $$;</div>
                 tab.draftState.vfOrigTsIso = getVfVal('vf-orig-ts-iso');
                 tab.draftState.vfWarehouse = getVfVal('vf-warehouse');
                 tab.draftState.vfDate = getVfVal('vf-form-date');
-                tab.draftState.vfTime = getVfVal('vf-form-time');
+                tab.draftState.vfDateState = (vfDateEl && window.DateTimeIposInput) ? window.DateTimeIposInput.getStateSnapshot(vfDateEl) : null;
                 tab.draftState.vfSourceWallet = getVfVal('vf-source-wallet');
                 tab.draftState.vfNote = getVfVal('vf-note');
                 tab.draftState.vfFooterNote = getVfVal('vf-footer-note');
@@ -19259,7 +19529,6 @@ END $$;</div>
                 setVal('po-form-warehouse', h.warehouse);
                 setVal('po-form-ppn', h.ppn);
                 setVal('po-form-delivery-date', h.deliveryDate);
-                setVal('po-form-time', h.time);
                 setVal('po-disc-pct', h.discPct);
                 setVal('po-disc-nom', h.discNom);
                 setVal('po-disc-nota', h.discNota);
@@ -19292,7 +19561,6 @@ END $$;</div>
                 setVal('so-form-warehouse', h.warehouse);
                 setVal('so-form-ppn', h.ppn);
                 setVal('so-form-delivery-date', h.deliveryDate);
-                setVal('so-form-time', h.time);
                 setVal('so-disc-pct', h.discPct);
                 setVal('so-disc-nom', h.discNom);
                 setVal('so-disc-nota', h.discNota);
@@ -19331,8 +19599,11 @@ END $$;</div>
                 setVfVal('vf-note-no', st.vfDocNo);
                 setVfVal('vf-orig-ts-iso', st.vfOrigTsIso);
                 setVfVal('vf-warehouse', st.vfWarehouse);
-                setVfVal('vf-form-date', st.vfDate);
-                setVfVal('vf-form-time', st.vfTime);
+                if (st.vfDateState && window.DateTimeIposInput) {
+                    window.DateTimeIposInput.restoreStateSnapshot('vf-form-date', st.vfDateState);
+                } else {
+                    setVfVal('vf-form-date', st.vfDate);
+                }
                 setVfVal('vf-note', st.vfNote);
                 setVfVal('vf-footer-note', st.vfFooterNote);
                 if (tab.isEdit && typeof resolveVoucherEditIndex === 'function') {
@@ -20030,6 +20301,9 @@ END $$;</div>
                 || tab.paneEl.querySelector(`#${CSS.escape(id)}, [data-orig-id="${CSS.escape(id)}"]`);
             if (!el) return '';
             if (el.type === 'checkbox') return el.checked ? '1' : '0';
+            if (el.dataset && el.dataset.iposDtInput === '1' && window.DateTimeIposInput) {
+                return window.DateTimeIposInput.getFingerprint(el);
+            }
             if (el.dataset && el.dataset.moneyRaw !== undefined) return String(el.dataset.moneyRaw || '0').trim();
             return String(el.value ?? '').trim();
         }
@@ -20082,7 +20356,7 @@ END $$;</div>
             'po-form-modal': {
                 noId: 'po-form-no',
                 fallbackNo: 'PO Baru',
-                fields: ['edit-po-index', 'po-form-date', 'po-form-time', 'po-form-delivery-date', 'po-form-jenis', 'po-form-warehouse', 'po-form-ppn', 'po-form-status', 'po-form-supplier', 'po-form-note', 'po-disc-pct', 'po-disc-nom', 'po-disc-nota', 'po-pay-amount'],
+                fields: ['edit-po-index', 'po-form-date', 'po-form-delivery-date', 'po-form-jenis', 'po-form-warehouse', 'po-form-ppn', 'po-form-status', 'po-form-supplier', 'po-form-note', 'po-disc-pct', 'po-disc-nom', 'po-disc-nota', 'po-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof poDraftItems !== 'undefined' ? poDraftItems : []) : tab.draftState?.poDraftItems),
                     fundSource: isLive ? (typeof poFundSource !== 'undefined' ? poFundSource : null) : (tab.draftState?.poFundSource || null),
@@ -20097,7 +20371,7 @@ END $$;</div>
             'purchase-form-modal': {
                 noId: 'buy-form-no',
                 fallbackNo: 'Pembelian Baru',
-                fields: ['edit-purchase-index', 'buy-form-date', 'buy-form-time', 'buy-item-supplier', 'buy-pay-mode', 'buy-item-source', 'buy-due-date', 'buy-due-days', 'buy-linked-po-id', 'buy-form-note', 'buy-pay-amount'],
+                fields: ['edit-purchase-index', 'buy-form-date', 'buy-item-supplier', 'buy-pay-mode', 'buy-item-source', 'buy-due-date', 'buy-due-days', 'buy-linked-po-id', 'buy-form-note', 'buy-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof purchaseDraftItems !== 'undefined' ? purchaseDraftItems : []) : tab.draftState?.purchaseDraftItems)
                 }),
@@ -20121,7 +20395,7 @@ END $$;</div>
             'so-form-modal': {
                 noId: 'so-form-no',
                 fallbackNo: 'SO Baru',
-                fields: ['edit-so-index', 'so-form-date', 'so-form-time', 'so-form-delivery-date', 'so-form-jenis', 'so-form-warehouse', 'so-form-ppn', 'so-form-status', 'so-form-customer', 'so-form-note', 'so-disc-pct', 'so-disc-nom', 'so-disc-nota', 'so-pay-amount'],
+                fields: ['edit-so-index', 'so-form-date', 'so-form-delivery-date', 'so-form-jenis', 'so-form-warehouse', 'so-form-ppn', 'so-form-status', 'so-form-customer', 'so-form-note', 'so-disc-pct', 'so-disc-nom', 'so-disc-nota', 'so-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof soDraftItems !== 'undefined' ? soDraftItems : []) : tab.draftState?.soDraftItems),
                     fundSource: isLive ? (typeof soFundSource !== 'undefined' ? soFundSource : null) : (tab.draftState?.soFundSource || null),
@@ -20136,7 +20410,7 @@ END $$;</div>
             'sale-form-modal': {
                 noId: 'sale-form-no',
                 fallbackNo: 'Penjualan Baru',
-                fields: ['edit-sale-index', 'sale-form-date', 'sale-form-time', 'sale-form-customer', 'sale-pay-mode', 'sale-form-payment', 'sale-due-date', 'sale-due-days', 'sale-linked-so-id', 'sale-form-note', 'sale-pay-amount'],
+                fields: ['edit-sale-index', 'sale-form-date', 'sale-form-customer', 'sale-pay-mode', 'sale-form-payment', 'sale-due-date', 'sale-due-days', 'sale-linked-so-id', 'sale-form-note', 'sale-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normDraftItemsForSnap(isLive ? (typeof saleDraftItems !== 'undefined' ? saleDraftItems : []) : tab.draftState?.saleDraftItems),
                     proof: Boolean(isLive ? (typeof saleTransferProof !== 'undefined' ? saleTransferProof : null) : tab.draftState?.saleTransferProof)
@@ -20191,7 +20465,7 @@ END $$;</div>
             'vf-form-modal': {
                 noId: 'vf-note-no',
                 fallbackNo: 'Perakitan Baru',
-                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-warehouse', 'vf-form-date', 'vf-form-time', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
+                fields: ['vf-edit-index', 'vf-assembly-type', 'vf-warehouse', 'vf-form-date', 'vf-source-wallet', 'vf-note', 'vf-footer-note', 'vf-pay-amount'],
                 getExtra: (tab, isLive) => ({
                     items: _normVfItemsForSnap(isLive ? (typeof vfDraftItems !== 'undefined' ? vfDraftItems : []) : tab.draftState?.vfDraftItems)
                 }),
@@ -29926,13 +30200,11 @@ END $$;</div>
         function getBuyDraftRowFifoLock(it) {
             const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
             const docNo = String(document.getElementById('buy-form-no')?.value || '').trim();
-            const buyDate = document.getElementById('buy-form-date')?.value || '';
-            const buyTime = document.getElementById('buy-form-time')?.value || '';
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
             const oldRec = (editIdx >= 0 && appState.purchaseRecords[editIdx]) ? appState.purchaseRecords[editIdx] : null;
-            const trxIso = typeof combineDateAndTimeToIso === 'function'
-                ? combineDateAndTimeToIso(buyDate, buyTime, oldRec && oldRec.date)
-                : (typeof dateInputToIso === 'function' ? dateInputToIso(buyDate, oldRec && oldRec.date) : buyDate);
+            const trxIso = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolvePreviewData('buy-form-date', oldRec && oldRec.date).iso
+                : (oldRec?.date || new Date().toISOString());
             const periodClosed = Boolean(window.FifoEngine?.isPeriodClosed?.(trxIso));
             if (editIdx < 0 || !docNo || !it?.code) {
                 return { consumed: 0, periodClosed, locked: periodClosed, canDelete: !periodClosed, minQty: 0 };
@@ -32461,11 +32733,12 @@ END $$;</div>
                 const info = computeOrderLinesFulfillment('po', p);
                 document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Pembelian : ${esc(p.id)}`;
                 document.getElementById('po-form-no').value = p.id;
-                document.getElementById('po-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('po-form-date', p.date, p.time);
+                else document.getElementById('po-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 const delivEl = document.getElementById('po-form-delivery-date');
                 if (delivEl) delivEl.value = p.deliveryDate || isoToLocalDate(p.date) || getTodayIsoDate();
                 const timeEl = document.getElementById('po-form-time');
-                if (timeEl) timeEl.value = p.time || formatSaiRealtimeClock(p.date ? new Date(p.date) : new Date());
+                if (timeEl) timeEl.value = formatSaiRealtimeClock();
                 const jenisEl = document.getElementById('po-form-jenis');
                 if (jenisEl) jenisEl.value = p.jenis || 'Pembelian';
                 const whEl = document.getElementById('po-form-warehouse');
@@ -32493,7 +32766,8 @@ END $$;</div>
                 const today = getTodayIsoDate();
                 document.getElementById('po-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Pembelian (PO)`;
                 document.getElementById('po-form-no').value = generateInvoiceId('PO');
-                document.getElementById('po-form-date').value = today;
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('po-form-date', today);
+                else document.getElementById('po-form-date').value = today;
                 const delivEl = document.getElementById('po-form-delivery-date');
                 if (delivEl) delivEl.value = today;
                 const timeEl = document.getElementById('po-form-time');
@@ -32550,7 +32824,7 @@ END $$;</div>
             return { kind: 'purchase', docType: 'PO', data: {
                 docNo: p.id,
                 date: p.date,
-                dateTime: p.createdAt || p.date,
+                dateTime: p.date || p.createdAt,
                 supplier: p.supplier,
                 status: info.status,
                 paymentInfo: `PO (${getOrderStatusMeta(info.status).label})`,
@@ -32578,9 +32852,11 @@ END $$;</div>
             const summary = recalcPoSummary();
             const poSt = document.getElementById('po-form-status').value || 'TERBUKA';
             const poDp = summary.dpPaid;
+            const poDt = window.DateTimeIposInput ? window.DateTimeIposInput.resolvePreviewData('po-form-date', null) : null;
             showPurchaseDocumentPreview('PO', {
                 docNo: document.getElementById('po-form-no').value,
-                date: document.getElementById('po-form-date').value,
+                date: poDt ? poDt.dateYmd : document.getElementById('po-form-date').value,
+                dateTime: poDt ? poDt.iso : undefined,
                 supplier: document.getElementById('po-form-supplier').value,
                 status: poSt,
                 paymentInfo: `PO (${getOrderStatusMeta(poSt).label}) • ${document.getElementById('po-form-ppn')?.value || 'Non PPN'}`,
@@ -32607,7 +32883,10 @@ END $$;</div>
                 idx = appState.purchaseOrders.findIndex(p => p && p.id === poNo);
             }
             const old = (idx >= 0 && appState.purchaseOrders[idx]) ? appState.purchaseOrders[idx] : null;
-            const newPoDateIso = dateInputToIso(document.getElementById('po-form-date').value, old && old.date);
+            const poDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('po-form-date', old && old.date)
+                : { dateYmd: getTodayIsoDate(), timeStr: formatSaiRealtimeClock(), iso: dateInputToIso(document.getElementById('po-form-date').value, old && old.date) };
+            const newPoDateIso = poDt.iso;
             if (!(await guardOpenPeriod(newPoDateIso, old?.date))) return;
 
             for (const it of poDraftItems) {
@@ -32656,9 +32935,9 @@ END $$;</div>
 
             const rec = {
                 id: poNo,
-                date: dateInputToIso(document.getElementById('po-form-date').value, old && old.date),
+                date: poDt.iso,
                 deliveryDate: document.getElementById('po-form-delivery-date')?.value || getTodayIsoDate(),
-                time: document.getElementById('po-form-time')?.value || formatSaiRealtimeClock(),
+                time: poDt.timeStr,
                 jenis: document.getElementById('po-form-jenis')?.value || 'Pembelian',
                 warehouse: document.getElementById('po-form-warehouse')?.value || 'UTM',
                 dept: document.getElementById('po-form-dept')?.value || 'GROSIRDONET',
@@ -32712,6 +32991,7 @@ END $$;</div>
             poDraftItems = JSON.parse(JSON.stringify(info.lines));
             resetPoQuickAddDraft();
             renderPoDraftItemsTable();
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('po-form-date', rec.date, rec.time);
             transitionActiveFormTabState({
                 modalId: 'po-form-modal',
                 tabId: `edit-po-${sanitizeTabId(rec.id)}`,
@@ -32732,7 +33012,8 @@ END $$;</div>
             const titleEl = document.getElementById('po-modal-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Pembelian (PO)`;
             document.getElementById('po-form-no').value = generateInvoiceId('PO');
-            document.getElementById('po-form-date').value = today;
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('po-form-date', today);
+            else document.getElementById('po-form-date').value = today;
             const delivEl = document.getElementById('po-form-delivery-date');
             if (delivEl) delivEl.value = today;
             const timeEl = document.getElementById('po-form-time');
@@ -33040,10 +33321,14 @@ END $$;</div>
             return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
         }
         function _txDueEls(pf) {
+            const dateEl = document.getElementById(`${pf}-form-date`);
+            const base = (window.DateTimeIposInput && dateEl?.dataset?.iposDtInput === '1')
+                ? window.DateTimeIposInput.getDateYmd(dateEl)
+                : (dateEl?.value || '');
             return {
                 due: document.getElementById(`${pf}-due-date`),
                 days: document.getElementById(`${pf}-due-days`),
-                base: document.getElementById(`${pf}-form-date`)?.value
+                base
             };
         }
         function _txDueDaysInput(pf) {
@@ -33256,7 +33541,8 @@ END $$;</div>
             if (p) {
                 document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pembelian : ${esc(p.id)}`;
                 document.getElementById('buy-form-no').value = p.id;
-                document.getElementById('buy-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('buy-form-date', p.date, p.time);
+                else document.getElementById('buy-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 if (typeof ensureSelectOption === 'function') ensureSelectOption('buy-item-supplier', p.supplier);
                 document.getElementById('buy-item-supplier').value = p.supplier;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
@@ -33285,7 +33571,8 @@ END $$;</div>
             } else {
                 document.getElementById('purchase-modal-title').innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
                 document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
-                document.getElementById('buy-form-date').value = getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('buy-form-date');
+                else document.getElementById('buy-form-date').value = getTodayIsoDate();
                 const supSel = document.getElementById('buy-item-supplier');
                 if (supSel) supSel.value = '';
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('buy-item-supplier')?.();
@@ -33302,7 +33589,7 @@ END $$;</div>
                 purchaseDraftItems = [];
             }
             const bTime = document.getElementById('buy-form-time');
-            if (bTime) bTime.value = p ? normalizeTimeInputStr(p.time, p.date) : formatSaiRealtimeClock();
+            if (bTime) bTime.value = formatSaiRealtimeClock();
             const bUser = document.getElementById('buy-form-user');
             if (bUser) bUser.value = String((p && (p.createdBy || p.user)) || getActiveUserLabel() || 'ADMIN').toUpperCase();
             const bDept = document.getElementById('buy-form-dept');
@@ -33393,10 +33680,12 @@ END $$;</div>
             const poRef = document.getElementById('buy-linked-po-id').value;
             const noteText = (document.getElementById('buy-form-note')?.value || '').trim();
             const buyDp = Math.max(0, Number(document.getElementById('buy-pay-amount')?.value) || 0);
+            const buyDt = window.DateTimeIposInput ? window.DateTimeIposInput.resolvePreviewData('buy-form-date', null) : null;
             showPurchaseDocumentPreview('FAKTUR', {
                 docNo: document.getElementById('buy-form-no').value,
                 poRef,
-                date: document.getElementById('buy-form-date').value,
+                date: buyDt ? buyDt.dateYmd : document.getElementById('buy-form-date').value,
+                dateTime: buyDt ? buyDt.iso : undefined,
                 supplier: document.getElementById('buy-item-supplier').value,
                 paymentInfo: (srcWallet === 'UTANG_TEMPO' || dueDate) ? `UTANG / TEMPO (Jatuh Tempo: ${dueDate || '-'})` : getWalletNameById(srcWallet),
                 note: noteText || (poRef ? `Ref PO: ${poRef}` : ''),
@@ -33418,7 +33707,6 @@ END $$;</div>
             if (idx >= 0 && appState.purchaseRecords[idx]?.id !== docNo) {
                 idx = appState.purchaseRecords.findIndex(p => p && p.id === docNo);
             }
-            const buyDate = document.getElementById('buy-form-date').value;
             const supplier = (document.getElementById('buy-item-supplier')?.value || '').trim();
             if (!supplier) {
                 showToast('Pilih Supplier terlebih dahulu!', 'error');
@@ -33454,8 +33742,12 @@ END $$;</div>
             });
 
             const buyWh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const buyTimeStr = normalizeTimeInputStr(document.getElementById('buy-form-time')?.value || '', oldRecord && oldRecord.date);
-            const buyTrxIso = combineDateAndTimeToIso(buyDate, buyTimeStr, oldRecord && oldRecord.date);
+            const buyDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('buy-form-date', oldRecord && oldRecord.date)
+                : { dateYmd: getTodayIsoDate(), timeStr: formatSaiRealtimeClock(), iso: combineDateAndTimeToIso(document.getElementById('buy-form-date').value, formatSaiRealtimeClock(), oldRecord && oldRecord.date) };
+            const buyDate = buyDt.dateYmd;
+            const buyTimeStr = buyDt.timeStr;
+            const buyTrxIso = buyDt.iso;
             const noteText = (document.getElementById('buy-form-note')?.value || '').trim();
             const dpVal = Math.max(0, Number(document.getElementById('buy-pay-amount')?.value) || 0);
             const dept = document.getElementById('buy-form-dept')?.value || 'GROSIRDONET';
@@ -33542,6 +33834,7 @@ END $$;</div>
                 });
             }
             renderPurchaseDraftItemsTable();
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('buy-form-date', savedRec?.date || buyTrxIso, savedRec?.time || buyTimeStr);
             transitionActiveFormTabState({
                 modalId: 'purchase-form-modal',
                 tabId: `edit-beli-${sanitizeTabId(docNo)}`,
@@ -33567,7 +33860,8 @@ END $$;</div>
             const titleEl = document.getElementById('purchase-modal-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-invoice mr-1.5"></i> Tambah Transaksi Pembelian`;
             document.getElementById('buy-form-no').value = generateInvoiceId('BLI');
-            document.getElementById('buy-form-date').value = getTodayIsoDate();
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('buy-form-date');
+            else document.getElementById('buy-form-date').value = getTodayIsoDate();
             const bTimeReset = document.getElementById('buy-form-time');
             if (bTimeReset) bTimeReset.value = formatSaiRealtimeClock();
             const bDeptReset = document.getElementById('buy-form-dept');
@@ -34030,22 +34324,7 @@ END $$;</div>
         }
 
         function formatCompactPrintDateTime(rawDate, fallbackDate) {
-            const raw = String(rawDate || fallbackDate || '').trim();
-            if (!raw) return '-';
-            if (raw.includes('T') || raw.includes(':')) {
-                const dt = new Date(raw);
-                if (!Number.isNaN(dt.getTime())) {
-                    const dd = String(dt.getDate()).padStart(2, '0');
-                    const mm = String(dt.getMonth() + 1).padStart(2, '0');
-                    const yyyy = dt.getFullYear();
-                    const hh = String(dt.getHours()).padStart(2, '0');
-                    const min = String(dt.getMinutes()).padStart(2, '0');
-                    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
-                }
-            }
-            const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-            if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-            return raw;
+            return formatHistoryDateTime(rawDate, fallbackDate);
         }
 
         function buildCompactIposDocumentHtml({ titleText, docNo, dateText, partyLabel, partyName, paymentInfo = '-', items, priceField, dpAmount = 0, note = '', extraClass = '' }) {
@@ -34423,7 +34702,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (st.storeAddress) push(st.storeAddress, { a: 'c' });
                 if (st.storePhone) push('Telp: ' + st.storePhone, { a: 'c' });
                 L.push(dash);
-                push('No : ' + trx.id); push('Tgl: ' + new Date(trx.date).toLocaleString('id-ID')); push('Plg: ' + trx.customer);
+                push('No : ' + trx.id); push('Tgl: ' + formatHistoryDateTime(trx.date)); push('Plg: ' + trx.customer);
                 if (trx.ppob?.ref) push('Ref/SN/Token: ' + trx.ppob.ref);
                 if (trx.transferProof) push('Transfer: ' + (trx.transferProof.provider || '-') + (trx.transferProof.ref ? ' / Ref ' + trx.transferProof.ref : ''));
                 L.push(dash);
@@ -34453,7 +34732,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     push('TANDA TERIMA SERVICE HP', { a: 'c', b: true });
                     L.push(dash);
                     btTwoCol('No. Transaksi:', t.id, cols).forEach(x => L.push({ t: x }));
-                    btTwoCol('Tgl Masuk:', new Date(t.date).toLocaleString('id-ID'), cols).forEach(x => L.push({ t: x }));
+                    btTwoCol('Tgl Masuk:', formatHistoryDateTime(t.date), cols).forEach(x => L.push({ t: x }));
                     btTwoCol('Pelanggan:', t.customer, cols).forEach(x => L.push({ t: x }));
                     btTwoCol('No. HP / WA:', t.phone || '-', cols).forEach(x => L.push({ t: x }));
                     L.push(dash);
@@ -37310,11 +37589,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const info = computeOrderLinesFulfillment('so', p);
                 document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Pesanan Penjualan : ${esc(p.id)}`;
                 document.getElementById('so-form-no').value = p.id;
-                document.getElementById('so-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('so-form-date', p.date, p.time);
+                else document.getElementById('so-form-date').value = isoToLocalDate(p.date) || getTodayIsoDate();
                 const delivEl = document.getElementById('so-form-delivery-date');
                 if (delivEl) delivEl.value = p.deliveryDate || isoToLocalDate(p.date) || getTodayIsoDate();
                 const timeEl = document.getElementById('so-form-time');
-                if (timeEl) timeEl.value = p.time || formatSaiRealtimeClock(p.date ? new Date(p.date) : new Date());
+                if (timeEl) timeEl.value = formatSaiRealtimeClock();
                 const jenisEl = document.getElementById('so-form-jenis');
                 if (jenisEl) jenisEl.value = p.jenis || 'Penjualan';
                 const whEl = document.getElementById('so-form-warehouse');
@@ -37350,7 +37630,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const today = getTodayIsoDate();
                 document.getElementById('so-modal-title').innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)`;
                 document.getElementById('so-form-no').value = generateInvoiceId('SO');
-                document.getElementById('so-form-date').value = today;
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('so-form-date', today);
+                else document.getElementById('so-form-date').value = today;
                 const delivEl = document.getElementById('so-form-delivery-date');
                 if (delivEl) delivEl.value = today;
                 const timeEl = document.getElementById('so-form-time');
@@ -37405,7 +37686,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const p = appState.salesOrders[selectedSoIndex];
             const info = computeOrderLinesFulfillment('so', p);
             return { kind: 'sales', docType: 'SO', data: {
-                docNo: p.id, date: p.date, dateTime: p.createdAt || p.date, customer: p.customer, status: info.status,
+                docNo: p.id, date: p.date, dateTime: p.date || p.createdAt, customer: p.customer, status: info.status,
                 paymentInfo: `SO (${getOrderStatusMeta(info.status).label})`,
                 note: p.note || '-', dp: Math.max(0, Number(p.dp) || 0), items: info.lines
             } };
@@ -37429,9 +37710,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const summary = recalcSoSummary();
             const soSt = document.getElementById('so-form-status').value || 'TERBUKA';
             const soDp = summary.dpPaid;
+            const soDt = window.DateTimeIposInput ? window.DateTimeIposInput.resolvePreviewData('so-form-date', null) : null;
             showSalesDocumentPreview('SO', {
                 docNo: document.getElementById('so-form-no').value,
-                date: document.getElementById('so-form-date').value,
+                date: soDt ? soDt.dateYmd : document.getElementById('so-form-date').value,
+                dateTime: soDt ? soDt.iso : undefined,
                 customer: document.getElementById('so-form-customer').value,
                 status: soSt,
                 paymentInfo: `SO (${getOrderStatusMeta(soSt).label}) • ${document.getElementById('so-form-ppn')?.value || 'Non PPN'}`,
@@ -37458,7 +37741,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 idx = appState.salesOrders.findIndex(p => p && p.id === soNo);
             }
             const old = (idx >= 0 && appState.salesOrders[idx]) ? appState.salesOrders[idx] : null;
-            const newSoDateIso = dateInputToIso(document.getElementById('so-form-date').value, old && old.date);
+            const soDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('so-form-date', old && old.date)
+                : { dateYmd: getTodayIsoDate(), timeStr: formatSaiRealtimeClock(), iso: dateInputToIso(document.getElementById('so-form-date').value, old && old.date) };
+            const newSoDateIso = soDt.iso;
             if (!(await guardOpenPeriod(newSoDateIso, old?.date))) return;
 
             for (const it of soDraftItems) {
@@ -37507,9 +37793,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
 
             const rec = {
                 id: soNo,
-                date: dateInputToIso(document.getElementById('so-form-date').value, old && old.date),
+                date: soDt.iso,
                 deliveryDate: document.getElementById('so-form-delivery-date')?.value || getTodayIsoDate(),
-                time: document.getElementById('so-form-time')?.value || formatSaiRealtimeClock(),
+                time: soDt.timeStr,
                 jenis: document.getElementById('so-form-jenis')?.value || 'Penjualan',
                 warehouse: document.getElementById('so-form-warehouse')?.value || 'UTM',
                 dept: document.getElementById('so-form-dept')?.value || 'GROSIRDONET',
@@ -37570,6 +37856,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
             resetSoQuickAddDraft();
             renderSoDraftItemsTable();
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('so-form-date', rec.date, rec.time);
             transitionActiveFormTabState({
                 modalId: 'so-form-modal',
                 tabId: `edit-so-${sanitizeTabId(rec.id)}`,
@@ -37590,7 +37877,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const titleEl = document.getElementById('so-modal-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-clipboard-list mr-1.5"></i> Tambah Pesanan Penjualan (SO)`;
             document.getElementById('so-form-no').value = generateInvoiceId('SO');
-            document.getElementById('so-form-date').value = today;
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('so-form-date', today);
+            else document.getElementById('so-form-date').value = today;
             const delivEl = document.getElementById('so-form-delivery-date');
             if (delivEl) delivEl.value = today;
             const timeEl = document.getElementById('so-form-time');
@@ -38151,7 +38439,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (isEdit) {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-edit mr-1.5"></i> Edit Penjualan : ${esc(t.id)}`;
                 document.getElementById('sale-form-no').value = t.id;
-                document.getElementById('sale-form-date').value = isoToLocalDate(t.date) || getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('sale-form-date', t.date, t.time);
+                else document.getElementById('sale-form-date').value = isoToLocalDate(t.date) || getTodayIsoDate();
                 ensureSelectOption('sale-form-customer', t.customer);
                 document.getElementById('sale-form-customer').value = t.customer;
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
@@ -38183,7 +38472,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             } else {
                 document.getElementById('sale-modal-title').innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
                 document.getElementById('sale-form-no').value = generateInvoiceId('JUA');
-                document.getElementById('sale-form-date').value = getTodayIsoDate();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('sale-form-date');
+                else document.getElementById('sale-form-date').value = getTodayIsoDate();
                 const custSel = document.getElementById('sale-form-customer');
                 if (custSel) custSel.value = '';
                 if (typeof enhancedSelectSyncMap !== 'undefined') enhancedSelectSyncMap.get('sale-form-customer')?.();
@@ -38202,7 +38492,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             renderSaleDraftItemsTable();
             syncSaleCustomerLock();
             const sTime = document.getElementById('sale-form-time');
-            if (sTime) sTime.value = isEdit ? normalizeTimeInputStr(t.time, t.date) : formatSaiRealtimeClock();
+            if (sTime) sTime.value = formatSaiRealtimeClock();
             const sUser = document.getElementById('sale-form-user');
             if (sUser) sUser.value = String((isEdit && (t.createdBy || t.user)) || getActiveUserLabel() || 'ADMIN').toUpperCase();
             const sDept = document.getElementById('sale-form-dept');
@@ -38288,10 +38578,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const soRef = document.getElementById('sale-linked-so-id').value;
             const noteText = (document.getElementById('sale-form-note')?.value || '').trim();
             const saleDp = Math.max(0, Number(document.getElementById('sale-pay-amount')?.value) || 0);
+            const saleDt = window.DateTimeIposInput ? window.DateTimeIposInput.resolvePreviewData('sale-form-date', null) : null;
             showSalesDocumentPreview('FAKTUR', {
                 docNo: document.getElementById('sale-form-no').value,
                 soRef,
-                date: document.getElementById('sale-form-date').value,
+                date: saleDt ? saleDt.dateYmd : document.getElementById('sale-form-date').value,
+                dateTime: saleDt ? saleDt.iso : undefined,
                 customer: document.getElementById('sale-form-customer').value,
                 paymentInfo: salePaymentInfo(document.getElementById('sale-form-payment').value, document.getElementById('sale-due-date').value),
                 note: noteText || (soRef ? `Ref SO: ${soRef}` : ''),
@@ -38330,8 +38622,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const linkedSoId = document.getElementById('sale-linked-so-id').value;
             const prevLinkedSoId = old?.soRef || '';
             const isTempo = payWallet === 'PIUTANG_TEMPO';
-            const saleTimeStr = normalizeTimeInputStr(document.getElementById('sale-form-time')?.value || '', old && old.date);
-            const dateIso = combineDateAndTimeToIso(document.getElementById('sale-form-date').value, saleTimeStr, old && old.date);
+            const saleDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('sale-form-date', old && old.date)
+                : { timeStr: formatSaiRealtimeClock(), iso: combineDateAndTimeToIso(document.getElementById('sale-form-date').value, formatSaiRealtimeClock(), old && old.date) };
+            const saleTimeStr = saleDt.timeStr;
+            const dateIso = saleDt.iso;
             const total = saleDraftItems.reduce((s, di) => s + Math.max(0, Number(di.qty) || 0) * (Number(di.price) || 0), 0);
 
             if (isTempo && (!rawCust || /^UMUM\b/i.test(rawCust))) {
@@ -38671,6 +38966,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 syncSaleCustomerLock();
                 renderSaleDraftItemsTable();
+                if (window.DateTimeIposInput) window.DateTimeIposInput.setEdit('sale-form-date', savedTrx?.date || dateIso, savedTrx?.time || saleTimeStr);
                 transitionActiveFormTabState({
                     modalId: 'sale-form-modal',
                     tabId: `edit-jual-${sanitizeTabId(docNo)}`,
@@ -38700,7 +38996,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const titleEl = document.getElementById('sale-modal-title');
             if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-invoice-dollar mr-1.5"></i> Tambah Transaksi Penjualan`;
             document.getElementById('sale-form-no').value = generateInvoiceId('JUA');
-            document.getElementById('sale-form-date').value = getTodayIsoDate();
+            if (window.DateTimeIposInput) window.DateTimeIposInput.setNew('sale-form-date');
+            else document.getElementById('sale-form-date').value = getTodayIsoDate();
             const sTimeReset = document.getElementById('sale-form-time');
             if (sTimeReset) sTimeReset.value = formatSaiRealtimeClock();
             const sDeptReset = document.getElementById('sale-form-dept');
@@ -42764,7 +43061,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         </div>
                         <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-1.5 mb-1.5">
                             <div class="flex justify-between gap-2"><span>No. Terima:</span><b class="text-right font-mono">${esc(t.id)}</b></div>
-                            <div class="flex justify-between gap-2"><span>Tgl Masuk:</span><span class="text-right">${new Date(t.date).toLocaleString('id-ID')}</span></div>
+                            <div class="flex justify-between gap-2"><span>Tgl Masuk:</span><span class="text-right">${formatHistoryDateTime(t.date)}</span></div>
                             <div class="flex justify-between gap-2"><span>Pelanggan:</span><b class="text-right">${esc(t.customer)}</b></div>
                             <div class="flex justify-between gap-2"><span>No. HP / WA:</span><span class="text-right">${esc(t.phone || '-')}</span></div>
                         </div>
@@ -45622,12 +45919,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const origTsInput = document.getElementById('vf-orig-ts-iso');
             if (origTsInput) origTsInput.value = origTsIso;
             const dateEl = document.getElementById('vf-form-date');
-            if (dateEl) dateEl.value = isEdit ? (isoToLocalDate(origTsIso || v.date) || getTodayIsoDate()) : getTodayIsoDate();
-            const timeEl = document.getElementById('vf-form-time');
-            if (timeEl) {
-                timeEl.value = isEdit
-                    ? normalizeTimeInputStr(raw?.time || v.time || '', origTsIso || raw?.created_at || raw?.createdAt || v.date)
-                    : formatSaiRealtimeClock();
+            if (window.DateTimeIposInput && dateEl) {
+                if (isEdit) window.DateTimeIposInput.setEdit(dateEl, origTsIso || v.date, raw?.time || v.time || '');
+                else window.DateTimeIposInput.setNew(dateEl);
+            } else if (dateEl) {
+                dateEl.value = isEdit ? (isoToLocalDate(origTsIso || v.date) || getTodayIsoDate()) : getTodayIsoDate();
             }
 
             const noteEl = document.getElementById('vf-note');
@@ -45710,9 +46006,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const vfWh = getActiveVoucherWarehouse();
-            const formDateVal = document.getElementById('vf-form-date')?.value || getTodayIsoDate();
-            const formTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '');
-            const nowIso = combineDateAndTimeToIso(formDateVal, formTimeVal);
+            const vfDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('vf-form-date', null)
+                : { dateYmd: getTodayIsoDate(), timeStr: formatSaiRealtimeClock(), iso: new Date().toISOString() };
+            const formDateVal = vfDt.dateYmd;
+            const nowIso = vfDt.iso;
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const sim = previewMultiZeroFifoAllocation(check.rows);
@@ -45776,9 +46074,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const origTsEl = document.getElementById('vf-orig-ts-iso');
             if (origTsEl) origTsEl.value = savedOrigTs;
             const savedDateEl = document.getElementById('vf-form-date');
-            if (savedDateEl) savedDateEl.value = isoToLocalDate(savedOrigTs) || formDateVal;
-            const savedTimeEl = document.getElementById('vf-form-time');
-            if (savedTimeEl) savedTimeEl.value = normalizeTimeInputStr(rawSaved?.time || '', savedOrigTs);
+            if (window.DateTimeIposInput && savedDateEl) {
+                window.DateTimeIposInput.setEdit(savedDateEl, savedOrigTs, rawSaved?.time || vfDt.timeStr);
+            } else if (savedDateEl) {
+                savedDateEl.value = isoToLocalDate(savedOrigTs) || formDateVal;
+            }
             if (savedNote && Array.isArray(savedNote.items)) {
                 vfDraftItems = savedNote.items.map(it => {
                     const zCode = it.zeroCode || savedNote.zeroCode || '';
@@ -45852,9 +46152,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const origTsEl = document.getElementById('vf-orig-ts-iso');
             if (origTsEl) origTsEl.value = '';
             const dateEl = document.getElementById('vf-form-date');
-            if (dateEl) dateEl.value = getTodayIsoDate();
-            const timeEl = document.getElementById('vf-form-time');
-            if (timeEl) timeEl.value = formatSaiRealtimeClock();
+            if (window.DateTimeIposInput && dateEl) window.DateTimeIposInput.setNew(dateEl);
+            else if (dateEl) dateEl.value = getTodayIsoDate();
             const noteEl = document.getElementById('vf-note');
             if (noteEl) noteEl.value = '';
             const footerNoteEl = document.getElementById('vf-footer-note');
@@ -46092,7 +46391,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             body.innerHTML = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded p-2.5">
                     <div><span class="text-slate-500">No. Nota:</span> <b class="font-mono text-cyan-900">${esc(v.id)}</b></div>
-                    <div><span class="text-slate-500">Waktu:</span> <b class="font-mono">${v.date ? new Date(v.date).toLocaleString('id-ID') : '-'}</b></div>
+                    <div><span class="text-slate-500">Waktu:</span> <b class="font-mono">${formatHistoryDateTime(v.date)}</b></div>
                     <div><span class="text-slate-500">Sumber Saldo:</span> <b>${esc(walletLabel)}</b></div>
                     <div><span class="text-slate-500">Keterangan:</span> <b>${esc(v.note || '-')}</b></div>
                 </div>
@@ -46148,17 +46447,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const oldNote = normalizeVoucherNote(rawOld);
             const vfWh = getActiveVoucherWarehouse();
             const origTsIso = document.getElementById('vf-orig-ts-iso')?.value || getVoucherOriginalTsIso(rawOld);
-            const origDateStr = origTsIso ? isoToLocalDate(origTsIso) : (isoToLocalDate(oldNote.date) || '');
-            const origTimeStr = origTsIso
-                ? normalizeTimeInputStr(rawOld?.time || '', origTsIso)
-                : normalizeTimeInputStr(rawOld?.time || '', oldNote.date);
-            const vfDateVal = String(document.getElementById('vf-form-date')?.value || origDateStr || '').trim();
-            const vfTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '', origTsIso || oldNote.date);
-            const ledgerDate = (origTsIso && vfDateVal === origDateStr && vfTimeVal === origTimeStr)
-                ? origTsIso
-                : (vfDateVal
-                    ? combineDateAndTimeToIso(vfDateVal, vfTimeVal, origTsIso || oldNote.date)
-                    : (origTsIso || oldNote.date || new Date().toISOString()));
+            const vfDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolveSaveData('vf-form-date', origTsIso || oldNote.date)
+                : { dateYmd: origTsIso ? isoToLocalDate(origTsIso) : getTodayIsoDate(), timeStr: formatSaiRealtimeClock(), iso: origTsIso || oldNote.date || new Date().toISOString() };
+            const vfDateVal = vfDt.dateYmd;
+            const ledgerDate = vfDt.iso;
             const srcWallet = document.getElementById('vf-source-wallet')?.value || '';
             const note = (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim();
             const dept = document.getElementById('vf-dept-display')?.value || 'GROSIRDONET';
@@ -46226,9 +46519,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const origTsEl = document.getElementById('vf-orig-ts-iso');
             if (origTsEl) origTsEl.value = savedOrigTs;
             const savedDateEl = document.getElementById('vf-form-date');
-            if (savedDateEl) savedDateEl.value = isoToLocalDate(savedOrigTs) || vfDateVal;
-            const savedTimeEl = document.getElementById('vf-form-time');
-            if (savedTimeEl) savedTimeEl.value = normalizeTimeInputStr(rawSaved?.time || '', savedOrigTs);
+            if (window.DateTimeIposInput && savedDateEl) {
+                window.DateTimeIposInput.setEdit(savedDateEl, savedOrigTs, rawSaved?.time || vfDt.timeStr);
+            } else if (savedDateEl) {
+                savedDateEl.value = isoToLocalDate(savedOrigTs) || vfDateVal;
+            }
             if (savedNote && Array.isArray(savedNote.items)) {
                 vfDraftItems = savedNote.items.map(it => {
                     const zCode = it.zeroCode || savedNote.zeroCode || '';
@@ -46312,13 +46607,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const opts = editIdx >= 0 ? getVoucherEditSimOptions(editIdx) : {};
             const sim = previewMultiZeroFifoAllocation(check.rows, opts);
             const origTsIso = document.getElementById('vf-orig-ts-iso')?.value || getVoucherOriginalTsIso(rawOld);
-            const vfPreviewDateVal = document.getElementById('vf-form-date')?.value || (origTsIso ? isoToLocalDate(origTsIso) : '');
-            const vfPreviewTimeVal = normalizeTimeInputStr(document.getElementById('vf-form-time')?.value || '', origTsIso || rawOld?.date);
+            const vfDt = window.DateTimeIposInput
+                ? window.DateTimeIposInput.resolvePreviewData('vf-form-date', origTsIso || rawOld?.date)
+                : { iso: origTsIso || rawOld?.date || new Date().toISOString() };
             const assemblyType = rawOld ? getVoucherAssemblyType(rawOld) : getActiveVoucherAssemblyType();
             const draftNote = {
                 id: (document.getElementById('vf-note-no')?.value || '').trim().toUpperCase() || generateRktNoteNo(assemblyType),
                 assemblyType,
-                date: vfPreviewDateVal ? combineDateAndTimeToIso(vfPreviewDateVal, vfPreviewTimeVal, origTsIso || rawOld?.date) : (origTsIso || rawOld?.date || new Date().toISOString()),
+                date: vfDt.iso,
                 user: rawOld?.user || (currentUser && (currentUser.username || currentUser.rawUsername)) || 'ADMIN',
                 sourceWallet: document.getElementById('vf-source-wallet')?.value || '',
                 note: (document.getElementById('vf-note')?.value || document.getElementById('vf-footer-note')?.value || '').trim(),
@@ -46398,7 +46694,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             <div>Keterangan: <b>${esc(v.note || '-')}</b></div>
                         </div>
                         <div class="text-right">
-                            <div>Waktu: <b class="font-mono">${v.date ? new Date(v.date).toLocaleString('id-ID') : '-'}</b></div>
+                            <div>Waktu: <b class="font-mono">${formatHistoryDateTime(v.date)}</b></div>
                             <div>Petugas: <b>${esc(v.user || 'ADMIN')}</b></div>
                         </div>
                     </div>
@@ -48571,8 +48867,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             return `${d}/${m}/${y}`;
         }
         function rptFmtDateTime(v) {
-            const d = new Date(v);
-            return isNaN(d.getTime()) ? '-' : d.toLocaleString('id-ID');
+            if (!v) return '-';
+            return formatHistoryDateTime(v);
         }
         function rptInRange(v) {
             const from = document.getElementById('rpt-from')?.value || '';
@@ -50296,7 +50592,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const isAct = idx === rpbPickerActiveIdx;
                 return `<tr onclick="rpbPickerActiveIdx=${idx};renderRpbPickerList();" ondblclick="pickRpbPickerValue('${escJs(x.id)}')" class="cursor-pointer ${isAct ? 'bg-emerald-50 font-semibold' : ''}">
                     <td class="font-mono font-bold text-[#133b22] whitespace-nowrap">${esc(x.id)}</td>
-                    <td class="font-mono">${esc(rptFmtDay(x.date))}</td>
+                    <td class="font-mono">${esc(rptFmtDateTime(x.date))}</td>
                     <td class="text-center"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px]">${esc(x.jenis)}</span></td>
                     <td>${esc(x.supplier)}</td>
                     <td class="text-right font-mono font-bold">${formatRp(x.total)}</td>
@@ -50558,7 +50854,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         rQty += q; rTot += sub;
                         const stMeta = getOrderStatusMeta(info.status);
                         rows.push(colKeys.map(k => {
-                            if (k === 'date') return rptFmtDay(po.date);
+                            if (k === 'date') return rptFmtDateTime(po.date);
                             if (k === 'id') return po.id || '-';
                             if (k === 'supplier') return po.supplier || '-';
                             if (k === 'code') return it.code || '-';
@@ -50628,7 +50924,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const stMeta = getOrderStatusMeta(info.status);
                     const wh = String(po.warehouse || po.location || 'UTM').trim().toUpperCase() || 'UTM';
                     return colKeys.map(k => {
-                        if (k === 'date') return rptFmtDay(po.date);
+                        if (k === 'date') return rptFmtDateTime(po.date);
                         if (k === 'id') return po.id || '-';
                         if (k === 'supplier') return po.supplier || '-';
                         if (k === 'warehouse') return wh;
@@ -50732,7 +51028,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         const q = Number(it.qty) || 0, c = Number(it.cost) || 0, sub = Number(it.subtotal) || q * c;
                         dQty += q; dTot += sub;
                         rows.push(colKeys.map(k => {
-                            if (k === 'date') return rptFmtDay(r.date);
+                            if (k === 'date') return rptFmtDateTime(r.date);
                             if (k === 'id') return r.id || '-';
                             if (k === 'supplier') return r.supplier || '-';
                             if (k === 'code') return it.code || '-';
@@ -50770,7 +51066,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const colKeys = (design.columns || []).filter(k => colMeta[k] && (showRincian || k !== 'retMethod'));
                 const cols = colKeys.map(k => colMeta[k]);
                 const rows = rets.map(r => colKeys.map(k => {
-                    if (k === 'date') return rptFmtDay(r.date);
+                    if (k === 'date') return rptFmtDateTime(r.date);
                     if (k === 'id') return r.id || '-';
                     if (k === 'supplier') return r.supplier || '-';
                     if (k === 'code') return r.itemCode || getRetLines(r)[0]?.code || '-';
@@ -50909,7 +51205,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     if (sortBy === 'qty') return cmpRecords(a, b, x => x.qty);
                     return cmpRecords(a, b, x => rptLocalDay(x.date));
                 });
-                const rows = sorted.map(x => colKeys.map(k => k === 'date' ? rptFmtDay(x.date) : x[k]));
+                const rows = sorted.map(x => colKeys.map(k => k === 'date' ? rptFmtDateTime(x.date) : x[k]));
                 const foot = (design.showTotal !== false && colKeys.length) ? colKeys.map((k, idx) => idx === 0 ? 'TOTAL' : (k === 'qty' ? sumQty : (k === 'subtotal' ? sumTot : ''))) : null;
                 return {
                     title: design.title || 'Laporan Pembelian Per Item Detail',
@@ -50949,7 +51245,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const q = Number(it.qty) || 0, c = Number(it.cost) || 0, s = Number(it.subtotal) || q * c;
                     rQty += q; rTot += s;
                     rows.push(colKeys.map(k => {
-                        if (k === 'date') return rptFmtDay(r.date);
+                        if (k === 'date') return rptFmtDateTime(r.date);
                         if (k === 'id') return r.id || '-';
                         if (k === 'supplier') return r.supplier || '-';
                         if (k === 'code') return it.code || '-';
@@ -51020,7 +51316,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rows = recs.map(r => {
                 const wh = String(r.warehouse || r.location || 'UTM').trim().toUpperCase() || 'UTM';
                 return colKeys.map(k => {
-                    if (k === 'date') return rptFmtDay(r.date);
+                    if (k === 'date') return rptFmtDateTime(r.date);
                     if (k === 'id') return r.id || '-';
                     if (k === 'poRef') return r.poRef || '-';
                     if (k === 'supplier') return r.supplier || '-';
@@ -51398,7 +51694,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const stMeta = getOrderStatusMeta(x.info.status);
                 return `<tr onclick="rsoPickerActiveIdx=${idx};renderRsoPickerList();" ondblclick="pickRsoPickerValue('${escJs(x.val)}')" class="cursor-pointer ${isAct ? 'bg-emerald-50 font-semibold' : ''}">
                     <td class="font-mono font-bold text-[#133b22] whitespace-nowrap">${esc(x.val)}</td>
-                    <td class="font-mono">${esc(rptFmtDay(x.so.date))}</td>
+                    <td class="font-mono">${esc(rptFmtDateTime(x.so.date))}</td>
                     <td>${esc(x.so.customer || '-')}</td>
                     <td class="text-right font-mono font-bold">${formatRp(tot)}</td>
                     <td class="text-center"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${stMeta.badgeClass}">${esc(stMeta.label)}</span></td>
@@ -51668,7 +51964,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         const sub = Number(it.subtotal) || q * pr;
                         totQty += q; totProc += qp; totSisa += qs; totSub += sub;
                         rows.push(colKeys.map(k => {
-                            if (k === 'date') return rptFmtDay(so.date);
+                            if (k === 'date') return rptFmtDateTime(so.date);
                             if (k === 'id') return so.id || '-';
                             if (k === 'deliveryDate') return so.deliveryDate ? rptFmtDay(so.deliveryDate) : '-';
                             if (k === 'customer') return so.customer || '-';
@@ -51791,7 +52087,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 totVal += val;
                 totDp += dp;
                 return colKeys.map(k => {
-                    if (k === 'date') return rptFmtDay(so.date);
+                    if (k === 'date') return rptFmtDateTime(so.date);
                     if (k === 'id') return so.id || '-';
                     if (k === 'deliveryDate') return so.deliveryDate ? rptFmtDay(so.deliveryDate) : '-';
                     if (k === 'customer') return so.customer || '-';
@@ -51900,7 +52196,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     sections: [{
                         title: 'Detail Pesanan Penjualan Per Item',
                         cols: [{ h: 'Tanggal' }, { h: 'No. SO' }, { h: 'Pelanggan' }, { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Qty', a: 'right' }, { h: 'Harga', a: 'right' }, { h: 'Subtotal', a: 'right' }, { h: 'Status', a: 'center' }],
-                        rows: rowsRaw.map(x => [rptFmtDay(x.date), x.id, x.customer, x.code, x.name, x.cat, x.qty, x.price, x.sub, rptBadge(getOrderStatusMeta(x.status).label, statusTone(x.status))]),
+                        rows: rowsRaw.map(x => [rptFmtDateTime(x.date), x.id, x.customer, x.code, x.name, x.cat, x.qty, x.price, x.sub, rptBadge(getOrderStatusMeta(x.status).label, statusTone(x.status))]),
                         foot: ['', 'TOTAL', '', '', '', '', sQty, '', sTot, '']
                     }]
                 };
@@ -51928,10 +52224,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         if (its.length) {
                             its.forEach(it => {
                                 if (f.code && !rptMatchText(it.code, f.code) && !rptMatchText(it.name, f.code)) return;
-                                rows.push([rptFmtDay(t.date), t.id, t.module, t.customer || '-', it.code || '-', it.name || '-', it.qty, it.price, it.subtotal]);
+                                rows.push([rptFmtDateTime(t.date), t.id, t.module, t.customer || '-', it.code || '-', it.name || '-', it.qty, it.price, it.subtotal]);
                             });
                         } else if (!f.code) {
-                            rows.push([rptFmtDay(t.date), t.id, t.module, t.customer || '-', '-', t.description || '-', 1, Number(t.total) || 0, Number(t.total) || 0]);
+                            rows.push([rptFmtDateTime(t.date), t.id, t.module, t.customer || '-', '-', t.description || '-', 1, Number(t.total) || 0, Number(t.total) || 0]);
                         }
                     });
                     return {
@@ -52043,7 +52339,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         cols: [{ h: 'Tanggal' }, { h: 'No. Retur' }, { h: 'Pelanggan' }, { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Qty', a: 'right' }, { h: 'Harga', a: 'right' }, { h: 'Total', a: 'right' }, { h: 'Pengembalian' }],
                         rows: rets.map(r => {
                             const m = rptLookupItem(r.itemCode, r.itemName);
-                            return [rptFmtDay(r.date), r.id, r.customer, r.itemCode || '-', r.itemName || '-', m?.category || '-', Number(r.qty) || 0, Number(r.price) || 0, Number(r.total) || 0, r.wallet === 'POTONG_PIUTANG' ? 'Potong Piutang' : getWalletNameById(r.wallet)];
+                            return [rptFmtDateTime(r.date), r.id, r.customer, r.itemCode || '-', r.itemName || '-', m?.category || '-', Number(r.qty) || 0, Number(r.price) || 0, Number(r.total) || 0, r.wallet === 'POTONG_PIUTANG' ? 'Potong Piutang' : getWalletNameById(r.wallet)];
                         }),
                         foot: ['', 'TOTAL', '', '', '', '', rQty, '', rTot, '']
                     }]
@@ -52104,7 +52400,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 sections: [{
                     title: 'Rincian Penjualan Per Item',
                     cols: [{ h: 'Tanggal' }, { h: 'No. Faktur' }, { h: 'Pelanggan' }, { h: 'Kode Item' }, { h: 'Nama Item' }, { h: 'Kategori' }, { h: 'Qty', a: 'right' }, { h: 'Harga', a: 'right' }, { h: 'Subtotal', a: 'right' }, { h: 'Laba', a: 'right' }],
-                    rows: itemRows.sort((a, b) => rptTs(b.date) - rptTs(a.date)).map(x => [rptFmtDay(x.date), x.docNo, x.party, x.code, x.name, x.cat, x.qty, x.price, x.sub, x.laba]),
+                    rows: itemRows.sort((a, b) => rptTs(b.date) - rptTs(a.date)).map(x => [rptFmtDateTime(x.date), x.docNo, x.party, x.code, x.name, x.cat, x.qty, x.price, x.sub, x.laba]),
                     foot: ['', 'TOTAL', '', '', '', '', sQty, '', sTot, sLab]
                 }]
             };
@@ -52464,7 +52760,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const isAct = idx === rktPickerActiveIdx;
                 return `<tr onclick="rktPickerActiveIdx=${idx};renderRktPickerList();" ondblclick="pickRktPickerValue('${escJs(v.id)}')" class="cursor-pointer ${isAct ? 'bg-emerald-50 font-semibold' : ''}">
                     <td class="font-mono font-bold text-[#133b22] whitespace-nowrap">${esc(v.id)}</td>
-                    <td class="font-mono">${esc(rptFmtDay(v.date))}</td>
+                    <td class="font-mono">${esc(rptFmtDateTime(v.date))}</td>
                     <td>${esc(v.zeroName || v.zeroCode || '-')}</td>
                     <td class="text-right font-mono">${formatNum(v.totalQty || 0)}</td>
                     <td class="text-right font-mono font-bold">${formatRp(v.totalModal || 0)}</td>
@@ -52697,7 +52993,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const subM = Number(it.subtotalModal) || q * hpp;
                     sQty += q; sZero += q * zU; sInj += q * iU; sMod += subM;
                     rows.push(colKeys.map(k => {
-                        if (k === 'date') return rptFmtDay(v.date);
+                        if (k === 'date') return rptFmtDateTime(v.date);
                         if (k === 'id') return v.id || '-';
                         if (k === 'user') return v.user || 'ADMIN';
                         if (k === 'zeroName') return it.zeroName || rowZeroCode || v.zeroName || '-';
@@ -52823,7 +53119,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const rows = notes.map(v => {
                 const prodSummary = (v.items || []).map(it => `${it.targetName || it.targetCode} (${formatNum(it.qty)})`).join(', ');
                 return colKeys.map(k => {
-                    if (k === 'date') return rptFmtDay(v.date);
+                    if (k === 'date') return rptFmtDateTime(v.date);
                     if (k === 'id') return v.id || '-';
                     if (k === 'user') return v.user || 'ADMIN';
                     if (k === 'zeroName') return v.zeroName || v.zeroCode || '-';
@@ -54544,7 +54840,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const rows = trx.map(t => {
                     const md = Number(t.modal) || 0, tot = Number(t.total) || 0, lb = Number(t.profit) || 0;
                     return colKeys.map(k => {
-                        if (k === 'date') return rptFmtDay(t.date);
+                        if (k === 'date') return rptFmtDateTime(t.date);
                         if (k === 'id') return t.id || '-';
                         if (k === 'modul') return rptBadge(t.module || 'POS', 'sky');
                         if (k === 'customer') return t.customer || '-';
@@ -54728,7 +55024,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const cols = colKeys.map(k => colMeta[k]);
                 const rows = detailRows.map(r => colKeys.map(k => {
                     if (k === 'id') return r.id;
-                    if (k === 'date') return rptFmtDay(r.date);
+                    if (k === 'date') return rptFmtDateTime(r.date);
                     if (k === 'modul') return rptBadge(r.modul, 'sky');
                     if (k === 'customer') return r.customer;
                     if (k === 'code') return r.code;
@@ -57303,7 +57599,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     <div class="text-[10px] border-b border-dashed border-slate-400 pb-1.5 mb-2 space-y-0.5">
                         <div>No. Nota: <b>${esc(trx.id)}</b></div>
                         ${trx.serviceTicketId ? `<div>Ref. Terima: <b>${esc(trx.serviceTicketId)}</b></div>` : ''}
-                        <div>Tgl: ${new Date(trx.date).toLocaleString('id-ID')}</div>
+                        <div>Tgl: ${formatHistoryDateTime(trx.date)}</div>
                         <div>Plg: <b>${esc(trx.customer || 'UMUM')}</b></div>
                         ${trx.device ? `<div>Unit: <b>${esc(trx.device)}</b></div>` : ''}
                     </div>
@@ -57334,7 +57630,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 </div>
                 <div class="text-[10px] border-b border-dashed border-slate-400 pb-1.5 mb-2">
                     <div>No: <b>${esc(trx.id)}</b></div>
-                    <div>Tgl: ${new Date(trx.date).toLocaleString('id-ID')}</div>
+                    <div>Tgl: ${formatHistoryDateTime(trx.date)}</div>
                     <div>Plg: ${esc(trx.customer)}</div>
                     ${trx.ppob?.ref ? `<div>Ref/SN/Token: <b>${esc(trx.ppob.ref)}</b></div>` : ''}
                     ${trx.transferProof ? `<div>Transfer: ${esc(trx.transferProof.provider || '-')}${trx.transferProof.ref ? ' / Ref ' + esc(trx.transferProof.ref) : ''}</div>` : ''}
@@ -57371,7 +57667,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     '------------------------------',
                     '*TANDA TERIMA SERVICE HP*',
                     `No. Transaksi: ${t.id}`,
-                    `Tanggal Masuk: ${new Date(t.date).toLocaleString('id-ID')}`,
+                    `Tanggal Masuk: ${formatHistoryDateTime(t.date)}`,
                     `Nama Pelanggan: ${t.customer}`,
                     `No. HP / WA: ${t.phone || '-'}`,
                     '------------------------------',
@@ -57395,7 +57691,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 L.push(
                     '------------------------------',
                     `No: ${trx.id}`,
-                    `Tgl: ${new Date(trx.date).toLocaleString('id-ID')}`,
+                    `Tgl: ${formatHistoryDateTime(trx.date)}`,
                     `Layanan: ${p.serviceLabel || trx.description || '-'}`,
                     `Bank/E-Wallet: ${p.bankName || '-'}`
                 );
@@ -57417,14 +57713,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 const sisaVal = Math.max(0, totalVal - dpVal);
                 L.push('------------------------------', `No. Nota: ${trx.id}`);
                 if (trx.serviceTicketId) L.push(`Ref. Terima: ${trx.serviceTicketId}`);
-                L.push(`Tgl: ${new Date(trx.date).toLocaleString('id-ID')}`, `Pelanggan: ${trx.customer || 'UMUM'}`);
+                L.push(`Tgl: ${formatHistoryDateTime(trx.date)}`, `Pelanggan: ${trx.customer || 'UMUM'}`);
                 if (trx.device) L.push(`Unit: ${trx.device}`);
                 L.push('------------------------------', `${globalDesc}  Rp ${formatRp(totalVal)}`, '------------------------------', `*TOTAL: Rp ${formatRp(totalVal)}*`);
                 if (dpVal > 0) L.push(`DP / Titip: Rp ${formatRp(dpVal)}`, `*SISA / PELUNASAN: Rp ${formatRp(sisaVal)}*`);
                 if (st.storeFooter) L.push('', st.storeFooter);
                 return L.join('\n');
             }
-            L.push('------------------------------', `No: ${trx.id}`, `Tgl: ${new Date(trx.date).toLocaleString('id-ID')}`, `Pelanggan: ${trx.customer}`);
+            L.push('------------------------------', `No: ${trx.id}`, `Tgl: ${formatHistoryDateTime(trx.date)}`, `Pelanggan: ${trx.customer}`);
             if (trx.ppob?.ref) L.push(`Ref/SN/Token: ${trx.ppob.ref}`);
             else if (trx.transferProof?.ref) L.push(`Ref Transfer: ${trx.transferProof.ref}`);
             L.push('------------------------------');
@@ -61038,17 +61334,18 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (clk) clk.textContent = new Date().toLocaleTimeString('id-ID');
             const saiClk = document.getElementById('sai-header-time');
             if (saiClk && typeof formatSaiRealtimeClock === 'function') saiClk.value = formatSaiRealtimeClock();
-            const poClk = document.getElementById('po-form-time');
-            const poEditIdx = document.getElementById('edit-po-index')?.value;
-            if (poClk && poEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
-                poClk.value = formatSaiRealtimeClock();
+            if (typeof formatSaiRealtimeClock === 'function') {
+                const nowClkStr = formatSaiRealtimeClock();
+                const poClk = document.getElementById('po-form-time');
+                if (poClk) poClk.value = nowClkStr;
+                const buyClk = document.getElementById('buy-form-time');
+                if (buyClk) buyClk.value = nowClkStr;
+                const soClk = document.getElementById('so-form-time');
+                if (soClk) soClk.value = nowClkStr;
+                const saleClk = document.getElementById('sale-form-time');
+                if (saleClk) saleClk.value = nowClkStr;
             }
-            const soClk = document.getElementById('so-form-time');
-            const soEditIdx = document.getElementById('edit-so-index')?.value;
-            if (soClk && soEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {
-                soClk.value = formatSaiRealtimeClock();
-            }
-            // sale-form-time dibiarkan editable oleh user (tidak ditimpa interval)
+            if (window.DateTimeIposInput) window.DateTimeIposInput.tickLiveInputs();
             const bpClk = document.getElementById('bp-form-time');
             const bpEditIdx = document.getElementById('edit-bp-index')?.value;
             if (bpClk && bpEditIdx === '-1' && typeof formatSaiRealtimeClock === 'function') {

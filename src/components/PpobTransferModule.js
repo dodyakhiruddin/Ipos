@@ -3963,7 +3963,7 @@
                     </div>
                     <div class="text-[10px] space-y-0.5 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
                         <div class="flex justify-between gap-2"><span>No</span><span class="font-bold">${escHtml(trx.id)}</span></div>
-                        <div class="flex justify-between gap-2"><span>Tgl</span><span>${new Date(trx.date).toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between gap-2"><span>Tgl</span><span>${typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')}</span></div>
                         <div class="flex justify-between gap-2"><span>Sumber</span><span class="font-bold text-right">${escHtml(bankName)}</span></div>
                         ${p.ref ? `<div class="flex justify-between gap-2"><span>Ref/SN</span><span class="font-bold">${escHtml(p.ref)}</span></div>` : ''}
                     </div>
@@ -4004,7 +4004,7 @@
                 </div>
                 <div class="text-[10px] space-y-0.5 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
                     <div class="flex justify-between gap-2"><span>No</span><span class="font-bold">${escHtml(trx.id)}</span></div>
-                    <div class="flex justify-between gap-2"><span>Tgl</span><span>${new Date(trx.date).toLocaleString('id-ID')}</span></div>
+                    <div class="flex justify-between gap-2"><span>Tgl</span><span>${typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')}</span></div>
                     <div>
                         <div class="text-slate-600">Tujuan / Ket:</div>
                         <div class="font-bold break-words">${escHtml(target)}</div>
@@ -4053,7 +4053,7 @@
             push(String(serviceLabel).toUpperCase(), { a: 'c', b: true });
             L.push(dash);
             push('No    : ' + trx.id);
-            push('Tgl   : ' + new Date(trx.date).toLocaleString('id-ID'));
+            push('Tgl   : ' + (typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')));
             push('Sumber: ' + bankName);
             if (p.ref) push('Ref/SN: ' + p.ref);
             L.push(dash);
@@ -4079,7 +4079,7 @@
         push(String(tabName).toUpperCase(), { a: 'c', b: true });
         L.push(dash);
         push('No : ' + trx.id);
-        push('Tgl: ' + new Date(trx.date).toLocaleString('id-ID'));
+        push('Tgl: ' + (typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')));
         push('Tujuan/Ket: ' + target);
         if (p.ref) push('Ref/SN: ' + p.ref);
         L.push(dash);
