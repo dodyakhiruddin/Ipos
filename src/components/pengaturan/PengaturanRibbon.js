@@ -188,6 +188,7 @@
         const canGeneral = hasPerm('settings.general');
         const canBackup = hasPerm('settings.backup');
         const canDb = hasPerm('settings.database');
+        const canSync = hasPerm('settings.sync');
 
         return [
             grp('Sistem', [
@@ -225,8 +226,9 @@
                 g('analisa_sistem', 'Analisa Kesalahan Sistem', () => openModule('analisa_sistem'), sub === 'analisa_sistem', null, true, true),
                 g('modul_terbuka', 'Daftar Modul Terbuka', () => openModule('modul_terbuka'), sub === 'modul_terbuka', null, true, true),
 
-                // Kolom 4 Ikon Kecil (1 baris di atas)
-                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true)
+                // Kolom 4 Ikon Kecil (2 baris vertikal)
+                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true),
+                g('tema_ikon', 'Tema Ikon', () => openModule('tema_ikon'), sub === 'tema_ikon', null, true, true)
             ]),
             grp('Import & Export', [
                 g('import_excel', 'Import\nDari Excel', null, sub === 'import_excel', [
@@ -256,7 +258,8 @@
                     { id: 'kosongkan_tanpa', label: 'Kosongkan Data tanpa Pindah Saldo', ic: 'fa-eraser', active: sub === 'kosongkan_tanpa_saldo', fn: () => openModule('kosongkan_tanpa_saldo') },
                     { id: 'kosongkan_pindah', label: 'Kosongkan Data dan Pindah Saldo', ic: 'fa-book', active: sub === 'kosongkan_pindah_saldo', fn: () => openModule('kosongkan_pindah_saldo') }
                 ], true, canBackup),
-                g('pengaturan_db', 'Pengaturan Database', () => openModule('pengaturan_database'), sub === 'pengaturan_database', null, true, canDb)
+                g('pengaturan_db', 'Pengaturan Database', () => openModule('pengaturan_database'), sub === 'pengaturan_database', null, true, canDb),
+                g('cloud_sync', 'Cloud & Sync', () => global.openSettingsModal?.('supabase'), sub === 'supabase', null, true, canSync)
             ])
         ].filter(Boolean);
     }

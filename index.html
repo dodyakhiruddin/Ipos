@@ -5834,17 +5834,8 @@
                 </div>
             </div>
 
-            <!-- Kanan: Badge Database Aktif & Tombol Logout sejajar dengan tulisan menu -->
-            <div id="navbar-logout-wrap" class="shrink-0 flex items-center ml-auto">
-                <button type="button" id="topbar-db-badge" onclick="openDbModal()" title="Database Aktif (Klik untuk ganti database)" style="background-color: #db2777; color: #ffffff; border-color: #f9a8d4;">
-                    <i class="fas fa-database text-[10px]"></i>
-                    <span id="topbar-db-badge-text">GROSIRDONET</span>
-                </button>
-                <button type="button" id="topbar-logout-btn" onclick="logoutUser()" class="inline-flex items-center gap-1.5 text-rose-200 hover:text-white hover:bg-rose-600/80 border border-transparent hover:border-rose-400/60 transition cursor-pointer" title="Logout / Keluar Akun">
-                    <i class="fas fa-sign-out-alt text-[10px]"></i>
-                    <span>Logout</span>
-                </button>
-            </div>
+            <!-- Kanan: Spacer navbar -->
+            <div id="navbar-logout-wrap" class="shrink-0 flex items-center ml-auto hidden"></div>
         </aside>
 
         <!-- RIGHT CONTENT AREA (TABBED MDI DESKTOP WORKSPACE) -->
@@ -16554,12 +16545,8 @@ END $$;</div>
         }
 
         function openDbModal() {
-            if (isLoggedIn && !requirePermission('settings.database', 'Mengelola Database')) return;
+            if (isLoggedIn) return;
             selectedDbCandidate = activeDatabaseName || availableDatabases[0] || '';
-            if (isLoggedIn && !isMobilePpobMode() && typeof openSettingsModal === 'function') {
-                openSettingsModal('database');
-                return;
-            }
             cancelDbForm();
             renderDbList();
             document.getElementById('ipos-db-select-modal').classList.remove('hidden');
@@ -17557,7 +17544,7 @@ END $$;</div>
                 dbBadgeEl.style.backgroundColor = theme.bg;
                 dbBadgeEl.style.color = theme.text;
                 dbBadgeEl.style.borderColor = theme.border;
-                dbBadgeEl.title = `Database Aktif: ${activeDb} (Klik untuk ganti database)`;
+                dbBadgeEl.title = `Database Aktif: ${activeDb}`;
             }
 
             updateDynamicFavicon(activeDb, theme);
@@ -19057,7 +19044,6 @@ END $$;</div>
             if (!syncTimer) syncTimer = setInterval(() => { if (isLoggedIn && navigator.onLine) syncNow(); }, 3000);
         }
 
-        let lastSyncErrorToastAt = 0;
         async function saveAppState(opts = {}) {
             await saveStateToIndexedDBForDb(activeDatabaseName, appState);
             if (typeof bumpAppDataVersion === 'function') bumpAppDataVersion();
@@ -19066,18 +19052,9 @@ END $$;</div>
                 syncDirty = true;
                 if (opts && opts.awaitRemote) {
                     const r = await syncNow();
-                    if (r && !r.ok && !(opts.suppressPgToast && r.pgError?.isPgStockOrRuleError) && Date.now() - lastSyncErrorToastAt > 60000) {
-                        lastSyncErrorToastAt = Date.now();
-                        showToast('Data tersimpan lokal, tetapi gagal sinkron ke server: ' + r.error, 'error');
-                    }
                     return { ok: !r || !!r.ok, syncResult: r };
                 }
-                syncNow().then(r => {
-                    if (r && !r.ok && Date.now() - lastSyncErrorToastAt > 60000) {
-                        lastSyncErrorToastAt = Date.now();
-                        showToast('Data tersimpan lokal, tetapi gagal sinkron ke server: ' + r.error, 'error');
-                    }
-                });
+                syncNow().catch(() => {});
             }
             return { ok: true, syncResult: { ok: true } };
         }
@@ -22549,13 +22526,10 @@ END $$;</div>
                         row.push(g(C.teal, 'fa-hdd', 'Backup &\nRestore', () => openSettingsModal('backup'), activeSubState.pengaturan === 'backup'));
                     }
                     const sessionItems = [];
-                    if (hasPermission('settings.database')) {
-                        sessionItems.push(g(C.cyan, 'fa-database', 'Ganti\nDatabase', () => openDbModal(), activeSubState.pengaturan === 'database'));
-                    }
                     sessionItems.push(g(C.amber, 'fa-user-shield', 'Ganti User', () => openLoginModal()));
                     return pack([
                         grp('Pengaturan Sistem', row),
-                        grp('Database & Sesi', sessionItems)
+                        grp('Sesi', sessionItems)
                     ]);
                 }
                 case 'petunjuk':
@@ -23043,8 +23017,7 @@ END $$;</div>
                 settingsItems.push(item(C.emerald, 'fa-cloud', 'Cloud & Sync', () => openSettingsModal('supabase')));
             }
             settingsItems.push(
-                item(C.amber, 'fa-user-shield', 'Ganti User', () => openLoginModal()),
-                item(C.rose, 'fa-sign-out-alt', 'Logout', () => logoutUser())
+                item(C.amber, 'fa-user-shield', 'Ganti User', () => openLoginModal())
             );
             return [
                 sec('Master Data', [
@@ -59220,6 +59193,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         };
 
         function openSettingsModal(tab = 'general') {
+            if (tab === 'database') return;
             const guard = SETTINGS_TAB_PERM_MAP[tab] || SETTINGS_TAB_PERM_MAP.general;
             if (!requirePermission(guard.perm, guard.label)) return;
             ensureAccessControlState(appState);
@@ -59279,18 +59253,6 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
                 renderSnapshotPanel();
                 initBackupFolderUI();
-            } else if (tab === 'database') {
-                if (isNew) {
-                    selectedDbCandidate = activeDatabaseName;
-                    cancelDbForm();
-                }
-                renderDbList();
-                syncServerTenantsList({ autoSelectServerActiveIfUnset: !activeDatabaseName }).then(() => {
-                    renderDbList();
-                    if (typeof PengaturanModule !== 'undefined' && typeof PengaturanModule.renderPane === 'function') {
-                        PengaturanModule.renderPane('pengaturan_database');
-                    }
-                });
             }
         }
 
@@ -63286,6 +63248,5 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/pengaturan/PengaturanCoreModules.js"></script>
     <script src="src/components/pengaturan/PengaturanDataModules.js"></script>
     <script src="src/components/pengaturan/PengaturanModule.js"></script>
-    <script src="active-db-badge.js"></script>
 </body>
 </html>
