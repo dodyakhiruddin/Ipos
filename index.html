@@ -24841,6 +24841,164 @@ END $$;</div>
             }
         }
 
+        async function propagateMasterItemChanges(oldItem, newItem) {
+            if (!oldItem || !newItem) return;
+            const oldCode = String(oldItem.code || '').trim().toUpperCase();
+            const newCode = String(newItem.code || '').trim().toUpperCase();
+            const oldName = String(oldItem.name || '').trim();
+            const newName = String(newItem.name || '').trim();
+            const oldUnit = String(oldItem.unit || 'PCS').trim().toUpperCase() || 'PCS';
+            const newUnit = String(newItem.unit || 'PCS').trim().toUpperCase() || 'PCS';
+            const newPrice = Number(newItem.price) || 0;
+            const oldPrice = Number(oldItem.price) || 0;
+
+            const codeChanged = Boolean(oldCode && newCode && oldCode !== newCode);
+            const nameChanged = Boolean(newName && oldName !== newName);
+            const unitChanged = Boolean(oldUnit !== newUnit);
+            const priceChanged = Boolean(oldPrice !== newPrice);
+
+            if (!codeChanged && !nameChanged && !unitChanged && !priceChanged) return;
+
+            const nowIso = new Date().toISOString();
+            const syncSaldoRowList = (list) => {
+                if (!Array.isArray(list)) return false;
+                let changed = false;
+                list.forEach(r => {
+                    if (!r || typeof r !== 'object') return;
+                    const rk = String(r.code || '').trim().toUpperCase();
+                    if (!rk || rk !== oldCode) return;
+                    if (codeChanged) r.code = newCode;
+                    if (newName) r.name = newName;
+                    r.unit = newUnit;
+                    r.price = newPrice;
+                    r.updatedAt = nowIso;
+                    changed = true;
+                });
+                return changed;
+            };
+
+            syncSaldoRowList(appState.saldoAwalItems);
+            if (typeof saldoAwalDraftInitialized !== 'undefined' && saldoAwalDraftInitialized) {
+                syncSaldoRowList(saldoAwalDraftRows);
+            }
+
+            if (Array.isArray(appState.stockLedger)) {
+                appState.stockLedger.forEach(l => {
+                    if (!l || typeof l !== 'object') return;
+                    const lk = String(l.code || '').trim().toUpperCase();
+                    if (!lk || lk !== oldCode) return;
+                    if (codeChanged) l.code = newCode;
+                    if ((codeChanged || nameChanged) && newName) l.name = newName;
+                });
+            }
+
+            if (codeChanged) {
+                if (window.FifoEngine && typeof window.FifoEngine.renameItemCode === 'function') {
+                    try {
+                        await window.FifoEngine.renameItemCode(oldCode, newCode);
+                    } catch (_) {}
+                }
+
+                const updateLineItemsArr = (arr) => {
+                    if (!Array.isArray(arr)) return;
+                    arr.forEach(li => {
+                        if (!li || typeof li !== 'object') return;
+                        if (String(li.code || '').trim().toUpperCase() !== oldCode) return;
+                        li.code = newCode;
+                        if (newName && (!li.name || String(li.name).trim() === oldName)) {
+                            li.name = newName;
+                        }
+                    });
+                };
+
+                [
+                    appState.purchaseOrders,
+                    appState.purchaseRecords,
+                    appState.salesOrders,
+                    appState.transactions,
+                    appState.stockOpnames,
+                    appState.stockIns,
+                    appState.stockOuts,
+                    appState.stockTransfers,
+                    appState.salesTradeIns,
+                    appState.salesDeliveries,
+                    appState.bookClosings
+                ].forEach(coll => {
+                    if (!Array.isArray(coll)) return;
+                    coll.forEach(doc => {
+                        if (!doc || typeof doc !== 'object') return;
+                        updateLineItemsArr(doc.items);
+                        updateLineItemsArr(doc.stockOut);
+                    });
+                });
+
+                [appState.purchaseReturns, appState.salesReturns].forEach(coll => {
+                    if (!Array.isArray(coll)) return;
+                    coll.forEach(r => {
+                        if (!r || typeof r !== 'object') return;
+                        let matched = false;
+                        if (r.itemCode && String(r.itemCode).trim().toUpperCase() === oldCode) {
+                            r.itemCode = newCode;
+                            matched = true;
+                        }
+                        if (r.code && String(r.code).trim().toUpperCase() === oldCode) {
+                            r.code = newCode;
+                            matched = true;
+                        }
+                        if (matched && newName) {
+                            if (r.itemName !== undefined && (!r.itemName || String(r.itemName).trim() === oldName)) r.itemName = newName;
+                            if (r.name !== undefined && (!r.name || String(r.name).trim() === oldName)) r.name = newName;
+                        }
+                    });
+                });
+
+                if (Array.isArray(appState.serviceTickets)) {
+                    appState.serviceTickets.forEach(st => {
+                        if (!st || typeof st !== 'object') return;
+                        if (st.sparepartCode && String(st.sparepartCode).trim().toUpperCase() === oldCode) {
+                            st.sparepartCode = newCode;
+                        }
+                        if (st.workDetails && Array.isArray(st.workDetails.items)) {
+                            updateLineItemsArr(st.workDetails.items);
+                        }
+                    });
+                }
+
+                if (Array.isArray(appState.voucherProductions)) {
+                    appState.voucherProductions.forEach(v => {
+                        if (!v || typeof v !== 'object') return;
+                        if (typeof v.zeroCode === 'string' && v.zeroCode.trim()) {
+                            const parts = v.zeroCode.split(',').map(s => {
+                                const t = s.trim();
+                                return t.toUpperCase() === oldCode ? newCode : t;
+                            }).filter(Boolean);
+                            v.zeroCode = parts.join(', ');
+                        }
+                        if (v.targetCode && String(v.targetCode).trim().toUpperCase() === oldCode) {
+                            v.targetCode = newCode;
+                            if (newName && (!v.targetName || String(v.targetName).trim() === oldName)) {
+                                v.targetName = newName;
+                            }
+                        }
+                        if (Array.isArray(v.items)) {
+                            v.items.forEach(si => {
+                                if (!si || typeof si !== 'object') return;
+                                if (si.zeroCode && String(si.zeroCode).trim().toUpperCase() === oldCode) {
+                                    si.zeroCode = newCode;
+                                }
+                                if (si.targetCode && String(si.targetCode).trim().toUpperCase() === oldCode) {
+                                    si.targetCode = newCode;
+                                    if (newName && (!si.targetName || String(si.targetName).trim() === oldName)) {
+                                        si.targetName = newName;
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+            }
+        }
+
         async function saveMasterItem(e) {
             e.preventDefault();
             if (!requirePermission('master.create_edit', 'Menyimpan data barang')) return;
@@ -24849,6 +25007,16 @@ END $$;</div>
             if (!code) {
                 fillAutoGeneratedItemCode();
                 code = document.getElementById('item-code').value.trim().toUpperCase();
+            }
+            const dupCodeItem = (appState.items || []).find((it, i) => i !== idx && String(it?.code || '').trim().toUpperCase() === code);
+            if (dupCodeItem) {
+                showToast(`Kode barang "${code}" sudah dipakai barang lain (${dupCodeItem.name || dupCodeItem.code}).`, 'error');
+                const codeEl = document.getElementById('item-code');
+                if (codeEl) {
+                    codeEl.focus();
+                    try { codeEl.select(); } catch (_) {}
+                }
+                return;
             }
             const bcEl = document.getElementById('item-barcode');
             const barcode = normalizeBarcodeValue(bcEl ? bcEl.value : null);
@@ -24864,12 +25032,14 @@ END $$;</div>
                 }
             }
             const oldItem = idx >= 0 ? appState.items[idx] : null;
+            const oldItemSnapshot = oldItem ? { ...oldItem } : null;
             const preservedStock = oldItem ? (Number(oldItem.stock) || 0) : 0;
             const resolvedCost = canViewCost()
                 ? (Number(document.getElementById('item-cost').value) || 0)
                 : (oldItem ? (Number(oldItem.cost) || 0) : 0);
             const brandVal = (document.getElementById('item-brand')?.value || '').trim();
             const itemObj = {
+                ...(oldItem && typeof oldItem === 'object' ? oldItem : {}),
                 code,
                 barcode,
                 category: document.getElementById('item-category').value,
@@ -24883,6 +25053,10 @@ END $$;</div>
             };
             if (idx >= 0) appState.items[idx] = itemObj;
             else appState.items.unshift(itemObj);
+
+            if (oldItemSnapshot) {
+                await propagateMasterItemChanges(oldItemSnapshot, itemObj);
+            }
 
             const codeInp = document.getElementById('item-code');
             if (codeInp) codeInp.value = code;
@@ -25392,7 +25566,8 @@ END $$;</div>
                 if (!confirm(msg)) { showToast('Import dibatalkan.', 'info'); return; }
 
                 newCats.forEach(c => appState.categories.push(c));
-                toUpdate.forEach(({ existing, obj }) => {
+                for (const { existing, obj } of toUpdate) {
+                    const prevSnap = { ...existing };
                     if (obj.hasName) existing.name = obj.name;
                     if (obj.hasBarcode && obj.barcode !== null) existing.barcode = obj.barcode;
                     else existing.barcode = normalizeBarcodeValue(existing.barcode); // pertahankan barcode lama atau NULL
@@ -25403,7 +25578,8 @@ END $$;</div>
                     if (obj.hasPrice) existing.price = obj.price;
                     if (obj.hasWholesale) existing.wholesalePrice = obj.wholesalePrice;
                     else if (existing.wholesalePrice === undefined) existing.wholesalePrice = existing.price;
-                });
+                    await propagateMasterItemChanges(prevSnap, existing);
+                }
                 const nowIso = new Date().toISOString();
                 if (!Array.isArray(appState.stockLedger)) appState.stockLedger = [];
                 toAdd.forEach(o => {
@@ -26855,10 +27031,10 @@ END $$;</div>
             const master = masterFallback || (appState.items || []).find(it => String(it?.code || '').trim().toUpperCase() === code) || null;
             const qty = Math.max(0, Number(raw?.qty) || 0);
             const cost = Math.max(0, Number(raw?.cost ?? master?.cost) || 0);
-            const price = Math.max(0, Number(raw?.price ?? master?.price) || 0);
+            const price = Math.max(0, Number(master?.price ?? raw?.price) || 0);
             const warehouse = String(raw?.warehouse ?? 'UTM').trim().toUpperCase() || 'UTM';
-            const unit = String(raw?.unit ?? master?.unit ?? 'PCS').trim().toUpperCase() || 'PCS';
-            const name = String(raw?.name ?? master?.name ?? '').trim();
+            const unit = String(master?.unit || raw?.unit || 'PCS').trim().toUpperCase() || 'PCS';
+            const name = String(master?.name || raw?.name || '').trim();
             return {
                 code,
                 name,
@@ -26877,6 +27053,8 @@ END $$;</div>
                 saldoAwalDraftRows = appState.saldoAwalItems.map(r => normalizeSaldoAwalRow(r));
                 selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? 0 : -1;
                 saldoAwalDraftInitialized = true;
+            } else {
+                saldoAwalDraftRows = saldoAwalDraftRows.map(r => normalizeSaldoAwalRow(r));
             }
         }
 
@@ -27093,12 +27271,21 @@ END $$;</div>
                     : `Total ${saldoAwalDraftRows.length} item`;
             }
 
+            const masterCodeSet = new Set(
+                (appState.items || []).map(it => String(it?.code || '').trim().toUpperCase()).filter(Boolean)
+            );
+
             let itemRowsHtml = visibleEntries.map(({ row, origIdx }, vIdx) => {
                 const qty = Math.max(0, Number(row.qty) || 0);
                 const cost = Math.max(0, Number(row.cost) || 0);
                 const lineTotal = qty * cost;
                 const isSel = origIdx === selectedSaldoAwalIdx;
                 const zebraCls = vIdx % 2 === 0 ? 'sai-row-odd' : 'sai-row-even';
+                const rowCodeUpper = String(row.code || '').trim().toUpperCase();
+                const isMissingMaster = Boolean(rowCodeUpper && !masterCodeSet.has(rowCodeUpper));
+                const nameCellHtml = isMissingMaster
+                    ? `<span class="text-rose-700 font-semibold">${esc(row.name || '-')}</span> <span class="ml-1 text-[10px] font-semibold text-rose-600">(Tidak ditemukan di Master Barang)</span>`
+                    : esc(row.name || '-');
                 return `
                 <tr data-sai-row="${origIdx}" onclick="selectSaldoAwalRow(${origIdx}, event)" class="cursor-pointer ${zebraCls} ${isSel ? 'sai-row-selected font-semibold' : ''}">
                     <td class="po-gutter text-center sai-row-indicator">${isSel ? '<span class="text-[#1d4ed8] font-bold text-[11px]">&#9654;</span>' : ''}</td>
@@ -27109,14 +27296,14 @@ END $$;</div>
                                 data-sai-row="${origIdx}" data-sai-col="code"
                                 onfocus="setSaiSelectedRow(${origIdx}, false);const _el=this;setTimeout(()=>{try{_el.select();}catch(_){}},0)"
                                 onblur="onSaiCodeBlur(event, ${origIdx}, this)"
-                                class="flex-1 min-w-0 font-mono font-bold uppercase text-[#1B5E20]">
+                                class="flex-1 min-w-0 font-mono font-bold uppercase ${isMissingMaster ? 'text-rose-700' : 'text-[#1B5E20]'}">
                             <button type="button" tabindex="-1" onclick="event.stopPropagation(); openSaiItemPicker(${origIdx})" title="Pilih dari Master Barang"
                                 class="h-[18px] w-[20px] rounded-[2px] border border-slate-300 bg-white hover:bg-emerald-50 flex items-center justify-center text-[#1B5E20] shrink-0 text-[10px]">
                                 <i class="fas fa-search"></i>
                             </button>
                         </div>
                     </td>
-                    <td class="text-slate-800 font-medium" title="${esc(row.name || '-')}">${esc(row.name || '-')}</td>
+                    <td class="text-slate-800 font-medium" title="${esc(row.name || '-')}">${nameCellHtml}</td>
                     <td class="text-center">
                         <input type="text" value="${esc(row.warehouse || 'UTM')}"
                             data-sai-row="${origIdx}" data-sai-col="warehouse"
@@ -27865,6 +28052,17 @@ END $$;</div>
                 if (!code) continue;
                 const master = (appState.items || []).find(it => String(it?.code || '').trim().toUpperCase() === code);
                 if (!master) {
+                    if (saiFilterQuery.trim()) {
+                        saiFilterQuery = '';
+                        const fi = document.getElementById('sai-filter-item');
+                        if (fi) fi.value = '';
+                        const resetBtn = document.getElementById('sai-filter-reset-btn');
+                        if (resetBtn) resetBtn.classList.add('opacity-40');
+                    }
+                    selectedSaldoAwalIdx = i;
+                    renderSaldoAwalItemTable();
+                    setSaiSelectedRow(i, true);
+                    showSaldoAwalWarning(`<i class="fas fa-exclamation-triangle mr-1"></i> Baris ${i + 1}: Kode item "<b>${esc(code)}</b>" tidak ditemukan di Master Barang. Silakan pilih kode baru atau hapus baris ini.`);
                     showToast(`Baris ${i + 1}: Kode item "${code}" tidak ditemukan di Master Barang.`, 'error');
                     return;
                 }

@@ -22,7 +22,8 @@ import {
   repairInconsistentFifoLayers,
   resetOpeningLayers,
   hydrateFifoStore,
-  rebuildPairsFromDocuments
+  rebuildPairsFromDocuments,
+  renameItemCode
 } from './src/server/fifoEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -515,6 +516,16 @@ app.post('/api/fifo/:tenantId/rebuild-pairs', async (req, res) => {
   if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
   try {
     return res.json(await rebuildPairsFromDocuments(tid, req.body || {}));
+  } catch (err) {
+    return sendFifoError(res, err);
+  }
+});
+
+app.post('/api/fifo/:tenantId/rename-item', async (req, res) => {
+  const tid = sanitizeTenantId(req.params.tenantId);
+  if (!tid) return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid' });
+  try {
+    return res.json(await renameItemCode(tid, req.body || {}));
   } catch (err) {
     return sendFifoError(res, err);
   }

@@ -3013,6 +3013,58 @@
         return localRes || { ok: true, created_count: 0 };
     }
 
+    async function renameItemCode(oldCodeRaw, newCodeRaw) {
+        const oldCode = normCode(oldCodeRaw);
+        const newCode = normCode(newCodeRaw);
+        if (!oldCode || !newCode || oldCode === newCode) {
+            return { ok: true, updated_layers: 0, updated_allocs: 0 };
+        }
+        const fifo = ensureFifoState();
+        const tid = getTenantId();
+        let res = null;
+        try {
+            res = await callLocalServerFifo('rename-item', {
+                old_code: oldCode,
+                new_code: newCode
+            });
+            await refreshMirrorFromLocalServer();
+        } catch (_) {}
+
+        let updatedLayers = Number(res?.updated_layers) || 0;
+        let updatedAllocs = Number(res?.updated_allocs) || 0;
+
+        if (fifo) {
+            for (const sl of (fifo.stockLayers || [])) {
+                if (!sl || (sl.tenant_id && sl.tenant_id !== tid)) continue;
+                if (normCode(sl.item_code) !== oldCode) continue;
+                sl.item_code = newCode;
+                const wh = normWh(sl.warehouse_code);
+                const docUpper = String(sl.source_doc_no || '').trim().toUpperCase();
+                const detStr = String(sl.source_detail_id || '').trim();
+                if (docUpper === 'SALDO-AWAL' || detStr.toUpperCase().startsWith('SALDO-AWAL#')) {
+                    sl.source_detail_id = `SALDO-AWAL#${wh}#${newCode}`;
+                } else if (detStr.toUpperCase().endsWith(`#${oldCode}`)) {
+                    sl.source_detail_id = detStr.slice(0, detStr.length - oldCode.length) + newCode;
+                }
+                if (!res) updatedLayers++;
+            }
+            for (const al of (fifo.stockLayerAllocations || [])) {
+                if (!al || (al.tenant_id && al.tenant_id !== tid)) continue;
+                if (normCode(al.item_code) !== oldCode) continue;
+                al.item_code = newCode;
+                if (!res) updatedAllocs++;
+            }
+            for (const op of (fifo.pendingSyncOps || [])) {
+                if (!op || !op.payload || typeof op.payload !== 'object') continue;
+                if (op.payload.p_item_code && normCode(op.payload.p_item_code) === oldCode) {
+                    op.payload.p_item_code = newCode;
+                }
+            }
+        }
+
+        return { ok: true, updated_layers: updatedLayers, updated_allocs: updatedAllocs };
+    }
+
     global.FifoEngine = {
         ensureFifoState,
         getTenantId,
@@ -3045,7 +3097,8 @@
         refreshMirrorFromLocalServer,
         createFifoSnapshot,
         restoreFifoSnapshot,
-        discardFifoSnapshot
+        discardFifoSnapshot,
+        renameItemCode
     };
 })(window);
 

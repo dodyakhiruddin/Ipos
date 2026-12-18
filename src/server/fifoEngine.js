@@ -1929,3 +1929,65 @@ export async function rebuildPairsFromDocuments(rawTid, params = {}) {
   });
 }
 
+export async function renameItemCode(rawTid, params = {}) {
+  const tid = sanitizeTenantId(rawTid);
+  if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
+  const oldCode = normCode(params.old_code || params.oldCode);
+  const newCode = normCode(params.new_code || params.newCode);
+  if (!oldCode || !newCode || oldCode === newCode) {
+    return { ok: true, tenant_id: tid, updated_layers: 0, updated_allocs: 0 };
+  }
+
+  return withFifoLock(`${tid}::RENAME_ITEM`, async () => {
+    const store = readFifoStore(tid);
+    const clone = JSON.parse(JSON.stringify(store));
+    let updatedLayers = 0;
+    let updatedAllocs = 0;
+    let changed = false;
+
+    for (const sl of (clone.stock_layers || [])) {
+      if (!sl || sl.tenant_id !== tid) continue;
+      if (normCode(sl.item_code) !== oldCode) continue;
+      sl.item_code = newCode;
+      const wh = normWarehouse(sl.warehouse_code);
+      const docUpper = String(sl.source_doc_no || '').trim().toUpperCase();
+      const detStr = String(sl.source_detail_id || '').trim();
+      if (docUpper === 'SALDO-AWAL' || detStr.toUpperCase().startsWith('SALDO-AWAL#')) {
+        sl.source_detail_id = `SALDO-AWAL#${wh}#${newCode}`;
+      } else if (detStr.toUpperCase().endsWith(`#${oldCode}`)) {
+        sl.source_detail_id = detStr.slice(0, detStr.length - oldCode.length) + newCode;
+      }
+      updatedLayers++;
+      changed = true;
+    }
+
+    for (const al of (clone.stock_layer_allocations || [])) {
+      if (!al || al.tenant_id !== tid) continue;
+      if (normCode(al.item_code) !== oldCode) continue;
+      al.item_code = newCode;
+      updatedAllocs++;
+      changed = true;
+    }
+
+    for (const op of (clone.pending_supabase_ops || [])) {
+      if (!op || !op.payload || typeof op.payload !== 'object') continue;
+      if (op.payload.p_item_code && normCode(op.payload.p_item_code) === oldCode) {
+        op.payload.p_item_code = newCode;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      writeFifoStore(tid, clone);
+    }
+
+    return {
+      ok: true,
+      tenant_id: tid,
+      updated_layers: updatedLayers,
+      updated_allocs: updatedAllocs
+    };
+  });
+}
+
+
