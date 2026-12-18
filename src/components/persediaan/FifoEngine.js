@@ -1024,6 +1024,11 @@
                     .filter(sl => !sl.tenant_id || sl.tenant_id === tid)
                     .map(sl => `${normCode(sl.item_code)}::${normWh(sl.warehouse_code)}`)
             );
+            const openingSet = new Set(
+                (fifo.stockLayers || [])
+                    .filter(sl => (!sl.tenant_id || sl.tenant_id === tid) && isOpeningDocNo(sl.source_doc_no))
+                    .map(sl => `${normCode(sl.item_code)}::${normWh(sl.warehouse_code)}`)
+            );
 
             const validWhSet = new Set(
                 (Array.isArray(app.warehouses) ? app.warehouses : [])
@@ -1080,10 +1085,10 @@
                 }
             }
 
-            // Buat layer SALDO-AWAL resmi bagi saldoAwalItems yang belum memiliki layer apapun
+            // Buat layer SALDO-AWAL resmi bagi saldoAwalItems yang belum memiliki layer SALDO-AWAL (meski layer pembelian sudah ada)
             const missingSaiEntries = [];
             for (const [pk, sai] of saiByPair.entries()) {
-                if (sai.qty > 0 && !existingSet.has(pk)) {
+                if (sai.qty > 0 && !openingSet.has(pk)) {
                     missingSaiEntries.push({
                         item_code: sai.item_code,
                         warehouse_code: sai.warehouse_code,
@@ -2374,6 +2379,7 @@
                 });
             } else if (t.module === 'SERVICE') {
                 seenServiceIds.add(t.id);
+                if (t.serviceTicketId) seenServiceIds.add(t.serviceTicketId);
                 (t.stockOut || []).forEach((so, lineIdx) => {
                     const ck = normCode(so?.code);
                     if (!ck) return;
@@ -2481,7 +2487,7 @@
             });
         }
 
-        // 6. Perakitan Voucher & Perdana (target +IN, zero -OUT)
+        // 6. Perakitan Voucher & Perdana (target +IN, zero per-row -OUT)
         for (const v of (app.voucherProductions || [])) {
             if (!v) continue;
             const docNo = String(v.id || '').trim();
@@ -2489,45 +2495,46 @@
             const ts = parseDocTimestampForReconcile(v.date, v.time, v.createdAt, existingInDocTs.get(docNo) || existingOutDocTs.get(docNo));
             const subItems = Array.isArray(v.items) && v.items.length
                 ? v.items
-                : [{ targetCode: v.targetCode, targetName: v.targetName, qty: v.qty, newHpp: v.qty ? (Number(v.totalModal) || 0) / Number(v.qty) : 0 }];
-            let totalZeroOut = 0;
+                : [{ zeroCode: v.zeroCode, zeroName: v.zeroName, targetCode: v.targetCode, targetName: v.targetName, qty: v.qty, newHpp: v.qty ? (Number(v.totalModal) || 0) / Number(v.qty) : 0 }];
+            const singleFallbackZero = !String(v.zeroCode || '').includes(',') ? String(v.zeroCode || '').trim() : '';
             subItems.forEach((sub, lineIdx) => {
-                const ck = normCode(sub?.targetCode);
                 const qty = Number(sub?.qty) || 0;
                 if (qty <= 0) return;
-                totalZeroOut += qty;
-                if (!ck) return;
-                const master = getMasterItem(ck);
-                const qtyIn = toBaseQty(qty, master?.unit || 'PCS', master);
-                const unitCost = roundCost(sub.newHpp ?? (sub.subtotal ? sub.subtotal / qty : (master?.cost || 0)));
-                const p = ensurePair(ck, wh);
-                if (p) {
-                    p.in_events.push({
-                        source_type: 'PERAKITAN',
-                        source_doc_no: docNo,
-                        source_detail_id: `${docNo}#${lineIdx + 1}`,
-                        trx_timestamp: ts,
-                        qty_in: qtyIn,
-                        unit_cost: unitCost
-                    });
+                const ck = normCode(sub?.targetCode);
+                if (ck) {
+                    const master = getMasterItem(ck);
+                    const qtyIn = toBaseQty(qty, master?.unit || 'PCS', master);
+                    const unitCost = roundCost(sub.newHpp ?? (sub.subtotalModal ? sub.subtotalModal / qty : (sub.subtotal ? sub.subtotal / qty : (master?.cost || 0))));
+                    const p = ensurePair(ck, wh);
+                    if (p && qtyIn > 0) {
+                        p.in_events.push({
+                            source_type: 'PERAKITAN_MASUK',
+                            source_doc_no: docNo,
+                            source_detail_id: `${docNo}#${lineIdx + 1}`,
+                            trx_timestamp: ts,
+                            qty_in: qtyIn,
+                            unit_cost: unitCost
+                        });
+                    }
+                }
+                const rowZeroRaw = String(sub?.zeroCode || singleFallbackZero || '').trim();
+                if (rowZeroRaw) {
+                    const zCode = normCode(rowZeroRaw);
+                    const zMaster = getMasterItem(zCode);
+                    const qtyOut = toBaseQty(qty, zMaster?.unit || 'PCS', zMaster);
+                    const pZero = ensurePair(zCode, wh);
+                    if (pZero && qtyOut > 0) {
+                        pZero.out_events.push({
+                            out_type: 'PERAKITAN_KELUAR',
+                            out_doc_no: docNo,
+                            out_detail_id: `${docNo}#${lineIdx + 1}`,
+                            trx_timestamp: ts,
+                            qty_out: qtyOut,
+                            fallback_unit_cost: roundCost(sub.zeroUnitCost ?? zMaster?.cost ?? 0)
+                        });
+                    }
                 }
             });
-            if (v.zeroCode && totalZeroOut > 0) {
-                const zCode = normCode(v.zeroCode);
-                const zMaster = getMasterItem(zCode);
-                const qtyOut = toBaseQty(totalZeroOut, zMaster?.unit || 'PCS', zMaster);
-                const p = ensurePair(zCode, wh);
-                if (p && qtyOut > 0) {
-                    p.out_events.push({
-                        out_type: 'PERAKITAN_ZERO',
-                        out_doc_no: docNo,
-                        out_detail_id: `${docNo}#ZERO`,
-                        trx_timestamp: ts,
-                        qty_out: qtyOut,
-                        fallback_unit_cost: roundCost(zMaster?.cost || 0)
-                    });
-                }
-            }
         }
 
         // 7. Koreksi stok manual (stockLedger type === 'KOREKSI STOK')
@@ -2703,7 +2710,10 @@
             const openingMismatch = (expectedOpeningQty > 0 && (openingInFifo !== expectedOpeningQty || openingLayers.length !== 1))
                 || (expectedOpeningQty === 0 && codesWithSai.has(ck) && openingInFifo > 0);
 
-            if (fifoInSum !== docInSum || fifoOutSum !== docOutSum || fifoNet !== docNet || openingMismatch) {
+            const hasLegacyPerakitan = pairAllocs.some(a => normCode(a.out_type) === 'PERAKITAN_ZERO')
+                || pairLayers.some(l => normCode(l.source_type) === 'PERAKITAN');
+
+            if (fifoInSum !== docInSum || fifoOutSum !== docOutSum || fifoNet !== docNet || openingMismatch || hasLegacyPerakitan) {
                 pairsToRebuild.push({
                     item_code: ck,
                     warehouse_code: wh,

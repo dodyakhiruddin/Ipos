@@ -14975,8 +14975,11 @@ END $$;</div>
                     <!-- Kolom Tengah -->
                     <div class="ipos-tx-col">
                         <div class="ipos-tx-row">
-                            <label class="ipos-tx-lbl" for="vf-dept-display">Gudang</label>
-                            <input type="text" id="vf-dept-display" value="GROSIRDONET" readonly disabled title="Dept. / Gudang aktif" class="ipos-tx-ctrl font-semibold bg-slate-100 border border-slate-300 text-[#133b22] truncate">
+                            <label class="ipos-tx-lbl" for="vf-dept-display">Dept / Gudang</label>
+                            <div class="flex items-center gap-1 flex-1 min-w-0">
+                                <input type="text" id="vf-dept-display" value="GROSIRDONET" readonly disabled title="Departemen / Cabang aktif" class="ipos-tx-ctrl font-semibold bg-slate-100 border border-slate-300 text-[#133b22] truncate flex-1 min-w-0">
+                                <span id="vf-wh-badge" title="Gudang stok aktif (FIFO &amp; Kartu Stok)" class="text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#133b22] shrink-0">UTM</span>
+                            </div>
                             <input type="hidden" id="vf-warehouse" value="UTM">
                         </div>
                         <div class="ipos-tx-row">
@@ -19599,6 +19602,8 @@ END $$;</div>
                 setVfVal('vf-note-no', st.vfDocNo);
                 setVfVal('vf-orig-ts-iso', st.vfOrigTsIso);
                 setVfVal('vf-warehouse', st.vfWarehouse);
+                const vfBadgeEl = document.getElementById('vf-wh-badge');
+                if (vfBadgeEl) vfBadgeEl.textContent = String(st.vfWarehouse || document.getElementById('vf-warehouse')?.value || 'UTM').trim().toUpperCase() || 'UTM';
                 if (st.vfDateState && window.DateTimeIposInput) {
                     window.DateTimeIposInput.restoreStateSnapshot('vf-form-date', st.vfDateState);
                 } else {
@@ -25481,8 +25486,13 @@ END $$;</div>
             if (srv) hits.push(`Service HP (${srv})`);
             const vp = (appState.voucherProductions || []).filter(v => {
                 if (!v) return false;
-                if (String(v.zeroCode || '').trim().toUpperCase() === codeUp) return true;
-                if (Array.isArray(v.items)) return v.items.some(x => x && (String(x.targetCode || '').trim().toUpperCase() === codeUp || (name && x.targetName === name)));
+                const zeroCodes = String(v.zeroCode || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+                if (zeroCodes.includes(codeUp)) return true;
+                if (Array.isArray(v.items) && v.items.some(x => x && (
+                    String(x.zeroCode || '').trim().toUpperCase() === codeUp ||
+                    String(x.targetCode || '').trim().toUpperCase() === codeUp ||
+                    (name && x.targetName === name)
+                ))) return true;
                 return String(v.targetCode || '').trim().toUpperCase() === codeUp || (name && v.targetName === name);
             }).length;
             if (vp) hits.push(`Perakitan Voucher (${vp})`);
@@ -28333,20 +28343,27 @@ END $$;</div>
             activeItem: null
         };
 
-        function parseKartuStokDateMs(raw) {
+        function parseKartuStokDateMs(raw, timeRaw = '') {
             if (!raw) return 0;
             if (raw instanceof Date) return isNaN(raw.getTime()) ? 0 : raw.getTime();
             const s = String(raw).trim();
             if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
                 const [y, m, d] = s.split('-').map(Number);
-                return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+                let hh = 0, mm = 0, ss = 0;
+                const tm = String(timeRaw || '').trim().match(/^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?/);
+                if (tm) {
+                    hh = Math.min(23, Math.max(0, Number(tm[1]) || 0));
+                    mm = Math.min(59, Math.max(0, Number(tm[2]) || 0));
+                    ss = Math.min(59, Math.max(0, Number(tm[3]) || 0));
+                }
+                return new Date(y, m - 1, d, hh, mm, ss, 0).getTime();
             }
             const parsed = Date.parse(s);
             return Number.isFinite(parsed) ? parsed : 0;
         }
 
-        function formatKartuStokDateTime(raw) {
-            const ms = parseKartuStokDateMs(raw);
+        function formatKartuStokDateTime(raw, timeRaw = '') {
+            const ms = parseKartuStokDateMs(raw, timeRaw);
             if (!ms) return '-';
             const dt = new Date(ms);
             const pad = n => String(n).padStart(2, '0');
@@ -28592,7 +28609,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: p.date || '',
-                        ts: parseKartuStokDateMs(p.date),
+                        time: p.time || '',
+                        ts: parseKartuStokDateMs(p.date, p.time),
                         ref: p.id || '',
                         office,
                         code: entry.code,
@@ -28617,7 +28635,8 @@ END $$;</div>
                 if (!entry) return;
                 entry.events.push({
                     date: r.date || '',
-                    ts: parseKartuStokDateMs(r.date),
+                    time: r.time || '',
+                    ts: parseKartuStokDateMs(r.date, r.time),
                     ref: r.id || '',
                     office: normOffice(r.location || r.warehouse),
                     code: entry.code,
@@ -28645,7 +28664,8 @@ END $$;</div>
                         if (!entry) return;
                         entry.events.push({
                             date: t.date || '',
-                            ts: parseKartuStokDateMs(t.date),
+                            time: t.time || '',
+                            ts: parseKartuStokDateMs(t.date, t.time),
                             ref: t.id || '',
                             office,
                             code: entry.code,
@@ -28670,7 +28690,8 @@ END $$;</div>
                         if (!entry) return;
                         entry.events.push({
                             date: t.date || '',
-                            ts: parseKartuStokDateMs(t.date),
+                            time: t.time || '',
+                            ts: parseKartuStokDateMs(t.date, t.time),
                             ref: t.id || '',
                             office,
                             code: entry.code,
@@ -28695,7 +28716,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: st.date || '',
-                        ts: parseKartuStokDateMs(st.date),
+                        time: st.time || '',
+                        ts: parseKartuStokDateMs(st.date, st.time),
                         ref: st.id || '',
                         office: normOffice(st.location || st.warehouse),
                         code: entry.code,
@@ -28720,7 +28742,8 @@ END $$;</div>
                 if (!entry) return;
                 entry.events.push({
                     date: r.date || '',
-                    ts: parseKartuStokDateMs(r.date),
+                    time: r.time || '',
+                    ts: parseKartuStokDateMs(r.date, r.time),
                     ref: r.id || '',
                     office: normOffice(r.location || r.warehouse),
                     code: entry.code,
@@ -28746,7 +28769,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: o.date || '',
-                        ts: parseKartuStokDateMs(o.date),
+                        time: o.time || '',
+                        ts: parseKartuStokDateMs(o.date, o.time),
                         ref: o.id || '',
                         office,
                         code: entry.code,
@@ -28772,23 +28796,23 @@ END $$;</div>
                 const office = normOffice(v.location || v.warehouse);
                 const subItems = Array.isArray(v.items) && v.items.length
                     ? v.items
-                    : [{ targetCode: v.targetCode, targetName: v.targetName, qty: v.qty }];
-                let totalZeroOut = 0;
-                const targetLabels = [];
+                    : [{ zeroCode: v.zeroCode, zeroName: v.zeroName, targetCode: v.targetCode, targetName: v.targetName, qty: v.qty }];
+                const singleFallbackZero = !String(v.zeroCode || '').includes(',') ? String(v.zeroCode || '').trim() : '';
+                const zeroOutMap = new Map();
                 subItems.forEach((sub, lineIdx) => {
                     const qty = Number(sub.qty) || 0;
                     if (!qty) return;
-                    totalZeroOut += qty;
-                    if (sub.targetName) targetLabels.push(`${sub.targetName} (${qty})`);
-                    const targetIt = sub.targetCode
-                        ? (appState.items || []).find(i => i.code === sub.targetCode)
+                    const tCodeUp = String(sub.targetCode || '').trim().toUpperCase();
+                    const targetIt = tCodeUp
+                        ? (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === tCodeUp)
                         : (appState.items || []).find(i => i.name === sub.targetName);
                     if (targetIt) {
                         const entry = ensureEntry(targetIt.code, targetIt.name, targetIt.category);
                         if (entry) {
                             entry.events.push({
                                 date: v.date || '',
-                                ts: parseKartuStokDateMs(v.date),
+                                time: v.time || '',
+                                ts: parseKartuStokDateMs(v.date, v.time),
                                 ref: v.id || 'PERAKITAN-VCR',
                                 office,
                                 code: entry.code,
@@ -28804,14 +28828,34 @@ END $$;</div>
                             });
                         }
                     }
+                    const rowZeroRaw = String(sub.zeroCode || singleFallbackZero || '').trim();
+                    if (rowZeroRaw) {
+                        const zKey = rowZeroRaw.toUpperCase();
+                        if (!zeroOutMap.has(zKey)) {
+                            zeroOutMap.set(zKey, {
+                                code: rowZeroRaw,
+                                name: sub.zeroName || (!String(v.zeroName || '').includes(',') ? v.zeroName : '') || '',
+                                qty: 0,
+                                firstLine: lineIdx + 1,
+                                targets: []
+                            });
+                        }
+                        const zAgg = zeroOutMap.get(zKey);
+                        zAgg.qty += qty;
+                        const targetLbl = (targetIt && targetIt.name) || sub.targetName || sub.targetCode || '';
+                        if (targetLbl) zAgg.targets.push(`${targetLbl} (${qty})`);
+                    }
                 });
-                if (v.zeroCode && totalZeroOut > 0) {
-                    const zeroIt = (appState.items || []).find(i => i.code === v.zeroCode);
-                    const entry = ensureEntry(v.zeroCode, zeroIt && zeroIt.name, zeroIt && zeroIt.category);
+                zeroOutMap.forEach((zAgg) => {
+                    if (!(zAgg.qty > 0)) return;
+                    const zKey = zAgg.code.toUpperCase();
+                    const zeroIt = (appState.items || []).find(i => String(i.code || '').trim().toUpperCase() === zKey);
+                    const entry = ensureEntry(zeroIt ? zeroIt.code : zAgg.code, (zeroIt && zeroIt.name) || zAgg.name, zeroIt && zeroIt.category);
                     if (entry) {
                         entry.events.push({
                             date: v.date || '',
-                            ts: parseKartuStokDateMs(v.date),
+                            time: v.time || '',
+                            ts: parseKartuStokDateMs(v.date, v.time),
                             ref: v.id || 'PERAKITAN-VCR',
                             office,
                             code: entry.code,
@@ -28819,14 +28863,14 @@ END $$;</div>
                             typeCode: 'RK',
                             type: rkType,
                             keterangan: rkLabel,
-                            baris: 1,
+                            baris: zAgg.firstLine || 1,
                             bucket: 'penjualan',
-                            party: `Bahan baku -> ${targetLabels.join(', ') || '-'}`,
+                            party: `Bahan baku -> ${zAgg.targets.join(', ') || '-'}`,
                             inQty: 0,
-                            outQty: totalZeroOut
+                            outQty: zAgg.qty
                         });
                     }
-                }
+                });
             });
 
             // 7. Koreksi stok manual dari stockLedger (KR)
@@ -28836,7 +28880,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: r.date || '',
-                        ts: parseKartuStokDateMs(r.date),
+                        time: r.time || '',
+                        ts: parseKartuStokDateMs(r.date, r.time),
                         ref: r.ref || 'EDIT-MASTER',
                         office: normOffice(r.location || r.warehouse),
                         code: entry.code,
@@ -28864,7 +28909,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: s.date || '',
-                        ts: parseKartuStokDateMs(s.date),
+                        time: s.time || '',
+                        ts: parseKartuStokDateMs(s.date, s.time),
                         ref: s.id || '',
                         office,
                         code: entry.code,
@@ -28890,7 +28936,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: s.date || '',
-                        ts: parseKartuStokDateMs(s.date),
+                        time: s.time || '',
+                        ts: parseKartuStokDateMs(s.date, s.time),
                         ref: s.id || '',
                         office,
                         code: entry.code,
@@ -28917,7 +28964,8 @@ END $$;</div>
                     if (!entry) return;
                     entry.events.push({
                         date: tr.date || '',
-                        ts: parseKartuStokDateMs(tr.date),
+                        time: tr.time || '',
+                        ts: parseKartuStokDateMs(tr.date, tr.time),
                         ref: tr.id || '',
                         office: fromWh,
                         code: entry.code,
@@ -28933,7 +28981,8 @@ END $$;</div>
                     });
                     entry.events.push({
                         date: tr.date || '',
-                        ts: parseKartuStokDateMs(tr.date),
+                        time: tr.time || '',
+                        ts: parseKartuStokDateMs(tr.date, tr.time),
                         ref: tr.id || '',
                         office: toWh,
                         code: entry.code,
@@ -29233,7 +29282,7 @@ END $$;</div>
                     isSaldoAwal: false,
                     ref: ev.ref || '',
                     office: ev.office || warehouse,
-                    dateText: formatKartuStokDateTime(ev.date),
+                    dateText: formatKartuStokDateTime(ev.date, ev.time),
                     typeCode: ev.typeCode || 'TR',
                     type: ev.type || '',
                     code: entry.code,
@@ -29366,7 +29415,13 @@ END $$;</div>
             }
 
             if (mutType === 'RK' || mutType === 'PERAKITAN VOUCHER' || mutType === 'PERAKITAN PERDANA' || refId.startsWith('RKT-') || refId.startsWith('RKP-') || refId === 'PERAKITAN-VCR') {
-                switchTab('cetakvoucher');
+                const refUpper = refId.toUpperCase();
+                const vfIdx = (appState.voucherProductions || []).findIndex(v => v && String(v.id || '').trim().toUpperCase() === refUpper);
+                if (vfIdx >= 0 && typeof openVoucherFormTab === 'function') {
+                    openVoucherFormTab(vfIdx);
+                } else {
+                    switchTab('cetakvoucher');
+                }
                 return;
             }
 
@@ -44903,19 +44958,22 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
 
             (appState.voucherProductions || []).forEach(v => {
-                if (!v || (excludeVoucherId && v.id === excludeVoucherId)) return;
+                if (!v || (excludeVoucherId && String(v.id || '').trim().toUpperCase() === excludeVoucherId.toUpperCase())) return;
+                const singleFallbackZero = !String(v.zeroCode || '').includes(',') ? String(v.zeroCode || '').trim() : '';
+                const zeroUpper = String(zeroCode || '').trim().toUpperCase();
                 const subs = Array.isArray(v.items) && v.items.length
                     ? v.items
                     : [{ zeroCode: v.zeroCode, targetCode: v.targetCode, targetName: v.targetName, qty: v.qty, newHpp: v.qty ? (Number(v.totalModal) || 0) / Number(v.qty) : fallbackCost }];
                 subs.forEach(s => {
                     const q = Number(s.qty) || 0;
                     if (!q) return;
-                    if (s.targetCode === zeroCode || (!s.targetCode && s.targetName === zeroIt.name)) {
+                    const tCodeUp = String(s.targetCode || '').trim().toUpperCase();
+                    if (tCodeUp === zeroUpper || (!tCodeUp && s.targetName === zeroIt.name)) {
                         inLots.push({ ts: Date.parse(v.date) || 0, qty: q, unitCost: Math.max(0, Number(s.newHpp) || fallbackCost) });
                         totalIn += q;
                     }
-                    const rowZero = s.zeroCode || v.zeroCode;
-                    if (rowZero === zeroCode) totalOut += q;
+                    const rowZero = String(s.zeroCode || singleFallbackZero || '').trim().toUpperCase();
+                    if (rowZero && rowZero === zeroUpper) totalOut += q;
                 });
             });
 
@@ -45887,12 +45945,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             }
 
             const whSel = document.getElementById('vf-warehouse');
-            if (whSel) {
-                const targetWh = isEdit
-                    ? String(raw?.warehouse || raw?.location || v.warehouse || v.location || getActiveLocationCode() || 'UTM').trim().toUpperCase()
-                    : String(getActiveLocationCode() || 'UTM').trim().toUpperCase();
-                whSel.value = targetWh || 'UTM';
-            }
+            const resolvedWh = isEdit
+                ? (String(raw?.warehouse || raw?.location || v.warehouse || v.location || getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM')
+                : (String(getActiveLocationCode() || 'UTM').trim().toUpperCase() || 'UTM');
+            if (whSel) whSel.value = resolvedWh;
+            const vfWhBadge = document.getElementById('vf-wh-badge');
+            if (vfWhBadge) vfWhBadge.textContent = resolvedWh;
             const vfDeptDisplay = document.getElementById('vf-dept-display');
             if (vfDeptDisplay) vfDeptDisplay.value = String((isEdit && (raw?.dept || v.dept)) || 'GROSIRDONET').trim().toUpperCase() || 'GROSIRDONET';
 
@@ -46146,7 +46204,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const noteNoEl = document.getElementById('vf-note-no');
             if (noteNoEl) noteNoEl.value = newDocNo;
             const whResetEl = document.getElementById('vf-warehouse');
-            if (whResetEl) whResetEl.value = String((typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase();
+            const resetWh = String((typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
+            if (whResetEl) whResetEl.value = resetWh;
+            const vfWhBadgeReset = document.getElementById('vf-wh-badge');
+            if (vfWhBadgeReset) vfWhBadgeReset.textContent = resetWh;
             const vfDeptResetEl = document.getElementById('vf-dept-display');
             if (vfDeptResetEl) vfDeptResetEl.value = 'GROSIRDONET';
             const origTsEl = document.getElementById('vf-orig-ts-iso');
@@ -46181,10 +46242,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!v) return null;
             const assemblyType = getVoucherAssemblyType(v);
             if (Array.isArray(v.items) && v.items.length) {
+                const singleFallbackZero = !String(v.zeroCode || '').includes(',') ? String(v.zeroCode || '').trim() : '';
+                const singleFallbackZeroName = !String(v.zeroName || '').includes(',') ? String(v.zeroName || '').trim() : '';
                 const normItems = v.items.map(it => ({
                     ...it,
-                    zeroCode: it.zeroCode || v.zeroCode || '',
-                    zeroName: it.zeroName || v.zeroName || ''
+                    zeroCode: it.zeroCode || singleFallbackZero || '',
+                    zeroName: it.zeroName || singleFallbackZeroName || ''
                 }));
                 const totalQty = Number(v.totalQty) || normItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
                 const totalModal = Number(v.totalModal) || normItems.reduce((s, x) => s + (Number(x.subtotalModal) || 0), 0);
