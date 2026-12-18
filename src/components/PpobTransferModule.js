@@ -650,6 +650,13 @@
         render();
     }
 
+    function shiftFilterDate(dayDelta) {
+        const base = new Date(`${toLocalIsoDay(state.filterDate)}T12:00:00`);
+        if (isNaN(base.getTime())) return;
+        base.setDate(base.getDate() + (Number(dayDelta) || 0));
+        setFilterDate(toLocalIsoDay(base));
+    }
+
     function getRowModelByKey(rowKey) {
         const inActive = getAllDisplayRows().find(r => r.rowKey === rowKey);
         if (inActive) return inActive;
@@ -1389,17 +1396,20 @@
         return { category: 'Transfer Bank', targetNote: full };
     }
 
-    function openAddModal() {
+    function openAddModal(initialCategory) {
         if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
             return;
         }
         const brilink = getDefaultBrilinkWallet();
+        const cat = (initialCategory && MOBILE_SERVICE_CHIPS.includes(initialCategory))
+            ? initialCategory
+            : MOBILE_SERVICE_CHIPS[0];
         state.modal = {
             open: true,
             mode: 'add',
             editingId: '',
             bankWalletId: brilink.id || 'SALDO_BRILINK',
-            category: MOBILE_SERVICE_CHIPS[0],
+            category: cat,
             targetNote: '',
             nominal: 0,
             jasa: 0,
@@ -1407,6 +1417,10 @@
         };
         notifyMobileBackGuard();
         render();
+    }
+
+    function openAddModalWithCategory(cat) {
+        openAddModal(cat);
     }
 
     function openEditModal(trxId) {
@@ -1877,9 +1891,19 @@
 
     // ==================== MOBILE HEADER + TABS ====================
 
+    function getMobileServiceMeta(serviceLabel) {
+        const s = String(serviceLabel || '').toLowerCase();
+        if (s.includes('tarik')) {
+            return { icon: 'fa-money-bill-wave', bg: 'bg-amber-50', color: 'text-amber-700' };
+        }
+        if (s.includes('wallet') || s.includes('dana') || s.includes('ovo') || s.includes('gopay') || s.includes('shopee') || s.includes('topup') || s.includes('linkaja')) {
+            return { icon: 'fa-wallet', bg: 'bg-sky-50', color: 'text-sky-700' };
+        }
+        return { icon: 'fa-exchange-alt', bg: 'bg-emerald-50', color: 'text-[#113f22]' };
+    }
+
     function renderMobileHeaderAndTabs() {
         const isJasa = state.activeTab === 'jasa';
-        const kasCtx = getDefaultKasContext();
         const storeName = getStoreBadgeName();
         const activeDb = String(global.activeDatabaseName || '').trim() || 'SERVER';
         const isStandalone = typeof global.isStandaloneMode === 'function' ? global.isStandaloneMode() : false;
@@ -1887,62 +1911,64 @@
         const loggedIn = typeof global.isLoggedIn !== 'undefined' ? Boolean(global.isLoggedIn) : true;
 
         return `
-            <div class="bg-[#113f22] text-white px-3.5 pt-3 pb-2.5 rounded-b-2xl shadow-md mb-3">
-                <div class="flex items-start justify-between gap-2">
+            <header class="sticky top-0 z-30 bg-[#113f22] text-white px-4 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
+                <div class="min-w-0 flex items-center gap-2.5">
+                    <button type="button" onclick="window.location.href = window.location.pathname || '/'" title="Tampilkan Semua Menu" aria-label="Tampilkan Semua Menu"
+                        class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/15 flex items-center justify-center shrink-0 transition">
+                        <i class="fas fa-th-large text-amber-300 text-sm"></i>
+                    </button>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <h1 class="text-[15px] font-bold tracking-tight text-white leading-snug">
-                                Jasa Transfer &amp; PPOB
-                            </h1>
-                            <span class="text-[10.5px] font-semibold text-amber-300/95 truncate max-w-[140px]">${escHtml(storeName)}</span>
-                        </div>
-                        <p class="text-[10.5px] text-emerald-100/85 leading-snug mt-0.5">
-                            Jurnal: <b class="font-mono text-amber-300">${escHtml(kasCtx.kasCode)}</b> &rarr; <b class="font-mono text-amber-300">${escHtml(kasCtx.revCode)}</b>
+                        <h1 class="text-[15px] font-extrabold tracking-tight text-white leading-tight truncate">
+                            ${escHtml(storeName)}
+                        </h1>
+                        <p class="text-[11px] font-medium text-emerald-100/80 leading-tight truncate">
+                            PPOB &amp; BRILink
                         </p>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="window.openDbModal && window.openDbModal()" title="Pilih / Ganti Database Server"
-                            class="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-300 text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5">
-                            <i class="fas fa-database text-[10px]"></i>
-                            <span>${escHtml(activeDb)}</span>
-                        </button>
-                        ${!isStandalone ? `
-                            <button type="button" id="ppob-mob-install-btn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" title="Install Aplikasi PPOB ke Layar Utama HP"
-                                class="min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
-                                <i class="fas ${canInstallPrompt ? 'fa-download' : 'fa-mobile-alt'} text-amber-300 text-[10px]"></i>
-                                <span>Install</span>
-                            </button>
-                        ` : ''}
-                        ${loggedIn ? `
-                            <button type="button" onclick="window.logoutUser && window.logoutUser()" title="Keluar Akun" aria-label="Logout"
-                                class="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 border border-rose-300/40 text-white text-xs font-bold inline-flex items-center justify-center">
-                                <i class="fas fa-sign-out-alt"></i>
-                            </button>
-                        ` : `
-                            <button type="button" onclick="window.openLoginModal && window.openLoginModal()" title="Masuk Akun" aria-label="Login"
-                                class="min-h-[36px] px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 border border-sky-300/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
-                                <i class="fas fa-sign-in-alt"></i>
-                                <span>Login</span>
-                            </button>
-                        `}
-                    </div>
                 </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="window.openDbModal && window.openDbModal()" title="Pilih / Ganti Database Server"
+                        class="min-h-[38px] px-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.97] border border-white/20 text-white text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                        <i class="fas fa-database text-amber-300 text-[10px]"></i>
+                        <span>${escHtml(activeDb)}</span>
+                    </button>
+                    ${!isStandalone ? `
+                        <button type="button" id="ppob-mob-install-btn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" title="Install Aplikasi ke Layar Utama HP" aria-label="Install Aplikasi"
+                            class="min-w-[38px] min-h-[38px] rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.97] border border-white/20 text-amber-300 text-xs inline-flex items-center justify-center shrink-0 transition">
+                            <i class="fas ${canInstallPrompt ? 'fa-download' : 'fa-mobile-alt'}"></i>
+                        </button>
+                    ` : ''}
+                    ${loggedIn ? `
+                        <button type="button" onclick="window.logoutUser && window.logoutUser()" title="Keluar Akun" aria-label="Logout"
+                            class="min-w-[38px] min-h-[38px] rounded-xl bg-white/10 hover:bg-rose-500/85 active:scale-[0.97] border border-white/20 text-white text-xs inline-flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    ` : `
+                        <button type="button" onclick="window.openLoginModal && window.openLoginModal()" title="Masuk Akun" aria-label="Login"
+                            class="min-h-[38px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.97] text-[#113f22] text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span>Login</span>
+                        </button>
+                    `}
+                </div>
+            </header>
 
-                <!-- 2 Tab Navigasi Utama Ramah Jempol -->
-                <div class="grid grid-cols-2 gap-2 mt-2.5 bg-black/20 p-1 rounded-xl">
+            <!-- Segmented Switch 1 Baris Rapi -->
+            <div class="bg-white border-b border-slate-200/80 px-4 py-2">
+                <div class="grid grid-cols-2 gap-1 bg-[#eef2ef] p-1 rounded-xl">
                     <button type="button" onclick="PpobTransferModule.setTab('jasa')"
-                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${isJasa
+                        class="min-h-[40px] px-2.5 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
-                            : 'text-emerald-100/90 hover:bg-white/10'}">
-                        <i class="fas fa-exchange-alt"></i>
+                            : 'text-slate-600 hover:text-slate-900'}">
+                        <i class="fas fa-exchange-alt text-[11px]"></i>
                         <span>Input Transaksi</span>
                     </button>
                     <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
-                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${!isJasa
+                        class="min-h-[40px] px-2.5 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${!isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
-                            : 'text-emerald-100/90 hover:bg-white/10'}">
-                        <i class="fas fa-clipboard-check"></i>
-                        <span>Stock Opname Saldo</span>
+                            : 'text-slate-600 hover:text-slate-900'}">
+                        <i class="fas fa-clipboard-check text-[11px]"></i>
+                        <span>Opname Saldo</span>
                     </button>
                 </div>
             </div>
@@ -1963,73 +1989,63 @@
             const safeKey = escHtml(r.rowKey);
             const timeStr = formatTimeHHMM(r.trx?.date);
             const walletText = getWalletDisplayWithCode(r.bankWalletId, r.trx?.ppob?.bankName);
+            const meta = getMobileServiceMeta(r.serviceLabel);
 
             return `
-                <article class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
-                    <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
-                        <div class="flex items-center gap-1.5 font-medium">
-                            <span class="font-mono font-bold text-[#113f22]">#${no}</span>
-                            <span aria-hidden="true">&middot;</span>
-                            <span class="font-mono tabular-nums">${escHtml(timeStr)}</span>
-                            ${r.isLegacy ? '<span aria-hidden="true">&middot;</span><span class="text-amber-700 font-semibold">Riwayat Lama</span>' : ''}
+                <article class="bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl ${meta.bg} ${meta.color} flex items-center justify-center shrink-0 text-sm">
+                            <i class="fas ${meta.icon}"></i>
                         </div>
-                        <span class="font-mono text-[11px] text-slate-400 truncate max-w-[140px]">${escHtml(r.rowKey)}</span>
-                    </div>
-
-                    <div>
-                        <h3 class="text-[14px] font-bold text-slate-900 leading-snug break-words">
-                            ${escHtml(r.serviceLabel)}
-                        </h3>
-                        <p class="text-[12px] text-slate-600 mt-0.5 truncate">
-                            ${escHtml(walletText)}
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100">
-                        <div>
-                            <div class="text-[11px] text-slate-500">Nominal</div>
-                            <div class="font-mono tabular-nums text-[13.5px] font-bold text-slate-800 mt-0.5">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
+                                ${escHtml(r.serviceLabel)}
+                            </h3>
+                            <p class="text-[11.5px] text-slate-500 mt-0.5 truncate">
+                                #${no} &middot; <span class="tabular-nums">${escHtml(timeStr)}</span> &middot; ${escHtml(walletText)}
+                            </p>
+                            ${r.isLegacy ? '<p class="text-[11px] font-semibold text-amber-700 mt-0.5">Riwayat lama</p>' : ''}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="tabular-nums text-[14px] font-extrabold text-[#113f22] leading-tight">
+                                +Rp ${fmtComma(r.jasa)}
+                            </div>
+                            <div class="tabular-nums text-[11px] font-medium text-slate-500 mt-1">
                                 Rp ${fmtComma(r.nominal)}
                             </div>
                         </div>
-                        <div class="text-right">
-                            <div class="text-[11px] text-slate-500">Jasa (Profit)</div>
-                            <div class="font-mono tabular-nums text-[13.5px] font-extrabold text-[#113f22] mt-0.5">
-                                Rp ${fmtComma(r.jasa)}
-                            </div>
-                        </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100">
                         <button type="button"
                             ${r.isLegacy ? 'disabled title="Riwayat lama tidak dapat diedit"' : `onclick="PpobTransferModule.openEditModal('${safeKey}')"`}
-                            class="min-h-[42px] px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${r.isLegacy
-                                ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                                : 'border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 active:scale-[0.98]'}">
-                            <i class="fas fa-pen text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition ${r.isLegacy
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 active:scale-[0.98]'}">
+                            <i class="fas fa-pen text-[10.5px]"></i>
                             <span>Edit</span>
                         </button>
                         <button type="button" onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
-                            class="min-h-[42px] px-2 rounded-xl border border-emerald-700/25 bg-emerald-50 hover:bg-emerald-100 text-[#113f22] text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                            <i class="fas fa-print text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl bg-[#ebf3ee] hover:bg-[#dcebe2] text-[#113f22] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-print text-[10.5px]"></i>
                             <span>Struk</span>
                         </button>
                         <button type="button" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
-                            class="min-h-[42px] px-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                            <i class="fas fa-trash-alt text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-trash-alt text-[10.5px]"></i>
                             <span>Hapus</span>
                         </button>
                     </div>
                 </article>
             `;
         }).join('') : `
-            <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-2 shadow-sm">
-                <div class="w-11 h-11 rounded-full bg-emerald-50 text-[#113f22] flex items-center justify-center mx-auto text-lg">
+            <div class="bg-white/90 border border-dashed border-slate-300/90 rounded-2xl px-5 py-7 text-center space-y-2.5">
+                <div class="w-12 h-12 rounded-2xl bg-[#ebf3ee] text-[#113f22] flex items-center justify-center mx-auto text-lg">
                     <i class="fas fa-receipt"></i>
                 </div>
-                <div class="text-sm font-bold text-slate-800">Belum ada transaksi PPOB</div>
-                <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
-                    Tekan tombol <b>+ Tambah Transaksi PPOB</b> di bawah untuk mencatat transaksi baru pada tanggal ini.
+                <div class="text-[14px] font-bold text-slate-900">Belum ada transaksi</div>
+                <p class="text-[12px] text-slate-500 max-w-[260px] mx-auto leading-relaxed">
+                    Pilih layanan cepat di atas atau tekan tombol tambah di bawah untuk mencatat transaksi.
                 </p>
             </div>
         `;
@@ -2037,53 +2053,96 @@
         const showFab = !state.modal.open && !state.deleteConfirmId;
 
         return `
-            <div class="px-2.5 space-y-3 pb-24">
-                <!-- Pemilih Tanggal Transaksi -->
-                <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-[11px] font-semibold text-slate-500">Tanggal Transaksi</div>
-                        <div class="text-xs font-bold text-slate-800 mt-0.5 truncate">${escHtml(formatDisplayDateId(state.filterDate))}</div>
+            <div class="px-4 pt-3.5 space-y-3.5 pb-28">
+                <!-- Bar Pemilih Tanggal Kompak -->
+                <div class="space-y-1.5">
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-1 flex items-center justify-between gap-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                        <button type="button" onclick="PpobTransferModule.shiftFilterDate(-1)" aria-label="Hari sebelumnya"
+                            class="min-w-[42px] min-h-[42px] rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-chevron-left text-xs"></i>
+                        </button>
+                        <div class="relative flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-xl hover:bg-slate-50 px-2 transition">
+                            <i class="far fa-calendar-alt text-[#113f22] text-sm"></i>
+                            <span class="text-[13.5px] font-bold text-slate-900 whitespace-nowrap">${escHtml(formatDisplayDateId(state.filterDate))}</span>
+                            <input type="date" id="ppob-mob-filter-date" value="${escHtml(state.filterDate)}"
+                                aria-label="Pilih tanggal transaksi"
+                                onclick="if(this.showPicker) try{this.showPicker();}catch(_){}"
+                                onchange="PpobTransferModule.setFilterDate(this.value)"
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.shiftFilterDate(1)" aria-label="Hari berikutnya"
+                            class="min-w-[42px] min-h-[42px] rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-chevron-right text-xs"></i>
+                        </button>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        ${!isToday ? `
+                    ${!isToday ? `
+                        <div class="flex justify-center">
                             <button type="button" onclick="PpobTransferModule.setFilterDate('${todayIso}')"
-                                class="min-h-[40px] px-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#113f22] text-xs font-bold">
-                                Hari Ini
+                                class="text-[11.5px] font-bold text-[#113f22] hover:underline px-2 py-0.5">
+                                Kembali ke Hari Ini
                             </button>
-                        ` : ''}
-                        <input type="date" id="ppob-mob-filter-date" value="${escHtml(state.filterDate)}"
-                            onchange="PpobTransferModule.setFilterDate(this.value)"
-                            class="min-h-[40px] border border-slate-300 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 outline-none focus:border-[#113f22]">
-                    </div>
+                        </div>
+                    ` : ''}
                 </div>
 
-                <!-- 2 Kartu Ringkasan KPI Real-Time -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                        <div class="text-[11px] font-semibold text-slate-500">Total Nominal</div>
-                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-slate-900 mt-1 break-all leading-tight">
-                            Rp ${fmtComma(totals.nominal)}
+                <!-- 1 Kartu Ringkasan Utama (Focal Anchor) -->
+                <section class="rounded-2xl p-4 text-white shadow-[0_12px_28px_-14px_rgba(17,63,34,0.65)]"
+                    style="background: linear-gradient(135deg, #113f22 0%, #1b5932 100%);">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-medium text-emerald-100/85">Total Jasa / Profit</span>
+                        <span class="text-[11px] font-medium text-amber-200/90 tabular-nums whitespace-nowrap">
+                            Kas ${escHtml(kasCtx.kasCode)}
+                        </span>
+                    </div>
+                    <div class="mt-2 tabular-nums text-[30px] font-extrabold tracking-tight leading-none flex items-baseline gap-1.5">
+                        <span class="text-[17px] font-bold text-amber-300">Rp</span>
+                        <span class="text-white break-all">${fmtComma(totals.jasa)}</span>
+                    </div>
+                    <div class="grid grid-cols-2 divide-x divide-white/15 mt-4 pt-3 border-t border-white/15">
+                        <div class="pr-3">
+                            <div class="text-[11px] text-emerald-100/75">Total Nominal</div>
+                            <div class="tabular-nums text-[15px] font-bold text-white mt-0.5 truncate">
+                                Rp ${fmtComma(totals.nominal)}
+                            </div>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-1.5">
-                            ${savedRows.length} transaksi hari ini
+                        <div class="pl-3.5">
+                            <div class="text-[11px] text-emerald-100/75">Jumlah Transaksi</div>
+                            <div class="tabular-nums text-[15px] font-bold text-white mt-0.5 truncate">
+                                ${savedRows.length} transaksi
+                            </div>
                         </div>
                     </div>
+                </section>
 
-                    <div class="bg-[#113f22] border border-[#0b2a16] rounded-2xl p-3.5 shadow-sm">
-                        <div class="text-[11px] font-semibold text-emerald-100/90">Total Jasa / Profit</div>
-                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-[#fbbf24] mt-1 break-all leading-tight">
-                            Rp ${fmtComma(totals.jasa)}
-                        </div>
-                        <div class="text-[11px] text-emerald-200/80 mt-1.5 truncate">
-                            Masuk Kas ${escHtml(kasCtx.kasCode)}
-                        </div>
-                    </div>
+                <!-- Akses Cepat 1-Ketuk Jenis Transaksi -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Transfer Bank')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-[#ebf3ee] text-[#113f22] flex items-center justify-center text-sm">
+                            <i class="fas fa-exchange-alt"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">Transfer</span>
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Tarik Tunai')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center text-sm">
+                            <i class="fas fa-money-bill-wave"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">Tarik Tunai</span>
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Topup E-Wallet')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-sky-50 text-sky-700 flex items-center justify-center text-sm">
+                            <i class="fas fa-wallet"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">E-Wallet</span>
+                    </button>
                 </div>
 
                 <!-- Header Daftar Transaksi -->
-                <div class="flex items-center justify-between px-1 pt-0.5">
-                    <h2 class="text-xs font-bold text-slate-700">Daftar Transaksi</h2>
-                    <span class="text-[11px] font-medium text-slate-500">${savedRows.length} transaksi</span>
+                <div class="flex items-center justify-between px-0.5 pt-1">
+                    <h2 class="text-[13.5px] font-extrabold text-slate-900">Daftar Transaksi</h2>
+                    <span class="text-[12px] font-medium text-slate-500 tabular-nums">${savedRows.length} transaksi</span>
                 </div>
 
                 <!-- Card View Transaksi -->
@@ -2093,10 +2152,11 @@
             </div>
 
             ${showFab ? `
-                <div class="fixed bottom-3 left-3 right-3 z-40 pointer-events-none">
+                <div class="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-4 pt-5 pb-3.5"
+                    style="background: linear-gradient(to top, #f3f6f4 65%, rgba(243,246,244,0)); padding-bottom: max(14px, env(safe-area-inset-bottom));">
                     <button type="button" onclick="PpobTransferModule.openAddModal()"
-                        class="pointer-events-auto w-full min-h-[48px] px-4 rounded-xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-950/30 border border-amber-300/40 flex items-center justify-center gap-2 transition">
-                        <span class="text-[#fbbf24] font-extrabold text-base leading-none">+</span>
+                        class="pointer-events-auto w-full min-h-[50px] px-4 rounded-2xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.985] text-white font-bold text-[14px] shadow-[0_10px_24px_-8px_rgba(17,63,34,0.55)] flex items-center justify-center gap-2 transition">
+                        <i class="fas fa-plus text-amber-300 text-xs"></i>
                         <span>Tambah Transaksi PPOB</span>
                     </button>
                 </div>
@@ -3162,7 +3222,7 @@
             });
 
             return `
-                <div class="px-2.5 space-y-3 pb-6">
+                <div class="px-4 pt-3.5 space-y-3 pb-6">
                     <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                         <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
                             class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
@@ -3247,7 +3307,7 @@
             : (net < 0 ? `-Rp ${fmtComma(Math.abs(net))} (Tekor)` : (net > 0 ? `+Rp ${fmtComma(net)} (Lebih)` : 'Rp 0 (Sesuai)'));
 
         return `
-            <div class="px-2.5 space-y-3 pb-6">
+            <div class="px-4 pt-3.5 space-y-3 pb-6">
                 <!-- Sub-tab Lembar Kerja / Riwayat -->
                 <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                     <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
@@ -4180,6 +4240,7 @@
         refresh,
         setTab,
         setFilterDate,
+        shiftFilterDate,
         setRiwayatPreset,
         setRiwayatDate,
         setRiwayatSearch,
@@ -4196,6 +4257,7 @@
         cancelDeleteRow,
         confirmDeleteRow,
         openAddModal,
+        openAddModalWithCategory,
         openEditModal,
         closeModal,
         setModalCategory,
