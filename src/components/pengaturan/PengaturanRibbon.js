@@ -150,6 +150,10 @@
     };
 
     function getIconSvg(key, small = false) {
+        if (global.PengaturanIcons && typeof global.PengaturanIcons.getIconSvg === 'function') {
+            const flatSvg = global.PengaturanIcons.getIconSvg(key);
+            if (flatSvg) return flatSvg;
+        }
         if (global.IconThemeManager && typeof global.IconThemeManager.renderPrefixedIcon === 'function') {
             return global.IconThemeManager.renderPrefixedIcon('pgt', key, small);
         }
@@ -165,7 +169,7 @@
     function getGroups() {
         const sub = (global.activeSubState && global.activeSubState.pengaturan) || '';
         const hasPerm = typeof global.hasPermission === 'function' ? global.hasPermission : () => true;
-        const g = (ic, label, fn, active = false, dropdownItems = null, small = false, allow = true) => ({
+        const g = (ic, label, fn, active = false, dropdownItems = null, small = false, allow = true, caretBelow = false) => ({
             color: PGT_ITEM_COLORS[ic] || '#475569',
             ic: 'pgt:' + ic,
             label,
@@ -173,41 +177,40 @@
             active,
             dropdownItems,
             small,
-            allow
+            allow,
+            caretBelow
         });
         const grp = (title, items) => {
             const visible = (items || []).filter(it => it && it.allow !== false && (!Array.isArray(it.dropdownItems) || it.dropdownItems.length > 0));
             return visible.length ? { title, items: visible } : null;
         };
 
-        const canUsers = hasPerm('settings.users');
         const canGeneral = hasPerm('settings.general');
         const canBackup = hasPerm('settings.backup');
         const canDb = hasPerm('settings.database');
-        const canSync = hasPerm('settings.sync');
 
         return [
-            grp('Master & Umum', [
+            grp('Sistem', [
+                // Kolom Ikon Besar
                 g('data_user', 'Data User', null, sub === 'users' || sub === 'access', [
                     { id: 'users', label: 'Daftar User & Kasir', ic: 'fa-users-cog', active: sub === 'users', fn: () => global.openSettingsModal?.('users') },
                     { id: 'access', label: 'Kelompok User Akses', ic: 'fa-user-shield', active: sub === 'access', fn: () => global.openSettingsModal?.('access') },
                     { id: 'ganti_user', label: 'Ganti User / Login', ic: 'fa-sign-in-alt', active: false, fn: () => global.openLoginModal?.() }
-                ], false, true),
-                g('data_perusahaan', 'Data Perusahaan', () => global.openSettingsModal?.('general'), sub === 'general', null, false, canGeneral),
-                g('pengaturan_umum', 'Pengaturan Umum', () => openModule('pengaturan_umum'), sub === 'pengaturan_umum', null, false, canGeneral)
-            ]),
-            grp('Konfigurasi & Analisa Sistem', [
-                // Kolom 1 (3 baris)
+                ], false, true, true),
+                g('data_perusahaan', 'Data\nPerusahaan', () => global.openSettingsModal?.('general'), sub === 'general', null, false, canGeneral),
+                g('pengaturan_umum', 'Pengaturan\nUmum', () => openModule('pengaturan_umum'), sub === 'pengaturan_umum', null, false, canGeneral),
+
+                // Kolom 1 Ikon Kecil (3 baris vertikal)
                 g('periode', 'Periode Transaksi', () => openModule('periode_transaksi'), sub === 'periode_transaksi', null, true, canGeneral),
                 g('setting_nomor', 'Setting Nomor', null, sub === 'nomor_transaksi' || sub === 'nomor_master', [
                     { id: 'nomor_transaksi', label: 'Pengaturan Nomor Transaksi', ic: 'fa-hashtag', active: sub === 'nomor_transaksi', fn: () => openModule('nomor_transaksi') },
                     { id: 'nomor_master', label: 'Pengaturan Nomor Master', ic: 'fa-id-badge', active: sub === 'nomor_master', fn: () => openModule('nomor_master') }
                 ], true, canGeneral),
-                g('printer', 'Printer & Struk', () => global.openSettingsModal?.('printer'), sub === 'printer', null, true, canGeneral),
+                g('printer', 'Mini Printer', () => global.openSettingsModal?.('printer'), sub === 'printer', null, true, canGeneral),
 
-                // Kolom 2 (3 baris)
+                // Kolom 2 Ikon Kecil (3 baris vertikal)
                 g('customer_display', 'Customer Display', () => openModule('customer_display'), sub === 'customer_display', null, true, canGeneral),
-                g('tema', 'Tema', null, sub === 'tema', [
+                g('tema', 'Tema', null, sub === 'tema' || sub === 'tema_ikon', [
                     { id: 'tema_custom', label: 'Kustomisasi Tema & Ukuran Font', ic: 'fa-palette', active: sub === 'tema', fn: () => openModule('tema') },
                     { id: 'tema_ikon', label: 'Tema Ikon Menu & Ribbon', ic: 'pgt:tema_ikon', active: sub === 'tema_ikon', fn: () => openModule('tema_ikon') },
                     { id: 'tema_green', label: 'Preset: Hijau Tua & Emas (Default)', ic: 'fa-check-circle', active: false, fn: () => global.PengaturanModule?.applyThemePreset('emerald-gold') },
@@ -217,27 +220,26 @@
                 ], true, true),
                 g('informasi', 'Informasi', () => openModule('informasi'), sub === 'informasi', null, true, true),
 
-                // Kolom 3 (3 baris)
+                // Kolom 3 Ikon Kecil (3 baris vertikal)
                 g('log_aktivitas', 'Log Aktivitas', () => openModule('log_aktivitas'), sub === 'log_aktivitas', null, true, true),
                 g('analisa_sistem', 'Analisa Kesalahan Sistem', () => openModule('analisa_sistem'), sub === 'analisa_sistem', null, true, true),
                 g('modul_terbuka', 'Daftar Modul Terbuka', () => openModule('modul_terbuka'), sub === 'modul_terbuka', null, true, true),
 
-                // Kolom 4 (2 baris)
-                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true),
-                g('tema_ikon', 'Tema Ikon', () => openModule('tema_ikon'), sub === 'tema_ikon', null, true, true)
+                // Kolom 4 Ikon Kecil (1 baris di atas)
+                g('panduan', 'Panduan', () => openModule('panduan'), sub === 'panduan', null, true, true)
             ]),
-            grp('Data Excel & Versi', [
-                g('import_excel', 'Import Dari\nExcel', null, sub === 'import_excel', [
+            grp('Import & Export', [
+                g('import_excel', 'Import\nDari Excel', null, sub === 'import_excel', [
                     { id: 'imp_barang', label: 'Import Data Barang (.xlsx)', ic: 'fa-boxes', active: false, fn: () => openModule('import_excel', { entity: 'barang' }) },
                     { id: 'imp_pelanggan', label: 'Import Data Pelanggan (.xlsx)', ic: 'fa-users', active: false, fn: () => openModule('import_excel', { entity: 'pelanggan' }) },
                     { id: 'imp_suplier', label: 'Import Data Suplier (.xlsx)', ic: 'fa-truck', active: false, fn: () => openModule('import_excel', { entity: 'suplier' }) }
                 ], false, true),
-                g('versi_lama', 'Versi Lama', null, sub === 'versi_lama', [
+                g('versi_lama', 'Versi\nLama', null, sub === 'versi_lama', [
                     { id: 'legacy_modal', label: 'Buka Pengaturan Versi Lama', ic: 'fa-history', active: sub === 'versi_lama', fn: () => openModule('versi_lama') },
                     { id: 'legacy_on', label: 'Aktifkan Preview Tampilan Klasik', ic: 'fa-toggle-on', active: false, fn: () => global.PengaturanModule?.toggleLegacyMode(true) },
                     { id: 'legacy_off', label: 'Kembalikan Tampilan Modern', ic: 'fa-undo', active: false, fn: () => global.PengaturanModule?.toggleLegacyMode(false) }
                 ], false, true),
-                g('export_excel', 'Export Ke\nExcel', null, sub === 'export_excel', [
+                g('export_excel', 'Export\nKe Excel', null, sub === 'export_excel', [
                     { id: 'exp_barang', label: 'Export Data Barang (.xlsx)', ic: 'fa-boxes', active: false, fn: () => openModule('export_excel', { entity: 'barang' }) },
                     { id: 'exp_pelanggan', label: 'Export Data Pelanggan (.xlsx)', ic: 'fa-users', active: false, fn: () => openModule('export_excel', { entity: 'pelanggan' }) },
                     { id: 'exp_suplier', label: 'Export Data Suplier (.xlsx)', ic: 'fa-truck', active: false, fn: () => openModule('export_excel', { entity: 'suplier' }) },
@@ -254,8 +256,7 @@
                     { id: 'kosongkan_tanpa', label: 'Kosongkan Data tanpa Pindah Saldo', ic: 'fa-eraser', active: sub === 'kosongkan_tanpa_saldo', fn: () => openModule('kosongkan_tanpa_saldo') },
                     { id: 'kosongkan_pindah', label: 'Kosongkan Data dan Pindah Saldo', ic: 'fa-book', active: sub === 'kosongkan_pindah_saldo', fn: () => openModule('kosongkan_pindah_saldo') }
                 ], true, canBackup),
-                g('pengaturan_db', 'Pengaturan Database', () => openModule('pengaturan_database'), sub === 'pengaturan_database', null, true, canDb),
-                g('cloud_sync', 'Cloud & Sync', () => global.openSettingsModal?.('supabase'), sub === 'supabase', null, true, canSync)
+                g('pengaturan_db', 'Pengaturan Database', () => openModule('pengaturan_database'), sub === 'pengaturan_database', null, true, canDb)
             ])
         ].filter(Boolean);
     }

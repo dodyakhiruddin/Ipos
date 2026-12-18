@@ -417,6 +417,10 @@
             const flatSvg = global.LaporanIcons.getIconSvg(ic.slice(4));
             if (flatSvg) return flatSvg;
         }
+        if (typeof ic === 'string' && ic.startsWith('pgt:') && global.PengaturanIcons && typeof global.PengaturanIcons.getIconSvg === 'function') {
+            const flatSvg = global.PengaturanIcons.getIconSvg(ic.slice(4));
+            if (flatSvg) return flatSvg;
+        }
         const tId = normalizeThemeId(themeId || getTheme());
         const sw = getStrokeWidthForTheme(tId);
         const isBadge = tId === 'soft-badge' || tId === 'hijau-tua-warna';
@@ -636,6 +640,23 @@
             html body #desktop-ipos-ribbon.ipos-ribbon-laporan .ipos-rib-ico svg.ipos5-flat-laporan {
                 width: 32px !important;
                 height: 32px !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico {
+                width: 32px !important;
+                height: 32px !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg.ipos5-flat-pengaturan {
+                width: 32px !important;
+                height: 32px !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
+            html body #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg.ipos5-flat-pengaturan-sm {
+                width: 16px !important;
+                height: 16px !important;
             }
 
             /* -----------------------------------------------------------------------
@@ -1533,13 +1554,144 @@
                 line-height: 1 !important;
                 color: #FFFFFF !important;
             }
+            /* Pengaturan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon solid 32x32 & 16x16 + label grup footer */
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
+                height: 86px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
+                background: #1B5E20 !important;
+                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
+                border-bottom: 1px solid #144718 !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                display: flex !important;
+                align-items: stretch !important;
+                padding: 0 !important;
+                gap: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group {
+                padding: 0 10px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                align-items: stretch !important;
+                height: 100% !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group-items {
+                display: flex !important;
+                align-items: stretch !important;
+                gap: 4px !important;
+                padding: 0 !important;
+                height: auto !important;
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-group-label {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+                height: 14px !important;
+                background: transparent !important;
+                border-top: none !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 10px !important;
+                font-weight: 400 !important;
+                line-height: 1.1 !important;
+                color: rgba(255, 255, 255, 0.7) !important;
+                text-align: center !important;
+                padding: 0 2px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-sep {
+                display: block !important;
+                width: 0 !important;
+                border-left: none !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                margin: 6px 0 !important;
+                align-self: stretch !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn {
+                width: auto !important;
+                min-width: 66px !important;
+                max-width: none !important;
+                height: 100% !important;
+                min-height: 0 !important;
+                padding: 6px 8px 2px 8px !important;
+                gap: 3px !important;
+                justify-content: flex-start !important;
+                align-items: center !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico svg.ipos5-flat-pengaturan {
+                width: 32px !important;
+                height: 32px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-lbl {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 11px !important;
+                font-weight: 400 !important;
+                color: #FFFFFF !important;
+                line-height: 1.15 !important;
+                text-align: center !important;
+                white-space: nowrap !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.active .ipos-rib-lbl {
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret,
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret-below {
+                font-size: 8px !important;
+                line-height: 1 !important;
+                color: #FFFFFF !important;
+                opacity: 0.95 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret-below {
+                display: inline-block !important;
+                margin-left: 0 !important;
+                margin-top: 1px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-grid-3 {
+                display: grid !important;
+                grid-template-rows: repeat(3, 22px) !important;
+                grid-auto-flow: column !important;
+                row-gap: 1px !important;
+                column-gap: 10px !important;
+                align-self: center !important;
+                padding: 0 2px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn-sm {
+                display: inline-flex !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+                gap: 6px !important;
+                height: 22px !important;
+                min-height: 22px !important;
+                padding: 0 5px !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 11px !important;
+                font-weight: 400 !important;
+                line-height: 1.15 !important;
+                color: #FFFFFF !important;
+                white-space: nowrap !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg.ipos5-flat-svg,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm svg.ipos5-flat-pengaturan-sm {
+                width: 16px !important;
+                height: 16px !important;
+            }
             @media (max-width: 639px) {
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service,
-                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan {
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan,
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
                     display: none !important;
                 }
             }
