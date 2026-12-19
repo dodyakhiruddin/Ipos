@@ -610,6 +610,7 @@
         const cfg = global.PengaturanStore.ensureConfig().databaseManager;
         const dynamicHost = (typeof window !== 'undefined' && window.location && window.location.host) ? window.location.host : '';
         cfg.serverHost = srv || dynamicHost;
+        if (typeof global.syncDynamicTitleBar === 'function') global.syncDynamicTitleBar();
         try {
             if (typeof global.syncServerTenantsList === 'function') {
                 await global.syncServerTenantsList();
