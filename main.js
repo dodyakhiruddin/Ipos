@@ -35,7 +35,11 @@ function getSafeIcon() {
 }
 
 // Jalankan server backend EraPOS khusus desktop pada port 3010
-process.env.USER_DATA_PATH = app.getPath('userData');
+const userDataDir = app.getPath('userData');
+fs.mkdirSync(path.join(userDataDir, 'databases'), { recursive: true });
+process.env.USER_DATA_PATH = userDataDir;
+process.env.ERAPOS_DATA_DIR = path.join(userDataDir, '.data');
+process.env.DB_DIR = path.join(userDataDir, 'databases');
 process.env.PORT = '3010';
 import('./server.js').catch((err) => {
   console.error('Gagal menjalankan server:', err);
