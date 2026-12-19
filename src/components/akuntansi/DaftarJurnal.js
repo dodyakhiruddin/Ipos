@@ -29,6 +29,7 @@
         selectedManualId: '',
         modalOpen: false,
         editId: '',
+        activeLineIdx: 0,
         form: {
             noTransaksi: '',
             date: '',
@@ -246,29 +247,25 @@
                                         <th class="text-left">Memo Baris</th>
                                         <th class="w-28 text-right">Debit (Rp)</th>
                                         <th class="w-28 text-right">Kredit (Rp)</th>
-                                        <th class="w-10 text-center">Hps</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     ${f.lines.map((l, idx) => `
-                                        <tr>
+                                        <tr onclick="AkuntansiDaftarJurnal.selectLine(${idx})" class="${state.activeLineIdx === idx ? 'bg-[#E8F5E9]' : ''}">
                                             <td class="text-center">${idx + 1}</td>
                                             <td>
-                                                <select onchange="AkuntansiDaftarJurnal.updateLine(${idx}, 'accountCode', this.value)" class="ipos5-select w-full">
+                                                <select onfocus="AkuntansiDaftarJurnal.selectLine(${idx})" onchange="AkuntansiDaftarJurnal.updateLine(${idx}, 'accountCode', this.value)" class="ipos5-select w-full">
                                                     ${coa.map(a => `<option value="${esc(a.code)}" ${l.accountCode === a.code ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('')}
                                                 </select>
                                             </td>
                                             <td>
-                                                <input type="text" value="${esc(l.memo)}" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'memo', this.value)" placeholder="Catatan baris..." class="ipos5-input w-full">
+                                                <input type="text" onfocus="AkuntansiDaftarJurnal.selectLine(${idx})" value="${esc(l.memo)}" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'memo', this.value)" placeholder="Catatan baris..." class="ipos5-input w-full">
                                             </td>
                                             <td>
-                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.debit) || 0)}" onfocus="this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'debit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
+                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.debit) || 0)}" onfocus="AkuntansiDaftarJurnal.selectLine(${idx}); this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'debit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
                                             </td>
                                             <td>
-                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.kredit) || 0)}" onfocus="this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'kredit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
-                                            </td>
-                                            <td class="text-center">
-                                                ${f.lines.length > 2 ? `<button type="button" onclick="AkuntansiDaftarJurnal.removeLine(${idx})" class="ipos5-btn-xs text-red-700">&times;</button>` : ''}
+                                                <input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(l.kredit) || 0)}" onfocus="AkuntansiDaftarJurnal.selectLine(${idx}); this.select?.()" oninput="AkuntansiDaftarJurnal.updateLine(${idx}, 'kredit', this.value)" class="ipos5-input w-full text-right font-mono tabular-nums">
                                             </td>
                                         </tr>
                                     `).join('')}
@@ -277,9 +274,14 @@
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <button type="button" onclick="AkuntansiDaftarJurnal.addLine()" class="ipos5-btn">
-                                <i class="fas fa-plus mr-1"></i>Tambah Baris
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="AkuntansiDaftarJurnal.addLine()" class="ipos5-btn">
+                                    <i class="fas fa-plus mr-1"></i>Tambah Baris
+                                </button>
+                                <button type="button" onclick="AkuntansiDaftarJurnal.removeLine()" ${f.lines.length <= 2 ? 'disabled' : ''} class="ipos5-btn text-red-700" title="Hapus baris terpilih">
+                                    <i class="fas fa-trash-alt mr-1"></i>Hapus Baris
+                                </button>
+                            </div>
                             <div id="jrn-manual-balance-bar" class="flex items-center gap-3 font-mono font-bold">
                                 <span>Debit: <b class="text-[#14532d]">${fmtRp(totD)}</b></span>
                                 <span>Kredit: <b class="text-[#b91c1c]">${fmtRp(totK)}</b></span>
@@ -444,14 +446,23 @@
         }
     }
 
+    function selectLine(idx) {
+        if (!Number.isInteger(idx) || idx < 0 || idx >= state.form.lines.length) return;
+        state.activeLineIdx = idx;
+    }
+
     function addLine() {
         state.form.lines.push({ accountCode: '1-1100', debit: 0, kredit: 0, memo: '' });
+        state.activeLineIdx = state.form.lines.length - 1;
         global.AkuntansiModule.render();
     }
 
     function removeLine(idx) {
         if (state.form.lines.length <= 2) return;
-        state.form.lines.splice(idx, 1);
+        const targetIdx = Number.isInteger(idx) ? idx : state.activeLineIdx;
+        if (targetIdx < 0 || targetIdx >= state.form.lines.length) return;
+        state.form.lines.splice(targetIdx, 1);
+        state.activeLineIdx = Math.max(0, Math.min(targetIdx, state.form.lines.length - 1));
         global.AkuntansiModule.render();
     }
 
@@ -490,6 +501,7 @@
         updateFormField,
         updateLine,
         addLine,
+        selectLine,
         removeLine,
         submitManual
     };

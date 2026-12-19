@@ -7788,7 +7788,7 @@
             overflow-y: auto;
             overflow-x: auto;
             background: #FFFFFF !important;
-            padding: 14px 16px !important;
+            padding: 14px 16px 18px 16px !important;
         }
         .ipos5-md-split {
             display: flex;
@@ -9650,7 +9650,6 @@
                         <button type="button" id="mdi-tab-scroll-left" onclick="scrollMdiTabs(-1)" class="mdi-tab-tool-btn w-[20px] rounded-none font-bold" title="Geser Tab ke Kiri" aria-label="Geser Tab ke Kiri">&#9664;</button>
                         <button type="button" id="mdi-tab-scroll-right" onclick="scrollMdiTabs(1)" class="mdi-tab-tool-btn w-[20px] rounded-none font-bold" title="Geser Tab ke Kanan" aria-label="Geser Tab ke Kanan">&#9654;</button>
                     </div>
-                    <button type="button" onclick="closeActiveTab()" id="mdi-close-active-tab-btn" class="mdi-tab-tool-btn rounded-none" title="Tutup Tab Aktif" aria-label="Tutup Tab Aktif">&times;</button>
                 </div>
             </div>
             <div id="mdi-tab-context-menu" class="hidden fixed z-[120] min-w-[180px] bg-white border border-slate-300 rounded shadow-xl py-1 text-xs text-slate-800 select-none"></div>
@@ -15169,7 +15168,6 @@ END $$;</div>
                             <col style="width: 105px;">
                             <col style="width: 70px;">
                             <col style="width: 115px;">
-                            <col style="width: 36px;">
                         </colgroup>
                         <thead>
                             <tr>
@@ -15181,7 +15179,6 @@ END $$;</div>
                                 <th class="text-right">Harga</th>
                                 <th class="text-right">Pot. (%)</th>
                                 <th class="text-right">Total</th>
-                                <th class="text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="po-draft-items-tbody"></tbody>
@@ -15201,6 +15198,10 @@ END $$;</div>
                             </div>
                         </div>
                         <div class="po-ipos5-btn-row">
+                            <button type="button" id="po-form-del-row-btn" onclick="removeSelectedPoDetail()" class="po-ipos5-btn-sec" title="Hapus baris item terpilih (Del / Ctrl+Del)">
+                                <i class="fas fa-trash-alt text-[#DC2626]"></i>
+                                <span>Hapus Detail</span>
+                            </button>
                             <button type="submit" id="po-form-submit-btn" class="po-ipos5-btn-primary">
                                 <i class="fas fa-save"></i>
                                 <span>Simpan</span>
@@ -16487,7 +16488,7 @@ END $$;</div>
             </div>
             <form onsubmit="saveMasterCustomer(event)" autocomplete="off" style="flex:1 1 0%; min-height:0; display:flex; flex-direction:column; overflow:hidden; margin:0;">
                 <input type="hidden" id="edit-customer-index" value="-1">
-                <div class="ipos5-md-form-scroll">
+                <div class="ipos5-md-form-scroll" style="overflow-y: auto; flex: 1; padding-bottom: 18px !important;">
                     <div class="ipos5-md-split">
                         <!-- Kolom Kiri: Data Utama, Alamat & Rekening (sama persis dengan Supplier) -->
                         <div class="ipos5-md-col-left">
@@ -26946,10 +26947,10 @@ END $$;</div>
             const cur = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (cur) {
                 if (cur.kind !== 'view') return false;
-                if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp') return true;
+                if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp' || cur.viewId === 'persediaan') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
-                if (cur.viewId === 'masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet'].includes(cur.subOpt || activeSubState.masterdata || 'items')) return true;
-                if (cur.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(cur.subOpt || activeSubState.akuntansi || 'daftar_perkiraan')) return true;
+                if (cur.viewId === 'masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(cur.subOpt || activeSubState.masterdata || 'items')) return true;
+                if (cur.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(cur.subOpt || activeSubState.akuntansi || 'daftar_perkiraan')) return true;
                 if (cur.viewId === 'laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(cur.subOpt || activeReportTab)) return true;
                 return false;
             }
@@ -26958,8 +26959,8 @@ END $$;</div>
             if (!sec) return false;
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher' || sec.id === 'view-servicehp' || sec.id === 'view-persediaan') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
-            if (sec.id === 'view-masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet'].includes(activeSubState.masterdata)) return true;
-            if (sec.id === 'view-akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeSubState.akuntansi || 'daftar_perkiraan')) return true;
+            if (sec.id === 'view-masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(activeSubState.masterdata)) return true;
+            if (sec.id === 'view-akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeSubState.akuntansi || 'daftar_perkiraan')) return true;
             if (sec.id === 'view-laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(activeReportTab)) return true;
             return false;
         }
@@ -28254,25 +28255,15 @@ END $$;</div>
                     ? 'active bg-white text-[#1E5C2A] font-bold border border-white border-t-2 border-t-white border-b-white relative z-10'
                     : 'bg-[#1E5C2A] text-white font-normal border border-white/15 hover:bg-[#256B33] hover:text-white';
                 const isPermanent = (t.id === 'dashboard' || t.closable === false);
-                const isDaftarItemTab = (String(t.title || '').trim() === 'Daftar Item') || (t.viewId === 'masterdata' && (t.subOpt || 'items') === 'items');
-                const isKartuStokTab = (String(t.title || '').trim() === 'Kartu Stok') || t.id === 'kartu-stok' || (t.viewId === 'masterdata' && t.subOpt === 'kartustok');
-                const isDatasheetTab = (String(t.title || '').trim() === 'Datasheet') || t.id === 'datasheet' || (t.viewId === 'masterdata' && t.subOpt === 'datasheet');
-                const hideCloseBtn = isPermanent || isDaftarItemTab || isKartuStokTab || isDatasheetTab;
-                const menuUtamaIconHtml = (t.id === 'dashboard')
-                    ? `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="shrink-0 opacity-95" aria-hidden="true"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg>`
-                    : '';
-                const closeBtnHtml = hideCloseBtn
-                    ? ''
-                    : `<span role="button" tabindex="-1" onclick="closeMdiTab(event, '${escJs(t.id)}')" title="Tutup Tab ${esc(t.title)}" aria-label="Tutup Tab ${esc(t.title)}" class="ipos-tab-close ml-1.5 px-0.5 leading-none opacity-75 hover:opacity-100 hover:text-rose-500 font-bold">&times;</span>`;
                 return `
                     <button type="button"
                         onclick="switchTab('${escJs(t.id)}')"
                         onauxclick="handleMdiTabAuxClick(event, '${escJs(t.id)}')"
                         oncontextmenu="openMdiTabContextMenu(event, '${escJs(t.id)}')"
                         id="tab-${esc(t.id)}"
-                        title="${esc(t.title)}${isPermanent ? ' (Tab Permanen)' : ' (Klik kanan untuk opsi tab)'}"
+                        title="${esc(t.title)}${isPermanent ? ' (Tab Permanen)' : ' (Tutup dengan tombol Tutup atau CTRL+END)'}"
                         class="ipos-tab ${overlapCls} ${stateCls} px-2 py-1 m-0 rounded-none text-[11px] max-w-[145px] flex items-center shrink-0">
-                        ${menuUtamaIconHtml}<span class="ipos-tab-label">${esc(t.title)}</span>${closeBtnHtml}
+                        <span class="ipos-tab-label">${esc(t.title)}</span>
                     </button>
                 `;
             }).join('');
@@ -28281,15 +28272,8 @@ END $$;</div>
                 closeAllBtn.classList.toggle('hidden', closableCount < 2);
             }
             const curTabObj = cur ? globalTabs.find(t => t.id === cur) : null;
-            const curIsDaftarItem = Boolean(curTabObj && ((String(curTabObj.title || '').trim() === 'Daftar Item') || (curTabObj.viewId === 'masterdata' && (curTabObj.subOpt || 'items') === 'items')));
-            const curIsKartuStok = Boolean(curTabObj && ((String(curTabObj.title || '').trim() === 'Kartu Stok') || curTabObj.id === 'kartu-stok' || (curTabObj.viewId === 'masterdata' && curTabObj.subOpt === 'kartustok')));
-            const curIsDatasheet = Boolean(curTabObj && ((String(curTabObj.title || '').trim() === 'Datasheet') || curTabObj.id === 'datasheet' || (curTabObj.viewId === 'masterdata' && curTabObj.subOpt === 'datasheet')));
-            const curHideCloseTool = curIsDaftarItem || curIsKartuStok || curIsDatasheet;
-            const canCloseCur = Boolean(curTabObj && curTabObj.closable !== false && !curHideCloseTool);
             if (closeActiveBtn) {
-                closeActiveBtn.disabled = !canCloseCur;
-                closeActiveBtn.classList.toggle('hidden', curHideCloseTool);
-                closeActiveBtn.title = canCloseCur ? `Tutup Tab Aktif (${curTabObj.title})` : 'Tidak ada tab aktif yang dapat ditutup';
+                closeActiveBtn.classList.add('hidden');
             }
             if (typeof syncDynamicTitleBar === 'function') syncDynamicTitleBar(curTabObj?.title || null);
             const activeBtn = target.querySelector('.ipos-tab.active');
@@ -39935,11 +39919,6 @@ END $$;</div>
                             onfocus="poSelectedColName='total'; selectPoGridRow(${idx})"
                             onkeydown="handlePoGridKeydown(event, ${idx}, 'total', this)"
                             class="po-row-total text-right font-bold tabular-nums ipos-grid-cell-nav">${formatPoDecimal2(sub)}</td>
-                        <td class="text-center">
-                            <button type="button" tabindex="-1" onclick="event.stopPropagation(); removePoDraftItem(${idx})"
-                                title="${locked ? 'Item sudah diproses, tidak dapat dihapus' : 'Hapus baris ini'}"
-                                aria-label="Hapus baris" class="po-row-del-btn">&times;</button>
-                        </td>
                     </tr>
                 `;
             }).join('');
@@ -40016,7 +39995,6 @@ END $$;</div>
                         onfocus="poSelectedColName='total'; selectPoGridRow(${qaIdx})"
                         onkeydown="handlePoGridKeydown(event, ${qaIdx}, 'total', this)"
                         class="text-right tabular-nums opacity-80 ipos-grid-cell-nav">${formatPoDecimal2(qaTot)}</td>
-                    <td class="text-center text-slate-400"></td>
                 </tr>
             `;
 
@@ -68922,7 +68900,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 || Boolean(document.getElementById('item-excel-modal') && !document.getElementById('item-excel-modal').classList.contains('hidden'))
                 || Boolean(document.getElementById('ipos-close-confirm-modal') && !document.getElementById('ipos-close-confirm-modal').classList.contains('hidden'))
                 || Boolean(document.getElementById('item-m-dialog-bg')?.classList.contains('open'));
-            if (!hasBlockingOverlay && activeTabObj && activeTabObj.kind === 'form' && e.ctrlKey && (e.key === 'End' || e.code === 'End')) {
+            if (!hasBlockingOverlay && activeTabObj && activeTabObj.id !== 'dashboard' && activeTabObj.closable !== false && e.ctrlKey && (e.key === 'End' || e.code === 'End')) {
                 e.preventDefault();
                 closeActiveTab();
                 return;

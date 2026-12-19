@@ -1837,10 +1837,13 @@
         return cfg.piutangUsaha || '1-1400';
     }
 
-    async function saveOpeningDebtBatch({ type = 'PIUTANG', party = '', partyCode = '', rows = [], deletedIds = [], forceReversePayments = false } = {}) {
+    async function saveOpeningDebtBatch({ type = 'PIUTANG', party = '', partyCode = '', sourceType = '', rows = [], deletedIds = [], forceReversePayments = false } = {}) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
         const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        const cleanSourceType = cleanType === 'PIUTANG'
+            ? (String(sourceType || '').toLowerCase() === 'konsinyasi_keluar' ? 'konsinyasi_keluar' : 'penjualan')
+            : '';
         const cleanParty = String(party || '').trim();
         if (!cleanParty) {
             return { ok: false, error: `Pilih ${cleanType === 'PIUTANG' ? 'Pelanggan' : 'Supplier'} terlebih dahulu.` };
@@ -1972,6 +1975,7 @@
                 }
                 ex.sourceDocNo = r.noTransaksi;
                 ex.type = cleanType;
+                if (cleanType === 'PIUTANG') ex.openingSourceType = cleanSourceType;
                 ex.party = cleanParty;
                 ex.partyCode = partyCode || ex.partyCode || '';
                 ex.partyCategory = 'DAGANG';
@@ -1997,6 +2001,7 @@
                     id: r.noTransaksi,
                     sourceDocNo: r.noTransaksi,
                     type: cleanType,
+                    ...(cleanType === 'PIUTANG' ? { openingSourceType: cleanSourceType } : {}),
                     partyCategory: 'DAGANG',
                     isNonTrade: false,
                     date: recDate,

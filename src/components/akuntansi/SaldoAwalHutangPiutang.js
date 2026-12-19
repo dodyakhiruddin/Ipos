@@ -23,11 +23,32 @@
         };
     }
 
+    const SAHP_ICONS = {
+        search: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+        searchSm: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+        caretDown: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>',
+        ellipsis: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
+        hapusDetail: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+        trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+        save: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
+        cancel: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1B5E20" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>',
+        excel: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="19"/><line x1="15" y1="13" x2="9" y2="19"/></svg>',
+        close: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+        plus: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1B5E20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+        coa: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5"/><path d="M5 17v-5h14v5"/></svg>',
+        download: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+        folderOpen: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+        fileImport: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>',
+        warn: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+        question: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+
     function createModeState() {
         return {
             selectedPartyName: '',
             selectedPartyCode: '',
             partySearchText: '',
+            sourceType: 'penjualan', // 'penjualan' | 'konsinyasi_keluar'
             comboboxOpen: false,
             comboboxHiIdx: 0,
             rows: [createBlankRow('')],
@@ -351,9 +372,16 @@
 
         const pKey = finalName.toLowerCase();
         const cKey = finalCode.toLowerCase();
+        const curSrcType = mode === 'piutang'
+            ? (ms.sourceType === 'konsinyasi_keluar' ? 'konsinyasi_keluar' : 'penjualan')
+            : '';
         const saved = (app.debtsReceivables || [])
             .filter(d => {
                 if (!d || !d.isOpeningBalance || d.isNonTrade || d.type !== type) return false;
+                if (mode === 'piutang') {
+                    const recSrc = String(d.openingSourceType || 'penjualan').toLowerCase();
+                    if (recSrc !== curSrcType) return false;
+                }
                 const dp = String(d.party || '').trim().toLowerCase();
                 const dc = String(d.partyCode || '').trim().toLowerCase();
                 return (pKey && dp === pKey) || (cKey && (dc === cKey || dp === cKey));
@@ -396,6 +424,32 @@
             ms.selectedPartyName = p.name;
             ms.selectedPartyCode = p.code;
         }
+    }
+
+    function setSourceType(nextType) {
+        const mode = state.activeMode;
+        if (mode !== 'piutang') return;
+        const clean = nextType === 'konsinyasi_keluar' ? 'konsinyasi_keluar' : 'penjualan';
+        const ms = getModeState(mode);
+        if (ms.sourceType === clean) return;
+        if (ms.dirty) {
+            state.confirmModal = {
+                open: true,
+                title: 'Perubahan Belum Disimpan',
+                message: 'Masih ada perubahan yang belum disimpan. Pindah jenis piutang dan buang perubahan?',
+                confirmLabel: 'Ya, Pindah & Buang Perubahan',
+                tone: 'amber',
+                action: 'switchSourceType',
+                payload: { mode, sourceType: clean }
+            };
+            renderRoot();
+            return;
+        }
+        ms.sourceType = clean;
+        if (ms.selectedPartyName) {
+            loadPartyRows(mode, ms.selectedPartyName, ms.selectedPartyCode);
+        }
+        renderRoot();
     }
 
     // =========================================================================
@@ -1228,6 +1282,7 @@
                 type: getDebtType(mode),
                 party: ms.selectedPartyName,
                 partyCode: ms.selectedPartyCode,
+                sourceType: mode === 'piutang' ? (ms.sourceType || 'penjualan') : '',
                 rows: payloadRows,
                 deletedIds: ms.deletedIds,
                 forceReversePayments
@@ -1271,6 +1326,17 @@
         if (action === 'switchParty' && payload) {
             loadPartyRows(payload.mode, payload.partyName, payload.partyCode);
             pendingFocusTarget = { rowIdx: getModeState(payload.mode).rows.length - 1, col: 'noTransaksi', selectAll: true };
+            renderRoot();
+            return;
+        }
+        if (action === 'switchSourceType' && payload) {
+            const ms = getModeState(payload.mode);
+            ms.sourceType = payload.sourceType;
+            if (ms.selectedPartyName) {
+                loadPartyRows(payload.mode, ms.selectedPartyName, ms.selectedPartyCode);
+            } else {
+                ms.dirty = false;
+            }
             renderRoot();
             return;
         }
@@ -1601,12 +1667,12 @@
             <div class="ipos5-modal-backdrop" style="z-index: 64;" onclick="if(event.target===this)AkuntansiSaldoAwalHP.closePartyModal()">
                 <div class="ipos5-modal-card w-full max-w-3xl flex flex-col max-h-[82vh]">
                     <div class="ipos5-modal-head" style="background:#1B5E20;">
-                        <span><i class="fas fa-search mr-1.5"></i>Cari Master Data ${entityLabel}</span>
+                        <span class="inline-flex items-center gap-1.5">${SAHP_ICONS.search}<span>Cari Master Data ${entityLabel}</span></span>
                         <button type="button" onclick="AkuntansiSaldoAwalHP.closePartyModal()" class="text-white hover:text-amber-200 font-bold px-1 cursor-pointer">&times;</button>
                     </div>
                     <div class="p-2.5 bg-[#F4F9F6] border-b border-[#D1E2D8] flex flex-wrap items-center gap-2 shrink-0">
                         <div class="relative flex-1 min-w-[220px]">
-                            <i class="fas fa-search text-[#1B5E20]/70 text-[10px] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <span class="text-[#1B5E20]/70 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none inline-flex">${SAHP_ICONS.searchSm}</span>
                             <input type="text"
                                 id="sahp-party-modal-search"
                                 value="${esc(state.partyModal.search)}"
@@ -1616,8 +1682,8 @@
                                 autocomplete="off"
                                 class="ipos5-input w-full pl-6">
                         </div>
-                        <button type="button" onclick="AkuntansiSaldoAwalHP.openMasterCreator()" class="ipos5-btn px-2.5">
-                            <i class="fas fa-plus mr-1 text-[#1B5E20]"></i>Tambah ${entityLabel} Baru
+                        <button type="button" onclick="AkuntansiSaldoAwalHP.openMasterCreator()" class="ipos5-btn px-2.5 inline-flex items-center gap-1">
+                            ${SAHP_ICONS.plus}<span>Tambah ${entityLabel} Baru</span>
                         </button>
                     </div>
                     <div class="overflow-auto flex-1 bg-white">
@@ -1682,12 +1748,12 @@
             <div class="ipos5-modal-backdrop" style="z-index: 65;" onclick="if(event.target===this)AkuntansiSaldoAwalHP.closeCoaModal()">
                 <div class="ipos5-modal-card w-full max-w-2xl flex flex-col max-h-[82vh]">
                     <div class="ipos5-modal-head" style="background:#1B5E20;">
-                        <span><i class="fas fa-sitemap mr-1.5"></i>Daftar Akun Perkiraan (COA)</span>
+                        <span class="inline-flex items-center gap-1.5">${SAHP_ICONS.coa}<span>Daftar Akun Perkiraan (COA)</span></span>
                         <button type="button" onclick="AkuntansiSaldoAwalHP.closeCoaModal()" class="text-white hover:text-amber-200 font-bold px-1 cursor-pointer">&times;</button>
                     </div>
                     <div class="p-2.5 bg-[#F4F9F6] border-b border-[#D1E2D8] space-y-2 shrink-0">
                         <div class="relative">
-                            <i class="fas fa-search text-[#1B5E20]/70 text-[10px] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <span class="text-[#1B5E20]/70 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none inline-flex">${SAHP_ICONS.searchSm}</span>
                             <input type="text"
                                 id="sahp-coa-search"
                                 value="${esc(state.coaModal.search)}"
@@ -1767,7 +1833,7 @@
             <div class="ipos5-modal-backdrop" style="z-index: 66;" onclick="if(event.target===this)AkuntansiSaldoAwalHP.closeImportModal()">
                 <div class="ipos5-modal-card w-full max-w-4xl flex flex-col max-h-[86vh]">
                     <div class="ipos5-modal-head" style="background:#1B5E20;">
-                        <span><i class="fas fa-file-excel mr-1.5 text-emerald-300"></i>Import Excel Saldo Awal ${isHutang ? 'Utang' : 'Piutang'} (.xlsx / .csv)</span>
+                        <span class="inline-flex items-center gap-1.5">${SAHP_ICONS.excel}<span>Import Excel Saldo Awal ${isHutang ? 'Utang' : 'Piutang'} (.xlsx / .csv)</span></span>
                         <button type="button" onclick="AkuntansiSaldoAwalHP.closeImportModal()" class="text-white hover:text-amber-200 font-bold px-1 cursor-pointer">&times;</button>
                     </div>
                     <div class="p-3 bg-[#F4F9F6] border-b border-[#D1E2D8] space-y-2.5 shrink-0 text-[11px]">
@@ -1775,13 +1841,13 @@
                             <div class="text-slate-700">
                                 Kolom Excel: <b>Kode ${entityLabel}</b>, <b>Nama ${entityLabel}</b>, <b>No Transaksi</b>, <b>Tanggal (DD/MM/YYYY)</b>, <b>Tanggal JT</b>, <b>Kode Akun</b>, <b>Jumlah</b>.
                             </div>
-                            <button type="button" onclick="AkuntansiSaldoAwalHP.downloadExcelTemplate()" class="ipos5-btn shrink-0">
-                                <i class="fas fa-download text-[#15803d] mr-1"></i>Unduh Template (.xlsx)
+                            <button type="button" onclick="AkuntansiSaldoAwalHP.downloadExcelTemplate()" class="ipos5-btn shrink-0 inline-flex items-center gap-1">
+                                ${SAHP_ICONS.download}<span>Unduh Template (.xlsx)</span>
                             </button>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <label class="ipos5-btn-primary inline-flex items-center gap-1.5 cursor-pointer">
-                                <i class="fas fa-folder-open"></i>
+                                ${SAHP_ICONS.folderOpen}
                                 <span>Pilih File Excel / CSV</span>
                                 <input type="file" accept=".xlsx,.xls,.csv" onchange="AkuntansiSaldoAwalHP.onImportFileChange(this)" class="hidden">
                             </label>
@@ -1836,8 +1902,8 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="AkuntansiSaldoAwalHP.closeImportModal()" class="ipos5-btn px-3" ${im.importing ? 'disabled' : ''}>Tutup</button>
-                            <button type="button" onclick="AkuntansiSaldoAwalHP.executeImportExcel()" class="ipos5-btn-primary px-3" ${validCount === 0 || im.importing ? 'disabled' : ''}>
-                                <i class="fas fa-file-import mr-1"></i>${im.importing ? 'Mengimpor...' : `Proses Impor (${validCount})`}
+                            <button type="button" onclick="AkuntansiSaldoAwalHP.executeImportExcel()" class="ipos5-btn-primary px-3 inline-flex items-center gap-1" ${validCount === 0 || im.importing ? 'disabled' : ''}>
+                                ${SAHP_ICONS.fileImport}<span>${im.importing ? 'Mengimpor...' : `Proses Impor (${validCount})`}</span>
                             </button>
                         </div>
                     </div>
@@ -1855,7 +1921,7 @@
             <div class="ipos5-modal-backdrop" style="z-index: 68;" onclick="if(event.target===this)AkuntansiSaldoAwalHP.closeConfirmModal()">
                 <div class="ipos5-modal-card w-full max-w-md">
                     <div class="ipos5-modal-head ${isDanger ? 'bg-red-800' : 'bg-amber-700'}">
-                        <span><i class="fas ${isDanger ? 'fa-exclamation-triangle' : 'fa-question-circle'} mr-1.5"></i>${S.esc(cm.title)}</span>
+                        <span class="inline-flex items-center gap-1.5">${isDanger ? SAHP_ICONS.warn : SAHP_ICONS.question}<span>${S.esc(cm.title)}</span></span>
                         <button type="button" onclick="AkuntansiSaldoAwalHP.closeConfirmModal()" class="text-white hover:text-amber-200 font-bold px-1 cursor-pointer">&times;</button>
                     </div>
                     <div class="p-3 space-y-3 text-[11px]">
@@ -2009,7 +2075,7 @@
                                 onclick="AkuntansiSaldoAwalHP.openCoaModal(${idx})"
                                 title="Pilih Akun Perkiraan (F3)"
                                 class="kas-cell-lookup-btn">
-                                <i class="fas fa-ellipsis-h"></i>
+                                ${SAHP_ICONS.ellipsis}
                             </button>
                         </div>
                     </td>
@@ -2054,15 +2120,15 @@
                                     tabindex="-1"
                                     onclick="AkuntansiSaldoAwalHP.togglePartyDropdown()"
                                     title="Buka daftar ${entityLabel}"
-                                    class="absolute right-[24px] top-[1px] h-[19px] w-[18px] inline-flex items-center justify-center text-slate-500 hover:text-[#1B5E20] bg-transparent border-0 cursor-pointer">
-                                    <i class="fas fa-caret-down text-[11px]"></i>
+                                    class="absolute right-[28px] top-[1px] h-[19px] w-[18px] inline-flex items-center justify-center text-slate-500 hover:text-[#1B5E20] bg-transparent border-0 cursor-pointer">
+                                    ${SAHP_ICONS.caretDown}
                                 </button>
                                 <button type="button"
                                     id="sahp-party-search-btn"
                                     onclick="AkuntansiSaldoAwalHP.openPartyModal()"
                                     title="Cari Master Data ${entityLabel}"
                                     class="ml-1 h-[21px] w-[24px] inline-flex items-center justify-center border border-[#9ca3af] rounded-[2px] bg-white hover:bg-[#E8F5E9] hover:border-[#1B5E20] text-[#1B5E20] cursor-pointer shrink-0">
-                                    <i class="fas fa-search text-[10.5px]"></i>
+                                    ${SAHP_ICONS.search}
                                 </button>
                                 <div id="sahp-party-dropdown-host">${renderComboboxDropdownHtml(mode)}</div>
                             </div>
@@ -2083,6 +2149,29 @@
                             </span>
                         </div>
                     </div>
+                    ${!isHutang ? `
+                    <div class="flex flex-wrap items-center gap-3 pl-[74px] pt-1.5 text-[11px] font-semibold text-[#1f2937]">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                            <input type="radio"
+                                name="sahp-piutang-source"
+                                value="penjualan"
+                                ${ms.sourceType !== 'konsinyasi_keluar' ? 'checked' : ''}
+                                onchange="AkuntansiSaldoAwalHP.setSourceType(this.value)"
+                                class="accent-[#1B5E20] w-3.5 h-3.5 cursor-pointer">
+                            <span>Penjualan</span>
+                        </label>
+                        <span class="text-slate-300 select-none">|</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                            <input type="radio"
+                                name="sahp-piutang-source"
+                                value="konsinyasi_keluar"
+                                ${ms.sourceType === 'konsinyasi_keluar' ? 'checked' : ''}
+                                onchange="AkuntansiSaldoAwalHP.setSourceType(this.value)"
+                                class="accent-[#1B5E20] w-3.5 h-3.5 cursor-pointer">
+                            <span>Tagihan Konsinyasi Keluar</span>
+                        </label>
+                    </div>
+                    ` : ''}
                 </div>
 
                 <!-- Grid Tabel Utama (Full Bordered Box Filling Middle Area) -->
@@ -2115,14 +2204,14 @@
                                 onclick="AkuntansiSaldoAwalHP.deleteActiveRow()"
                                 class="kas-hapus-detail-btn"
                                 title="Hapus satu baris transaksi yang sedang dipilih (Del / Ctrl+Del)">
-                                <i class="fas fa-times-circle text-red-600"></i>
+                                ${SAHP_ICONS.hapusDetail}
                                 <span>Hapus Detail</span>
                             </button>
                             <button type="button"
                                 onclick="AkuntansiSaldoAwalHP.requestDeleteByParty()"
                                 class="kas-hapus-detail-btn"
                                 title="Hapus seluruh rincian saldo awal milik ${entityLabel} aktif">
-                                <i class="fas fa-trash-alt text-red-700"></i>
+                                ${SAHP_ICONS.trash}
                                 <span>Hapus per ${entityLabel}</span>
                             </button>
                         </div>
@@ -2144,21 +2233,21 @@
                                 onclick="AkuntansiSaldoAwalHP.saveCurrentParty()"
                                 ${state.busy ? 'disabled' : ''}
                                 class="kas-action-btn kas-action-primary">
-                                <i class="fas fa-save text-[#fbbf24]"></i>
+                                ${SAHP_ICONS.save}
                                 <span>${state.busy ? 'Menyimpan...' : 'Simpan (F8)'}</span>
                             </button>
                             <button type="button"
                                 onclick="AkuntansiSaldoAwalHP.requestCancel()"
                                 ${state.busy ? 'disabled' : ''}
                                 class="kas-action-btn kas-action-secondary">
-                                <i class="fas fa-undo-alt text-[#1B5E20]"></i>
+                                ${SAHP_ICONS.cancel}
                                 <span>Batal (F9)</span>
                             </button>
                             <button type="button"
                                 onclick="AkuntansiSaldoAwalHP.openImportModal()"
                                 ${state.busy ? 'disabled' : ''}
                                 class="kas-action-btn kas-action-secondary">
-                                <i class="fas fa-file-excel text-[#15803d]"></i>
+                                ${SAHP_ICONS.excel}
                                 <span>Import Excel</span>
                             </button>
                         </div>
@@ -2166,7 +2255,7 @@
                             <button type="button"
                                 onclick="AkuntansiSaldoAwalHP.closePage()"
                                 class="kas-action-btn kas-action-secondary">
-                                <i class="fas fa-arrow-left text-slate-700"></i>
+                                ${SAHP_ICONS.close}
                                 <span>Tutup (ESC)</span>
                             </button>
                         </div>
@@ -2309,6 +2398,11 @@
                 requestCancel();
                 return;
             }
+            if (e.ctrlKey && (e.key === 'End' || e.code === 'End')) {
+                e.preventDefault();
+                closePage();
+                return;
+            }
             if (e.key === 'Escape') {
                 const ms = getModeState();
                 if (ms.comboboxOpen) {
@@ -2331,6 +2425,7 @@
         onPartyComboInput,
         onPartyComboKeydown,
         togglePartyDropdown,
+        setSourceType,
         requestSelectParty,
         openPartyModal,
         closePartyModal,
