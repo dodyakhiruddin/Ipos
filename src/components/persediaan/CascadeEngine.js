@@ -992,7 +992,19 @@
             savedItems,
             totalQty,
             grandTotal,
-            buyWh
+            buyWh,
+            ppnMode,
+            ppnPct,
+            taxAmount,
+            discPct,
+            discNom,
+            discNotaPct,
+            discNota,
+            otherCost,
+            dpPo,
+            deposit,
+            fakturPajak,
+            currency
         } = params;
 
         const oldRecord = (editIdx >= 0 && app.purchaseRecords[editIdx]) ? app.purchaseRecords[editIdx] : null;
@@ -1109,6 +1121,7 @@
                     }
                 }
 
+                const activeUserLbl = typeof global.getActiveUserLabel === 'function' ? global.getActiveUserLabel() : 'ADMIN';
                 const record = {
                     id: docNo,
                     poRef: linkedPoId,
@@ -1117,6 +1130,7 @@
                     warehouse: buyWh,
                     location: buyWh,
                     supplier,
+                    currency: currency || oldRecord?.currency || 'IDR',
                     items: savedItems,
                     qty: totalQty,
                     total: grandTotal,
@@ -1124,9 +1138,22 @@
                     sourceWallet: srcWallet,
                     dueDate,
                     isTempo,
-                    dept: dept || 'GROSIRDONET',
+                    dept: dept || 'UTM',
                     note: noteText,
-                    createdBy: (oldRecord && (oldRecord.createdBy || oldRecord.user)) || (typeof global.getActiveUserLabel === 'function' ? global.getActiveUserLabel() : 'ADMIN')
+                    ppnMode: ppnMode || oldRecord?.ppnMode || 'Include',
+                    ppnPct: Number(ppnPct ?? oldRecord?.ppnPct ?? 0) || 0,
+                    taxAmount: Number(taxAmount ?? oldRecord?.taxAmount ?? 0) || 0,
+                    discPct: Number(discPct ?? oldRecord?.discPct ?? 0) || 0,
+                    discNom: Number(discNom ?? oldRecord?.discNom ?? 0) || 0,
+                    discNotaPct: Number(discNotaPct ?? oldRecord?.discNotaPct ?? 0) || 0,
+                    discNota: Number(discNota ?? oldRecord?.discNota ?? 0) || 0,
+                    otherCost: Number(otherCost ?? oldRecord?.otherCost ?? 0) || 0,
+                    dpPo: Number(dpPo ?? oldRecord?.dpPo ?? 0) || 0,
+                    deposit: Number(deposit ?? oldRecord?.deposit ?? 0) || 0,
+                    fakturPajak: String(fakturPajak ?? oldRecord?.fakturPajak ?? '').trim(),
+                    pos: oldRecord?.pos || 'LOKAL',
+                    createdBy: (oldRecord && (oldRecord.createdBy || oldRecord.user)) || activeUserLbl,
+                    updatedBy: oldRecord ? activeUserLbl : ''
                 };
 
                 if (editIdx >= 0 && app.purchaseRecords[editIdx]) {
