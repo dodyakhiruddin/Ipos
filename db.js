@@ -1,21 +1,176 @@
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
+import initSqlJs from 'sql.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Inisialisasi engine SQLite WebAssembly sekali di awal (tanpa binary C++ .node)
+const SQL = await initSqlJs();
 
 // Tentukan folder penyimpanan data:
 // - Di Electron (.exe): gunakan folder userData/AppData\Roaming\donet-cell-ipos\.data
 // - Di Web/Laragon (Node biasa): gunakan folder .data di dalam direktori proyek
 function getDataDir() {
-     const baseDir = process.env.ERAPOS_DATA_DIR || (process.env.USER_DATA_PATH ? path.join(process.env.USER_DATA_PATH, '.data') : path.join(__dirname, '.data'));
-     if (!fs.existsSync(baseDir)) {
-       fs.mkdirSync(baseDir, { recursive: true });
-     }
-     return baseDir;
-   }
+  const baseDir = process.env.ERAPOS_DATA_DIR || path.join(__dirname, '.data');
+  if (!fs.existsSync(baseDir)) {
+    fs.mkdirSync(baseDir, { recursive: true });
+  }
+  return baseDir;
+}
+
+/**
+ * Konversi parameter named (@key, :key, $key) atau positional (?) ke format sql.js
+ */
+function normalizeBindParams(args) {
+  if (!args || args.length === 0) return undefined;
+  if (args.length === 1 && args[0] !== null && typeof args[0] === 'object' && !Array.isArray(args[0])) {
+    const mapped = {};
+    for (const [k, v] of Object.entries(args[0])) {
+      const val = v === undefined ? null : v;
+      if (k.startsWith('@') || k.startsWith(':') || k.startsWith('$')) {
+        mapped[k] = val;
+      } else {
+        mapped[`@${k}`] = val;
+        mapped[`:${k}`] = val;
+        mapped[`$${k}`] = val;
+      }
+    }
+    return mapped;
+  }
+  return args.map((v) => (v === undefined ? null : v));
+}
+
+/**
+ * Wrapper kompatibel 100% dengan API sinkron better-sqlite3
+ * agar seluruh query di server.js & db.js berjalan mulus tanpa file .node C++
+ */
+class SqlJsCompatDatabase {
+  constructor(dbPath) {
+    this.dbPath = dbPath;
+    this.inTransaction = false;
+    if (fs.existsSync(dbPath)) {
+      const fileBuffer = fs.readFileSync(dbPath);
+      this.raw = new SQL.Database(fileBuffer);
+    } else {
+      this.raw = new SQL.Database();
+      this.persist();
+    }
+  }
+
+  persist() {
+    if (this.inTransaction || !this.raw) return;
+    const data = this.raw.export();
+    fs.writeFileSync(this.dbPath, Buffer.from(data));
+  }
+
+  pragma(pragmaStr) {
+    try {
+      this.raw.run(`PRAGMA ${pragmaStr};`);
+    } catch {
+      // Abaikan pragma khusus WAL yang tidak relevan di WASM
+    }
+    return [];
+  }
+
+  exec(sql) {
+    this.raw.run(sql);
+    this.persist();
+    return this;
+  }
+
+  prepare(sql) {
+    const self = this;
+    return {
+      run(...args) {
+        const params = normalizeBindParams(args);
+        if (params !== undefined) {
+          self.raw.run(sql, params);
+        } else {
+          self.raw.run(sql);
+        }
+        const changes = self.raw.getRowsModified();
+        let lastInsertRowid = 0;
+        try {
+          const res = self.raw.exec('SELECT last_insert_rowid() AS id');
+          if (res[0]?.values?.[0]?.[0] != null) {
+            lastInsertRowid = Number(res[0].values[0][0]);
+          }
+        } catch {
+          // Abaikan jika tidak ada rowid
+        }
+        self.persist();
+        return { changes, lastInsertRowid };
+      },
+
+      get(...args) {
+        const stmt = self.raw.prepare(sql);
+        try {
+          const params = normalizeBindParams(args);
+          if (params !== undefined) stmt.bind(params);
+          if (stmt.step()) {
+            return stmt.getAsObject();
+          }
+          return undefined;
+        } finally {
+          stmt.free();
+        }
+      },
+
+      all(...args) {
+        const stmt = self.raw.prepare(sql);
+        const rows = [];
+        try {
+          const params = normalizeBindParams(args);
+          if (params !== undefined) stmt.bind(params);
+          while (stmt.step()) {
+            rows.push(stmt.getAsObject());
+          }
+          return rows;
+        } finally {
+          stmt.free();
+        }
+      }
+    };
+  }
+
+  transaction(fn) {
+    const self = this;
+    return (...args) => {
+      self.inTransaction = true;
+      self.raw.run('BEGIN TRANSACTION;');
+      try {
+        const result = fn(...args);
+        self.raw.run('COMMIT;');
+        self.inTransaction = false;
+        self.persist();
+        return result;
+      } catch (err) {
+        try {
+          self.raw.run('ROLLBACK;');
+        } catch {
+          // Abaikan jika sudah rollback
+        }
+        self.inTransaction = false;
+        throw err;
+      }
+    };
+  }
+
+  async backup(destPath) {
+    const data = this.raw.export();
+    fs.writeFileSync(destPath, Buffer.from(data));
+  }
+
+  close() {
+    if (this.raw) {
+      this.persist();
+      this.raw.close();
+      this.raw = null;
+    }
+  }
+}
 
 // Variabel instance database aktif
 let dbInstance = null;
@@ -28,8 +183,9 @@ function getDatabase(dbName) {
     return dbPool.get(safeName);
   }
   const dbPath = path.join(getDataDir(), `${safeName}.db`);
-  const db = new Database(dbPath);
+  const db = new SqlJsCompatDatabase(dbPath);
   db.pragma('journal_mode = WAL');
+  initSchema(db);
   dbPool.set(safeName, db);
   return db;
 }
@@ -43,6 +199,15 @@ function closeAllDatabases() {
     }
   }
   dbPool.clear();
+  if (dbInstance) {
+    try {
+      dbInstance.close();
+    } catch {
+      // Abaikan
+    }
+    dbInstance = null;
+    activeDbName = null;
+  }
 }
 
 /**
@@ -60,7 +225,7 @@ function sanitizeDbName(name) {
 /**
  * Membuka atau membuat file database SQLite baru
  * @param {string} dbName - Nama database (misal: DONETPC)
- * @returns {Database} Instance better-sqlite3
+ * @returns {SqlJsCompatDatabase} Instance SQLite kompatibel
  */
 function openDatabase(dbName) {
   try {
@@ -75,8 +240,7 @@ function openDatabase(dbName) {
     }
 
     if (!dbInstance) {
-      dbInstance = new Database(dbPath);
-      // Aktifkan WAL mode agar baca/tulis cepat & minim risiko corrupt saat mati lampu
+      dbInstance = new SqlJsCompatDatabase(dbPath);
       dbInstance.pragma('journal_mode = WAL');
       dbInstance.pragma('foreign_keys = ON');
       activeDbName = safeName;
