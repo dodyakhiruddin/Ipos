@@ -46,7 +46,6 @@
                             ${subtitle ? `<div class="text-[10.5px] text-emerald-100/80 truncate">${esc(subtitle)}</div>` : ''}
                         </div>
                     </div>
-                    <button type="button" onclick="PengaturanModule.close('${esc(subKey)}')" class="text-white/80 hover:text-[#FACC15] font-bold px-2 text-base leading-none" title="Tutup Tab">&times;</button>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
                     ${bodyHtml}

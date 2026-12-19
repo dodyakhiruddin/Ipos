@@ -1,90 +1,149 @@
 /**
- * DatasheetModule - Modul Ribbon Datasheet Edit Massal (Master Data)
- * Gaya desktop iPos 5.0 (#184C22 / #1E5C2A) dengan 4 Level Harga Jual,
- * Dirty Row Tracking (#FEF9C3), Export Excel (.xlsx), dan Import Excel (.xlsx/.csv)
- * dengan pencocokan Kode Item dan preview sebelum simpan.
+ * DatasheetModule - Modul Datasheet Harga Jual Item (Master Data)
+ * Replika presisi desktop iPos 5.0:
+ * - Panel filter 4 baris kompak
+ * - DataGrid putih polos (#FFFFFF) dengan baris terpilih biru (#0284C7) & sel aktif #1E5C2A
+ * - Kolom dinamis untuk 5 Tipe Harga Jual: Tanpa Harga, Satu Harga, Satuan, Jumlah, Level Harga
+ * - Footer action bar bawah (Simpan, Batal, Export Excel, Import Excel | Info Proses, Tutup)
+ * - 5 Template Export Excel polos tanpa warna fill
+ * - Modal Import Item dari Excel, Dialog Peringatan File Terkunci (iPos Profesional 5.0.1.4),
+ *   dan Modal Laporan Proses (Import & Simpan / Info Proses)
+ * - Seluruh ikon menggunakan Custom Inline SVG tajam (tanpa font icon / emoji)
  */
 (function (global) {
     'use strict';
 
     const PANE_ID = 'mpane-datasheet';
     const IMPORT_MODAL_ID = 'ds-import-modal';
+    const WARN_MODAL_ID = 'ds-warn-modal';
+    const REPORT_MODAL_ID = 'ds-report-modal';
     const CONFIRM_MODAL_ID = 'ds-confirm-modal';
-    const PAGE_SIZE = 50;
+    const INITIAL_RENDER_LIMIT = 400;
 
-    const EXPORT_HEADERS = [
-        'No.',
-        'Kode Item',
-        'Barcode',
-        'Nama Item',
-        'Satuan',
-        'Harga Pokok',
-        'Harga Jual 1',
-        'Harga Jual 2',
-        'Harga Jual 3',
-        'Harga Jual 4',
-        'Stok Min',
-        'Rak',
-        'Jenis / Kategori',
-        'Merek',
-        'Status Jual'
-    ];
+    // ==================== CUSTOM INLINE SVG ICONS (SHARP, DESKTOP iPOS 5.0) ====================
+    const SVG = {
+        sortAZ: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <text x="1.5" y="7" font-family="Tahoma,Arial,sans-serif" font-size="6.5" font-weight="700" fill="#1D4ED8">A</text>
+            <text x="1.8" y="14" font-family="Tahoma,Arial,sans-serif" font-size="6.5" font-weight="700" fill="#374151">Z</text>
+            <line x1="11.5" y1="2.5" x2="11.5" y2="13" stroke="#1F2937" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M9 10.6L11.5 13.3L14 10.6" stroke="#1F2937" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        sortZA: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <text x="1.8" y="7" font-family="Tahoma,Arial,sans-serif" font-size="6.5" font-weight="700" fill="#374151">Z</text>
+            <text x="1.5" y="14" font-family="Tahoma,Arial,sans-serif" font-size="6.5" font-weight="700" fill="#1D4ED8">A</text>
+            <line x1="11.5" y1="13.5" x2="11.5" y2="3" stroke="#1F2937" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M9 5.4L11.5 2.7L14 5.4" stroke="#1F2937" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        search: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="6.8" cy="6.8" r="4.5" fill="#DBEAFE" stroke="#0284C7" stroke-width="1.6"/>
+            <path d="M10.2 10.2L14 14" stroke="#0369A1" stroke-width="2" stroke-linecap="round"/>
+            <path d="M5 5.4C5.4 4.8 6.1 4.4 6.8 4.4" stroke="#FFFFFF" stroke-width="1.1" stroke-linecap="round"/>
+        </svg>`,
+        refresh: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M13 8A5 5 0 1 1 11.4 4.3" stroke="#DC2626" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M12.6 2.2V5.3H9.5" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        save: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M2.5 2.5H11.5L13.5 4.5V13.5H2.5V2.5Z" fill="#2563EB" stroke="#1E3A8A" stroke-width="1"/>
+            <rect x="4.5" y="2.5" width="5.5" height="4" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="0.7"/>
+            <rect x="7.8" y="3.2" width="1.2" height="2.6" fill="#1E3A8A"/>
+            <rect x="4" y="8.8" width="8" height="4.7" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="0.7"/>
+            <line x1="5.2" y1="10.4" x2="10.8" y2="10.4" stroke="#9CA3AF" stroke-width="0.9"/>
+            <line x1="5.2" y1="12" x2="9.5" y2="12" stroke="#9CA3AF" stroke-width="0.9"/>
+        </svg>`,
+        cancel: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3.2 6.8C4.4 4.1 7.5 2.8 10.3 4C12.8 5 14 7.7 13.1 10.2C12.2 12.6 9.5 13.9 7 13.1" stroke="#D97706" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M2.5 3.6V7.1H6" stroke="#D97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        excelExport: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="4.2" y="1.8" width="9.8" height="12.4" rx="0.8" fill="#FFFFFF" stroke="#15803D" stroke-width="1.1"/>
+            <line x1="7.5" y1="5" x2="12.2" y2="5" stroke="#86EFAC" stroke-width="1"/>
+            <line x1="7.5" y1="8" x2="12.2" y2="8" stroke="#86EFAC" stroke-width="1"/>
+            <line x1="7.5" y1="11" x2="12.2" y2="11" stroke="#86EFAC" stroke-width="1"/>
+            <rect x="1.5" y="4" width="7.2" height="8" rx="0.8" fill="#16A34A" stroke="#14532D" stroke-width="0.9"/>
+            <path d="M3.5 6L6.7 10M6.7 6L3.5 10" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round"/>
+        </svg>`,
+        excelImport: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="4.2" y="1.8" width="9.8" height="12.4" rx="0.8" fill="#FFFFFF" stroke="#15803D" stroke-width="1.1"/>
+            <rect x="1.5" y="4" width="7.2" height="8" rx="0.8" fill="#15803D" stroke="#14532D" stroke-width="0.9"/>
+            <path d="M3.5 6L6.7 10M6.7 6L3.5 10" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M11.2 6.2V11.2M11.2 11.2L9.4 9.4M11.2 11.2L13 9.4" stroke="#0284C7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        infoDoc: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3 1.8H10.2L13 4.6V14.2H3V1.8Z" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.2" stroke-linejoin="round"/>
+            <path d="M10 1.8V4.8H13" stroke="#2563EB" stroke-width="1.1" stroke-linejoin="round"/>
+            <line x1="5" y1="7.2" x2="11" y2="7.2" stroke="#2563EB" stroke-width="1.1" stroke-linecap="round"/>
+            <line x1="5" y1="9.6" x2="11" y2="9.6" stroke="#2563EB" stroke-width="1.1" stroke-linecap="round"/>
+            <line x1="5" y1="12" x2="8.8" y2="12" stroke="#2563EB" stroke-width="1.1" stroke-linecap="round"/>
+        </svg>`,
+        closeArrow: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M9.5 4L13.2 7.8L9.5 11.6" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12.6 7.8H4.2C3.3 7.8 2.8 8.3 2.8 9.2V12.5" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        closeArrowLeft: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M6.8 3.8L2.8 7.8L6.8 11.8" stroke="#DC2626" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3.4 7.8H11.5C12.5 7.8 13.2 8.5 13.2 9.5V12.4" stroke="#DC2626" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        folderPurple: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M1.8 3.5H6.2L7.7 5.2H14.2V12.8H1.8V3.5Z" fill="#C4B5FD" stroke="#6D28D9" stroke-width="1.1" stroke-linejoin="round"/>
+            <path d="M1.8 6.5H14.2L13.2 12.8H1.8V6.5Z" fill="#A78BFA" stroke="#6D28D9" stroke-width="1" stroke-linejoin="round"/>
+        </svg>`,
+        gearTeal: `<svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M8.6 2H11.4L11.9 4.2C12.5 4.4 13.1 4.7 13.6 5.1L15.7 4.1L17.6 6L16.3 8C16.6 8.6 16.8 9.2 16.9 9.9L19 10.5V13.2L16.8 13.7C16.6 14.3 16.3 14.9 15.9 15.4L16.9 17.5L15 19.4L13 18.1C12.4 18.4 11.8 18.6 11.1 18.7L10.5 20H7.8L7.3 17.8C6.7 17.6 6.1 17.3 5.6 16.9L3.5 17.9L1.6 16L2.9 14C2.6 13.4 2.4 12.8 2.3 12.1L0.5 11.5V8.8L2.7 8.3C2.9 7.7 3.2 7.1 3.6 6.6L2.6 4.5L4.5 2.6L6.5 3.9C7.1 3.6 7.7 3.4 8.4 3.3L8.6 2Z" transform="translate(0.5 -0.8) scale(0.95)" fill="#059669" stroke="#047857" stroke-width="0.9" stroke-linejoin="round"/>
+            <circle cx="10" cy="10" r="3.4" fill="#FFFFFF" stroke="#047857" stroke-width="1.2"/>
+        </svg>`,
+        gearTealSm: `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M8.6 2H11.4L11.9 4.2C12.5 4.4 13.1 4.7 13.6 5.1L15.7 4.1L17.6 6L16.3 8C16.6 8.6 16.8 9.2 16.9 9.9L19 10.5V13.2L16.8 13.7C16.6 14.3 16.3 14.9 15.9 15.4L16.9 17.5L15 19.4L13 18.1C12.4 18.4 11.8 18.6 11.1 18.7L10.5 20H7.8L7.3 17.8C6.7 17.6 6.1 17.3 5.6 16.9L3.5 17.9L1.6 16L2.9 14C2.6 13.4 2.4 12.8 2.3 12.1L0.5 11.5V8.8L2.7 8.3C2.9 7.7 3.2 7.1 3.6 6.6L2.6 4.5L4.5 2.6L6.5 3.9C7.1 3.6 7.7 3.4 8.4 3.3L8.6 2Z" transform="translate(0.5 -0.8) scale(0.95)" fill="#0F9D58" stroke="#047857" stroke-width="0.9" stroke-linejoin="round"/>
+            <circle cx="10" cy="10" r="3.4" fill="#FFFFFF" stroke="#047857" stroke-width="1.2"/>
+        </svg>`,
+        docBlueTitle: `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M3.5 2H11.5L14.5 5V16H3.5V2Z" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.3" stroke-linejoin="round"/>
+            <path d="M11.2 2V5.3H14.5" stroke="#2563EB" stroke-width="1.2" stroke-linejoin="round"/>
+            <line x1="5.8" y1="8.2" x2="12.2" y2="8.2" stroke="#2563EB" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="5.8" y1="10.8" x2="12.2" y2="10.8" stroke="#2563EB" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="5.8" y1="13.4" x2="9.8" y2="13.4" stroke="#2563EB" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>`
+    };
 
-    const EXPORT_COLS = [
-        { wch: 5 },
-        { wch: 15 },
-        { wch: 16 },
-        { wch: 36 },
-        { wch: 8 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 10 },
-        { wch: 8 },
-        { wch: 18 },
-        { wch: 15 },
-        { wch: 15 }
-    ];
+    const PRICE_MODES = {
+        tanpa: { label: 'Tanpa Harga', fileTag: 'Tanpa_Harga' },
+        satu: { label: 'Satu Harga', fileTag: 'Satu_Harga' },
+        satuan: { label: 'Satuan', fileTag: 'Satuan' },
+        jumlah: { label: 'Jumlah', fileTag: 'Jumlah' },
+        level: { label: 'Level Harga', fileTag: 'Level_Harga' }
+    };
 
-    const EDITABLE_COLS = [
-        'code',
-        'barcode',
-        'name',
-        'unit',
-        'cost',
-        'price1',
-        'price2',
-        'price3',
-        'price4',
-        'minStock',
-        'rack',
-        'category',
-        'brand',
-        'sellStatus'
-    ];
-
-    // Internal staging state
-    let _rows = [];
-    let _baselineMap = new Map(); // uid -> JSON snapshot string
-    let _dirtyIds = new Set();    // uids with unsaved changes (edited or imported)
-    let _newIds = new Set();      // uids added via Import Excel (not yet saved)
+    // ==================== INTERNAL STATE ====================
+    let _rows = [];            // Each row represents an item (base) OR a unitConversion row
+    let _baselineMap = new Map();
+    let _dirtyIds = new Set();
+    let _newIds = new Set();
     let _uidCounter = 1;
     let _loadedVersion = -1;
 
-    // Filter & pagination state
-    let _filterKeyword = '';
-    let _filterType = 'ALL';
-    let _filterCategory = 'ALL';
-    let _filterBrand = 'ALL';
-    let _page = 1;
+    // Filters & sorting
+    let _keyword1 = '';
+    let _keyword2 = '';
+    let _filterBrand = '';
+    let _priceMode = 'satu';   // 'tanpa' | 'satu' | 'satuan' | 'jumlah' | 'level'
+    let _sortBy = 'code';      // 'code' | 'name' | 'category' | 'brand' | 'cost'
+    let _sortDir = 'asc';      // 'asc' | 'desc'
+    let _selectedUid = null;
     let _activeCell = { uid: null, col: null };
+    let _renderLimit = INITIAL_RENDER_LIMIT;
     let _eventsBound = false;
-    let _importParsed = []; // [{ action, raw, data, reason }]
-    let _importFileName = '';
 
-    // Helpers
+    // Import & Report state
+    let _importWorkbook = null;
+    let _importFileName = '';
+    let _importSheetNames = [];
+    let _importSelectedSheet = '';
+    let _importIsCsv = false;
+    let _importCsvText = '';
+    let _importProcessing = false;
+    let _lastReport = null;    // { mode: 'import' | 'save', errors: string[] }
+
+    // ==================== HELPERS ====================
     const esc = (v) => (typeof global.esc === 'function'
         ? global.esc(v)
         : String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -102,7 +161,11 @@
         let t = String(v ?? '').replace(/rp/ig, '').replace(/[^\d.,-]/g, '').replace(/(?!^)-/g, '');
         if (!t) return 0;
         if (t.includes('.') && t.includes(',')) {
-            t = t.replace(/\./g, '').replace(',', '.');
+            if (t.lastIndexOf(',') > t.lastIndexOf('.')) {
+                t = t.replace(/\./g, '').replace(',', '.');
+            } else {
+                t = t.replace(/,/g, '');
+            }
         } else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) {
             t = t.replace(/\./g, '');
         } else if (/^-?\d{1,3}(,\d{3})+$/.test(t)) {
@@ -114,32 +177,24 @@
         return Number.isFinite(n) ? n : 0;
     }
 
-    function fmtNum(v) {
+    // Format bulat tanpa ,00 (contoh: 1.500 atau 0)
+    function fmtInt(v) {
         const n = Number(v);
         if (!Number.isFinite(n)) return '0';
         return Math.round(n).toLocaleString('id-ID');
     }
 
-    function parseLevelPrice(it, idx, fallback) {
-        if (!it || !Array.isArray(it.levelPrices)) return fallback;
-        const lv = it.levelPrices[idx];
-        if (!lv) return fallback;
-        if (typeof lv === 'number') return lv;
-        const parsed = parseNum(lv.harga ?? lv.price ?? lv.value);
-        return parsed > 0 ? parsed : fallback;
+    // Format konversi (tanpa ,00 jika bulat, maks 2 desimal jika pecahan)
+    function fmtConv(v) {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0) return '1';
+        if (Math.abs(n - Math.round(n)) < 0.0001) return String(Math.round(n));
+        return n.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
-    function normalizeSellStatus(raw) {
-        const s = String(raw ?? '').trim().toLowerCase();
-        if (!s) return 'aktif';
-        if (s.includes('disc') || s.includes('tidak') || s === 'nonaktif' || s === 'non-aktif' || s === 'inactive' || s === '0') {
-            return 'discontinue';
-        }
-        return 'aktif';
-    }
-
-    function sellStatusLabel(st) {
-        return st === 'discontinue' ? 'Discontinue' : 'Masih dijual';
+    function fmtIposNum(n) {
+        if (typeof global.ipos5FmtNum === 'function') return global.ipos5FmtNum(n);
+        return (Number(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function normalizeItemType(raw) {
@@ -151,116 +206,171 @@
         return 'INV';
     }
 
+    function extractLevelPrice(it, idx, fallback) {
+        if (!it || !Array.isArray(it.levelPrices)) return fallback;
+        const lv = it.levelPrices[idx];
+        if (lv === undefined || lv === null) return fallback;
+        if (typeof lv === 'number') return lv;
+        const parsed = parseNum(lv.harga ?? lv.price ?? lv.value);
+        return parsed > 0 ? parsed : fallback;
+    }
+
+    function extractTier(it, idx) {
+        const tiers = Array.isArray(it?.priceTiers) ? it.priceTiers : [];
+        const t = tiers[idx];
+        if (!t) return { qty: 0, price: 0 };
+        const qty = parseNum(t.min ?? t.qty ?? t.jumlah ?? t.from ?? 0);
+        const price = parseNum(t.harga ?? t.price ?? t.value ?? 0);
+        return { qty: Math.max(0, qty), price: Math.max(0, price) };
+    }
+
     function rowSnapshot(r) {
         return JSON.stringify({
             code: String(r.code || '').trim().toUpperCase(),
             barcode: String(r.barcode || '').trim(),
             name: String(r.name || '').trim(),
+            category: String(r.category || '').trim(),
+            brand: String(r.brand || '').trim(),
+            rack: String(r.rack || '').trim(),
+            conv: Number(r.conv) || 1,
+            itemType: normalizeItemType(r.itemType),
             unit: String(r.unit || 'PCS').trim().toUpperCase(),
             cost: Number(r.cost) || 0,
             price1: Number(r.price1) || 0,
-            price2: Number(r.price2) || 0,
-            price3: Number(r.price3) || 0,
-            price4: Number(r.price4) || 0,
-            minStock: Number(r.minStock) || 0,
-            rack: String(r.rack || '').trim(),
-            category: String(r.category || '').trim(),
-            brand: String(r.brand || '').trim(),
-            sellStatus: normalizeSellStatus(r.sellStatus)
+            q1: Number(r.q1) || 0, h1: Number(r.h1) || 0,
+            q2: Number(r.q2) || 0, h2: Number(r.h2) || 0,
+            q3: Number(r.q3) || 0, h3: Number(r.h3) || 0,
+            q4: Number(r.q4) || 0, h4: Number(r.h4) || 0,
+            lvl1: Number(r.lvl1) || 0,
+            lvl2: Number(r.lvl2) || 0,
+            lvl3: Number(r.lvl3) || 0,
+            lvl4: Number(r.lvl4) || 0,
+            notes: String(r.notes || '').trim(),
+            poin: Number(r.poin) || 0,
+            komisi: Number(r.komisi) || 0
         });
     }
 
-    function itemToRow(it, srcIndex) {
-        const cost = Number(it.cost) || 0;
-        const price1 = Number(it.price) || 0;
-        const price2 = (it.price2 !== undefined && it.price2 !== null && it.price2 !== '')
+    function buildRowsFromItem(it, srcIndex) {
+        const list = [];
+        const cost = Math.round(Number(it.cost) || 0);
+        const price1 = Math.round(Number(it.price) || 0);
+        const lvl1 = Math.round(extractLevelPrice(it, 0, price1));
+        const lvl2 = Math.round((it.price2 !== undefined && it.price2 !== null && it.price2 !== '')
             ? Number(it.price2) || 0
             : (it.wholesalePrice !== undefined && it.wholesalePrice !== null && it.wholesalePrice !== '')
                 ? Number(it.wholesalePrice) || 0
-                : parseLevelPrice(it, 1, price1);
-        const price3 = (it.price3 !== undefined && it.price3 !== null && it.price3 !== '')
+                : extractLevelPrice(it, 1, lvl1));
+        const lvl3 = Math.round((it.price3 !== undefined && it.price3 !== null && it.price3 !== '')
             ? Number(it.price3) || 0
-            : parseLevelPrice(it, 2, price2);
-        const price4 = (it.price4 !== undefined && it.price4 !== null && it.price4 !== '')
+            : extractLevelPrice(it, 2, lvl2));
+        const lvl4 = Math.round((it.price4 !== undefined && it.price4 !== null && it.price4 !== '')
             ? Number(it.price4) || 0
-            : parseLevelPrice(it, 3, price3);
+            : extractLevelPrice(it, 3, lvl3));
+
+        const t0 = extractTier(it, 0);
+        const t1 = extractTier(it, 1);
+        const t2 = extractTier(it, 2);
+        const t3 = extractTier(it, 3);
 
         const rawBarcode = (typeof global.normalizeBarcodeValue === 'function')
             ? (global.normalizeBarcodeValue(it.barcode) || '')
             : String(it.barcode || '');
 
-        return {
+        const code = String(it.code || '').trim().toUpperCase();
+        const baseUnit = String(it.unit || 'PCS').trim().toUpperCase();
+        const notes = String(it.notes || it.description || '').trim();
+        const basePoint = Math.round(parseNum(it.basePoint ?? it.point ?? it.poin ?? 0));
+        const baseKomisi = Math.round(parseNum(it.baseCommission ?? it.commission ?? it.komisi ?? 0));
+
+        // Base row
+        list.push({
             uid: `ds_${_uidCounter++}`,
             srcIndex,
-            origCode: String(it.code || '').trim().toUpperCase(),
-            itemType: normalizeItemType(it.itemType),
-            code: String(it.code || '').trim().toUpperCase(),
+            origCode: code,
+            isBase: true,
+            convIndex: -1,
+            code,
             barcode: String(rawBarcode || '').trim(),
             name: String(it.name || '').trim(),
-            unit: String(it.unit || 'PCS').trim().toUpperCase(),
-            cost,
-            price1,
-            price2,
-            price3,
-            price4,
-            minStock: it.minStock !== undefined && it.minStock !== null ? (Number(it.minStock) || 0) : 0,
-            rack: String(it.rack || '').trim(),
             category: String(it.category || '').trim(),
             brand: String(it.brand || it.merek || '').trim(),
-            sellStatus: normalizeSellStatus(it.sellStatus)
-        };
+            rack: String(it.rack || '').trim(),
+            conv: 1,
+            itemType: normalizeItemType(it.itemType),
+            unit: baseUnit,
+            cost,
+            price1,
+            q1: Math.round(t0.qty), h1: Math.round(t0.price),
+            q2: Math.round(t1.qty), h2: Math.round(t1.price),
+            q3: Math.round(t2.qty), h3: Math.round(t2.price),
+            q4: Math.round(t3.qty), h4: Math.round(t3.price),
+            lvl1,
+            lvl2,
+            lvl3,
+            lvl4,
+            notes,
+            poin: basePoint,
+            komisi: baseKomisi
+        });
+
+        // Additional unit conversion rows (for Satuan mode)
+        const convs = Array.isArray(it.unitConversions) ? it.unitConversions : [];
+        convs.forEach((uc, cIdx) => {
+            if (!uc) return;
+            const ucUnit = String(uc.satuan || uc.unit || '').trim().toUpperCase();
+            if (!ucUnit) return;
+            const convFactor = parseNum(uc.konversi ?? uc.conversion ?? 1) || 1;
+            const ucCost = Math.round(parseNum(uc.hpp ?? uc.cost ?? (cost * convFactor)));
+            const ucPrice = Math.round(parseNum(uc.harga ?? uc.price ?? uc.hargaJual ?? (price1 * convFactor)));
+            list.push({
+                uid: `ds_${_uidCounter++}`,
+                srcIndex,
+                origCode: code,
+                isBase: false,
+                convIndex: cIdx,
+                code,
+                barcode: String(uc.barcode || '').trim(),
+                name: String(it.name || '').trim(),
+                category: String(it.category || '').trim(),
+                brand: String(it.brand || it.merek || '').trim(),
+                rack: String(it.rack || '').trim(),
+                conv: convFactor,
+                itemType: normalizeItemType(it.itemType),
+                unit: ucUnit,
+                cost: ucCost,
+                price1: ucPrice,
+                q1: 0, h1: 0, q2: 0, h2: 0, q3: 0, h3: 0, q4: 0, h4: 0,
+                lvl1: ucPrice, lvl2: ucPrice, lvl3: ucPrice, lvl4: ucPrice,
+                notes: String(uc.notes ?? notes ?? '').trim(),
+                poin: Math.round(parseNum(uc.poin ?? uc.point ?? 0)),
+                komisi: Math.round(parseNum(uc.komisi ?? uc.commission ?? 0))
+            });
+        });
+
+        return list;
     }
 
     function loadFromAppState(force = false) {
         const curVer = typeof global.appDataVersion === 'number' ? global.appDataVersion : 0;
-        if (!force && _dirtyIds.size > 0) {
-            return; // Jangan buang perubahan yang belum disimpan
-        }
-        if (!force && _rows.length > 0 && _loadedVersion === curVer) {
-            return;
-        }
+        if (!force && _dirtyIds.size > 0) return;
+        if (!force && _rows.length > 0 && _loadedVersion === curVer) return;
+
         const items = Array.isArray(getState().items) ? getState().items : [];
         _rows = [];
         _baselineMap.clear();
         _dirtyIds.clear();
         _newIds.clear();
+
         items.forEach((it, idx) => {
             if (!it) return;
-            const r = itemToRow(it, idx);
-            _rows.push(r);
-            _baselineMap.set(r.uid, rowSnapshot(r));
+            const built = buildRowsFromItem(it, idx);
+            built.forEach(r => {
+                _rows.push(r);
+                _baselineMap.set(r.uid, rowSnapshot(r));
+            });
         });
         _loadedVersion = curVer;
-    }
-
-    function getUnitOptions() {
-        const set = new Set(['PCS', 'DUS', 'PAK']);
-        const st = getState();
-        (st.units || []).forEach(u => {
-            const c = String(typeof u === 'string' ? u : (u?.code || u?.name || '')).trim().toUpperCase();
-            if (c) set.add(c);
-        });
-        _rows.forEach(r => {
-            const c = String(r.unit || '').trim().toUpperCase();
-            if (c) set.add(c);
-        });
-        return Array.from(set);
-    }
-
-    function getCategoryOptions() {
-        const seen = new Map();
-        const add = (raw) => {
-            const v = String(raw || '').trim();
-            if (!v) return;
-            const k = v.toLowerCase();
-            if (!seen.has(k)) seen.set(k, v);
-        };
-        const st = getState();
-        (st.itemTypes || []).forEach(t => add(t?.name || t?.code));
-        (st.categories || []).forEach(c => add(typeof c === 'string' ? c : (c?.name || c?.code)));
-        (st.items || []).forEach(it => add(it?.category));
-        _rows.forEach(r => add(r.category));
-        return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
     }
 
     function getBrandOptions() {
@@ -278,399 +388,363 @@
         return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'id'));
     }
 
-    function getFilteredRows() {
-        const q = _filterKeyword.trim().toLowerCase();
-        const type = _filterType;
-        const cat = _filterCategory;
-        const brand = _filterBrand;
+    function getFilteredAndSortedRows() {
+        const q1 = _keyword1.trim().toLowerCase();
+        const q2 = _keyword2.trim().toLowerCase();
+        const brand = _filterBrand.trim().toLowerCase();
+        const isSatuanMode = (_priceMode === 'satuan');
 
-        return _rows.filter(r => {
-            if (type !== 'ALL' && normalizeItemType(r.itemType) !== type) return false;
-            if (cat !== 'ALL' && String(r.category || '').trim().toLowerCase() !== cat.toLowerCase()) return false;
-            if (brand !== 'ALL' && String(r.brand || '').trim().toLowerCase() !== brand.toLowerCase()) return false;
-            if (q) {
-                const hay = [r.code, r.barcode, r.name, r.category, r.brand, r.rack, r.unit]
-                    .map(x => String(x || '').toLowerCase())
-                    .join(' ');
-                const words = q.split(/\s+/).filter(Boolean);
+        const filtered = _rows.filter(r => {
+            if (!isSatuanMode && !r.isBase) return false;
+            if (brand && String(r.brand || '').trim().toLowerCase() !== brand) return false;
+
+            if (q1) {
+                const hay1 = [r.code, r.barcode, r.name, r.notes].map(x => String(x || '').toLowerCase()).join(' ');
+                const words = q1.split(/\s+/).filter(Boolean);
                 for (const w of words) {
-                    if (!hay.includes(w)) return false;
+                    if (!hay1.includes(w)) return false;
+                }
+            }
+            if (q2) {
+                const hay2 = [r.category, r.unit, r.rack].map(x => String(x || '').toLowerCase()).join(' ');
+                const words = q2.split(/\s+/).filter(Boolean);
+                for (const w of words) {
+                    if (!hay2.includes(w)) return false;
                 }
             }
             return true;
         });
+
+        const dir = _sortDir === 'desc' ? -1 : 1;
+        filtered.sort((a, b) => {
+            let cmp = 0;
+            if (_sortBy === 'cost') {
+                cmp = (Number(a.cost) || 0) - (Number(b.cost) || 0);
+            } else {
+                const av = String(a[_sortBy] || '');
+                const bv = String(b[_sortBy] || '');
+                cmp = av.localeCompare(bv, 'id', { numeric: true, sensitivity: 'base' });
+            }
+            if (cmp === 0 && a.code !== b.code) {
+                cmp = String(a.code || '').localeCompare(String(b.code || ''), 'id', { numeric: true });
+            }
+            if (cmp === 0 && a.isBase !== b.isBase) {
+                return a.isBase ? -1 : 1;
+            }
+            return cmp * dir;
+        });
+
+        return filtered;
     }
 
-    function buildSelectOptions(list, selectedVal, includeEmpty = false, emptyLabel = '') {
-        const cur = String(selectedVal ?? '').trim();
-        const hasCur = !cur || list.some(x => String(x).toLowerCase() === cur.toLowerCase());
-        let html = includeEmpty ? `<option value="">${esc(emptyLabel)}</option>` : '';
-        if (!hasCur && cur) {
-            html += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
+    // ==================== COLUMN DEFINITIONS PER PRICE MODE ====================
+    function getColumnsForMode(mode) {
+        const baseLeft = [
+            { key: 'code', label: 'Kode Item', width: 100, align: 'left', type: 'text', upper: true },
+            { key: 'barcode', label: 'Barcode', width: 105, align: 'left', type: 'text' },
+            { key: 'name', label: 'Nama Item', width: 230, align: 'left', type: 'text' },
+            { key: 'category', label: 'Jenis', width: 90, align: 'left', type: 'text' },
+            { key: 'brand', label: 'Merek', width: 75, align: 'left', type: 'text' },
+            { key: 'rack', label: 'Rak', width: 65, align: 'left', type: 'text' }
+        ];
+        const convCol = [{ key: 'conv', label: 'Konversi', width: 70, align: 'right', type: 'conv' }];
+        const itemMid = [
+            { key: 'itemType', label: 'Tipe Item', width: 65, align: 'center', type: 'itemType' },
+            { key: 'unit', label: 'Satuan', width: 60, align: 'center', type: 'text', upper: true },
+            { key: 'cost', label: 'Harga Pokok', width: 90, align: 'right', type: 'num' }
+        ];
+        const endRight = [
+            { key: 'notes', label: 'Keterangan', width: 120, align: 'left', type: 'text' },
+            { key: 'poin', label: 'Poin', width: 55, align: 'right', type: 'num' },
+            { key: 'komisi', label: 'Komisi Sales', width: 85, align: 'right', type: 'num' }
+        ];
+
+        if (mode === 'tanpa') {
+            return [...baseLeft, ...itemMid, ...endRight];
         }
-        for (const v of list) {
-            const sel = String(v).toLowerCase() === cur.toLowerCase() ? 'selected' : '';
-            html += `<option value="${esc(v)}" ${sel}>${esc(v)}</option>`;
+        if (mode === 'satu') {
+            return [
+                ...baseLeft, ...itemMid,
+                { key: 'price1', label: 'Harga Jual', width: 90, align: 'right', type: 'num' },
+                ...endRight
+            ];
         }
-        return html;
+        if (mode === 'satuan') {
+            return [
+                ...baseLeft, ...convCol, ...itemMid,
+                { key: 'price1', label: 'Harga Jual', width: 90, align: 'right', type: 'num' },
+                ...endRight
+            ];
+        }
+        if (mode === 'jumlah') {
+            return [
+                ...baseLeft, ...convCol, ...itemMid,
+                { key: 'q1', label: 'Jumlah 1', width: 65, align: 'right', type: 'num' },
+                { key: 'h1', label: 'Harga 1', width: 85, align: 'right', type: 'num' },
+                { key: 'q2', label: 'Jumlah 2', width: 65, align: 'right', type: 'num' },
+                { key: 'h2', label: 'Harga 2', width: 85, align: 'right', type: 'num' },
+                { key: 'q3', label: 'Jumlah 3', width: 65, align: 'right', type: 'num' },
+                { key: 'h3', label: 'Harga 3', width: 85, align: 'right', type: 'num' },
+                { key: 'q4', label: 'Jumlah 4', width: 65, align: 'right', type: 'num' },
+                { key: 'h4', label: 'Harga 4', width: 85, align: 'right', type: 'num' },
+                ...endRight
+            ];
+        }
+        // mode === 'level' (17 columns matching Excel template)
+        return [
+            ...baseLeft, ...convCol, ...itemMid,
+            { key: 'lvl1', label: 'Harga Level 1', width: 90, align: 'right', type: 'num' },
+            { key: 'lvl2', label: 'Harga Level 2', width: 90, align: 'right', type: 'num' },
+            { key: 'lvl3', label: 'Harga Level 3', width: 90, align: 'right', type: 'num' },
+            { key: 'lvl4', label: 'Harga Level 4', width: 90, align: 'right', type: 'num' },
+            ...endRight
+        ];
     }
 
+    // ==================== MAIN RENDER ====================
     function renderPane(forceReload = false) {
         const host = document.getElementById(PANE_ID);
         if (!host) return;
         loadFromAppState(forceReload);
         bindGlobalShortcutsOnce();
 
-        const cats = getCategoryOptions();
         const brands = getBrandOptions();
-
-        const catFilterOpts = `<option value="ALL">Semua Kategori</option>` +
-            cats.map(c => `<option value="${esc(c)}" ${_filterCategory.toLowerCase() === c.toLowerCase() ? 'selected' : ''}>${esc(c)}</option>`).join('');
-        const brandFilterOpts = `<option value="ALL">Semua Merek</option>` +
+        const brandOpts = `<option value=""></option>` +
             brands.map(b => `<option value="${esc(b)}" ${_filterBrand.toLowerCase() === b.toLowerCase() ? 'selected' : ''}>${esc(b)}</option>`).join('');
 
         const radioOpt = (val, label) => `
             <label class="ipos5-ds-radio">
-                <input type="radio" name="ds-tipe-filter" value="${val}" ${_filterType === val ? 'checked' : ''} onchange="DatasheetModule.setTypeFilter('${val}')">
+                <input type="radio" name="ds-price-mode" value="${val}" ${_priceMode === val ? 'checked' : ''} onchange="DatasheetModule.setPriceMode('${val}')">
                 <span>${esc(label)}</span>
             </label>
         `;
 
         host.innerHTML = `
-            <!-- PANEL FILTER & TOMBOL AKSI (ATAS) -->
-            <div class="ipos5-ds-toolbar">
-                <div class="ipos5-ds-filter-zone">
-                    <!-- Baris 1 -->
-                    <div class="ipos5-ds-frow">
-                        <label class="ipos5-ds-flabel" for="ds-keyword-input">Kata Kunci :</label>
-                        <div class="ipos5-ds-search-group">
-                            <input type="text" id="ds-keyword-input" class="ipos5-ds-input-kw" value="${esc(_filterKeyword)}"
-                                placeholder="Cari kode, barcode, nama, rak..." autocomplete="off"
-                                oninput="DatasheetModule.setKeyword(this.value)"
-                                onkeydown="if(event.key==='Enter'){event.preventDefault();DatasheetModule.applySearch();}">
-                            <button type="button" class="ipos5-ds-icobtn" title="Cari Data [F2]" onclick="DatasheetModule.applySearch()">
-                                <i class="fas fa-search"></i>
-                            </button>
-                            <button type="button" class="ipos5-ds-icobtn" title="Refresh & Muat Ulang Data" onclick="DatasheetModule.refresh()">
-                                <i class="fas fa-sync-alt"></i>
-                            </button>
-                        </div>
-                        <span class="ipos5-ds-flabel-inline">Tipe Item :</span>
-                        <div class="ipos5-ds-radios">
-                            ${radioOpt('ALL', 'Semua')}
-                            ${radioOpt('INV', 'Barang')}
-                            ${radioOpt('ASM', 'Rakitan')}
-                            ${radioOpt('NON-INV', 'Non Inventory')}
-                            ${radioOpt('SRV', 'Jasa')}
-                        </div>
-                    </div>
-                    <!-- Baris 2 -->
-                    <div class="ipos5-ds-frow">
-                        <label class="ipos5-ds-flabel" for="ds-cat-filter">Jenis :</label>
-                        <select id="ds-cat-filter" class="ipos5-ds-select-filter" onchange="DatasheetModule.setCategoryFilter(this.value)">
-                            ${catFilterOpts}
-                        </select>
-                        <label class="ipos5-ds-flabel-inline" for="ds-brand-filter" style="margin-left:10px;">Merek :</label>
-                        <select id="ds-brand-filter" class="ipos5-ds-select-filter" onchange="DatasheetModule.setBrandFilter(this.value)">
-                            ${brandFilterOpts}
-                        </select>
-                        <span id="ds-dirty-pill" class="ipos5-ds-dirty-pill" style="display:none;"></span>
+            <!-- 2. PANEL FILTER ATAS (4 BARIS KOMPAK PERSIS iPOS 5.0) -->
+            <div class="ipos5-ds-filter-panel">
+                <!-- Baris 1 -->
+                <div class="ipos5-ds-frow">
+                    <label class="ipos5-ds-flabel" for="ds-kw1">Kata Kunci 1 :</label>
+                    <input type="text" id="ds-kw1" class="ipos5-ds-input-long" value="${esc(_keyword1)}" autocomplete="off"
+                        oninput="DatasheetModule.setKeyword1(this.value)"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();DatasheetModule.applySearch();}">
+                </div>
+                <!-- Baris 2 -->
+                <div class="ipos5-ds-frow">
+                    <label class="ipos5-ds-flabel" for="ds-kw2">Kata Kunci 2 :</label>
+                    <input type="text" id="ds-kw2" class="ipos5-ds-input-short" value="${esc(_keyword2)}" autocomplete="off"
+                        oninput="DatasheetModule.setKeyword2(this.value)"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();DatasheetModule.applySearch();}">
+                    <span class="ipos5-ds-hint">Jenis / Satuan / Rak</span>
+                    <label class="ipos5-ds-flabel-inline" for="ds-brand">Merek :</label>
+                    <select id="ds-brand" class="ipos5-ds-select" onchange="DatasheetModule.setBrand(this.value)">
+                        ${brandOpts}
+                    </select>
+                </div>
+                <!-- Baris 3 -->
+                <div class="ipos5-ds-frow">
+                    <span class="ipos5-ds-flabel bold">Tipe Harga Jual :</span>
+                    <div class="ipos5-ds-radios">
+                        ${radioOpt('tanpa', 'Tanpa Harga')}
+                        ${radioOpt('satu', 'Satu Harga')}
+                        ${radioOpt('satuan', 'Satuan')}
+                        ${radioOpt('jumlah', 'Jumlah')}
+                        ${radioOpt('level', 'Level Harga')}
                     </div>
                 </div>
-
-                <!-- Zona Kanan: Tombol Aksi -->
-                <div class="ipos5-ds-action-zone">
-                    <button type="button" class="ipos5-ds-btn-save" id="ds-btn-save" onclick="DatasheetModule.save()" title="Simpan Semua Perubahan [F8]">
-                        <i class="fas fa-save"></i>
-                        <span>Simpan Perubahan (F8)</span>
+                <!-- Baris 4 -->
+                <div class="ipos5-ds-frow">
+                    <label class="ipos5-ds-flabel" for="ds-sort-by">Urut berdasar :</label>
+                    <select id="ds-sort-by" class="ipos5-ds-select-sort" onchange="DatasheetModule.setSortBy(this.value)">
+                        <option value="code" ${_sortBy === 'code' ? 'selected' : ''}>Kode Item</option>
+                        <option value="name" ${_sortBy === 'name' ? 'selected' : ''}>Nama Item</option>
+                        <option value="category" ${_sortBy === 'category' ? 'selected' : ''}>Jenis</option>
+                        <option value="brand" ${_sortBy === 'brand' ? 'selected' : ''}>Merek</option>
+                        <option value="cost" ${_sortBy === 'cost' ? 'selected' : ''}>Harga Pokok</option>
+                    </select>
+                    <button type="button" id="ds-sort-asc" class="ipos5-ds-sort-btn${_sortDir === 'asc' ? ' active' : ''}" title="Urut Naik (A-Z)" onclick="DatasheetModule.setSortDir('asc')">
+                        ${SVG.sortAZ}
                     </button>
-                    <button type="button" class="ipos5-ds-btn-cancel" id="ds-btn-cancel" onclick="DatasheetModule.cancel()" title="Batalkan Perubahan Belum Disimpan [Esc]">
-                        <i class="fas fa-undo"></i>
-                        <span>Batal (Esc)</span>
+                    <button type="button" id="ds-sort-desc" class="ipos5-ds-sort-btn${_sortDir === 'desc' ? ' active' : ''}" title="Urut Turun (Z-A)" onclick="DatasheetModule.setSortDir('desc')">
+                        ${SVG.sortZA}
                     </button>
-                    <button type="button" class="ipos5-ds-btn-import" onclick="DatasheetModule.openImportModal()" title="Import Data Item dari Excel / CSV">
-                        <i class="fas fa-file-upload"></i>
-                        <span>Import Excel</span>
+                    <button type="button" class="ipos5-ds-icon-btn" title="Cari Data [F2]" onclick="DatasheetModule.applySearch()">
+                        ${SVG.search}
                     </button>
-                    <button type="button" class="ipos5-ds-btn-export" onclick="DatasheetModule.exportExcel()" title="Export Data Sesuai Filter ke Excel">
-                        <i class="fas fa-file-excel"></i>
-                        <span>Export Excel</span>
+                    <button type="button" class="ipos5-ds-icon-btn" title="Refresh Data" onclick="DatasheetModule.refresh()">
+                        ${SVG.refresh}
                     </button>
-                    <button type="button" class="ipos5-ds-btn-close" onclick="DatasheetModule.close()" title="Tutup Modul Datasheet">
-                        <i class="fas fa-door-open"></i>
-                        <span>Tutup</span>
-                    </button>
+                    <span class="ipos5-ds-total" id="ds-total-text">Total data yang ditemukan : 0.</span>
                 </div>
             </div>
 
-            <!-- DATAGRID EDIT MASSAL (TENGAH - FULL WIDTH & SCROLLABLE) -->
+            <!-- 3. DATAGRID EDIT MASSAL (PUTIH POLOS #FFFFFF) -->
             <div class="ipos5-ds-grid-wrap" id="ds-grid-wrap">
                 <table class="ipos5-ds-grid" id="ds-table">
-                    <colgroup>
-                        <col style="width:36px;">
-                        <col style="width:105px;">
-                        <col style="width:115px;">
-                        <col style="min-width:220px;">
-                        <col style="width:65px;">
-                        <col style="width:95px;">
-                        <col style="width:95px;">
-                        <col style="width:95px;">
-                        <col style="width:95px;">
-                        <col style="width:95px;">
-                        <col style="width:65px;">
-                        <col style="width:65px;">
-                        <col style="width:115px;">
-                        <col style="width:95px;">
-                        <col style="width:95px;">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th class="center">No.</th>
-                            <th class="left">Kode Item</th>
-                            <th class="left">Barcode</th>
-                            <th class="left">Nama Item</th>
-                            <th class="center">Satuan</th>
-                            <th class="right">Harga Pokok</th>
-                            <th class="right">Harga Jual 1</th>
-                            <th class="right">Harga Jual 2</th>
-                            <th class="right">Harga Jual 3</th>
-                            <th class="right">Harga Jual 4</th>
-                            <th class="right">Stok Min</th>
-                            <th class="left">Rak</th>
-                            <th class="left">Jenis / Kategori</th>
-                            <th class="left">Merek</th>
-                            <th class="center">Status Jual</th>
-                        </tr>
-                    </thead>
+                    <colgroup id="ds-colgroup"></colgroup>
+                    <thead id="ds-thead"></thead>
                     <tbody id="ds-tbody"></tbody>
                 </table>
             </div>
 
-            <!-- FOOTER STATUS & PAGINATION (BAWAH - TINGGI 30px) -->
-            <div class="ipos5-ds-footer" id="ds-footer">
-                <div class="ipos5-ds-footer-left" id="ds-footer-left"></div>
+            <!-- 4. FOOTER ACTION BAR (BAWAH — 42px) -->
+            <div class="ipos5-ds-footer">
+                <div class="ipos5-ds-footer-left">
+                    <button type="button" class="ipos5-ds-act-btn ipos5-ds-btn-simpan" onclick="DatasheetModule.save()" title="Simpan Perubahan [F8]">
+                        ${SVG.save}
+                        <span>Simpan</span>
+                    </button>
+                    <button type="button" class="ipos5-ds-act-btn ipos5-ds-btn-batal" onclick="DatasheetModule.cancel()" title="Batalkan Perubahan [Esc]">
+                        ${SVG.cancel}
+                        <span>Batal</span>
+                    </button>
+                    <button type="button" class="ipos5-ds-act-btn ipos5-ds-btn-export" onclick="DatasheetModule.exportExcel()" title="Export Data ke Excel">
+                        ${SVG.excelExport}
+                        <span>Export Excel</span>
+                    </button>
+                    <button type="button" class="ipos5-ds-act-btn ipos5-ds-btn-import" onclick="DatasheetModule.openImportModal()" title="Import Item dari Excel">
+                        ${SVG.excelImport}
+                        <span>Import Excel</span>
+                    </button>
+                </div>
                 <div class="ipos5-ds-footer-right">
-                    Petunjuk: Tekan Enter untuk pindah baris, [F8] Simpan, [Esc] Batal, [F2] Cari
+                    <button type="button" id="ds-btn-info-proses" class="ipos5-ds-act-btn ipos5-ds-btn-info" style="display:${_lastReport ? 'inline-flex' : 'none'};" onclick="DatasheetModule.openLastReport()" title="Buka Laporan Proses Terakhir">
+                        ${SVG.infoDoc}
+                        <span>Info Proses</span>
+                    </button>
+                    <button type="button" class="ipos5-ds-act-btn ipos5-ds-btn-tutup" onclick="DatasheetModule.close()" title="Tutup Modul Datasheet">
+                        ${SVG.closeArrow}
+                        <span>Tutup</span>
+                    </button>
                 </div>
             </div>
         `;
 
-        renderTableAndFooter();
+        renderTable();
     }
 
-    function renderTableAndFooter() {
+    function renderTable() {
+        const colgroup = document.getElementById('ds-colgroup');
+        const thead = document.getElementById('ds-thead');
         const tbody = document.getElementById('ds-tbody');
-        const footerLeft = document.getElementById('ds-footer-left');
-        if (!tbody || !footerLeft) return;
+        const totalEl = document.getElementById('ds-total-text');
+        if (!colgroup || !thead || !tbody) return;
 
-        const filtered = getFilteredRows();
-        const total = filtered.length;
-        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        if (_page > totalPages) _page = totalPages;
-        if (_page < 1) _page = 1;
+        const cols = getColumnsForMode(_priceMode);
+        const list = getFilteredAndSortedRows();
 
-        const startIdx = (total === 0) ? 0 : (_page - 1) * PAGE_SIZE;
-        const endIdx = Math.min(total, startIdx + PAGE_SIZE);
-        const pageRows = filtered.slice(startIdx, endIdx);
+        if (totalEl) {
+            totalEl.textContent = `Total data yang ditemukan : ${list.length}.`;
+        }
 
-        const units = getUnitOptions();
-        const cats = getCategoryOptions();
-        const brands = getBrandOptions();
+        // Update sort button states
+        document.getElementById('ds-sort-asc')?.classList.toggle('active', _sortDir === 'asc');
+        document.getElementById('ds-sort-desc')?.classList.toggle('active', _sortDir === 'desc');
 
-        if (!pageRows.length) {
-            tbody.innerHTML = `
-                <tr class="ds-empty-row">
-                    <td colspan="15" style="text-align:center; padding:26px 12px; color:#6B7280; font-style:italic; background:#FFFFFF;">
-                        Tidak ada item yang sesuai dengan filter aktif.
-                    </td>
-                </tr>
-            `;
-        } else {
-            tbody.innerHTML = pageRows.map((r, i) => {
-                const rowNo = startIdx + i + 1;
-                const isDirty = _dirtyIds.has(r.uid);
-                const isNew = _newIds.has(r.uid);
-                const trCls = isDirty ? 'ds-dirty' : '';
-                const actCls = (col) => (_activeCell.uid === r.uid && _activeCell.col === col) ? 'ds-cell-active' : '';
-                const badgeTitle = isNew
-                    ? 'Baris baru hasil Import Excel (belum disimpan)'
-                    : (isDirty ? 'Baris berubah (belum disimpan)' : '');
+        // Default selection to first row if current selected not present
+        if (list.length > 0 && (!_selectedUid || !list.some(r => r.uid === _selectedUid))) {
+            _selectedUid = list[0].uid;
+        }
 
-                const unitOpts = buildSelectOptions(units, r.unit || 'PCS', false);
-                const catOpts = buildSelectOptions(cats, r.category || '', true, '-');
-                const brandOpts = buildSelectOptions(brands, r.brand || '', true, '-');
+        colgroup.innerHTML = `<col style="width:22px;">` +
+            cols.map(c => `<col style="width:${c.width}px;">`).join('');
 
-                return `
-                    <tr data-uid="${esc(r.uid)}" class="${trCls}" title="${esc(badgeTitle)}">
-                        <td class="ds-ro center">${rowNo}${isNew ? '<span class="ds-new-dot" title="Baru">*</span>' : ''}</td>
-                        <td class="ds-cell ${actCls('code')}">
-                            <input type="text" class="ds-inp left mono uppercase" data-uid="${esc(r.uid)}" data-col="code" value="${esc(r.code)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','code',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','code',false)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','code',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','code')">
-                        </td>
-                        <td class="ds-cell ${actCls('barcode')}">
-                            <input type="text" class="ds-inp left mono" data-uid="${esc(r.uid)}" data-col="barcode" value="${esc(r.barcode)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','barcode',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','barcode',false)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','barcode',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','barcode')">
-                        </td>
-                        <td class="ds-cell ${actCls('name')}">
-                            <input type="text" class="ds-inp left" data-uid="${esc(r.uid)}" data-col="name" value="${esc(r.name)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','name',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','name',false)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','name',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','name')">
-                        </td>
-                        <td class="ds-cell ${actCls('unit')}">
-                            <select class="ds-sel center" data-uid="${esc(r.uid)}" data-col="unit"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','unit',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','unit',false)"
-                                onchange="DatasheetModule.onCellInput(this,'${esc(r.uid)}','unit',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','unit')">${unitOpts}</select>
-                        </td>
-                        <td class="ds-cell ${actCls('cost')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="cost" value="${fmtNum(r.cost)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','cost',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','cost',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','cost',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','cost')">
-                        </td>
-                        <td class="ds-cell ${actCls('price1')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="price1" value="${fmtNum(r.price1)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','price1',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','price1',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','price1',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','price1')">
-                        </td>
-                        <td class="ds-cell ${actCls('price2')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="price2" value="${fmtNum(r.price2)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','price2',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','price2',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','price2',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','price2')">
-                        </td>
-                        <td class="ds-cell ${actCls('price3')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="price3" value="${fmtNum(r.price3)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','price3',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','price3',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','price3',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','price3')">
-                        </td>
-                        <td class="ds-cell ${actCls('price4')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="price4" value="${fmtNum(r.price4)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','price4',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','price4',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','price4',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','price4')">
-                        </td>
-                        <td class="ds-cell ${actCls('minStock')}">
-                            <input type="text" inputmode="numeric" class="ds-inp right mono" data-uid="${esc(r.uid)}" data-col="minStock" value="${fmtNum(r.minStock)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','minStock',true)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','minStock',true)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','minStock',true)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','minStock')">
-                        </td>
-                        <td class="ds-cell ${actCls('rack')}">
-                            <input type="text" class="ds-inp left" data-uid="${esc(r.uid)}" data-col="rack" value="${esc(r.rack)}"
-                                autocomplete="off"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','rack',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','rack',false)"
-                                oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','rack',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','rack')">
-                        </td>
-                        <td class="ds-cell ${actCls('category')}">
-                            <select class="ds-sel left" data-uid="${esc(r.uid)}" data-col="category"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','category',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','category',false)"
-                                onchange="DatasheetModule.onCellInput(this,'${esc(r.uid)}','category',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','category')">${catOpts}</select>
-                        </td>
-                        <td class="ds-cell ${actCls('brand')}">
-                            <select class="ds-sel left" data-uid="${esc(r.uid)}" data-col="brand"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','brand',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','brand',false)"
-                                onchange="DatasheetModule.onCellInput(this,'${esc(r.uid)}','brand',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','brand')">${brandOpts}</select>
-                        </td>
-                        <td class="ds-cell ${actCls('sellStatus')}">
-                            <select class="ds-sel center" data-uid="${esc(r.uid)}" data-col="sellStatus"
-                                onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','sellStatus',false)"
-                                onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','sellStatus',false)"
-                                onchange="DatasheetModule.onCellInput(this,'${esc(r.uid)}','sellStatus',false)"
-                                onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','sellStatus')">
-                                <option value="aktif" ${r.sellStatus !== 'discontinue' ? 'selected' : ''}>Masih dijual</option>
-                                <option value="discontinue" ${r.sellStatus === 'discontinue' ? 'selected' : ''}>Discontinue</option>
-                            </select>
-                        </td>
-                    </tr>
-                `;
+        thead.innerHTML = `<tr><th class="center"></th>` +
+            cols.map(c => `<th class="${c.align}">${esc(c.label)}</th>`).join('') +
+            `</tr>`;
+
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${cols.length + 1}" style="height:40px;text-align:center;color:#6B7280;background:#FFFFFF;">Tidak ada data yang ditemukan.</td></tr>`;
+            return;
+        }
+
+        const slice = list.slice(0, _renderLimit);
+        const htmlRows = slice.map(r => {
+            const isSel = r.uid === _selectedUid;
+            const cellsHtml = cols.map(c => {
+                const isAct = (_activeCell.uid === r.uid && _activeCell.col === c.key);
+                const tdCls = isAct ? 'ds-cell-active' : '';
+                if (c.type === 'itemType') {
+                    const cur = normalizeItemType(r.itemType);
+                    return `<td class="${tdCls}">
+                        <select class="ds-sel center" data-uid="${esc(r.uid)}" data-col="${c.key}"
+                            onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','${c.key}','text')"
+                            onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','${c.key}','text')"
+                            onchange="DatasheetModule.onCellInput(this,'${esc(r.uid)}','${c.key}','text')"
+                            onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','${c.key}')">
+                            <option value="INV" ${cur === 'INV' ? 'selected' : ''}>INV</option>
+                            <option value="SRV" ${cur === 'SRV' ? 'selected' : ''}>SRV</option>
+                            <option value="ASM" ${cur === 'ASM' ? 'selected' : ''}>ASM</option>
+                            <option value="NON-INV" ${cur === 'NON-INV' ? 'selected' : ''}>NON-INV</option>
+                        </select>
+                    </td>`;
+                }
+                if (c.type === 'num') {
+                    return `<td class="${tdCls}">
+                        <input type="text" inputmode="numeric" class="ds-inp right" data-uid="${esc(r.uid)}" data-col="${c.key}"
+                            value="${fmtInt(r[c.key])}" autocomplete="off"
+                            onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','${c.key}','num')"
+                            onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','${c.key}','num')"
+                            oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','${c.key}','num')"
+                            onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','${c.key}')">
+                    </td>`;
+                }
+                if (c.type === 'conv') {
+                    return `<td class="${tdCls}">
+                        <input type="text" inputmode="decimal" class="ds-inp right" data-uid="${esc(r.uid)}" data-col="${c.key}"
+                            value="${fmtConv(r.conv)}" autocomplete="off"
+                            onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','${c.key}','conv')"
+                            onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','${c.key}','conv')"
+                            oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','${c.key}','conv')"
+                            onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','${c.key}')">
+                    </td>`;
+                }
+                const upperCls = c.upper ? ' uppercase' : '';
+                return `<td class="${tdCls}">
+                    <input type="text" class="ds-inp ${c.align}${upperCls}" data-uid="${esc(r.uid)}" data-col="${c.key}"
+                        value="${esc(r[c.key] ?? '')}" autocomplete="off"
+                        onfocus="DatasheetModule.onCellFocus(this,'${esc(r.uid)}','${c.key}','text')"
+                        onblur="DatasheetModule.onCellBlur(this,'${esc(r.uid)}','${c.key}','text')"
+                        oninput="DatasheetModule.onCellInput(this,'${esc(r.uid)}','${c.key}','text')"
+                        onkeydown="DatasheetModule.onCellKeydown(event,'${esc(r.uid)}','${c.key}')">
+                </td>`;
             }).join('');
+
+            return `<tr data-uid="${esc(r.uid)}" class="${isSel ? 'ds-row-selected' : ''}" onclick="DatasheetModule.selectRow('${esc(r.uid)}')">
+                <td class="ds-sel-indicator" onclick="DatasheetModule.selectRow('${esc(r.uid)}')">${isSel ? '&#9656;' : ''}</td>
+                ${cellsHtml}
+            </tr>`;
+        }).join('');
+
+        let moreHtml = '';
+        if (list.length > _renderLimit) {
+            const remain = list.length - _renderLimit;
+            moreHtml = `<tr><td colspan="${cols.length + 1}" style="height:26px;text-align:center;background:#F3F4F6;cursor:pointer;color:#0284C7;font-weight:700;" onclick="DatasheetModule.loadMore()">Tampilkan ${Math.min(400, remain)} baris berikutnya (tersisa ${remain} data)</td></tr>`;
         }
 
-        // Pagination buttons (windowed max 7 page numbers)
-        let pgBtns = '';
-        const makePgBtn = (label, targetPage, disabled, active = false, title = '') =>
-            `<button type="button" class="ipos5-ds-pgbtn${active ? ' active' : ''}" ${disabled ? 'disabled' : ''} title="${esc(title)}" onclick="DatasheetModule.goToPage(${targetPage})">${esc(label)}</button>`;
-
-        pgBtns += makePgBtn('<<', 1, _page <= 1, false, 'Halaman Pertama');
-        pgBtns += makePgBtn('<', _page - 1, _page <= 1, false, 'Halaman Sebelumnya');
-
-        let pStart = Math.max(1, _page - 2);
-        let pEnd = Math.min(totalPages, pStart + 4);
-        pStart = Math.max(1, pEnd - 4);
-        for (let p = pStart; p <= pEnd; p++) {
-            pgBtns += makePgBtn(String(p), p, false, p === _page, `Halaman ${p}`);
-        }
-
-        pgBtns += makePgBtn('>', _page + 1, _page >= totalPages, false, 'Halaman Berikutnya');
-        pgBtns += makePgBtn('>>', totalPages, _page >= totalPages, false, 'Halaman Terakhir');
-
-        const rangeText = total === 0
-            ? 'Menampilkan baris 0'
-            : `Menampilkan baris ${startIdx + 1} s/d ${endIdx}`;
-
-        footerLeft.innerHTML = `
-            <span>Total Data: <b>${total}</b> Item</span>
-            <span class="ipos5-ds-fsep">|</span>
-            <span>${rangeText}</span>
-            <span class="ipos5-ds-fsep">|</span>
-            <span>Halaman <b>${_page}</b> / <b>${totalPages}</b></span>
-            <span class="ipos5-ds-pgwrap">${pgBtns}</span>
-        `;
-
-        syncDirtyIndicator();
+        tbody.innerHTML = htmlRows + moreHtml;
     }
 
-    function syncDirtyIndicator() {
-        const pill = document.getElementById('ds-dirty-pill');
-        const saveBtn = document.getElementById('ds-btn-save');
-        const count = _dirtyIds.size;
-        if (pill) {
-            if (count > 0) {
-                const newCount = _newIds.size;
-                pill.style.display = 'inline-flex';
-                pill.textContent = newCount > 0
-                    ? `${count} baris belum disimpan (${newCount} baru)`
-                    : `${count} baris belum disimpan`;
-            } else {
-                pill.style.display = 'none';
-                pill.textContent = '';
-            }
+    function loadMore() {
+        _renderLimit += 400;
+        renderTable();
+    }
+
+    function selectRow(uid) {
+        if (_selectedUid === uid) return;
+        const prev = document.querySelector('#ds-tbody tr.ds-row-selected');
+        if (prev) {
+            prev.classList.remove('ds-row-selected');
+            const ind = prev.querySelector('.ds-sel-indicator');
+            if (ind) ind.innerHTML = '';
         }
-        if (saveBtn) {
-            saveBtn.classList.toggle('has-dirty', count > 0);
+        _selectedUid = uid;
+        const escUid = (global.CSS && CSS.escape) ? CSS.escape(uid) : uid;
+        const next = document.querySelector(`#ds-tbody tr[data-uid="${escUid}"]`);
+        if (next) {
+            next.classList.add('ds-row-selected');
+            const ind = next.querySelector('.ds-sel-indicator');
+            if (ind) ind.innerHTML = '&#9656;';
         }
     }
 
@@ -685,42 +759,46 @@
         const dirty = isNew || (baseline !== rowSnapshot(row));
         if (dirty) _dirtyIds.add(row.uid);
         else _dirtyIds.delete(row.uid);
-
-        const tr = document.querySelector(`#ds-tbody tr[data-uid="${CSS.escape ? CSS.escape(row.uid) : row.uid}"]`);
-        if (tr) {
-            tr.classList.toggle('ds-dirty', dirty);
-            tr.title = isNew
-                ? 'Baris baru hasil Import Excel (belum disimpan)'
-                : (dirty ? 'Baris berubah (belum disimpan)' : '');
-        }
-        syncDirtyIndicator();
     }
 
-    function onCellFocus(el, uid, col, isNumeric) {
+    function onCellFocus(el, uid, col, type) {
+        selectRow(uid);
         _activeCell = { uid, col };
         document.querySelectorAll('#ds-tbody td.ds-cell-active').forEach(td => td.classList.remove('ds-cell-active'));
         el.closest('td')?.classList.add('ds-cell-active');
-        if (isNumeric) {
+        if (type === 'num') {
             const row = findRow(uid);
-            const rawNum = row ? (Number(row[col]) || 0) : parseNum(el.value);
-            el.value = rawNum === 0 ? '0' : String(rawNum);
-            requestAnimationFrame(() => {
-                try { el.select(); } catch (_) {}
-            });
+            const raw = row ? (Number(row[col]) || 0) : parseNum(el.value);
+            el.value = String(Math.round(raw));
+            requestAnimationFrame(() => { try { el.select(); } catch (_) {} });
+        } else if (type === 'conv') {
+            const row = findRow(uid);
+            const raw = row ? (Number(row.conv) || 1) : (parseNum(el.value) || 1);
+            el.value = String(raw);
+            requestAnimationFrame(() => { try { el.select(); } catch (_) {} });
         }
     }
 
-    function onCellBlur(el, uid, col, isNumeric) {
+    function onCellBlur(el, uid, col, type) {
         el.closest('td')?.classList.remove('ds-cell-active');
         const row = findRow(uid);
         if (!row) return;
-        if (isNumeric) {
-            const num = Math.max(0, parseNum(el.value));
-            row[col] = num;
-            el.value = fmtNum(num);
-        } else if (col === 'code') {
+        if (type === 'num') {
+            const val = Math.max(0, Math.round(parseNum(el.value)));
+            row[col] = val;
+            el.value = fmtInt(val);
+            if (_priceMode === 'satu' && col === 'price1' && row.isBase) {
+                row.lvl1 = val;
+            } else if (_priceMode === 'level' && col === 'lvl1' && row.isBase) {
+                row.price1 = val;
+            }
+        } else if (type === 'conv') {
+            const val = Math.max(0.01, parseNum(el.value) || 1);
+            row.conv = val;
+            el.value = fmtConv(val);
+        } else if (col === 'code' || col === 'unit') {
             const clean = String(el.value || '').trim().toUpperCase();
-            row.code = clean;
+            row[col] = clean;
             el.value = clean;
         } else {
             row[col] = String(el.value ?? '').trim();
@@ -728,13 +806,15 @@
         updateRowDirtyState(row);
     }
 
-    function onCellInput(el, uid, col, isNumeric) {
+    function onCellInput(el, uid, col, type) {
         const row = findRow(uid);
         if (!row) return;
-        if (isNumeric) {
-            row[col] = Math.max(0, parseNum(el.value));
-        } else if (col === 'code') {
-            row.code = String(el.value || '').toUpperCase();
+        if (type === 'num') {
+            row[col] = Math.max(0, Math.round(parseNum(el.value)));
+        } else if (type === 'conv') {
+            row.conv = Math.max(0.01, parseNum(el.value) || 1);
+        } else if (col === 'code' || col === 'unit') {
+            row[col] = String(el.value || '').toUpperCase();
         } else {
             row[col] = String(el.value ?? '');
         }
@@ -742,268 +822,136 @@
     }
 
     function onCellKeydown(e, uid, col) {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.target.tagName === 'INPUT')) {
             e.preventDefault();
-            const tr = e.target.closest('tr');
-            if (!tr) return;
-            const nextTr = tr.nextElementSibling;
-            if (nextTr && nextTr.dataset && nextTr.dataset.uid) {
-                const target = nextTr.querySelector(`[data-col="${col}"]`);
-                if (target) {
-                    target.focus();
-                    return;
-                }
-            }
-            // Jika di baris terakhir halaman dan masih ada halaman berikutnya
-            const totalPages = Math.max(1, Math.ceil(getFilteredRows().length / PAGE_SIZE));
-            if (_page < totalPages) {
-                _page += 1;
-                renderTableAndFooter();
-                const firstRow = document.querySelector('#ds-tbody tr[data-uid]');
-                const target = firstRow?.querySelector(`[data-col="${col}"]`);
-                if (target) target.focus();
-            }
-            return;
-        }
-        if (e.key === 'ArrowDown' && e.target.tagName === 'INPUT') {
             const nextTr = e.target.closest('tr')?.nextElementSibling;
             const target = nextTr?.querySelector(`[data-col="${col}"]`);
-            if (target) {
-                e.preventDefault();
-                target.focus();
-            }
+            if (target) target.focus();
             return;
         }
         if (e.key === 'ArrowUp' && e.target.tagName === 'INPUT') {
+            e.preventDefault();
             const prevTr = e.target.closest('tr')?.previousElementSibling;
             const target = prevTr?.querySelector(`[data-col="${col}"]`);
-            if (target) {
-                e.preventDefault();
-                target.focus();
-            }
+            if (target) target.focus();
         }
     }
 
-    // Filter handlers
-    function setKeyword(val) {
-        _filterKeyword = String(val || '');
-        _page = 1;
-        renderTableAndFooter();
+    // ==================== FILTER & SORT HANDLERS ====================
+    function setKeyword1(val) {
+        _keyword1 = String(val || '');
+        _renderLimit = INITIAL_RENDER_LIMIT;
+        renderTable();
+    }
+
+    function setKeyword2(val) {
+        _keyword2 = String(val || '');
+        _renderLimit = INITIAL_RENDER_LIMIT;
+        renderTable();
+    }
+
+    function setBrand(val) {
+        _filterBrand = String(val || '');
+        _renderLimit = INITIAL_RENDER_LIMIT;
+        renderTable();
+    }
+
+    function setPriceMode(val) {
+        if (PRICE_MODES[val]) {
+            _priceMode = val;
+            _renderLimit = INITIAL_RENDER_LIMIT;
+            renderTable();
+        }
+    }
+
+    function setSortBy(val) {
+        _sortBy = val || 'code';
+        renderTable();
+    }
+
+    function setSortDir(dir) {
+        _sortDir = (dir === 'desc') ? 'desc' : 'asc';
+        renderTable();
     }
 
     function applySearch() {
-        const el = document.getElementById('ds-keyword-input');
-        if (el) _filterKeyword = el.value;
-        _page = 1;
-        renderTableAndFooter();
-    }
-
-    function setTypeFilter(val) {
-        _filterType = val || 'ALL';
-        _page = 1;
-        renderTableAndFooter();
-    }
-
-    function setCategoryFilter(val) {
-        _filterCategory = val || 'ALL';
-        _page = 1;
-        renderTableAndFooter();
-    }
-
-    function setBrandFilter(val) {
-        _filterBrand = val || 'ALL';
-        _page = 1;
-        renderTableAndFooter();
-    }
-
-    function goToPage(p) {
-        const totalPages = Math.max(1, Math.ceil(getFilteredRows().length / PAGE_SIZE));
-        _page = Math.max(1, Math.min(totalPages, Number(p) || 1));
-        renderTableAndFooter();
-        const wrap = document.getElementById('ds-grid-wrap');
-        if (wrap) wrap.scrollTop = 0;
+        const kw1 = document.getElementById('ds-kw1');
+        const kw2 = document.getElementById('ds-kw2');
+        const br = document.getElementById('ds-brand');
+        if (kw1) _keyword1 = kw1.value;
+        if (kw2) _keyword2 = kw2.value;
+        if (br) _filterBrand = br.value;
+        _renderLimit = INITIAL_RENDER_LIMIT;
+        renderTable();
     }
 
     function refresh() {
         if (_dirtyIds.size > 0) {
             showConfirmModal(
-                'Ada Perubahan Belum Disimpan',
-                `Terdapat ${_dirtyIds.size} baris berubah/hasil import yang belum disimpan. Muat ulang data akan membuang perubahan tersebut.`,
+                'Konfirmasi Refresh',
+                `Terdapat ${_dirtyIds.size} baris perubahan yang belum disimpan. Muat ulang data akan membuang perubahan tersebut.`,
                 [
-                    { label: 'Muat Ulang (Buang)', cls: 'ipos5-ds-btn-close', action: () => { _dirtyIds.clear(); _newIds.clear(); renderPane(true); toast('Data Datasheet dimuat ulang.', 'info'); } },
-                    { label: 'Batal', cls: 'ipos5-ds-btn-cancel', action: () => {} }
+                    { label: 'Ya, Refresh', action: () => { _dirtyIds.clear(); _newIds.clear(); renderPane(true); } },
+                    { label: 'Batal', action: () => {} }
                 ]
             );
             return;
         }
         renderPane(true);
-        toast('Data Datasheet berhasil diperbarui.', 'info');
     }
 
+    // ==================== SAVE / CANCEL / CLOSE ====================
     function buildLevelPrices(existingLevels, row) {
         const cost = Number(row.cost) || 0;
         const marginPct = (p) => {
             if (!cost || cost <= 0) return '0,00';
             return (((p - cost) / cost) * 100).toFixed(2).replace('.', ',');
         };
-        const fmtIpos = (n) => (typeof global.ipos5FmtNum === 'function')
-            ? global.ipos5FmtNum(n)
-            : (Number(n) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-        const defaults = [
-            { name: 'Level 1 (Umum)', p: row.price1 },
-            { name: 'Level 2 (Member)', p: row.price2 },
-            { name: 'Level 3 (Grosir)', p: row.price3 },
-            { name: 'Level 4 (Partai)', p: row.price4 }
+        const defs = [
+            { name: 'Level 1 (Umum)', p: row.lvl1 },
+            { name: 'Level 2 (Member)', p: row.lvl2 },
+            { name: 'Level 3 (Grosir)', p: row.lvl3 },
+            { name: 'Level 4 (Partai)', p: row.lvl4 }
         ];
         const prev = Array.isArray(existingLevels) ? existingLevels : [];
-        return defaults.map((d, i) => ({
+        return defs.map((d, i) => ({
             name: (prev[i] && prev[i].name) ? prev[i].name : d.name,
             margin: marginPct(d.p),
-            harga: fmtIpos(d.p)
+            harga: fmtIposNum(d.p)
         }));
     }
 
-    async function save() {
-        if (_dirtyIds.size === 0) {
-            toast('Tidak ada perubahan untuk disimpan.', 'info');
-            return false;
-        }
-
-        // Pastikan input aktif di-commit
-        const activeEl = document.activeElement;
-        if (activeEl && activeEl.closest('#ds-tbody')) {
-            activeEl.blur();
-        }
-
-        // Validasi kode kosong & duplikat
-        const seenCodes = new Map();
-        for (let i = 0; i < _rows.length; i++) {
-            const r = _rows[i];
-            const code = String(r.code || '').trim().toUpperCase();
-            if (!code) {
-                toast(`Baris dengan nama "${r.name || '-'}" memiliki Kode Item kosong.`, 'warning');
-                focusRow(r.uid, 'code');
-                return false;
-            }
-            if (seenCodes.has(code)) {
-                toast(`Kode Item duplikat ditemukan: "${code}". Pastikan setiap Kode Item unik.`, 'warning');
-                focusRow(r.uid, 'code');
-                return false;
-            }
-            seenCodes.set(code, r.uid);
-        }
-
-        const st = getState();
-        if (!Array.isArray(st.items)) st.items = [];
-
-        let updatedCount = 0;
-        let addedCount = 0;
-
-        for (const r of _rows) {
-            if (!_dirtyIds.has(r.uid)) continue;
-            const cleanCode = String(r.code || '').trim().toUpperCase();
-            const isNew = _newIds.has(r.uid);
-
-            if (!isNew) {
-                let target = null;
-                if (typeof r.srcIndex === 'number' && st.items[r.srcIndex]) {
-                    const cand = st.items[r.srcIndex];
-                    if (String(cand.code || '').trim().toUpperCase() === r.origCode) {
-                        target = cand;
-                    }
-                }
-                if (!target) {
-                    target = st.items.find(it => it && String(it.code || '').trim().toUpperCase() === r.origCode) || null;
-                }
-                if (target) {
-                    target.code = cleanCode;
-                    target.barcode = String(r.barcode || '').trim() || null;
-                    target.name = String(r.name || '').trim() || cleanCode;
-                    target.unit = String(r.unit || 'PCS').trim().toUpperCase();
-                    target.cost = Number(r.cost) || 0;
-                    target.price = Number(r.price1) || 0;
-                    target.wholesalePrice = Number(r.price2) || 0;
-                    target.price2 = Number(r.price2) || 0;
-                    target.price3 = Number(r.price3) || 0;
-                    target.price4 = Number(r.price4) || 0;
-                    target.levelPrices = buildLevelPrices(target.levelPrices, r);
-                    target.minStock = Number(r.minStock) || 0;
-                    target.rack = String(r.rack || '').trim();
-                    target.category = String(r.category || '').trim();
-                    target.brand = String(r.brand || '').trim();
-                    if ('merek' in target) target.merek = target.brand;
-                    target.sellStatus = normalizeSellStatus(r.sellStatus);
-                    if (target.itemType) target.itemType = normalizeItemType(r.itemType);
-                    updatedCount++;
-                    continue;
-                }
-            }
-
-            // Item baru hasil import (atau tidak ditemukan di state lama)
-            st.items.push({
-                code: cleanCode,
-                barcode: String(r.barcode || '').trim() || null,
-                name: String(r.name || '').trim() || cleanCode,
-                itemType: normalizeItemType(r.itemType),
-                category: String(r.category || '').trim() || 'Umum',
-                brand: String(r.brand || '').trim(),
-                rack: String(r.rack || '').trim(),
-                department: 'UTM',
-                hppSystem: 'FIFO',
-                taxInclude: 0,
-                sellStatus: normalizeSellStatus(r.sellStatus),
-                isSerial: false,
-                isConsignment: false,
-                unit: String(r.unit || 'PCS').trim().toUpperCase(),
-                stock: 0,
-                cost: Number(r.cost) || 0,
-                price: Number(r.price1) || 0,
-                wholesalePrice: Number(r.price2) || 0,
-                price2: Number(r.price2) || 0,
-                price3: Number(r.price3) || 0,
-                price4: Number(r.price4) || 0,
-                minStock: Number(r.minStock) || 0,
-                levelPrices: buildLevelPrices([], r),
-                priceMode: 'level',
-                unitConversions: [],
-                priceTiers: [],
-                priceDiscounts: []
+    function buildPriceTiers(row) {
+        const cost = Number(row.cost) || 0;
+        const marginPct = (p) => {
+            if (!cost || cost <= 0) return '0,00';
+            return (((p - cost) / cost) * 100).toFixed(2).replace('.', ',');
+        };
+        const pairs = [
+            { q: row.q1, h: row.h1 },
+            { q: row.q2, h: row.h2 },
+            { q: row.q3, h: row.h3 },
+            { q: row.q4, h: row.h4 }
+        ];
+        return pairs
+            .filter(p => Number(p.q) > 0 || Number(p.h) > 0)
+            .map((p, i, arr) => {
+                const nextQ = arr[i + 1] ? Math.max(Number(p.q), Number(arr[i + 1].q) - 1) : 99999;
+                return {
+                    min: String(Math.round(Number(p.q) || 0)),
+                    max: String(Math.round(nextQ)),
+                    margin: marginPct(Number(p.h) || 0),
+                    harga: fmtIposNum(Number(p.h) || 0)
+                };
             });
-            addedCount++;
-        }
-
-        // Pastikan kategori, merek, satuan baru ikut terdaftar
-        ensureRefEntriesSaved();
-
-        if (typeof global.saveAppState === 'function') {
-            await global.saveAppState();
-        }
-        if (typeof global.populateMasterCategoryRangeFilters === 'function') {
-            global.populateMasterCategoryRangeFilters();
-        }
-        if (typeof global.renderMasterItemsTable === 'function') {
-            global.renderMasterItemsTable();
-        }
-        if (typeof global.renderPriceList === 'function') {
-            try { global.renderPriceList(); } catch (_) {}
-        }
-
-        _dirtyIds.clear();
-        _newIds.clear();
-        renderPane(true);
-
-        const parts = [];
-        if (updatedCount > 0) parts.push(`${updatedCount} diperbarui`);
-        if (addedCount > 0) parts.push(`${addedCount} ditambahkan`);
-        toast(`Perubahan Datasheet tersimpan (${parts.join(', ') || 'sukses'}).`, 'success');
-        return true;
     }
 
     function ensureRefEntriesSaved() {
         const st = getState();
         if (!Array.isArray(st.units)) st.units = [];
         if (!Array.isArray(st.brands)) st.brands = [];
+        if (!Array.isArray(st.itemTypes)) st.itemTypes = [];
+
         const unitSet = new Set(st.units.map(u => String(typeof u === 'string' ? u : (u?.code || '')).trim().toUpperCase()));
         const brandSet = new Set(st.brands.map(b => String(b?.name || b?.code || '').trim().toLowerCase()));
 
@@ -1023,62 +971,205 @@
         });
     }
 
-    function focusRow(uid, col = 'code') {
-        const filtered = getFilteredRows();
-        const idx = filtered.findIndex(r => r.uid === uid);
-        if (idx >= 0) {
-            _page = Math.floor(idx / PAGE_SIZE) + 1;
-            renderTableAndFooter();
-            requestAnimationFrame(() => {
-                const el = document.querySelector(`#ds-tbody [data-uid="${CSS.escape ? CSS.escape(uid) : uid}"][data-col="${col}"]`);
-                if (el) {
-                    el.focus();
-                    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                }
-            });
+    async function save() {
+        const activeEl = document.activeElement;
+        if (activeEl && activeEl.closest('#ds-tbody')) activeEl.blur();
+
+        const errors = [];
+        const baseCodes = new Map();
+
+        // Validate base rows for empty or duplicate codes
+        for (let i = 0; i < _rows.length; i++) {
+            const r = _rows[i];
+            if (!r.isBase) continue;
+            const code = String(r.code || '').trim().toUpperCase();
+            if (!code) {
+                errors.push(`Baris ${i + 1}: Kode Item tidak boleh kosong (Nama: ${r.name || '-'}).`);
+                continue;
+            }
+            if (baseCodes.has(code)) {
+                errors.push(`Baris ${i + 1}: Kode Item duplikat "${code}".`);
+                continue;
+            }
+            baseCodes.set(code, r);
         }
+
+        if (errors.length === 0) {
+            const st = getState();
+            if (!Array.isArray(st.items)) st.items = [];
+
+            // Apply base rows first
+            for (const r of _rows) {
+                if (!r.isBase || !_dirtyIds.has(r.uid)) continue;
+                const cleanCode = String(r.code || '').trim().toUpperCase();
+                const isNew = _newIds.has(r.uid);
+
+                let target = null;
+                if (!isNew) {
+                    if (typeof r.srcIndex === 'number' && st.items[r.srcIndex]) {
+                        const cand = st.items[r.srcIndex];
+                        if (String(cand.code || '').trim().toUpperCase() === r.origCode) target = cand;
+                    }
+                    if (!target) {
+                        target = st.items.find(it => it && String(it.code || '').trim().toUpperCase() === r.origCode) || null;
+                    }
+                }
+
+                if (target) {
+                    target.code = cleanCode;
+                    target.barcode = String(r.barcode || '').trim() || null;
+                    target.name = String(r.name || '').trim() || cleanCode;
+                    target.category = String(r.category || '').trim();
+                    target.brand = String(r.brand || '').trim();
+                    if ('merek' in target) target.merek = target.brand;
+                    target.rack = String(r.rack || '').trim();
+                    target.itemType = normalizeItemType(r.itemType);
+                    target.unit = String(r.unit || 'PCS').trim().toUpperCase();
+                    target.cost = Math.round(Number(r.cost) || 0);
+                    target.price = Math.round(Number(r.price1) || 0);
+                    target.wholesalePrice = Math.round(Number(r.lvl2) || 0);
+                    target.price2 = Math.round(Number(r.lvl2) || 0);
+                    target.price3 = Math.round(Number(r.lvl3) || 0);
+                    target.price4 = Math.round(Number(r.lvl4) || 0);
+                    target.levelPrices = buildLevelPrices(target.levelPrices, r);
+                    if (r.q1 || r.h1 || r.q2 || r.h2 || r.q3 || r.h3 || r.q4 || r.h4) {
+                        target.priceTiers = buildPriceTiers(r);
+                    }
+                    target.notes = String(r.notes || '').trim();
+                    target.basePoint = Math.round(Number(r.poin) || 0);
+                    target.baseCommission = Math.round(Number(r.komisi) || 0);
+                } else {
+                    st.items.push({
+                        code: cleanCode,
+                        barcode: String(r.barcode || '').trim() || null,
+                        name: String(r.name || '').trim() || cleanCode,
+                        itemType: normalizeItemType(r.itemType),
+                        category: String(r.category || '').trim() || 'Umum',
+                        brand: String(r.brand || '').trim(),
+                        rack: String(r.rack || '').trim(),
+                        department: 'UTM',
+                        hppSystem: 'FIFO',
+                        taxInclude: 0,
+                        sellStatus: 'aktif',
+                        isSerial: false,
+                        isConsignment: false,
+                        unit: String(r.unit || 'PCS').trim().toUpperCase(),
+                        stock: 0,
+                        cost: Math.round(Number(r.cost) || 0),
+                        price: Math.round(Number(r.price1) || 0),
+                        wholesalePrice: Math.round(Number(r.lvl2) || 0),
+                        price2: Math.round(Number(r.lvl2) || 0),
+                        price3: Math.round(Number(r.lvl3) || 0),
+                        price4: Math.round(Number(r.lvl4) || 0),
+                        basePoint: Math.round(Number(r.poin) || 0),
+                        baseCommission: Math.round(Number(r.komisi) || 0),
+                        minStock: 0,
+                        notes: String(r.notes || '').trim(),
+                        levelPrices: buildLevelPrices([], r),
+                        priceMode: _priceMode,
+                        unitConversions: [],
+                        priceTiers: buildPriceTiers(r),
+                        priceDiscounts: []
+                    });
+                }
+            }
+
+            // Apply conversion (Satuan) rows
+            for (const r of _rows) {
+                if (r.isBase || !_dirtyIds.has(r.uid)) continue;
+                const cleanCode = String(r.code || '').trim().toUpperCase();
+                const target = st.items.find(it => it && String(it.code || '').trim().toUpperCase() === (r.origCode || cleanCode));
+                if (!target) {
+                    errors.push(`Satuan ${r.unit} untuk Kode Item "${cleanCode}" gagal disimpan (Item induk tidak ditemukan).`);
+                    continue;
+                }
+                if (!Array.isArray(target.unitConversions)) target.unitConversions = [];
+                const convObj = {
+                    satuan: String(r.unit || '').trim().toUpperCase(),
+                    poin: String(Math.round(Number(r.poin) || 0)),
+                    konversi: fmtIposNum(Number(r.conv) || 1),
+                    barcode: String(r.barcode || '').trim(),
+                    hpp: fmtIposNum(Number(r.cost) || 0),
+                    harga: fmtIposNum(Number(r.price1) || 0),
+                    komisi: fmtIposNum(Number(r.komisi) || 0),
+                    notes: String(r.notes || '').trim()
+                };
+                if (typeof r.convIndex === 'number' && r.convIndex >= 0 && target.unitConversions[r.convIndex]) {
+                    target.unitConversions[r.convIndex] = convObj;
+                } else {
+                    const existIdx = target.unitConversions.findIndex(uc => String(uc?.satuan || '').trim().toUpperCase() === convObj.satuan);
+                    if (existIdx >= 0) target.unitConversions[existIdx] = convObj;
+                    else target.unitConversions.push(convObj);
+                }
+            }
+
+            ensureRefEntriesSaved();
+
+            try {
+                if (typeof global.saveAppState === 'function') await global.saveAppState();
+            } catch (err) {
+                errors.push(`Gagal menyimpan ke penyimpanan: ${err?.message || 'Error tidak diketahui'}`);
+            }
+
+            if (typeof global.populateMasterCategoryRangeFilters === 'function') {
+                try { global.populateMasterCategoryRangeFilters(); } catch (_) {}
+            }
+            if (typeof global.renderMasterItemsTable === 'function') {
+                try { global.renderMasterItemsTable(); } catch (_) {}
+            }
+            if (typeof global.renderPriceList === 'function') {
+                try { global.renderPriceList(); } catch (_) {}
+            }
+
+            _dirtyIds.clear();
+            _newIds.clear();
+            renderPane(true);
+        }
+
+        _lastReport = { mode: 'save', errors };
+        const infoBtn = document.getElementById('ds-btn-info-proses');
+        if (infoBtn) infoBtn.style.display = 'inline-flex';
+        openReportModal('save', errors);
+        return errors.length === 0;
     }
 
     function cancel() {
-        if (_dirtyIds.size === 0) {
-            toast('Tidak ada perubahan yang perlu dibatalkan.', 'info');
-            return;
-        }
-        const n = _dirtyIds.size;
+        if (_dirtyIds.size === 0) return;
         _dirtyIds.clear();
         _newIds.clear();
         renderPane(true);
-        toast(`${n} baris perubahan dibatalkan dan dikembalikan ke data tersimpan.`, 'info');
     }
 
     function close() {
         if (_dirtyIds.size > 0) {
             showConfirmModal(
                 'Perubahan Belum Disimpan',
-                `Terdapat ${_dirtyIds.size} baris berubah yang belum disimpan. Pilih tindakan sebelum menutup Datasheet.`,
+                `Terdapat ${_dirtyIds.size} baris berubah yang belum disimpan. Simpan sebelum menutup?`,
                 [
                     {
                         label: 'Simpan & Tutup',
-                        cls: 'ipos5-ds-btn-save',
                         action: async () => {
                             const ok = await save();
-                            if (ok && typeof global.masterItemCloseView === 'function') global.masterItemCloseView();
+                            if (ok) closeViewNow();
                         }
                     },
                     {
                         label: 'Buang & Tutup',
-                        cls: 'ipos5-ds-btn-close',
                         action: () => {
                             _dirtyIds.clear();
                             _newIds.clear();
-                            if (typeof global.masterItemCloseView === 'function') global.masterItemCloseView();
+                            closeViewNow();
                         }
                     },
-                    { label: 'Batal', cls: 'ipos5-ds-btn-cancel', action: () => {} }
+                    { label: 'Batal', action: () => {} }
                 ]
             );
             return;
         }
+        closeViewNow();
+    }
+
+    function closeViewNow() {
         if (typeof global.masterItemCloseView === 'function') {
             global.masterItemCloseView();
         } else if (typeof global.closeActiveTab === 'function') {
@@ -1086,178 +1177,171 @@
         }
     }
 
-    // ==================== EXPORT EXCEL ====================
+    // ==================== 5A. EXPORT EXCEL (5 TEMPLATE POLOS TANPA WARNA) ====================
+    function getExportSpec(mode) {
+        const baseH = ['Kode Item', 'Barcode', 'Nama Item', 'Jenis', 'Merek', 'Rak'];
+        const baseW = [14, 16, 34, 16, 13, 10];
+        if (mode === 'tanpa') {
+            return {
+                headers: [...baseH, 'Tipe Item', 'Satuan', 'Harga Pokok', 'Keterangan', 'Poin', 'Komisi Sales'],
+                widths: [...baseW, 10, 9, 13, 22, 8, 12],
+                rowMap: (r) => [r.code || '', r.barcode || '', r.name || '', r.category || '', r.brand || '', r.rack || '', r.itemType || 'INV', r.unit || 'PCS', Math.round(Number(r.cost) || 0), r.notes || '', Math.round(Number(r.poin) || 0), Math.round(Number(r.komisi) || 0)]
+            };
+        }
+        if (mode === 'satu') {
+            return {
+                headers: [...baseH, 'Tipe Item', 'Satuan', 'Harga Pokok', 'Harga Jual', 'Keterangan', 'Poin', 'Komisi Sales'],
+                widths: [...baseW, 10, 9, 13, 13, 22, 8, 12],
+                rowMap: (r) => [r.code || '', r.barcode || '', r.name || '', r.category || '', r.brand || '', r.rack || '', r.itemType || 'INV', r.unit || 'PCS', Math.round(Number(r.cost) || 0), Math.round(Number(r.price1) || 0), r.notes || '', Math.round(Number(r.poin) || 0), Math.round(Number(r.komisi) || 0)]
+            };
+        }
+        if (mode === 'satuan') {
+            return {
+                headers: [...baseH, 'Konversi', 'Tipe Item', 'Satuan', 'Harga Pokok', 'Harga Jual', 'Keterangan', 'Poin', 'Komisi Sales'],
+                widths: [...baseW, 10, 10, 9, 13, 13, 22, 8, 12],
+                rowMap: (r) => [r.code || '', r.barcode || '', r.name || '', r.category || '', r.brand || '', r.rack || '', Number(r.conv) || 1, r.itemType || 'INV', r.unit || 'PCS', Math.round(Number(r.cost) || 0), Math.round(Number(r.price1) || 0), r.notes || '', Math.round(Number(r.poin) || 0), Math.round(Number(r.komisi) || 0)]
+            };
+        }
+        if (mode === 'jumlah') {
+            return {
+                headers: [...baseH, 'Konversi', 'Tipe Item', 'Satuan', 'Harga Pokok', 'Jumlah 1', 'Harga 1', 'Jumlah 2', 'Harga 2', 'Jumlah 3', 'Harga 3', 'Jumlah 4', 'Harga 4', 'Keterangan', 'Poin', 'Komisi Sales'],
+                widths: [...baseW, 10, 10, 9, 13, 10, 12, 10, 12, 10, 12, 10, 12, 22, 8, 12],
+                rowMap: (r) => [r.code || '', r.barcode || '', r.name || '', r.category || '', r.brand || '', r.rack || '', Number(r.conv) || 1, r.itemType || 'INV', r.unit || 'PCS', Math.round(Number(r.cost) || 0), Math.round(Number(r.q1) || 0), Math.round(Number(r.h1) || 0), Math.round(Number(r.q2) || 0), Math.round(Number(r.h2) || 0), Math.round(Number(r.q3) || 0), Math.round(Number(r.h3) || 0), Math.round(Number(r.q4) || 0), Math.round(Number(r.h4) || 0), r.notes || '', Math.round(Number(r.poin) || 0), Math.round(Number(r.komisi) || 0)]
+            };
+        }
+        // level (17 kolom)
+        return {
+            headers: [...baseH, 'Konversi', 'Tipe Item', 'Satuan', 'Harga Pokok', 'Harga Level 1', 'Harga Level 2', 'Harga Level 3', 'Harga Level 4', 'Keterangan', 'Poin', 'Komisi Sales'],
+            widths: [...baseW, 10, 10, 9, 13, 13, 13, 13, 13, 22, 8, 12],
+            rowMap: (r) => [r.code || '', r.barcode || '', r.name || '', r.category || '', r.brand || '', r.rack || '', Number(r.conv) || 1, r.itemType || 'INV', r.unit || 'PCS', Math.round(Number(r.cost) || 0), Math.round(Number(r.lvl1) || 0), Math.round(Number(r.lvl2) || 0), Math.round(Number(r.lvl3) || 0), Math.round(Number(r.lvl4) || 0), r.notes || '', Math.round(Number(r.poin) || 0), Math.round(Number(r.komisi) || 0)]
+        };
+    }
+
     function exportExcel() {
-        const list = getFilteredRows();
-        if (!list.length) {
-            toast('Tidak ada data yang cocok dengan filter untuk diekspor.', 'warning');
-            return;
-        }
-        const dataRows = list.map((r, i) => [
-            i + 1,
-            r.code || '',
-            r.barcode || '',
-            r.name || '',
-            r.unit || 'PCS',
-            Number(r.cost) || 0,
-            Number(r.price1) || 0,
-            Number(r.price2) || 0,
-            Number(r.price3) || 0,
-            Number(r.price4) || 0,
-            Number(r.minStock) || 0,
-            r.rack || '',
-            r.category || '',
-            r.brand || '',
-            sellStatusLabel(r.sellStatus)
-        ]);
+        const list = getFilteredAndSortedRows();
+        const spec = getExportSpec(_priceMode);
+        const modeMeta = PRICE_MODES[_priceMode] || PRICE_MODES.satu;
+        const dataRows = list.map(spec.rowMap);
         const stamp = new Date().toISOString().slice(0, 10);
+        const fileName = `Datasheet_${modeMeta.fileTag}_${stamp}.xlsx`;
 
         if (typeof global.XLSX !== 'undefined') {
-            const aoa = [EXPORT_HEADERS, ...dataRows];
+            const aoa = [spec.headers, ...dataRows];
             const wb = global.XLSX.utils.book_new();
             const ws = global.XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = EXPORT_COLS;
-            global.XLSX.utils.book_append_sheet(wb, ws, 'Datasheet Item');
-            global.XLSX.writeFile(wb, `Datasheet_Item_${stamp}.xlsx`);
-            toast(`${list.length} item berhasil diekspor ke Excel (.xlsx).`, 'success');
+            ws['!cols'] = spec.widths.map(wch => ({ wch }));
+            global.XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+            global.XLSX.writeFile(wb, fileName);
+            toast(`${list.length} baris diekspor (${modeMeta.label}).`, 'success');
             return;
         }
 
-        // Fallback CSV jika library SheetJS belum termuat
+        // CSV fallback
         const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const csv = [EXPORT_HEADERS.map(csvCell).join(','), ...dataRows.map(r => r.map(csvCell).join(','))].join('\n');
+        const csv = [spec.headers.map(csvCell).join(','), ...dataRows.map(r => r.map(csvCell).join(','))].join('\n');
         const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Datasheet_Item_${stamp}.csv`;
+        a.download = fileName.replace(/\.xlsx$/i, '.csv');
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        toast(`${list.length} item berhasil diekspor ke CSV.`, 'success');
+        toast(`${list.length} baris diekspor ke CSV (${modeMeta.label}).`, 'success');
     }
 
-    function downloadTemplate() {
-        const samples = [
-            [1, 'BRG-CONTOH-01', '8991002101015', 'Indomie Goreng Spesial 85g', 'PCS', 2800, 3500, 3300, 3150, 3000, 10, 'A1', 'Makanan', 'Indofood', 'Masih dijual'],
-            [2, 'VCR-CONTOH-02', '', 'Voucher Telkomsel 3GB 5 Hari', 'PCS', 11500, 14000, 13000, 12500, 12000, 5, 'R2', 'Voucher Fisik', 'Telkomsel', 'Masih dijual']
-        ];
-
-        if (typeof global.XLSX !== 'undefined') {
-            const aoa = [EXPORT_HEADERS, ...samples];
-            const wb = global.XLSX.utils.book_new();
-            const ws = global.XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = EXPORT_COLS;
-            global.XLSX.utils.book_append_sheet(wb, ws, 'Template Datasheet');
-            global.XLSX.writeFile(wb, 'Template_Datasheet_Item_4Harga.xlsx');
-            toast('Template Excel (4 level harga) berhasil diunduh.', 'success');
-            return;
-        }
-
-        const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const csv = [EXPORT_HEADERS.map(csvCell).join(','), ...samples.map(r => r.map(csvCell).join(','))].join('\n');
-        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'Template_Datasheet_Item_4Harga.csv';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        toast('Template CSV (4 level harga) berhasil diunduh.', 'success');
-    }
-
-    // ==================== IMPORT EXCEL MODAL ====================
-    function mapHeaderKey(rawHeader) {
-        const k = String(rawHeader ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (!k) return null;
-        if (k === 'no' || k === 'nomor' || k === 'idx') return null;
-        if (['kodeitem', 'kode', 'kodebarang', 'kditem', 'kdbarang', 'code', 'sku', 'plu'].includes(k)) return 'code';
-        if (['barcode', 'kodebarcode', 'nobarcode', 'ean', 'ean13', 'upc'].includes(k)) return 'barcode';
-        if (['namaitem', 'nama', 'namabarang', 'namaproduk', 'item', 'barang', 'name', 'produk', 'uraian'].includes(k)) return 'name';
-        if (['satuan', 'sat', 'unit', 'uom'].includes(k)) return 'unit';
-        if (['hargapokok', 'hpp', 'hargabeli', 'hargamodal', 'modal', 'cost'].includes(k)) return 'cost';
-        if (['hargajual1', 'hargajual', 'hargaumum', 'hargaeceran', 'hargajualumum', 'hargajualeceran', 'price1', 'price', 'hj1'].includes(k)) return 'price1';
-        if (['hargajual2', 'hargagrosir', 'hargajualgrosir', 'hargamember', 'hargareseller', 'wholesale', 'price2', 'hj2'].includes(k)) return 'price2';
-        if (['hargajual3', 'hargaagen', 'price3', 'hj3'].includes(k)) return 'price3';
-        if (['hargajual4', 'hargapartai', 'hargaspesial', 'price4', 'hj4'].includes(k)) return 'price4';
-        if (['stokmin', 'minstock', 'stokminimum', 'minimumstok', 'stockmin'].includes(k)) return 'minStock';
-        if (['rak', 'rack', 'lokasi', 'lokasirak'].includes(k)) return 'rack';
-        if (['jeniskategori', 'jenis', 'kategori', 'category', 'kategoribarang'].includes(k)) return 'category';
-        if (['merek', 'merk', 'brand'].includes(k)) return 'brand';
-        if (['statusjual', 'status', 'sellstatus'].includes(k)) return 'sellStatus';
-        return null;
-    }
-
+    // ==================== 5B. MODAL DIALOG IMPORT ITEM DARI EXCEL ====================
     function openImportModal() {
-        _importParsed = [];
+        _importWorkbook = null;
         _importFileName = '';
+        _importSheetNames = [];
+        _importSelectedSheet = '';
+        _importIsCsv = false;
+        _importCsvText = '';
+        _importProcessing = false;
+
         let modal = document.getElementById(IMPORT_MODAL_ID);
         if (!modal) {
             modal = document.createElement('div');
             modal.id = IMPORT_MODAL_ID;
-            modal.className = 'ipos5-ds-modal-backdrop hidden';
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) closeImportModal();
-            });
+            modal.className = 'ipos5-ds-overlay hidden';
             document.body.appendChild(modal);
         }
 
+        const modeLabel = (PRICE_MODES[_priceMode] || PRICE_MODES.satu).label;
+
         modal.innerHTML = `
-            <div class="ipos5-ds-modal">
-                <div class="ipos5-ds-modal-hdr">
-                    <div class="ipos5-ds-modal-title">
-                        <i class="fas fa-file-excel"></i>
-                        <span>Import Excel / CSV ke Datasheet (4 Level Harga)</span>
+            <div class="ipos5-ds-dialog-import" role="dialog" aria-modal="true" aria-label="Import Item dari Excel">
+                <div class="ipos5-ds-dlg-titlebar">
+                    <div class="ipos5-ds-dlg-title-left">
+                        ${SVG.gearTeal}
+                        <span>Import Item dari Excel</span>
                     </div>
-                    <button type="button" class="ipos5-ds-modal-x" onclick="DatasheetModule.closeImportModal()" aria-label="Tutup">&times;</button>
+                    <button type="button" class="ipos5-ds-dlg-close" onclick="DatasheetModule.closeImportModal()" aria-label="Tutup">&times;</button>
                 </div>
-                <div class="ipos5-ds-modal-body">
-                    <div class="ipos5-ds-import-top">
-                        <div class="ipos5-ds-dropzone" id="ds-import-dropzone"
-                            onclick="document.getElementById('ds-import-file').click()"
-                            ondragover="event.preventDefault();this.classList.add('dragover')"
-                            ondragleave="this.classList.remove('dragover')"
-                            ondrop="DatasheetModule.handleImportDrop(event)">
-                            <i class="fas fa-cloud-upload-alt" style="font-size:24px;color:#1E40AF;"></i>
-                            <div style="font-weight:700;color:#1F2937;">Pilih file Excel (.xlsx, .xls) atau CSV (.csv)</div>
-                            <div id="ds-import-filename" style="font-size:10px;color:#6B7280;">Klik di sini atau tarik & lepas file ke area ini</div>
-                            <input type="file" id="ds-import-file" accept=".csv,.xlsx,.xls" style="display:none;" onchange="DatasheetModule.handleImportFile(this.files && this.files[0])">
-                        </div>
-                        <div class="ipos5-ds-import-side">
-                            <div style="font-size:10.5px;color:#374151;line-height:1.45;">
-                                <b>Aturan Pencocokan:</b><br>
-                                &bull; Dicocokkan berdasarkan <b>Kode Item</b>.<br>
-                                &bull; Kode sudah ada &rarr; data &amp; 4 level harga diperbarui.<br>
-                                &bull; Kode baru &rarr; ditambahkan sebagai baris baru.<br>
-                                &bull; Semua baris hasil import ditandai <span style="background:#FEF9C3;padding:0 4px;border:1px solid #FDE047;">kuning tipis</span> agar dicek sebelum klik <b>Simpan Perubahan (F8)</b>.
-                            </div>
-                            <button type="button" class="ipos5-ds-btn-export" style="width:100%;height:28px;" onclick="DatasheetModule.downloadTemplate()">
-                                <i class="fas fa-download"></i>
-                                <span>Download Template Excel</span>
-                            </button>
-                        </div>
+
+                <div class="ipos5-ds-import-body">
+                    <div style="font-weight:700;margin-bottom:4px;">IMPORT DATA ITEM DATASHEET</div>
+                    <div style="margin-bottom:8px;">Import Data Item berfungsi untuk memindahkan data Item dari File Excel ke Program.</div>
+
+                    <div style="margin-bottom:4px;">Beberapa hal penting yang harus diketahui adalah :</div>
+                    <div style="padding-left:2px;line-height:1.45;">
+                        <div>1. Kolom pada Excel harus sama sesuai dengan kolom datasheet.</div>
+                        <div style="padding-left:14px;">Format file Excel diambil dari export dari datasheet.</div>
+                        <div>2. Format excel sesuai dengan tipe harga yang dipilih.</div>
+                        <div>3. BACKUP DATA sebelum memulai import dari Excel.</div>
                     </div>
 
-                    <div id="ds-import-summary" class="ipos5-ds-import-summary" style="display:none;"></div>
-
-                    <div class="ipos5-ds-import-preview-wrap" id="ds-import-preview-wrap">
-                        <div style="padding:22px;text-align:center;color:#6B7280;font-style:italic;">
-                            Belum ada file dipilih. Silakan pilih file Excel/CSV untuk melihat preview data.
-                        </div>
+                    <div class="ipos5-ds-import-warn">
+                        PASTIKAN ANDA SUDAH MEMBACKUP DATA<br>SEBELUM IMPORT/UPDATE.
                     </div>
-                </div>
-                <div class="ipos5-ds-modal-ftr">
-                    <span style="font-size:10px;color:#6B7280;">Data belum disimpan permanen sebelum Anda menekan Simpan Perubahan (F8)</span>
-                    <div style="display:flex;gap:6px;">
-                        <button type="button" class="ipos5-ds-btn-import" id="ds-btn-process-import" disabled onclick="DatasheetModule.processImport()">
-                            <i class="fas fa-check"></i>
-                            <span>Proses Import</span>
+
+                    <div class="ipos5-ds-form-row">
+                        <span class="ipos5-ds-form-label">Tipe Harga :</span>
+                        <span style="color:#DC2626;font-weight:700;">${esc(modeLabel)}</span>
+                    </div>
+
+                    <div class="ipos5-ds-form-row">
+                        <label class="ipos5-ds-form-label" for="ds-imp-filename">Nama File :</label>
+                        <input type="text" id="ds-imp-filename" readonly value=""
+                            style="width:220px;height:22px;padding:0 5px;font-size:11px;background:#FFFFFF;border:1px solid #9CA3AF;color:#1F2937;">
+                        <button type="button" class="ipos5-ds-browse-btn" onclick="DatasheetModule.triggerBrowseFile()">
+                            ${SVG.folderPurple}
+                            <span>Browse...</span>
                         </button>
-                        <button type="button" class="ipos5-ds-btn-cancel" onclick="DatasheetModule.closeImportModal()">
-                            <span>Batal</span>
+                        <input type="file" id="ds-imp-file-input" accept=".xlsx,.xls,.csv" style="display:none;"
+                            onchange="DatasheetModule.onImportFileSelected(this)">
+                    </div>
+
+                    <div class="ipos5-ds-form-row">
+                        <label class="ipos5-ds-form-label" for="ds-imp-sheet">Worksheet :</label>
+                        <select id="ds-imp-sheet" style="width:150px;height:22px;font-size:11px;background:#FFFFFF;border:1px solid #9CA3AF;color:#1F2937;"
+                            onchange="DatasheetModule.onImportSheetChange(this.value)">
+                            <option value=""></option>
+                        </select>
+                    </div>
+
+                    <div class="ipos5-ds-form-row">
+                        <label class="ipos5-ds-form-label" for="ds-imp-header">Import Header :</label>
+                        <input type="checkbox" id="ds-imp-header" style="margin:0;width:13px;height:13px;cursor:pointer;">
+                    </div>
+
+                    <div class="ipos5-ds-progress-outer">
+                        <div id="ds-imp-progress" class="ipos5-ds-progress-inner"></div>
+                    </div>
+
+                    <div style="display:flex;justify-content:center;margin:8px 0 6px 0;">
+                        <button type="button" id="ds-imp-btn-proses" class="ipos5-ds-proses-btn" onclick="DatasheetModule.processImport()">
+                            ${SVG.gearTealSm}
+                            <span>PROSES</span>
+                        </button>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+                        <button type="button" class="ipos5-ds-dlg-tutup-btn" onclick="DatasheetModule.closeImportModal()">
+                            ${SVG.closeArrowLeft}
+                            <span>Tutup</span>
                         </button>
                     </div>
                 </div>
@@ -1270,14 +1354,79 @@
     function closeImportModal() {
         const modal = document.getElementById(IMPORT_MODAL_ID);
         if (modal) modal.classList.add('hidden');
-        _importParsed = [];
+        _importProcessing = false;
     }
 
-    function handleImportDrop(ev) {
-        ev.preventDefault();
-        ev.currentTarget?.classList.remove('dragover');
-        const file = ev.dataTransfer?.files?.[0];
-        if (file) handleImportFile(file);
+    function triggerBrowseFile() {
+        const inp = document.getElementById('ds-imp-file-input');
+        if (inp) {
+            inp.value = '';
+            inp.click();
+        }
+    }
+
+    function onImportSheetChange(val) {
+        _importSelectedSheet = val || '';
+    }
+
+    function onImportFileSelected(inputEl) {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file) return;
+        const name = file.name || 'file.xlsx';
+        _importFileName = name;
+
+        const fnEl = document.getElementById('ds-imp-filename');
+        const sheetEl = document.getElementById('ds-imp-sheet');
+        const progEl = document.getElementById('ds-imp-progress');
+        if (fnEl) fnEl.value = name;
+        if (progEl) progEl.style.width = '0%';
+
+        const isCsv = /\.csv$/i.test(name);
+        _importIsCsv = isCsv;
+        _importWorkbook = null;
+        _importCsvText = '';
+        _importSheetNames = [];
+        _importSelectedSheet = '';
+
+        const reader = new FileReader();
+        reader.onerror = () => {
+            showFileLockedWarning(name);
+        };
+        reader.onload = (ev) => {
+            try {
+                if (isCsv) {
+                    _importCsvText = String(ev.target.result || '');
+                    _importSheetNames = ['Sheet1'];
+                    _importSelectedSheet = 'Sheet1';
+                } else {
+                    if (typeof global.XLSX === 'undefined') {
+                        throw new Error('Library XLSX belum tersedia');
+                    }
+                    const wb = global.XLSX.read(ev.target.result, { type: 'array' });
+                    if (!wb || !Array.isArray(wb.SheetNames) || wb.SheetNames.length === 0) {
+                        throw new Error('Worksheet tidak ditemukan');
+                    }
+                    _importWorkbook = wb;
+                    _importSheetNames = wb.SheetNames.slice();
+                    _importSelectedSheet = _importSheetNames[0];
+                }
+                if (sheetEl) {
+                    sheetEl.innerHTML = _importSheetNames
+                        .map(sn => `<option value="${esc(sn)}" ${sn === _importSelectedSheet ? 'selected' : ''}>${esc(sn)}</option>`)
+                        .join('');
+                }
+            } catch (_) {
+                if (sheetEl) sheetEl.innerHTML = '<option value=""></option>';
+                showFileLockedWarning(name);
+            }
+        };
+
+        try {
+            if (isCsv) reader.readAsText(file, 'utf-8');
+            else reader.readAsArrayBuffer(file);
+        } catch (_) {
+            showFileLockedWarning(name);
+        }
     }
 
     function parseCsvFallback(text) {
@@ -1290,19 +1439,13 @@
         for (let i = 0; i < text.length; i++) {
             const ch = text[i];
             if (ch === '"') {
-                if (inQuotes && text[i + 1] === '"') {
-                    cur += '"';
-                    i++;
-                } else {
-                    inQuotes = !inQuotes;
-                }
+                if (inQuotes && text[i + 1] === '"') { cur += '"'; i++; }
+                else inQuotes = !inQuotes;
             } else if (ch === delim && !inQuotes) {
-                row.push(cur);
-                cur = '';
+                row.push(cur); cur = '';
             } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
                 if (ch === '\r' && text[i + 1] === '\n') i++;
-                row.push(cur);
-                cur = '';
+                row.push(cur); cur = '';
                 if (row.some(c => String(c).trim() !== '')) rows.push(row);
                 row = [];
             } else {
@@ -1314,310 +1457,378 @@
         return rows;
     }
 
-    function handleImportFile(file) {
-        if (!file) return;
-        _importFileName = file.name || 'file';
-        const fnEl = document.getElementById('ds-import-filename');
-        if (fnEl) fnEl.textContent = `File terpilih: ${_importFileName}`;
-
-        const reader = new FileReader();
-        const isCsv = /\.csv$/i.test(_importFileName);
-
-        reader.onload = (ev) => {
-            try {
-                let aoa = [];
-                if (typeof global.XLSX !== 'undefined') {
-                    const wb = global.XLSX.read(ev.target.result, { type: isCsv ? 'string' : 'array' });
-                    const sheetName = wb.SheetNames[0];
-                    const ws = wb.Sheets[sheetName];
-                    aoa = global.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                } else if (isCsv) {
-                    aoa = parseCsvFallback(String(ev.target.result || ''));
-                } else {
-                    toast('Library pembaca Excel (SheetJS) belum termuat. Gunakan format CSV.', 'warning');
-                    return;
-                }
-                buildImportPreview(aoa);
-            } catch (err) {
-                toast(`Gagal membaca file: ${err?.message || 'format tidak dikenali'}`, 'error');
-            }
-        };
-
-        if (isCsv) reader.readAsText(file, 'utf-8');
-        else reader.readAsArrayBuffer(file);
+    function mapHeaderKey(rawHeader) {
+        const k = String(rawHeader ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!k) return null;
+        if (['kodeitem', 'kode', 'kodebarang', 'kditem', 'code', 'sku', 'plu'].includes(k)) return 'code';
+        if (['barcode', 'kodebarcode', 'nobarcode', 'ean', 'upc'].includes(k)) return 'barcode';
+        if (['namaitem', 'nama', 'namabarang', 'namaproduk', 'name'].includes(k)) return 'name';
+        if (['jenis', 'kategori', 'jeniskategori', 'category'].includes(k)) return 'category';
+        if (['merek', 'merk', 'brand'].includes(k)) return 'brand';
+        if (['rak', 'rack', 'lokasi'].includes(k)) return 'rack';
+        if (['konversi', 'conversion', 'isi'].includes(k)) return 'conv';
+        if (['tipeitem', 'tipe', 'itemtype'].includes(k)) return 'itemType';
+        if (['satuan', 'sat', 'unit', 'uom'].includes(k)) return 'unit';
+        if (['hargapokok', 'hpp', 'hargabeli', 'modal', 'cost'].includes(k)) return 'cost';
+        if (['hargajual', 'hargaumum', 'price', 'price1'].includes(k)) return 'price1';
+        if (['jumlah1', 'jml1', 'qty1'].includes(k)) return 'q1';
+        if (['harga1', 'hrg1'].includes(k)) return 'h1';
+        if (['jumlah2', 'jml2', 'qty2'].includes(k)) return 'q2';
+        if (['harga2', 'hrg2'].includes(k)) return 'h2';
+        if (['jumlah3', 'jml3', 'qty3'].includes(k)) return 'q3';
+        if (['harga3', 'hrg3'].includes(k)) return 'h3';
+        if (['jumlah4', 'jml4', 'qty4'].includes(k)) return 'q4';
+        if (['harga4', 'hrg4'].includes(k)) return 'h4';
+        if (['hargalevel1', 'hargajual1', 'level1', 'hj1'].includes(k)) return 'lvl1';
+        if (['hargalevel2', 'hargajual2', 'level2', 'hj2'].includes(k)) return 'lvl2';
+        if (['hargalevel3', 'hargajual3', 'level3', 'hj3'].includes(k)) return 'lvl3';
+        if (['hargalevel4', 'hargajual4', 'level4', 'hj4'].includes(k)) return 'lvl4';
+        if (['keterangan', 'ket', 'notes', 'deskripsi'].includes(k)) return 'notes';
+        if (['poin', 'point'].includes(k)) return 'poin';
+        if (['komisisales', 'komisi', 'commission'].includes(k)) return 'komisi';
+        return null;
     }
 
-    function buildImportPreview(aoa) {
-        const cleanRows = (aoa || []).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
-        if (cleanRows.length < 2) {
-            toast('File tidak memiliki baris data (minimal 1 header + 1 baris data).', 'warning');
-            _importParsed = [];
-            renderImportPreviewUI();
-            return;
-        }
-
-        // Cari baris header (yang memuat minimal 'code' atau 'name')
-        let headerRowIdx = 0;
-        let colMap = {};
-        for (let i = 0; i < Math.min(5, cleanRows.length); i++) {
-            const candidate = {};
-            cleanRows[i].forEach((cell, cIdx) => {
-                const key = mapHeaderKey(cell);
-                if (key && !(key in candidate)) candidate[key] = cIdx;
-            });
-            if ('code' in candidate) {
-                headerRowIdx = i;
-                colMap = candidate;
-                break;
-            }
-        }
-
-        if (!('code' in colMap)) {
-            toast('Kolom "Kode Item" tidak ditemukan pada file. Unduh Template Excel untuk format yang benar.', 'warning');
-            _importParsed = [];
-            renderImportPreviewUI();
-            return;
-        }
-
-        const existingMap = new Map();
-        _rows.forEach(r => {
-            const k = String(r.code || '').trim().toUpperCase();
-            if (k) existingMap.set(k, r);
-        });
-
-        _importParsed = [];
-        for (let i = headerRowIdx + 1; i < cleanRows.length; i++) {
-            const arr = cleanRows[i];
-            const getCell = (k) => (k in colMap ? arr[colMap[k]] : undefined);
-            const rawCode = String(getCell('code') ?? '').trim().toUpperCase();
-
-            if (!rawCode) {
-                _importParsed.push({ action: 'SKIP', reason: 'Kode kosong', data: {} });
-                continue;
-            }
-
-            const fields = {};
-            const hasKey = (k) => (k in colMap);
-            fields.code = rawCode;
-            if (hasKey('barcode')) fields.barcode = String(getCell('barcode') ?? '').trim();
-            if (hasKey('name')) fields.name = String(getCell('name') ?? '').trim();
-            if (hasKey('unit')) fields.unit = String(getCell('unit') ?? '').trim().toUpperCase();
-            if (hasKey('cost') && String(getCell('cost') ?? '').trim() !== '') fields.cost = Math.max(0, parseNum(getCell('cost')));
-            if (hasKey('price1') && String(getCell('price1') ?? '').trim() !== '') fields.price1 = Math.max(0, parseNum(getCell('price1')));
-            if (hasKey('price2') && String(getCell('price2') ?? '').trim() !== '') fields.price2 = Math.max(0, parseNum(getCell('price2')));
-            if (hasKey('price3') && String(getCell('price3') ?? '').trim() !== '') fields.price3 = Math.max(0, parseNum(getCell('price3')));
-            if (hasKey('price4') && String(getCell('price4') ?? '').trim() !== '') fields.price4 = Math.max(0, parseNum(getCell('price4')));
-            if (hasKey('minStock') && String(getCell('minStock') ?? '').trim() !== '') fields.minStock = Math.max(0, parseNum(getCell('minStock')));
-            if (hasKey('rack')) fields.rack = String(getCell('rack') ?? '').trim();
-            if (hasKey('category')) fields.category = String(getCell('category') ?? '').trim();
-            if (hasKey('brand')) fields.brand = String(getCell('brand') ?? '').trim();
-            if (hasKey('sellStatus') && String(getCell('sellStatus') ?? '').trim() !== '') fields.sellStatus = normalizeSellStatus(getCell('sellStatus'));
-
-            const exists = existingMap.has(rawCode);
-            _importParsed.push({
-                action: exists ? 'UPDATE' : 'NEW',
-                reason: '',
-                data: fields
-            });
-        }
-
-        renderImportPreviewUI();
-    }
-
-    function renderImportPreviewUI() {
-        const sumEl = document.getElementById('ds-import-summary');
-        const wrap = document.getElementById('ds-import-preview-wrap');
-        const btn = document.getElementById('ds-btn-process-import');
-        if (!sumEl || !wrap || !btn) return;
-
-        if (!_importParsed.length) {
-            sumEl.style.display = 'none';
-            btn.disabled = true;
-            wrap.innerHTML = `<div style="padding:22px;text-align:center;color:#6B7280;font-style:italic;">Tidak ada baris valid yang terbaca.</div>`;
-            return;
-        }
-
-        const countUpdate = _importParsed.filter(x => x.action === 'UPDATE').length;
-        const countNew = _importParsed.filter(x => x.action === 'NEW').length;
-        const countSkip = _importParsed.filter(x => x.action === 'SKIP').length;
-        const actionable = countUpdate + countNew;
-
-        sumEl.style.display = 'flex';
-        sumEl.innerHTML = `
-            <span>Total Terbaca: <b>${_importParsed.length}</b> baris</span>
-            <span class="ds-sum-badge ds-sum-upd">Update: <b>${countUpdate}</b></span>
-            <span class="ds-sum-badge ds-sum-new">Baru: <b>${countNew}</b></span>
-            ${countSkip > 0 ? `<span class="ds-sum-badge ds-sum-skip">Dilewati: <b>${countSkip}</b></span>` : ''}
-        `;
-
-        btn.disabled = actionable === 0;
-
-        const previewRows = _importParsed.slice(0, 50);
-        const rowsHtml = previewRows.map((it, idx) => {
-            const d = it.data || {};
-            const badge = it.action === 'UPDATE'
-                ? `<span class="ds-act-upd">UPDATE</span>`
-                : it.action === 'NEW'
-                    ? `<span class="ds-act-new">BARU</span>`
-                    : `<span class="ds-act-skip">LEWATI</span>`;
-            return `
-                <tr class="${it.action === 'SKIP' ? 'skip' : 'dirty-prev'}">
-                    <td style="text-align:center;">${idx + 1}</td>
-                    <td style="text-align:center;">${badge}</td>
-                    <td style="font-family:monospace;font-weight:700;">${esc(d.code || '-')}</td>
-                    <td>${esc(d.name || (it.reason ? `[${it.reason}]` : '-'))}</td>
-                    <td style="text-align:center;">${esc(d.unit || '-')}</td>
-                    <td style="text-align:right;font-family:monospace;">${d.cost !== undefined ? fmtNum(d.cost) : '-'}</td>
-                    <td style="text-align:right;font-family:monospace;">${d.price1 !== undefined ? fmtNum(d.price1) : '-'}</td>
-                    <td style="text-align:right;font-family:monospace;">${d.price2 !== undefined ? fmtNum(d.price2) : '-'}</td>
-                    <td style="text-align:right;font-family:monospace;">${d.price3 !== undefined ? fmtNum(d.price3) : '-'}</td>
-                    <td style="text-align:right;font-family:monospace;">${d.price4 !== undefined ? fmtNum(d.price4) : '-'}</td>
-                </tr>
-            `;
-        }).join('');
-
-        wrap.innerHTML = `
-            <table class="ipos5-ds-prev-table">
-                <thead>
-                    <tr>
-                        <th style="width:32px;text-align:center;">#</th>
-                        <th style="width:62px;text-align:center;">Status</th>
-                        <th style="width:105px;">Kode Item</th>
-                        <th>Nama Item</th>
-                        <th style="width:52px;text-align:center;">Sat</th>
-                        <th style="width:76px;text-align:right;">H. Pokok</th>
-                        <th style="width:76px;text-align:right;">H. Jual 1</th>
-                        <th style="width:76px;text-align:right;">H. Jual 2</th>
-                        <th style="width:76px;text-align:right;">H. Jual 3</th>
-                        <th style="width:76px;text-align:right;">H. Jual 4</th>
-                    </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-            </table>
-            ${_importParsed.length > 50 ? `<div style="padding:5px 8px;font-size:10px;color:#4B5563;background:#F3F4F6;border-top:1px solid #D1D5DB;">Menampilkan 50 baris pertama dari ${_importParsed.length} baris yang terbaca.</div>` : ''}
-        `;
+    function positionalKeysForMode(mode) {
+        if (mode === 'tanpa') return ['code', 'barcode', 'name', 'category', 'brand', 'rack', 'itemType', 'unit', 'cost', 'notes', 'poin', 'komisi'];
+        if (mode === 'satu') return ['code', 'barcode', 'name', 'category', 'brand', 'rack', 'itemType', 'unit', 'cost', 'price1', 'notes', 'poin', 'komisi'];
+        if (mode === 'satuan') return ['code', 'barcode', 'name', 'category', 'brand', 'rack', 'conv', 'itemType', 'unit', 'cost', 'price1', 'notes', 'poin', 'komisi'];
+        if (mode === 'jumlah') return ['code', 'barcode', 'name', 'category', 'brand', 'rack', 'conv', 'itemType', 'unit', 'cost', 'q1', 'h1', 'q2', 'h2', 'q3', 'h3', 'q4', 'h4', 'notes', 'poin', 'komisi'];
+        return ['code', 'barcode', 'name', 'category', 'brand', 'rack', 'conv', 'itemType', 'unit', 'cost', 'lvl1', 'lvl2', 'lvl3', 'lvl4', 'notes', 'poin', 'komisi'];
     }
 
     function processImport() {
-        const actionable = _importParsed.filter(x => x.action === 'UPDATE' || x.action === 'NEW');
-        if (!actionable.length) {
-            toast('Tidak ada data valid untuk diimpor.', 'warning');
+        if (_importProcessing) return;
+        const name = _importFileName || (document.getElementById('ds-imp-filename')?.value || '').trim();
+        if (!name || (!_importWorkbook && !_importIsCsv)) {
+            showFileLockedWarning(name || 'file.xlsx');
             return;
         }
 
-        const existingMap = new Map();
+        let aoa = [];
+        try {
+            if (_importIsCsv) {
+                aoa = parseCsvFallback(_importCsvText);
+            } else {
+                const wsName = _importSelectedSheet || _importSheetNames[0];
+                const ws = _importWorkbook.Sheets[wsName];
+                if (!ws) throw new Error('Worksheet tidak ditemukan');
+                aoa = global.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            }
+        } catch (_) {
+            showFileLockedWarning(name);
+            return;
+        }
+
+        const importHeader = Boolean(document.getElementById('ds-imp-header')?.checked);
+        const progEl = document.getElementById('ds-imp-progress');
+        const btnEl = document.getElementById('ds-imp-btn-proses');
+        _importProcessing = true;
+        if (btnEl) btnEl.disabled = true;
+
+        // Build column map from header row if it looks like headers, otherwise positional for active mode
+        const defaultKeys = positionalKeysForMode(_priceMode);
+        const colMap = {};
+        let firstRowIsHeader = false;
+        if (aoa.length > 0 && Array.isArray(aoa[0])) {
+            const tempMap = {};
+            let matches = 0;
+            aoa[0].forEach((cell, idx) => {
+                const k = mapHeaderKey(cell);
+                if (k && !(k in tempMap)) {
+                    tempMap[k] = idx;
+                    matches++;
+                }
+            });
+            if (matches >= 2 && ('code' in tempMap)) {
+                firstRowIsHeader = true;
+                Object.assign(colMap, tempMap);
+            }
+        }
+        if (!firstRowIsHeader) {
+            defaultKeys.forEach((k, idx) => { colMap[k] = idx; });
+        }
+
+        const startIdx = importHeader ? 0 : (firstRowIsHeader ? 1 : 0);
+        const dataRows = aoa.slice(startIdx).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+        const errors = [];
+
+        // Animate progress bar smoothly while applying rows
+        let pct = 10;
+        if (progEl) progEl.style.width = `${pct}%`;
+
+        const timer = setInterval(() => {
+            pct = Math.min(100, pct + 18);
+            if (progEl) progEl.style.width = `${pct}%`;
+            if (pct >= 100) {
+                clearInterval(timer);
+                finalizeImportRows(dataRows, colMap, startIdx, errors);
+                _importProcessing = false;
+                if (btnEl) btnEl.disabled = false;
+            }
+        }, 55);
+    }
+
+    function finalizeImportRows(dataRows, colMap, startIdx, errors) {
+        const isSatuanMode = (_priceMode === 'satuan');
+        const baseMap = new Map();
+        const convMap = new Map(); // `${code}__${unit}` -> row
         _rows.forEach(r => {
-            const k = String(r.code || '').trim().toUpperCase();
-            if (k) existingMap.set(k, r);
+            const c = String(r.code || '').trim().toUpperCase();
+            if (!c) return;
+            if (r.isBase) baseMap.set(c, r);
+            else convMap.set(`${c}__${String(r.unit || '').trim().toUpperCase()}`, r);
         });
 
-        let updated = 0;
-        let added = 0;
-        let firstDirtyUid = null;
+        dataRows.forEach((arr, i) => {
+            const rowNo = startIdx + i + 1;
+            const get = (k) => (k in colMap ? arr[colMap[k]] : undefined);
+            const rawCode = String(get('code') ?? '').trim().toUpperCase();
+            if (!rawCode) {
+                errors.push(`Baris ${rowNo}: Kolom Kode Item kosong.`);
+                return;
+            }
+            const unit = String(get('unit') ?? 'PCS').trim().toUpperCase() || 'PCS';
+            const conv = Math.max(0.01, parseNum(get('conv') ?? 1) || 1);
 
-        for (const entry of actionable) {
-            const d = entry.data;
-            const key = String(d.code || '').trim().toUpperCase();
-            if (!key) continue;
+            const applyCommon = (row) => {
+                if ('barcode' in colMap) row.barcode = String(get('barcode') ?? '').trim();
+                if ('name' in colMap && String(get('name') ?? '').trim() !== '') row.name = String(get('name')).trim();
+                if ('category' in colMap) row.category = String(get('category') ?? '').trim();
+                if ('brand' in colMap) row.brand = String(get('brand') ?? '').trim();
+                if ('rack' in colMap) row.rack = String(get('rack') ?? '').trim();
+                if ('conv' in colMap && String(get('conv') ?? '').trim() !== '') row.conv = conv;
+                if ('itemType' in colMap && String(get('itemType') ?? '').trim() !== '') row.itemType = normalizeItemType(get('itemType'));
+                if ('unit' in colMap && unit) row.unit = unit;
+                if ('cost' in colMap && String(get('cost') ?? '').trim() !== '') row.cost = Math.max(0, Math.round(parseNum(get('cost'))));
+                if ('price1' in colMap && String(get('price1') ?? '').trim() !== '') {
+                    const p = Math.max(0, Math.round(parseNum(get('price1'))));
+                    row.price1 = p;
+                    if (row.isBase && _priceMode === 'satu') row.lvl1 = p;
+                }
+                if ('q1' in colMap && String(get('q1') ?? '').trim() !== '') row.q1 = Math.max(0, Math.round(parseNum(get('q1'))));
+                if ('h1' in colMap && String(get('h1') ?? '').trim() !== '') row.h1 = Math.max(0, Math.round(parseNum(get('h1'))));
+                if ('q2' in colMap && String(get('q2') ?? '').trim() !== '') row.q2 = Math.max(0, Math.round(parseNum(get('q2'))));
+                if ('h2' in colMap && String(get('h2') ?? '').trim() !== '') row.h2 = Math.max(0, Math.round(parseNum(get('h2'))));
+                if ('q3' in colMap && String(get('q3') ?? '').trim() !== '') row.q3 = Math.max(0, Math.round(parseNum(get('q3'))));
+                if ('h3' in colMap && String(get('h3') ?? '').trim() !== '') row.h3 = Math.max(0, Math.round(parseNum(get('h3'))));
+                if ('q4' in colMap && String(get('q4') ?? '').trim() !== '') row.q4 = Math.max(0, Math.round(parseNum(get('q4'))));
+                if ('h4' in colMap && String(get('h4') ?? '').trim() !== '') row.h4 = Math.max(0, Math.round(parseNum(get('h4'))));
+                if ('lvl1' in colMap && String(get('lvl1') ?? '').trim() !== '') {
+                    row.lvl1 = Math.max(0, Math.round(parseNum(get('lvl1'))));
+                    if (row.isBase && _priceMode === 'level') row.price1 = row.lvl1;
+                }
+                if ('lvl2' in colMap && String(get('lvl2') ?? '').trim() !== '') row.lvl2 = Math.max(0, Math.round(parseNum(get('lvl2'))));
+                if ('lvl3' in colMap && String(get('lvl3') ?? '').trim() !== '') row.lvl3 = Math.max(0, Math.round(parseNum(get('lvl3'))));
+                if ('lvl4' in colMap && String(get('lvl4') ?? '').trim() !== '') row.lvl4 = Math.max(0, Math.round(parseNum(get('lvl4'))));
+                if ('notes' in colMap) row.notes = String(get('notes') ?? '').trim();
+                if ('poin' in colMap && String(get('poin') ?? '').trim() !== '') row.poin = Math.max(0, Math.round(parseNum(get('poin'))));
+                if ('komisi' in colMap && String(get('komisi') ?? '').trim() !== '') row.komisi = Math.max(0, Math.round(parseNum(get('komisi'))));
+            };
 
-            if (existingMap.has(key)) {
-                const row = existingMap.get(key);
-                if (d.barcode !== undefined && d.barcode !== '') row.barcode = d.barcode;
-                if (d.name !== undefined && d.name !== '') row.name = d.name;
-                if (d.unit !== undefined && d.unit !== '') row.unit = d.unit;
-                if (d.cost !== undefined) row.cost = d.cost;
-                if (d.price1 !== undefined) row.price1 = d.price1;
-                if (d.price2 !== undefined) row.price2 = d.price2;
-                if (d.price3 !== undefined) row.price3 = d.price3;
-                if (d.price4 !== undefined) row.price4 = d.price4;
-                if (d.minStock !== undefined) row.minStock = d.minStock;
-                if (d.rack !== undefined && d.rack !== '') row.rack = d.rack;
-                if (d.category !== undefined && d.category !== '') row.category = d.category;
-                if (d.brand !== undefined && d.brand !== '') row.brand = d.brand;
-                if (d.sellStatus !== undefined) row.sellStatus = d.sellStatus;
-
-                // Selalu tandai sebagai baris hasil import kuning tipis #FEF9C3
-                _dirtyIds.add(row.uid);
-                if (!firstDirtyUid) firstDirtyUid = row.uid;
-                updated++;
+            const existingBase = baseMap.get(rawCode);
+            if (isSatuanMode && existingBase && existingBase.unit !== unit) {
+                const cKey = `${rawCode}__${unit}`;
+                if (convMap.has(cKey)) {
+                    const cr = convMap.get(cKey);
+                    applyCommon(cr);
+                    _dirtyIds.add(cr.uid);
+                } else {
+                    const uid = `ds_${_uidCounter++}`;
+                    const newConv = {
+                        uid,
+                        srcIndex: existingBase.srcIndex,
+                        origCode: rawCode,
+                        isBase: false,
+                        convIndex: -1,
+                        code: rawCode,
+                        barcode: '',
+                        name: existingBase.name,
+                        category: existingBase.category,
+                        brand: existingBase.brand,
+                        rack: existingBase.rack,
+                        conv,
+                        itemType: existingBase.itemType,
+                        unit,
+                        cost: 0,
+                        price1: 0,
+                        q1: 0, h1: 0, q2: 0, h2: 0, q3: 0, h3: 0, q4: 0, h4: 0,
+                        lvl1: 0, lvl2: 0, lvl3: 0, lvl4: 0,
+                        notes: existingBase.notes,
+                        poin: 0,
+                        komisi: 0
+                    };
+                    applyCommon(newConv);
+                    _rows.push(newConv);
+                    convMap.set(cKey, newConv);
+                    _newIds.add(uid);
+                    _dirtyIds.add(uid);
+                }
+            } else if (existingBase) {
+                applyCommon(existingBase);
+                _dirtyIds.add(existingBase.uid);
             } else {
                 const uid = `ds_${_uidCounter++}`;
-                const p1 = d.price1 !== undefined ? d.price1 : 0;
-                const p2 = d.price2 !== undefined ? d.price2 : p1;
-                const p3 = d.price3 !== undefined ? d.price3 : p2;
-                const p4 = d.price4 !== undefined ? d.price4 : p3;
                 const newRow = {
                     uid,
                     srcIndex: -1,
                     origCode: '',
+                    isBase: true,
+                    convIndex: -1,
+                    code: rawCode,
+                    barcode: '',
+                    name: rawCode,
+                    category: '',
+                    brand: '',
+                    rack: '',
+                    conv: 1,
                     itemType: 'INV',
-                    code: key,
-                    barcode: d.barcode || '',
-                    name: d.name || key,
-                    unit: d.unit || 'PCS',
-                    cost: d.cost !== undefined ? d.cost : 0,
-                    price1: p1,
-                    price2: p2,
-                    price3: p3,
-                    price4: p4,
-                    minStock: d.minStock !== undefined ? d.minStock : 0,
-                    rack: d.rack || '',
-                    category: d.category || 'Umum',
-                    brand: d.brand || '',
-                    sellStatus: d.sellStatus || 'aktif'
+                    unit,
+                    cost: 0,
+                    price1: 0,
+                    q1: 0, h1: 0, q2: 0, h2: 0, q3: 0, h3: 0, q4: 0, h4: 0,
+                    lvl1: 0, lvl2: 0, lvl3: 0, lvl4: 0,
+                    notes: '',
+                    poin: 0,
+                    komisi: 0
                 };
+                applyCommon(newRow);
                 _rows.push(newRow);
-                existingMap.set(key, newRow);
+                baseMap.set(rawCode, newRow);
                 _newIds.add(uid);
                 _dirtyIds.add(uid);
-                if (!firstDirtyUid) firstDirtyUid = uid;
-                added++;
             }
-        }
+        });
 
-        closeImportModal();
-
-        // Reset filter agar seluruh baris kuning hasil import langsung terlihat untuk diperiksa
-        _filterKeyword = '';
-        _filterType = 'ALL';
-        _filterCategory = 'ALL';
-        _filterBrand = 'ALL';
-
-        renderPane(false);
-
-        if (firstDirtyUid) {
-            focusRow(firstDirtyUid, 'price1');
-        }
-
-        toast(`Import selesai: ${updated} diupdate, ${added} baru (ditandai kuning). Silakan periksa lalu klik Simpan Perubahan (F8).`, 'success');
+        renderTable();
+        _lastReport = { mode: 'import', errors };
+        const infoBtn = document.getElementById('ds-btn-info-proses');
+        if (infoBtn) infoBtn.style.display = 'inline-flex';
+        openReportModal('import', errors);
     }
 
-    // ==================== INLINE CONFIRM MODAL ====================
+    // ==================== 5C. DIALOG PERINGATAN FILE TERKUNCI (iPos Profesional 5.0.1.4) ====================
+    function showFileLockedWarning(fileName) {
+        const cleanName = String(fileName || 'file.xlsx');
+        let modal = document.getElementById(WARN_MODAL_ID);
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = WARN_MODAL_ID;
+            modal.className = 'ipos5-ds-overlay z-warn hidden';
+            document.body.appendChild(modal);
+        }
+
+        modal.innerHTML = `
+            <div class="ipos5-ds-dialog-warn" role="alertdialog" aria-modal="true" aria-label="iPos Profesional 5.0.1.4">
+                <div class="ipos5-ds-warn-titlebar">
+                    <span>iPos Profesional 5.0.1.4</span>
+                    <button type="button" class="ipos5-ds-dlg-close" onclick="DatasheetModule.closeWarnModal()" aria-label="Tutup">&times;</button>
+                </div>
+                <div class="ipos5-ds-warn-body">
+                    <div class="ipos5-ds-warn-icon">i</div>
+                    <div style="word-break:break-word;">
+                        Gagal Membuka File ${esc(cleanName)}.<br>
+                        Pesanan Error : The process cannot access the file '${esc(cleanName)}' because it is being used by another process.
+                    </div>
+                </div>
+                <div class="ipos5-ds-warn-footer">
+                    <button type="button" id="ds-warn-ok-btn" class="ipos5-ds-warn-ok" onclick="DatasheetModule.closeWarnModal()">OK</button>
+                </div>
+            </div>
+        `;
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => document.getElementById('ds-warn-ok-btn')?.focus());
+    }
+
+    function closeWarnModal() {
+        const modal = document.getElementById(WARN_MODAL_ID);
+        if (modal) modal.classList.add('hidden');
+    }
+
+    // ==================== 5D. MODAL DIALOG LAPORAN PROSES ====================
+    function openReportModal(mode, errors) {
+        let modal = document.getElementById(REPORT_MODAL_ID);
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = REPORT_MODAL_ID;
+            modal.className = 'ipos5-ds-overlay z-report hidden';
+            document.body.appendChild(modal);
+        }
+
+        const isImport = (mode === 'import');
+        const headingHtml = isImport
+            ? 'Proses Import Selesai.<br>Laporan Import dapat dilihat dibawah ini :'
+            : 'Proses Simpan Data Selesai.<br>Laporan Simpan Data dapat dilihat dibawah ini :';
+
+        const errList = Array.isArray(errors) ? errors : [];
+        const logText = errList.length > 0
+            ? errList.join('\n')
+            : (isImport ? 'Tidak ada Error pada proses Import data.' : 'Tidak ada error pada proses simpan data.');
+
+        modal.innerHTML = `
+            <div class="ipos5-ds-dialog-report" role="dialog" aria-modal="true" aria-label="Laporan Proses">
+                <div class="ipos5-ds-dlg-titlebar">
+                    <div class="ipos5-ds-dlg-title-left">
+                        ${SVG.docBlueTitle}
+                        <span>Laporan Proses</span>
+                    </div>
+                    <button type="button" class="ipos5-ds-dlg-close" onclick="DatasheetModule.closeReportModal()" aria-label="Tutup">&times;</button>
+                </div>
+                <div class="ipos5-ds-report-head">
+                    <div class="ipos5-ds-report-icon">i</div>
+                    <div style="padding-top:4px;">${headingHtml}</div>
+                </div>
+                <div class="ipos5-ds-report-log" readonly>${esc(logText)}</div>
+                <div class="ipos5-ds-report-footer">
+                    <button type="button" id="ds-report-close-btn" class="ipos5-ds-dlg-tutup-btn" onclick="DatasheetModule.closeReportModal()">
+                        ${SVG.closeArrowLeft}
+                        <span>Tutup</span>
+                    </button>
+                </div>
+            </div>
+        `;
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => document.getElementById('ds-report-close-btn')?.focus());
+    }
+
+    function openLastReport() {
+        if (!_lastReport) return;
+        openReportModal(_lastReport.mode, _lastReport.errors);
+    }
+
+    function closeReportModal() {
+        const modal = document.getElementById(REPORT_MODAL_ID);
+        if (modal) modal.classList.add('hidden');
+    }
+
+    // ==================== CONFIRM DIALOG (PLAIN DESKTOP STYLE) ====================
     function showConfirmModal(title, message, buttons) {
         let modal = document.getElementById(CONFIRM_MODAL_ID);
         if (!modal) {
             modal = document.createElement('div');
             modal.id = CONFIRM_MODAL_ID;
-            modal.className = 'ipos5-ds-modal-backdrop hidden';
+            modal.className = 'ipos5-ds-overlay z-warn hidden';
             document.body.appendChild(modal);
         }
         const actions = buttons || [];
         modal._actions = actions;
         const btnsHtml = actions.map((b, i) => `
-            <button type="button" class="${esc(b.cls || 'ipos5-ds-btn-cancel')}" style="width:auto;padding:0 12px;" onclick="DatasheetModule._runConfirmAction(${i})">
+            <button type="button" class="ipos5-ds-act-btn" style="width:auto;min-width:74px;height:24px;padding:0 10px;" onclick="DatasheetModule._runConfirmAction(${i})">
                 ${esc(b.label)}
             </button>
         `).join('');
 
         modal.innerHTML = `
-            <div class="ipos5-ds-modal" style="max-width:410px;">
-                <div class="ipos5-ds-modal-hdr">
-                    <div class="ipos5-ds-modal-title"><i class="fas fa-exclamation-triangle"></i><span>${esc(title)}</span></div>
+            <div class="ipos5-ds-dialog-warn" role="alertdialog" aria-modal="true" aria-label="${esc(title)}">
+                <div class="ipos5-ds-warn-titlebar">
+                    <span>${esc(title)}</span>
+                    <button type="button" class="ipos5-ds-dlg-close" onclick="document.getElementById('${CONFIRM_MODAL_ID}').classList.add('hidden')" aria-label="Tutup">&times;</button>
                 </div>
-                <div class="ipos5-ds-modal-body" style="font-size:11.5px;color:#1F2937;line-height:1.45;">
-                    ${esc(message)}
+                <div class="ipos5-ds-warn-body">
+                    <div class="ipos5-ds-warn-icon">i</div>
+                    <div>${esc(message)}</div>
                 </div>
-                <div class="ipos5-ds-modal-ftr" style="justify-content:flex-end;gap:6px;">
+                <div class="ipos5-ds-warn-footer" style="gap:6px;">
                     ${btnsHtml}
                 </div>
             </div>
@@ -1644,30 +1855,21 @@
         if (_eventsBound) return;
         _eventsBound = true;
         document.addEventListener('keydown', (e) => {
-            const importModal = document.getElementById(IMPORT_MODAL_ID);
-            const confirmModal = document.getElementById(CONFIRM_MODAL_ID);
-            const importOpen = importModal && !importModal.classList.contains('hidden');
-            const confirmOpen = confirmModal && !confirmModal.classList.contains('hidden');
+            const reportOpen = !document.getElementById(REPORT_MODAL_ID)?.classList.contains('hidden') && Boolean(document.getElementById(REPORT_MODAL_ID));
+            const warnOpen = !document.getElementById(WARN_MODAL_ID)?.classList.contains('hidden') && Boolean(document.getElementById(WARN_MODAL_ID));
+            const importOpen = !document.getElementById(IMPORT_MODAL_ID)?.classList.contains('hidden') && Boolean(document.getElementById(IMPORT_MODAL_ID));
+            const confirmOpen = !document.getElementById(CONFIRM_MODAL_ID)?.classList.contains('hidden') && Boolean(document.getElementById(CONFIRM_MODAL_ID));
 
             if (e.key === 'Escape') {
-                if (confirmOpen) {
-                    e.preventDefault();
-                    confirmModal.classList.add('hidden');
-                    return;
-                }
-                if (importOpen) {
-                    e.preventDefault();
-                    closeImportModal();
-                    return;
-                }
-                if (isPaneVisible()) {
-                    e.preventDefault();
-                    cancel();
-                }
+                if (reportOpen) { e.preventDefault(); closeReportModal(); return; }
+                if (warnOpen) { e.preventDefault(); closeWarnModal(); return; }
+                if (confirmOpen) { e.preventDefault(); document.getElementById(CONFIRM_MODAL_ID).classList.add('hidden'); return; }
+                if (importOpen) { e.preventDefault(); closeImportModal(); return; }
+                if (isPaneVisible()) { e.preventDefault(); cancel(); }
                 return;
             }
 
-            if (!isPaneVisible() || importOpen || confirmOpen) return;
+            if (!isPaneVisible() || reportOpen || warnOpen || importOpen || confirmOpen) return;
 
             if (e.key === 'F8') {
                 e.preventDefault();
@@ -1676,34 +1878,39 @@
             }
             if (e.key === 'F2') {
                 e.preventDefault();
-                const kw = document.getElementById('ds-keyword-input');
-                if (kw) {
-                    kw.focus();
-                    kw.select();
-                }
+                const kw = document.getElementById('ds-kw1');
+                if (kw) { kw.focus(); kw.select(); }
             }
         });
     }
 
     global.DatasheetModule = {
         renderPane,
-        setKeyword,
+        setKeyword1,
+        setKeyword2,
+        setBrand,
+        setPriceMode,
+        setSortBy,
+        setSortDir,
         applySearch,
-        setTypeFilter,
-        setCategoryFilter,
-        setBrandFilter,
-        goToPage,
         refresh,
         save,
         cancel,
         close,
         exportExcel,
-        downloadTemplate,
         openImportModal,
         closeImportModal,
-        handleImportDrop,
-        handleImportFile,
+        triggerBrowseFile,
+        onImportFileSelected,
+        onImportSheetChange,
         processImport,
+        showFileLockedWarning,
+        closeWarnModal,
+        openReportModal,
+        openLastReport,
+        closeReportModal,
+        selectRow,
+        loadMore,
         onCellFocus,
         onCellBlur,
         onCellInput,

@@ -27,6 +27,7 @@
         mode: 'list', // 'list' | 'form'
         editIdx: -1,
         selectedRowIdx: -1,
+        selectedLineIdx: 0,
         searchQuery: '',
         dateFrom: '',
         dateTo: '',
@@ -670,7 +671,7 @@
 
         const lineRows = (d.lines || []).map((ln, idx) => {
             const subTot = (Math.max(0, Number(ln.qty) || 0)) * (Math.max(0, Number(ln.cost) || 0));
-            return `<tr>
+            return `<tr data-prs-line-row="${idx}" class="${uiState.selectedLineIdx === idx ? 'bg-[#E8F5E9]' : ''}">
                 <td class="text-center font-mono w-8">${idx + 1}</td>
                 <td class="w-40">
                     <div class="flex items-center gap-1">
@@ -684,9 +685,6 @@
                 <td class="w-28"><input type="text" inputmode="numeric" data-money autocomplete="off" value="${fmtRp(Number(ln.cost) || 0)}" data-prs-line="${idx}" data-field="cost" onfocus="this.select?.()" class="ipos5-prs-ctrl w-full text-right font-mono"></td>
                 <td class="w-28 text-right font-mono font-bold text-[#133b22]">${fmtRp(subTot)}</td>
                 <td><input type="text" value="${esc(ln.note || '')}" data-prs-line="${idx}" data-field="note" placeholder="Catatan baris..." class="ipos5-prs-ctrl w-full"></td>
-                <td class="w-10 text-center">
-                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger px-1.5" data-prs-act="remove-line" data-line="${idx}" title="Hapus Baris">&times;</button>
-                </td>
             </tr>`;
         }).join('');
 
@@ -699,6 +697,9 @@
                     </button>
                     <button type="button" class="ipos5-prs-btn" data-prs-act="add-line">
                         <i class="fas fa-plus text-[#133b22]"></i><span>Tambah Baris</span>
+                    </button>
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger" data-prs-act="remove-line" title="Hapus baris terpilih (Del / Ctrl+Del)">
+                        <i class="fas fa-trash-alt"></i><span>Hapus Baris</span>
                     </button>
                     <button type="button" class="ipos5-prs-btn" data-prs-act="cancel-form">
                         <i class="fas fa-arrow-left"></i><span>Kembali ke Daftar</span>
@@ -753,7 +754,6 @@
                             <th class="text-right">Harga Pokok</th>
                             <th class="text-right">Subtotal</th>
                             <th>Keterangan Baris</th>
-                            <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>${lineRows}</tbody>
@@ -767,6 +767,7 @@
                     <span>Total Nilai HPP: <b id="prs-frm-totval" class="font-mono text-[#133b22]">Rp ${fmtRp(totVal)}</b></span>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" class="ipos5-prs-btn ipos5-prs-btn-danger" data-prs-act="remove-line" title="Hapus baris terpilih (Del / Ctrl+Del)">Hapus Baris</button>
                     <button type="button" class="ipos5-prs-btn" data-prs-act="cancel-form">Batal</button>
                     <button type="button" class="ipos5-prs-btn ipos5-prs-btn-primary" data-prs-act="save-doc" ${!canManage() ? 'disabled' : ''}>
                         <i class="fas fa-save"></i><span>Simpan ${esc(getDocTitle(sub))}</span>
@@ -1048,13 +1049,16 @@
                 }
                 if (act === 'add-line') {
                     uiState.formDoc.lines.push(...createBlankLines(1));
+                    uiState.selectedLineIdx = uiState.formDoc.lines.length - 1;
                     render(sub);
                     return;
                 }
                 if (act === 'remove-line') {
-                    const idx = parseInt(el.dataset.line, 10);
-                    if (uiState.formDoc.lines.length > 1) uiState.formDoc.lines.splice(idx, 1);
+                    const parsed = parseInt(el.dataset.line, 10);
+                    const idx = Number.isInteger(parsed) ? parsed : (uiState.selectedLineIdx ?? 0);
+                    if (uiState.formDoc.lines.length > 1) uiState.formDoc.lines.splice(Math.max(0, Math.min(idx, uiState.formDoc.lines.length - 1)), 1);
                     else uiState.formDoc.lines = createBlankLines(1);
+                    uiState.selectedLineIdx = Math.max(0, Math.min(idx, uiState.formDoc.lines.length - 1));
                     render(sub);
                     return;
                 }
@@ -1209,9 +1213,30 @@
         document.getElementById('prs-frm-acc')?.addEventListener('change', e => { uiState.formDoc.accountCode = e.target.value; });
         document.getElementById('prs-frm-reason')?.addEventListener('input', e => { uiState.formDoc.reason = e.target.value; });
 
+        host.querySelectorAll('[data-prs-line-row]').forEach(tr => {
+            const idx = parseInt(tr.dataset.prsLineRow, 10);
+            tr.addEventListener('click', () => {
+                uiState.selectedLineIdx = idx;
+                host.querySelectorAll('[data-prs-line-row]').forEach(r => r.classList.toggle('bg-[#E8F5E9]', parseInt(r.dataset.prsLineRow, 10) === idx));
+            });
+        });
+
         host.querySelectorAll('[data-prs-line]').forEach(inp => {
             const idx = parseInt(inp.dataset.prsLine, 10);
             const fld = inp.dataset.field;
+            inp.addEventListener('focus', () => {
+                uiState.selectedLineIdx = idx;
+                host.querySelectorAll('[data-prs-line-row]').forEach(r => r.classList.toggle('bg-[#E8F5E9]', parseInt(r.dataset.prsLineRow, 10) === idx));
+            });
+            inp.addEventListener('keydown', e => {
+                if ((e.ctrlKey && e.key === 'Delete') || (e.key === 'Delete' && !String(inp.value || '').length)) {
+                    e.preventDefault();
+                    if (uiState.formDoc.lines.length > 1) uiState.formDoc.lines.splice(idx, 1);
+                    else uiState.formDoc.lines = createBlankLines(1);
+                    uiState.selectedLineIdx = Math.max(0, Math.min(idx, uiState.formDoc.lines.length - 1));
+                    render(sub);
+                }
+            });
             inp.addEventListener('input', () => {
                 const ln = uiState.formDoc.lines[idx];
                 if (!ln) return;
