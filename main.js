@@ -3,7 +3,7 @@ import os from 'os';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import pkg from 'electron-updater';
+import pkg from 'electron-updater/out/main.js';
 const { autoUpdater } = pkg;
 import { checkLicenseStatus, activateSerial } from './licenseManager.js';
 
