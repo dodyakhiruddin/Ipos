@@ -351,7 +351,7 @@
     }
 
     function open(key, opts = {}) {
-        if ((key === 'satuan' || key === 'merek' || key === 'jenis') && typeof global.switchMasterSubTab === 'function') {
+        if ((key === 'satuan' || key === 'merek' || key === 'jenis' || key === 'datasheet') && typeof global.switchMasterSubTab === 'function') {
             global.switchMasterSubTab(key);
             return;
         }
