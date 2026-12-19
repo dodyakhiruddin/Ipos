@@ -26,22 +26,18 @@
         const st = getState();
         if (!Array.isArray(st.units) || !st.units.length) {
             st.units = [
-                { code: 'PCS', name: 'Pieces / Satuan', note: 'Satuan eceran standar' },
-                { code: 'BOX', name: 'Box / Kotak', note: 'Kemasan dus / box' },
-                { code: 'PACK', name: 'Pack / Bungkus', note: 'Kemasan paket' },
-                { code: 'UNIT', name: 'Unit', note: 'Satuan unit barang' }
+                { code: 'PCS', name: 'Pieces / Satuan', note: 'Pieces / Satuan' },
+                { code: 'DUS', name: 'Dus / Karton', note: 'Dus / Karton' },
+                { code: 'PAK', name: 'Pak', note: 'Pak' },
+                { code: 'BAL', name: 'Bal', note: 'Bal' }
             ];
         }
-        if (!Array.isArray(st.brands)) st.brands = [];
-        if (!st.brands.length && Array.isArray(st.items)) {
-            const seen = new Set();
-            st.items.forEach((it, idx) => {
-                const b = String(it?.brand || it?.merek || '').trim();
-                if (b && !seen.has(b.toLowerCase())) {
-                    seen.add(b.toLowerCase());
-                    st.brands.push({ code: `MRK-${String(seen.size).padStart(3, '0')}`, name: b, note: 'Sinkron dari daftar item' });
-                }
-            });
+        if (!Array.isArray(st.brands) || !st.brands.length) {
+            st.brands = [
+                { code: 'MH', name: 'Merek Hebat', note: 'Merek Hebat' },
+                { code: 'IDM', name: 'Indomie', note: 'Indomie' },
+                { code: 'UMM', name: 'Umum / Tanpa Merek', note: 'Umum / Tanpa Merek' }
+            ];
         }
         if (!Array.isArray(st.salesmen)) {
             st.salesmen = [
@@ -355,6 +351,10 @@
     }
 
     function open(key, opts = {}) {
+        if ((key === 'satuan' || key === 'merek' || key === 'jenis') && typeof global.switchMasterSubTab === 'function') {
+            global.switchMasterSubTab(key);
+            return;
+        }
         const schema = MODULE_SCHEMAS[key];
         if (!schema) {
             toastFn(`Modul "${key}" belum terdaftar.`, 'warning');
