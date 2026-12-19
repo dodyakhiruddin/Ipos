@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Koneksi Database — EraPOS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-sky-500 via-blue-500 to-cyan-500 min-h-screen flex items-center justify-center p-4 font-sans text-slate-800">
+
+  <!-- Jendela Utama: Koneksi Database (Gaya iPOS 5) -->
+  <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+    <!-- Header Bar -->
+    <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-red-500 text-lg">&#128274;</span>
+        <h1 class="text-base font-bold text-sky-700">Koneksi Database — EraPOS</h1>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-semibold">Multi-Database</span>
+      </div>
+    </div>
+
+    <!-- Isi Utama: 2 Kolom (1. Pilih Komputer | 2. Pilih Database) -->
+    <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
+      
+      <!-- 1. Pilih Komputer -->
+      <div class="md:col-span-4 flex flex-col">
+        <div class="text-sm font-bold text-slate-800 mb-2">
+          <span class="text-sky-700">1.</span> Pilih Komputer
+        </div>
+        <div id="server-list" class="border border-slate-300 rounded-xl bg-slate-50 p-2 space-y-2 flex-1 min-h-[210px] max-h-[260px] overflow-y-auto">
+          <!-- Daftar server dimuat oleh JS -->
+        </div>
+        <div class="mt-2.5 flex items-center gap-2">
+          <button type="button" onclick="openServerModal()"
+            class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 transition">
+            &#128421; Kelola Server
+          </button>
+          <button type="button" onclick="loadDatabases()"
+            class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-semibold text-sky-700 transition">
+            &#8635; Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Pilih Database -->
+      <div class="md:col-span-8 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-sm font-bold text-slate-800">
+            <span class="text-sky-700">2.</span> Pilih Database
+          </div>
+          <span id="db-count" class="text-xs text-slate-500">Memuat...</span>
+        </div>
+
+        <!-- Area Grid Ikon Database -->
+        <div class="border border-slate-300 rounded-xl bg-white p-3 flex-1 min-h-[210px] max-h-[260px] overflow-y-auto">
+          <div id="db-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <!-- Kartu database dimuat oleh JS -->
+          </div>
+          <div id="empty-state" class="hidden h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
+            <div class="text-3xl mb-1">&#128451;</div>
+            <p class="text-xs">Belum ada database tersimpan.</p>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Bawah (Seperti iPOS 5) -->
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openCreateDbModal()"
+              class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              + Buat Database
+            </button>
+            <button type="button" onclick="showPetunjuk()"
+              class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 transition">
+              ? Petunjuk
+            </button>
+          </div>
+          <button type="button" onclick="closePage()"
+            class="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-semibold text-red-700 transition">
+            &times; Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Bar Bawah -->
+    <div class="bg-slate-50 border-t border-slate-200 px-5 py-2.5 text-xs flex items-center gap-2">
+      <span class="font-bold text-slate-700">Status :</span>
+      <span id="status-text" class="text-emerald-700 font-medium">Komputer database sudah siap, silakan pilih Database atau Buat Database.</span>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Data Catatan Server -->
+  <div id="modal-server" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">&#128421; Data Catatan Server</h2>
+        <button type="button" onclick="closeServerModal()" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="new-server-ip" type="text" placeholder="IP / URL (mis. 192.168.100.49)"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="new-server-name" type="text" placeholder="Nama (mis. SERVER)"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <button type="button" onclick="addServer()"
+          class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
+          + Tambah Server
+        </button>
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-1.5">IP / HOST</th>
+                <th class="px-3 py-1.5">HOSTNAME</th>
+                <th class="px-3 py-1.5 text-right">AKSI</th>
+              </tr>
+            </thead>
+            <tbody id="server-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-slate-50 border-t border-slate-200 px-4 py-2 text-right">
+        <button type="button" onclick="closeServerModal()" class="px-4 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-700">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Login Database (Seperti iPOS 5) -->
+  <div id="modal-login" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="w-full max-w-sm bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-sky-700">&#128100; Login — <span id="login-db-name" class="font-mono"></span></h2>
+        <button type="button" onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+      </div>
+      <form onsubmit="submitLogin(event)" class="p-5 space-y-3">
+        <div class="flex items-center gap-3 pb-2 border-b border-slate-100">
+          <div class="w-12 h-12 rounded-full bg-sky-100 flex items-center justify-center text-2xl">&#128273;</div>
+          <div class="text-xs text-slate-500 leading-relaxed">
+            Masukkan akun untuk membuka database ini.<br/>
+            Default: <b class="text-slate-700">User: admin</b>, <b class="text-slate-700">Password: admin</b>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">User</label>
+          <input id="login-user" type="text" value="admin" required
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <input id="login-pass" type="password" value="admin" required
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div id="login-error" class="hidden px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeLoginModal()"
+            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            Tutup
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            &#10003; Masuk
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Buat Database Baru (Langsung di halaman ini, seperti iPOS 5) -->
+  <div id="modal-create-db" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-emerald-600 px-4 py-3 flex items-center justify-between text-white">
+        <h2 class="text-sm font-bold">+ Buat Database Baru</h2>
+        <button type="button" onclick="closeCreateDbModal()" class="text-emerald-100 hover:text-white font-bold text-lg leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitCreateDb(event)" class="p-5 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Database</label>
+          <input id="new-db-name" type="text" required placeholder="Contoh: CABANG_DEPOK"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Spasi otomatis diubah menjadi garis bawah (<code>_</code>) menjadi file <code>.db</code>.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Perusahaan / Toko</label>
+          <input id="new-company-name" type="text" required placeholder="Contoh: DONET CELL"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Kantor</label>
+            <input id="new-office-code" type="text" value="UTM" maxlength="10"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Opsi Kantor</label>
+            <select id="new-office-type"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="pusat">Pusat</option>
+              <option value="cabang">Cabang</option>
+            </select>
+          </div>
+        </div>
+        <div id="create-db-error" class="hidden px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeCreateDbModal()"
+            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            Batal
+          </button>
+          <button id="btn-submit-create-db" type="submit"
+            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            &#10003; Simpan Database
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let servers = JSON.parse(localStorage.getItem('erapos_servers') || 'null') || [
+      { ip: '127.0.0.1', name: 'LOCALHOST' },
+      { ip: '192.168.100.49', name: 'SERVER' }
+    ];
+    let selectedServer = servers[0];
+    let selectedDb = null;
+
+    // Jika dibuka dari file:// di dalam .exe, arahkan API ke localhost:3010
+    const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3010' : '';
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('status-text');
+      el.textContent = msg;
+      el.className = isError ? 'text-red-600 font-semibold' : 'text-emerald-700 font-medium';
+    }
+
+    function renderServers() {
+      const list = document.getElementById('server-list');
+      list.innerHTML = '';
+      servers.forEach((srv, idx) => {
+        const isActive = selectedServer && selectedServer.ip === srv.ip;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          selectedServer = srv;
+          renderServers();
+          setStatus(`Terhubung ke ${srv.name} (${srv.ip}). Memuat database...`);
+          loadDatabases();
+        };
+        btn.className = `w-full p-3 rounded-lg border text-center transition flex flex-col items-center justify-center ${
+          isActive
+            ? 'bg-sky-50 border-sky-500 ring-1 ring-sky-400 shadow-sm'
+            : 'bg-white border-slate-200 hover:border-sky-300'
+        }`;
+        btn.innerHTML = `
+          <div class="text-3xl mb-1">${isActive ? '&#128187;' : '&#128421;'}</div>
+          <div class="text-xs font-bold text-slate-800">${srv.name}</div>
+          <div class="text-[11px] text-slate-500 font-mono">(${srv.ip})</div>
+        `;
+        list.appendChild(btn);
+      });
+
+      const tbody = document.getElementById('server-table-body');
+      if (tbody) {
+        tbody.innerHTML = servers.map((s, i) => `
+          <tr>
+            <td class="px-3 py-1.5 font-mono">${s.ip}</td>
+            <td class="px-3 py-1.5 font-semibold">${s.name}</td>
+            <td class="px-3 py-1.5 text-right">
+              ${i > 0 ? `<button type="button" onclick="removeServer(${i})" class="text-red-600 hover:underline font-semibold">Hapus</button>` : '<span class="text-slate-400">Default</span>'}
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function openServerModal() {
+      document.getElementById('modal-server').classList.remove('hidden');
+      renderServers();
+    }
+    function closeServerModal() {
+      document.getElementById('modal-server').classList.add('hidden');
+    }
+    function addServer() {
+      const ip = document.getElementById('new-server-ip').value.trim();
+      const name = document.getElementById('new-server-name').value.trim().toUpperCase() || 'SERVER';
+      if (!ip) return;
+      servers.push({ ip, name });
+      localStorage.setItem('erapos_servers', JSON.stringify(servers));
+      document.getElementById('new-server-ip').value = '';
+      document.getElementById('new-server-name').value = '';
+      renderServers();
+    }
+    function removeServer(idx) {
+      servers.splice(idx, 1);
+      localStorage.setItem('erapos_servers', JSON.stringify(servers));
+      if (!servers.includes(selectedServer)) selectedServer = servers[0];
+      renderServers();
+    }
+
+    async function loadDatabases() {
+      const listEl = document.getElementById('db-list');
+      const countEl = document.getElementById('db-count');
+      const emptyEl = document.getElementById('empty-state');
+      listEl.innerHTML = '';
+      emptyEl.classList.add('hidden');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/wizard/databases`);
+        if (!res.ok) throw new Error('Gagal koneksi ke server database.');
+        const data = await res.json();
+        const databases = Array.isArray(data.databases) ? data.databases : [];
+
+        countEl.textContent = `${databases.length} database`;
+        if (databases.length === 0) {
+          emptyEl.classList.remove('hidden');
+          setStatus('Belum ada database. Silakan klik tombol "+ Buat Database".');
+          return;
+        }
+
+        databases.forEach((db) => {
+          const name = typeof db === 'string' ? db.replace(/\.db$/i, '') : (db.name || db.dbName || 'DATABASE');
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.onclick = () => openLoginModal(name);
+          card.className = 'group p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-sky-50 hover:border-sky-400 transition flex flex-col items-center text-center shadow-sm hover:shadow';
+          card.innerHTML = `
+            <div class="w-12 h-12 flex items-center justify-center transition-transform group-hover:scale-105">
+              <svg viewBox="0 0 100 100" class="w-11 h-11 drop-shadow-sm" fill="#3BA4E0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <!-- Tutup Atas Database -->
+                <ellipse cx="50" cy="21" rx="38" ry="15" />
+                <!-- Lapisan 2 -->
+                <path d="M12 29 C12 40 30 46 50 46 C70 46 88 40 88 29 L88 40 C88 51 70 57 50 57 C30 57 12 51 12 40 Z" />
+                <!-- Lapisan 3 -->
+                <path d="M12 47 C12 58 30 64 50 64 C70 64 88 58 88 47 L88 58 C88 69 70 75 50 75 C30 75 12 69 12 58 Z" />
+                <!-- Lapisan 4 (Bawah) -->
+                <path d="M12 65 C12 76 30 82 50 82 C70 82 88 76 88 65 L88 77 C88 88 70 94 50 94 C30 94 12 88 12 77 Z" />
+              </svg>
+            </div>
+            <div class="mt-2 text-xs font-bold text-slate-800 font-mono truncate w-full" title="${name}">${name}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Klik untuk Login</div>
+          `;
+          listEl.appendChild(card);
+        });
+      } catch (err) {
+        countEl.textContent = '0 database';
+        setStatus(`Gagal koneksi ke database server: ${err.message}`, true);
+      }
+    }
+
+    function openLoginModal(dbName) {
+      selectedDb = dbName;
+      document.getElementById('login-db-name').textContent = dbName;
+      document.getElementById('login-error').classList.add('hidden');
+      document.getElementById('modal-login').classList.remove('hidden');
+      document.getElementById('login-user').focus();
+    }
+    function closeLoginModal() {
+      document.getElementById('modal-login').classList.add('hidden');
+    }
+    async function submitLogin(e) {
+      e.preventDefault();
+      if (!selectedDb) return;
+
+      const username = document.getElementById('login-user').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const errBox = document.getElementById('login-error');
+      errBox.classList.add('hidden');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dbName: selectedDb, username, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errBox.textContent = data.error || 'Login gagal.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        // Simpan sesi aktif & buka database di jendela yang sama (1 layar, persis iPOS 5)
+        sessionStorage.setItem('erapos_active_db', selectedDb);
+        closeLoginModal();
+        window.location.href = `${API_BASE}/?db=${encodeURIComponent(selectedDb)}`;
+      } catch (err) {
+        errBox.textContent = `Gagal terhubung ke server: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function showPetunjuk() {
+      setStatus('Petunjuk: Klik ikon Database biru untuk Login & membuka di jendela ini, atau klik "+ Buat Database" untuk membuat file .db baru.');
+    }
+
+    function openCreateDbModal() {
+      document.getElementById('create-db-error').classList.add('hidden');
+      document.getElementById('new-db-name').value = '';
+      document.getElementById('modal-create-db').classList.remove('hidden');
+      document.getElementById('new-db-name').focus();
+    }
+
+    function closeCreateDbModal() {
+      document.getElementById('modal-create-db').classList.add('hidden');
+    }
+
+    async function submitCreateDb(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('create-db-error');
+      const btn = document.getElementById('btn-submit-create-db');
+      errBox.classList.add('hidden');
+
+      const dbName = document.getElementById('new-db-name').value.trim();
+      const companyName = document.getElementById('new-company-name').value.trim();
+      const officeCode = document.getElementById('new-office-code').value.trim() || 'UTM';
+      const officeType = document.getElementById('new-office-type').value;
+
+      if (!dbName || !companyName) {
+        errBox.textContent = 'Nama Database dan Nama Toko wajib diisi.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        const res = await fetch(`${API_BASE}/api/wizard/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            db_mode: 'local',
+            db_name: dbName,
+            office_type: officeType,
+            office_code: officeCode,
+            office_name: companyName,
+            company_name: companyName,
+            period_start_month: 1,
+            period_start_year: new Date().getFullYear(),
+            period_end_month: 12
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Gagal membuat database.');
+        }
+        closeCreateDbModal();
+        setStatus(`Database "${data.dbName || dbName}" berhasil dibuat!`);
+        loadDatabases();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '&#10003; Simpan Database';
+      }
+    }
+
+    function closePage() {
+      window.close();
+      setTimeout(() => {
+        if (!window.closed) {
+          setStatus('Tab ini dibuka manual sehingga browser memblokir penutupan otomatis. Silakan tutup tab dengan Ctrl+W atau klik tanda × di tab browser.');
+        }
+      }, 150);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderServers();
+      loadDatabases();
+    });
+  </script>
+</body>
+</html>

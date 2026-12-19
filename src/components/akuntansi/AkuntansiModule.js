@@ -8,9 +8,12 @@
 
     const SUB_META = {
         daftar_perkiraan: { id: 'akuntansi-daftar-perkiraan', title: 'Daftar Perkiraan' },
-        kas_masuk: { id: 'akuntansi-kas-masuk', title: 'Kas Masuk' },
-        kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Kas Keluar' },
-        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Mutasi Kas' },
+        kas_masuk: { id: 'akuntansi-kas-masuk', title: 'Daftar Kas Masuk' },
+        tambah_kas_masuk: { id: 'akuntansi-tambah-kas-masuk', title: 'Tambah Kas Masuk' },
+        kas_keluar: { id: 'akuntansi-kas-keluar', title: 'Daftar Kas Keluar' },
+        tambah_kas_keluar: { id: 'akuntansi-tambah-kas-keluar', title: 'Tambah Kas Keluar' },
+        kas_transfer: { id: 'akuntansi-kas-transfer', title: 'Daftar Kas Transfer' },
+        tambah_kas_transfer: { id: 'akuntansi-tambah-kas-transfer', title: 'Tambah Kas Transfer' },
         deposit_pelanggan: { id: 'akuntansi-deposit-pelanggan', title: 'Deposit Pelanggan' },
         deposit_supplier: { id: 'akuntansi-deposit-supplier', title: 'Deposit Supplier' },
         deposit_saldo: { id: 'akuntansi-deposit-saldo', title: 'Deposit Saldo PPOB' },
@@ -72,12 +75,13 @@
                 font-family: 'JetBrains Mono', Consolas, monospace;
             }
             .ipos5-ribbon-bar {
-                background: #18492b;
-                border: 1px solid #133b22;
-                border-bottom: 1px solid #133b22;
+                background: #1B5E20;
+                border: 1px solid #144718;
+                border-bottom: 1px solid #103A14;
                 border-radius: 2px;
                 margin-bottom: 8px;
                 overflow: hidden;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             }
             @media (min-width: 640px) {
                 .ipos5-ribbon-bar {
@@ -88,88 +92,105 @@
                 display: flex;
                 align-items: stretch;
                 overflow-x: auto;
-                height: 105px;
-                padding: 4px 6px 3px 6px;
+                height: 94px;
+                padding: 0 4px;
                 gap: 0;
                 box-sizing: border-box;
+                background: linear-gradient(
+                    to bottom,
+                    #1B5E20 0%,
+                    #1B5E20 calc(100% - 19px),
+                    rgba(255, 255, 255, 0.14) calc(100% - 19px),
+                    rgba(255, 255, 255, 0.14) calc(100% - 18px),
+                    #144718 calc(100% - 18px),
+                    #144718 100%
+                );
             }
             .ipos5-ribbon-group {
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                padding: 0 8px;
+                padding: 0;
                 flex-shrink: 0;
             }
             .ipos5-ribbon-sep {
                 width: 0;
-                border-left: 1px solid rgba(255, 255, 255, 0.16);
-                margin: 3px 2px;
+                border-right: 1px solid rgba(255, 255, 255, 0.2);
+                margin: 0;
                 align-self: stretch;
                 flex-shrink: 0;
             }
             .ipos5-ribbon-items {
                 display: flex;
-                align-items: flex-start;
-                gap: 4px;
+                align-items: stretch;
+                gap: 2px;
+                padding: 2px 6px 1px 6px;
                 flex: 1;
+                min-height: 0;
             }
             .ipos5-rib-btn {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 justify-content: flex-start;
-                min-width: 62px;
-                padding: 3px 6px;
-                height: 72px;
-                min-height: 72px;
+                min-width: 58px;
+                padding: 4px 6px;
+                gap: 2px;
+                height: 100%;
                 border: 1px solid transparent;
-                border-radius: 2px;
+                border-radius: 3px;
                 background: transparent;
-                color: #f8fafc;
+                color: #FFFFFF;
                 cursor: pointer;
                 transition: background-color 0.12s ease, border-color 0.12s ease;
                 text-align: center;
                 box-sizing: border-box;
                 overflow: visible;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             }
             .ipos5-rib-btn:hover,
             .ipos5-rib-btn-sm:hover {
-                background: rgba(255, 255, 255, 0.10);
+                background: rgba(255, 255, 255, 0.12);
                 border-color: rgba(255, 255, 255, 0.18);
                 color: #ffffff;
             }
             .ipos5-rib-btn.active,
             .ipos5-rib-btn-sm.active {
-                background: rgba(15, 46, 34, 0.72);
-                border-color: rgba(251, 191, 36, 0.5);
-                box-shadow: inset 0 -2px 0 #fbbf24;
+                background: #2E7D32;
+                border-color: #81C784;
+                box-shadow: inset 0 -2px 0 #81C784;
                 color: #ffffff;
                 font-weight: 600;
             }
             .ipos5-rib-ico {
-                width: 32px;
-                height: 32px;
+                width: 36px;
+                height: 36px;
                 color: #fbbf24;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                margin-bottom: 3px;
                 flex-shrink: 0;
+            }
+            .ipos5-rib-ico svg.ipos5-flat-svg {
+                width: 36px !important;
+                height: 36px !important;
             }
             .ipos5-rib-lbl {
                 display: block;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
-                color: #f8fafc;
+                color: #FFFFFF;
                 overflow: visible;
+                text-align: center;
             }
             .ipos5-rib-stack {
                 display: flex;
                 flex-direction: column;
                 justify-content: flex-start;
                 gap: 2px;
-                padding: 0 2px;
+                padding: 2px 4px;
                 flex-shrink: 0;
             }
             .ipos5-rib-btn-sm {
@@ -178,12 +199,13 @@
                 align-items: center;
                 justify-content: flex-start;
                 gap: 6px;
-                height: 20px;
-                padding: 1px 6px;
+                height: 21px;
+                padding: 0 5px;
                 border: 1px solid transparent;
-                border-radius: 2px;
+                border-radius: 3px;
                 background: transparent;
-                color: #f8fafc;
+                color: #FFFFFF;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
@@ -200,14 +222,26 @@
                 justify-content: center;
                 flex-shrink: 0;
             }
+            .ipos5-rib-ico-sm svg.ipos5-flat-svg {
+                width: 16px !important;
+                height: 16px !important;
+            }
             .ipos5-ribbon-grp-label {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 18px;
+                background: #144718;
+                border-top: 1px solid rgba(255, 255, 255, 0.14);
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                font-size: 10px;
+                font-weight: 500;
+                line-height: 1.1;
+                color: rgba(255, 255, 255, 0.65);
                 text-align: center;
-                font-size: 10.5px;
-                color: rgba(248, 250, 252, 0.78);
-                margin-top: 2px;
-                padding-top: 2px;
-                letter-spacing: 0.01em;
+                padding: 0 8px;
                 white-space: nowrap;
+                flex-shrink: 0;
             }
             .ipos5-page-wrap {
                 display: flex;
@@ -476,6 +510,957 @@
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
+            }
+            /* Daftar Perkiraan (Chart of Accounts) iPOS 5 Layout - Tema Hijau Tua (#1B5E20 / #E8F5E9) */
+            .coa-ipos5-shell {
+                flex: 1 1 0%;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .coa-top-area {
+                flex-shrink: 0;
+                padding: 8px 8px 0 8px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .coa-filter-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                justify-content: space-between;
+                gap: 8px;
+                border-bottom: 2px solid #1B5E20;
+                padding-top: 2px;
+            }
+            .coa-category-tabs {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 2px;
+            }
+            .coa-cat-tab {
+                height: 26px;
+                line-height: 24px;
+                padding: 0 11px;
+                font-size: 11px;
+                font-weight: 600;
+                background: #f1f5f9;
+                border: 1px solid #cbd5e1;
+                border-bottom: none;
+                border-radius: 3px 3px 0 0;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+            }
+            .coa-cat-tab:hover:not(.active) {
+                background: #E8F5E9;
+                color: #1B5E20;
+                border-color: #81c784;
+            }
+            .coa-cat-tab.active {
+                background: #1B5E20;
+                border-color: #1B5E20;
+                color: #ffffff;
+                font-weight: 700;
+            }
+            .coa-filter-actions {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding-bottom: 4px;
+                flex-shrink: 0;
+            }
+            .coa-search-field {
+                width: 215px;
+                padding-left: 22px !important;
+                padding-right: 18px !important;
+            }
+            .coa-saldo-awal-btn {
+                border-color: #1B5E20 !important;
+                color: #1B5E20 !important;
+                background: #E8F5E9 !important;
+            }
+            .coa-saldo-awal-btn:hover {
+                background: #c8e6c9 !important;
+            }
+            .coa-tree-grid-box {
+                flex: 1 1 0%;
+                margin: 0 8px;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                min-height: 220px;
+                max-height: none;
+                overflow: auto;
+                outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .coa-tree-grid-box {
+                    min-height: 0;
+                }
+            }
+            .coa-tree-grid-box:focus {
+                box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.25);
+            }
+            .coa-tree-table th {
+                background: #1B5E20 !important;
+                border: 1px solid #14532d !important;
+                color: #ffffff !important;
+                padding: 5px 8px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .coa-tree-table td {
+                border: 1px solid #d1d5db;
+                padding: 4px 8px;
+                cursor: pointer;
+                user-select: none;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-header,
+            .coa-tree-table tbody tr.coa-row-header {
+                background-color: #E8F5E9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-detail,
+            .coa-tree-table tbody tr.coa-row-detail {
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-header:hover:not(.coa-row-selected),
+            .coa-tree-table tbody tr.coa-row-header:hover:not(.coa-row-selected) {
+                background-color: #d7eed9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-detail:hover:not(.coa-row-selected),
+            .coa-tree-table tbody tr.coa-row-detail:hover:not(.coa-row-selected) {
+                background-color: #f3faf3 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected:hover,
+            .coa-tree-table tbody tr.coa-row-selected {
+                background-color: #CBE6D6 !important;
+                color: #0f3d16 !important;
+                outline: 1.5px solid #1B5E20;
+                outline-offset: -1px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .coa-tree-table tbody tr.coa-row-selected td,
+            .coa-tree-table tbody tr.coa-row-selected td {
+                border-color: #9dc5ad !important;
+            }
+            .coa-tree-toggle {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 16px;
+                height: 16px;
+                margin-right: 6px;
+                border-radius: 9999px;
+                border: 1px solid #1B5E20;
+                background: #ffffff;
+                color: #1B5E20;
+                font-size: 8.5px;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+            .coa-tree-toggle:hover {
+                background: #1B5E20;
+                color: #ffffff;
+            }
+            .coa-tree-toggle-sel {
+                border-color: #14532d;
+                background: #1B5E20;
+                color: #ffffff;
+            }
+            .coa-tree-leaf-spacer {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 16px;
+                height: 16px;
+                margin-right: 6px;
+                flex-shrink: 0;
+            }
+            .coa-ledger-quick {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 20px;
+                height: 18px;
+                border-radius: 2px;
+                border: 1px solid transparent;
+                color: #1B5E20;
+                opacity: 0.45;
+                font-size: 10px;
+                cursor: pointer;
+                flex-shrink: 0;
+                background: transparent;
+            }
+            .coa-tree-table tbody tr:hover .coa-ledger-quick,
+            .coa-ledger-quick:focus-visible {
+                opacity: 1;
+                background: #E8F5E9;
+                border-color: #81c784;
+            }
+            .coa-ledger-quick-sel {
+                opacity: 0.9 !important;
+                color: #14532d !important;
+            }
+            .coa-ledger-quick-sel:hover {
+                background: #E8F5E9 !important;
+                border-color: #1B5E20 !important;
+            }
+            .coa-footer-dock {
+                flex-shrink: 0;
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                background: #F4F9F6;
+                border-top: 1px solid #D1E2D8;
+            }
+            .coa-bottom-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: #F4F9F6;
+                padding: 6px 10px;
+            }
+            .coa-bottom-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .coa-bottom-right {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .coa-action-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 26px;
+                padding: 0 11px;
+                font-size: 11px;
+                font-weight: 700;
+                border-radius: 2px;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .coa-action-primary {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .coa-action-primary:hover:not(:disabled) {
+                background: #14532d;
+            }
+            .coa-action-secondary,
+            .coa-action-danger {
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                color: #1e293b;
+            }
+            .coa-action-secondary:hover:not(:disabled) {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .coa-action-danger:hover:not(:disabled) {
+                background: #fef2f2;
+                border-color: #dc2626;
+                color: #b91c1c;
+            }
+            .coa-shortcut-hint {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px;
+                font-size: 10.5px;
+                color: #1E2923;
+                background: #E6F2EB;
+                border-top: 1px solid #D1E2D8;
+                padding: 4px 10px;
+            }
+            /* Kas Masuk & Kas Keluar Desktop iPOS 5 Layout (Single-Tab MDI, 11px Tahoma, Flat DataGrid) */
+            .kas-ipos5-shell,
+            .kas-ipos5-shell * {
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+            }
+            .kas-ipos5-shell {
+                flex: 1 1 0%;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 0;
+                padding-top: 0;
+                background: #ffffff;
+                color: #111827;
+            }
+            .kas-ipos5-shell .tabular-nums {
+                font-variant-numeric: tabular-nums;
+            }
+            .kas-tab-panel {
+                flex: 1 1 0%;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 0;
+                background: #ffffff;
+            }
+            .kas-filter-card {
+                flex-shrink: 0;
+                margin: 6px 8px 6px 8px;
+                padding: 7px 10px;
+                background: #ffffff;
+                border: 1px solid #D1E2D8;
+                border-radius: 2px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kas-filter-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-filter-lbl {
+                font-size: 11px;
+                font-weight: 700;
+                color: #1E2923;
+                min-width: 82px;
+                white-space: nowrap;
+            }
+            .kas-sort-btn {
+                width: 24px;
+                height: 22px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                background: #ffffff;
+                color: #475569;
+                cursor: pointer;
+                font-size: 11px;
+            }
+            .kas-sort-btn:hover:not(.active) {
+                background: #E8F5E9;
+                color: #1B5E20;
+                border-color: #81c784;
+            }
+            .kas-sort-btn.active {
+                background: #1B5E20;
+                border-color: #14532d;
+                color: #ffffff;
+            }
+            .kas-grid-box {
+                flex: 1 1 0%;
+                margin: 0 8px 6px 8px;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                min-height: 220px;
+                max-height: none;
+                overflow: auto;
+                outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .kas-grid-box {
+                    min-height: 0;
+                }
+            }
+            .kas-grid-box:focus {
+                box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.22);
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table th,
+            .kas-ipos5-table th {
+                background: #1B5E20 !important;
+                border: 1px solid #14532d !important;
+                color: #ffffff !important;
+                padding: 4px 7px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .kas-ipos5-table td {
+                border: 1px solid #D0D7D4;
+                padding: 3px 7px;
+                font-size: 11px;
+                vertical-align: middle;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(odd),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(odd) {
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(even),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:nth-child(even) {
+                background-color: #E8F5E9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table:not(.kas-detail-table) tbody tr:hover:not(.kas-row-selected),
+            .kas-ipos5-table:not(.kas-detail-table) tbody tr:hover:not(.kas-row-selected) {
+                background-color: #d7eed9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected:hover,
+            .kas-ipos5-table tbody tr.kas-row-selected {
+                background-color: #CBE6D6 !important;
+                color: #0f3d16 !important;
+                outline: 1.5px solid #1B5E20;
+                outline-offset: -1px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-ipos5-table tbody tr.kas-row-selected td,
+            .kas-ipos5-table tbody tr.kas-row-selected td {
+                border-color: #9dc5ad !important;
+            }
+
+            /* Header Form 3 Kolom Sejajar Desktop (Input 21px, Label rata kanan & vertically centered) */
+            .kas-form-header-card {
+                flex-shrink: 0;
+                margin: 0;
+                padding: 8px 10px 5px 10px;
+                background: #f8fafc;
+                border-bottom: 1px solid #d1d5db;
+            }
+            .kas-form-hdr-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px;
+                align-items: start;
+            }
+            @media (min-width: 768px) {
+                .kas-form-hdr-grid {
+                    grid-template-columns: 235px minmax(340px, 1fr) 152px;
+                    gap: 14px;
+                }
+            }
+            .kas-hdr-col {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                min-width: 0;
+            }
+            .kas-hdr-field-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-height: 21px;
+                min-width: 0;
+            }
+            .kas-hdr-lbl {
+                width: 96px;
+                height: 21px;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1f2937;
+                white-space: nowrap;
+            }
+            .kas-hdr-lbl-left {
+                width: 82px;
+            }
+            .kas-hdr-lbl-sm {
+                width: 40px;
+                height: 21px;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1f2937;
+                white-space: nowrap;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-select,
+            .kas-hdr-input,
+            .kas-hdr-select {
+                height: 21px !important;
+                min-height: 21px !important;
+                max-height: 21px !important;
+                line-height: 19px !important;
+                padding: 0 5px !important;
+                font-size: 11px !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                border: 1px solid #9ca3af !important;
+                border-radius: 2px !important;
+                background: #ffffff !important;
+                color: #111827 !important;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input[readonly],
+            .kas-hdr-input[readonly] {
+                background: #f1f5f9 !important;
+                color: #334155 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input:focus,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-select:focus,
+            .kas-hdr-input:focus,
+            .kas-hdr-select:focus {
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.25) !important;
+                outline: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-wallet-bal-box,
+            .kas-wallet-bal-box {
+                background: #E8F5E9 !important;
+                color: #1B5E20 !important;
+                border-color: #81c784 !important;
+                font-weight: 700;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-total-box.is-zero,
+            .kas-total-box.is-zero {
+                background: #fef2f2 !important;
+                color: #991b1b !important;
+                border-color: #fca5a5 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-total-box.is-positive,
+            .kas-total-box.is-positive {
+                background: #E8F5E9 !important;
+                color: #1B5E20 !important;
+                border-color: #1B5E20 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-hdr-input.kas-total-box:not([readonly]):focus,
+            .kas-hdr-input.kas-total-box:not([readonly]):focus {
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.35) !important;
+            }
+            .kas-detail-section-title {
+                margin-top: 6px;
+                padding-top: 2px;
+                font-size: 11px;
+                font-weight: 700;
+                color: #1B5E20;
+            }
+
+            /* DataGrid Detail Tanpa Bingkai Luar & Tanpa "Kolom dalam Kolom" */
+            .kas-detail-grid-wrap {
+                flex: 1 1 0%;
+                min-height: 180px;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                overflow: auto;
+                outline: none;
+                background: #ffffff;
+            }
+            @media (min-width: 640px) {
+                .kas-detail-grid-wrap {
+                    min-height: 0;
+                }
+            }
+            .kas-detail-table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+                background: #ffffff;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table thead th,
+            .kas-detail-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                height: 22px;
+                padding: 0 5px !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                background: #1B5E20 !important;
+                color: #ffffff !important;
+                border: none !important;
+                border-right: 1px solid #14532d !important;
+                border-bottom: 1px solid #14532d !important;
+                vertical-align: middle !important;
+                white-space: nowrap;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table thead th:last-child,
+            .kas-detail-table thead th:last-child {
+                border-right: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr,
+            .kas-detail-table tbody tr {
+                height: 20px !important;
+                background-color: #ffffff !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr:nth-child(even),
+            .kas-detail-table tbody tr:nth-child(even) {
+                background-color: #f8fafc !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr:hover:not(.kas-detail-row-active),
+            .kas-detail-table tbody tr:hover:not(.kas-detail-row-active) {
+                background-color: #f3faf3 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active,
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody tr.kas-detail-row-active:hover,
+            .kas-detail-table tbody tr.kas-detail-row-active {
+                background-color: #E8F5E9 !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody td,
+            .kas-detail-table tbody td {
+                padding: 0 !important;
+                height: 20px !important;
+                line-height: 20px !important;
+                border: none !important;
+                border-right: 1px solid #d1d5db !important;
+                vertical-align: middle !important;
+                overflow: hidden;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table tbody td:last-child,
+            .kas-detail-table tbody td:last-child {
+                border-right: none !important;
+            }
+            .kas-ind-cell,
+            .kas-no-cell {
+                width: 100%;
+                height: 20px;
+                line-height: 20px;
+                text-align: center;
+                font-size: 11px;
+                user-select: none;
+                outline: none;
+                cursor: pointer;
+            }
+            .kas-ind-cell {
+                color: #1B5E20;
+                font-weight: 700;
+            }
+            .kas-no-cell {
+                color: #475569;
+                font-variant-numeric: tabular-nums;
+            }
+            .kas-cell-code-wrap {
+                display: flex;
+                align-items: center;
+                width: 100%;
+                height: 20px;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input,
+            .kas-detail-table .kas-cell-input {
+                display: block;
+                width: 100% !important;
+                height: 20px !important;
+                min-height: 20px !important;
+                max-height: 20px !important;
+                line-height: 20px !important;
+                padding: 0 5px !important;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                outline: none !important;
+                box-shadow: none !important;
+                background: transparent !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                font-size: 11px !important;
+                color: #111827 !important;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input:focus,
+            .kas-detail-table .kas-cell-input:focus {
+                background: #fefce8 !important;
+                box-shadow: inset 0 0 0 1px #1B5E20 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                outline: none !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-detail-table .kas-cell-input[readonly],
+            .kas-detail-table .kas-cell-input[readonly] {
+                background: transparent !important;
+                color: #334155 !important;
+                cursor: default;
+            }
+            .kas-cell-lookup-btn {
+                width: 18px;
+                height: 20px;
+                padding: 0;
+                margin: 0;
+                border: none;
+                border-left: 1px solid #d1d5db;
+                border-radius: 0;
+                background: #F4F6F4;
+                color: #334155;
+                font-size: 10px;
+                line-height: 20px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                flex-shrink: 0;
+            }
+            .kas-cell-lookup-btn:hover {
+                background: #E8F5E9;
+                color: #1B5E20;
+            }
+
+            /* Form Tambah Kas Transfer (2 Kolom Bersih ala iPOS 5) */
+            .kas-trf-form-body {
+                flex: 1 1 0%;
+                min-height: 0;
+                overflow: auto;
+                padding: 12px 14px;
+                background: #ffffff;
+            }
+            .kas-trf-layout {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                justify-content: space-between;
+            }
+            @media (min-width: 768px) {
+                .kas-trf-layout {
+                    flex-direction: row;
+                    align-items: flex-start;
+                    gap: 24px;
+                }
+            }
+            .kas-trf-left {
+                flex: 1 1 auto;
+                max-width: 600px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .kas-trf-right {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                flex-shrink: 0;
+            }
+            @media (min-width: 768px) {
+                .kas-trf-right {
+                    width: 168px;
+                }
+            }
+            .kas-trf-lbl {
+                width: 96px;
+                height: 21px;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                text-align: right;
+                font-size: 11px;
+                font-weight: 600;
+                color: #1f2937;
+                white-space: nowrap;
+            }
+            .kas-trf-lbl-top {
+                align-items: flex-start;
+                padding-top: 3px;
+                height: auto;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-trf-textarea,
+            .kas-trf-textarea {
+                width: 100%;
+                min-height: 58px;
+                padding: 4px 6px !important;
+                font-size: 11px !important;
+                line-height: 1.4 !important;
+                font-family: Tahoma, 'Segoe UI', Arial, sans-serif !important;
+                border: 1px solid #9ca3af !important;
+                border-radius: 2px !important;
+                background: #ffffff !important;
+                color: #111827 !important;
+                resize: vertical;
+                box-sizing: border-box !important;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .kas-trf-textarea:focus,
+            .kas-trf-textarea:focus {
+                border-color: #1B5E20 !important;
+                box-shadow: 0 0 0 1px rgba(27, 94, 32, 0.25) !important;
+                outline: none !important;
+            }
+
+            /* Docked Footer Menempel Rata (Tanpa Mengambang) */
+            .kas-footer-dock {
+                flex-shrink: 0;
+                width: 100%;
+                margin: 0;
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                background: #F4F6F4;
+                border-top: 1px solid #CBD5E1;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            .kas-detail-summary-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                width: 100%;
+                margin: 0;
+                padding: 5px 12px;
+                background: #F8FAF8;
+                border-bottom: 1px solid #CBD5E1;
+            }
+            .kas-hapus-detail-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                height: 21px;
+                padding: 0 8px;
+                font-size: 11px;
+                font-weight: 600;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 2px;
+                color: #334155;
+                cursor: pointer;
+                white-space: nowrap;
+            }
+            .kas-hapus-detail-btn:hover {
+                background: #fef2f2;
+                border-color: #fca5a5;
+                color: #b91c1c;
+            }
+            .kas-bottom-bar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                width: 100%;
+                margin: 0;
+                background: #F4F6F4;
+                padding: 6px 12px;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            .kas-bottom-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-bottom-right {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .kas-nav-btn {
+                width: 24px;
+                height: 24px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                border-radius: 2px;
+                color: #1e293b;
+                cursor: pointer;
+                font-size: 11px;
+            }
+            .kas-nav-btn:hover {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .kas-action-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 24px;
+                padding: 0 10px;
+                font-size: 11px;
+                font-weight: 700;
+                border-radius: 2px;
+                cursor: pointer;
+                white-space: nowrap;
+                flex-shrink: 0;
+                transition: background-color 0.12s ease, border-color 0.12s ease;
+            }
+            .kas-action-primary {
+                background: #1B5E20;
+                border: 1px solid #14532d;
+                color: #ffffff;
+            }
+            .kas-action-primary:hover:not(:disabled) {
+                background: #14532d;
+            }
+            .kas-action-secondary,
+            .kas-action-danger {
+                background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+                border: 1px solid #94a3b8;
+                color: #1e293b;
+            }
+            .kas-action-secondary:hover:not(:disabled) {
+                background: #E8F5E9;
+                border-color: #1B5E20;
+                color: #1B5E20;
+            }
+            .kas-action-danger:hover:not(:disabled) {
+                background: #fef2f2;
+                border-color: #dc2626;
+                color: #b91c1c;
+            }
+            .kas-shortcut-hint {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px;
+                width: 100%;
+                margin: 0;
+                font-size: 10.5px;
+                color: #1E2923;
+                background: #E8F5E9;
+                border-top: 1px solid #CBD5E1;
+                padding: 4px 12px;
+            }
+            /* Saldo Awal Piutang & Utang Combobox + DataGridView */
+            .sahp-combo-menu {
+                position: absolute;
+                left: 0;
+                right: 28px;
+                top: 22px;
+                z-index: 45;
+                max-height: 230px;
+                overflow-y: auto;
+                background: #ffffff;
+                border: 1px solid #1B5E20;
+                border-radius: 2px;
+                box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+            }
+            .sahp-combo-item {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                padding: 4px 7px;
+                text-align: left;
+                font-size: 11px;
+                background: #ffffff;
+                border: none;
+                border-bottom: 1px solid #e5e7eb;
+                cursor: pointer;
+            }
+            .sahp-combo-item:last-child {
+                border-bottom: none;
+            }
+            .sahp-combo-item:hover,
+            .sahp-combo-item.is-hi {
+                background: #E8F5E9;
+                color: #14532d;
+            }
+            #mdi-workspace-host #view-akuntansi#view-akuntansi .sahp-grid-table tbody td,
+            .sahp-grid-table tbody td {
+                border-bottom: 1px solid #e2e8f0 !important;
             }
         `;
         const st = document.createElement('style');
@@ -783,23 +1768,10 @@
         render();
     }
 
-    function syncLegacySahpPane(norm, isTabChanged) {
+    function syncLegacySahpPane() {
         const sahpPane = document.getElementById('acc-saldoawal-hp-pane');
-        if (!sahpPane) return;
-        const isHp = norm === 'saldo_awal_hutang' || norm === 'saldo_awal_piutang';
-        sahpPane.classList.toggle('hidden', !isHp);
-        if (isHp) {
-            if (typeof global.initSahpFormIfNeeded === 'function') global.initSahpFormIfNeeded();
-            if (isTabChanged && typeof global.resetSahpForm === 'function') {
-                const wantType = norm === 'saldo_awal_piutang' ? 'PIUTANG' : 'UTANG';
-                const wantCat = norm === 'saldo_awal_piutang' ? 'CUSTOMER' : 'SUPPLIER';
-                const curEdit = (document.getElementById('sahp-edit-id')?.value || '').trim();
-                if (!curEdit) global.resetSahpForm(wantType, wantCat, 'SALDO_AWAL');
-            }
-            if (typeof global.populateSahpPartyOptions === 'function') global.populateSahpPartyOptions(true);
-            if (typeof global.populateSahpNonDagangDatalist === 'function') global.populateSahpNonDagangDatalist();
-            if (typeof global.syncSahpModeAndCategoryUi === 'function') global.syncSahpModeAndCategoryUi();
-            if (typeof global.renderSahpTableAndSummary === 'function') global.renderSahpTableAndSummary();
+        if (sahpPane) {
+            sahpPane.classList.add('hidden');
         }
     }
 
@@ -809,15 +1781,16 @@
         if (subOpt) activeTab = normalizeSub(subOpt);
         const host = document.getElementById('acc-ipos5-host');
         if (!host) return;
-        const isTabChanged = lastRenderedTab !== activeTab;
         lastRenderedTab = activeTab;
 
         let pageHtml = '';
         if (activeTab === 'daftar_perkiraan') pageHtml = global.AkuntansiDaftarPerkiraan.render();
-        else if (activeTab === 'kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'kas_transfer') {
+        else if (activeTab === 'kas_masuk' || activeTab === 'tambah_kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'tambah_kas_keluar' || activeTab === 'kas_transfer' || activeTab === 'tambah_kas_transfer') {
             pageHtml = global.AkuntansiKasTransaksi.render(activeTab);
         } else if (activeTab === 'deposit_pelanggan' || activeTab === 'deposit_supplier' || activeTab === 'deposit_saldo') {
             pageHtml = global.AkuntansiDepositSaldo.render(activeTab);
+        } else if (activeTab === 'saldo_awal_hutang' || activeTab === 'saldo_awal_piutang') {
+            pageHtml = global.AkuntansiSaldoAwalHP.render(activeTab);
         } else if (activeTab === 'daftar_jurnal') pageHtml = global.AkuntansiDaftarJurnal.render();
         else if (activeTab === 'buku_besar') pageHtml = global.AkuntansiBukuBesar.render();
         else if (activeTab === 'opname_dana') pageHtml = global.AkuntansiOpnameDana.render();
@@ -826,9 +1799,36 @@
         else if (activeTab === 'tutup_buku_bulanan') pageHtml = global.AkuntansiTutupBukuBulanan.render();
         else pageHtml = global.AkuntansiSaldoAwalSetting.render(activeTab);
 
-        host.className = 'ipos5-acc-root p-2';
+        const isFullHeightTab = ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeTab);
+        const viewSec = document.getElementById('view-akuntansi');
+        const viewsShell = document.getElementById('mdi-views-shell');
+        if (viewSec) {
+            const wasHidden = viewSec.classList.contains('hidden');
+            if (isFullHeightTab) {
+                viewSec.className = (wasHidden ? 'hidden ' : '')
+                    + 'w-full flex-1 h-full min-h-0 flex flex-col '
+                    + (activeTab === 'saldo_awal_perkiraan' ? 'overflow-y-auto lg:overflow-hidden' : 'overflow-y-auto sm:overflow-hidden')
+                    + ' bg-[#F4F9F6]';
+            } else {
+                viewSec.className = (wasHidden ? 'hidden ' : '') + 'w-full bg-[#f3f4f6] min-h-full space-y-2 pb-4';
+            }
+        }
+        if (viewsShell && viewSec && !viewSec.classList.contains('hidden')) {
+            if (isFullHeightTab) {
+                viewsShell.className = activeTab === 'saldo_awal_perkiraan'
+                    ? 'flex flex-col flex-1 h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[#F4F9F6]'
+                    : 'flex flex-col flex-1 h-full min-h-0 overflow-y-auto sm:overflow-hidden bg-[#F4F9F6]';
+            } else {
+                viewsShell.className = 'flex flex-col flex-1 h-full overflow-y-auto bg-[#F4F9F6]';
+            }
+        }
+
+        host.className = isFullHeightTab
+            ? 'ipos5-acc-root flex-1 min-h-0 flex flex-col h-full p-0'
+            : 'ipos5-acc-root p-2';
         host.innerHTML = global.AccountingRibbon.render(activeTab) + pageHtml;
-        syncLegacySahpPane(activeTab, isTabChanged);
+        syncLegacySahpPane();
+        if (typeof global.syncCloseBar === 'function') global.syncCloseBar();
     }
 
     function getSubMeta(subOpt) {

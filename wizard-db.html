@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database Baru — EraPOS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Gaya halus untuk transisi antar langkah wizard */
+    .step-panel { display: none; }
+    .step-panel.active { display: block; animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex items-center justify-center p-4 font-sans">
+
+  <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+    <!-- Header Wizard -->
+    <div class="bg-gradient-to-r from-sky-600 to-blue-700 px-6 py-5 text-white">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Pembuatan Database Baru</h1>
+          <p class="text-sky-100 text-sm mt-0.5">EraPOS — Panduan 3 Langkah Setup Awal</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-semibold">
+          <span id="badge-1" class="w-7 h-7 rounded-full flex items-center justify-center bg-white text-sky-700 shadow">1</span>
+          <span class="w-6 h-0.5 bg-sky-300"></span>
+          <span id="badge-2" class="w-7 h-7 rounded-full flex items-center justify-center bg-sky-500/60 text-white">2</span>
+          <span class="w-6 h-0.5 bg-sky-300"></span>
+          <span id="badge-3" class="w-7 h-7 rounded-full flex items-center justify-center bg-sky-500/60 text-white">3</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Indikator Judul Langkah -->
+    <div class="bg-slate-50 border-b border-slate-200 px-6 py-2.5 flex items-center justify-between text-xs text-slate-600">
+      <span id="step-subtitle" class="font-semibold text-sky-700">Langkah 1 dari 3 — Inisialisasi & Koneksi Database</span>
+      <span id="mode-indicator" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Mode: Lokal (Offline)</span>
+    </div>
+
+    <!-- Konten Form -->
+    <div class="p-6">
+      <!-- Notifikasi Inline (Pengganti alert) -->
+      <div id="toast" class="hidden mb-4 px-4 py-2.5 rounded-lg text-sm font-medium border"></div>
+
+      <!-- LANGKAH 1: KONEKSI & PEMBUATAN DATABASE -->
+      <div id="step-1" class="step-panel active space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Mode Penyimpanan Database</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="cursor-pointer border rounded-xl p-3.5 flex items-start gap-3 transition hover:border-sky-400 has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50/70">
+              <input type="radio" name="db_mode" value="local" checked class="mt-1 accent-sky-600" onchange="toggleMode()" />
+              <div>
+                <div class="font-semibold text-sm text-slate-800">Lokal (SQLite Offline)</div>
+                <div class="text-xs text-slate-500 mt-0.5">100% offline di komputer ini. Cepat, ringan, tanpa internet.</div>
+              </div>
+            </label>
+
+            <label class="cursor-pointer border rounded-xl p-3.5 flex items-start gap-3 transition hover:border-sky-400 has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50/70">
+              <input type="radio" name="db_mode" value="hybrid" class="mt-1 accent-sky-600" onchange="toggleMode()" />
+              <div>
+                <div class="font-semibold text-sm text-slate-800">Hybrid (Lokal + Supabase)</div>
+                <div class="text-xs text-slate-500 mt-0.5">Simpan lokal & sinkron otomatis ke cloud Supabase.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="db_name" class="block text-sm font-semibold text-slate-700 mb-1">Nama Database</label>
+          <input id="db_name" type="text" value="DONETPC" placeholder="Contoh: ERAPOS_UTAMA"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 uppercase font-mono text-sm" />
+          <p class="text-xs text-slate-500 mt-1">Spasi akan otomatis diubah menjadi garis bawah (<code>_</code>) saat disimpan sebagai file <code>.db</code>.</p>
+        </div>
+
+        <!-- Kredensial Supabase (Muncul hanya jika mode Hybrid dipilih) -->
+        <div id="supabase-fields" class="hidden space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Konfigurasi Cloud Supabase</div>
+          <div>
+            <label for="supabase_url" class="block text-xs font-medium text-slate-600 mb-1">Supabase URL</label>
+            <input id="supabase_url" type="url" placeholder="https://xxxxx.supabase.co"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="supabase_anon_key" class="block text-xs font-medium text-slate-600 mb-1">Supabase Anon Key</label>
+            <input id="supabase_anon_key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <!-- Progress Bar Simulasi Pembuatan Database -->
+        <div id="progress-box" class="hidden pt-2">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span>Proses Pembuatan Database...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="progress-bar" class="bg-sky-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LANGKAH 2: OPSI BEDA LOKASI (KANTOR) -->
+      <div id="step-2" class="step-panel space-y-4">
+        <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 leading-relaxed">
+          Tentukan status kantor untuk database ini. Pilih <b>Sentralisasi - Pusat</b> jika ini adalah komputer utama/toko tunggal, atau <b>Cabang</b> jika terhubung ke kantor pusat.
+        </div>
+
+        <div>
+          <label for="office_type" class="block text-sm font-semibold text-slate-700 mb-1">Opsi Kantor</label>
+          <select id="office_type"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
+            <option value="pusat">Sentralisasi - Pusat</option>
+            <option value="cabang">Cabang</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="office_code" class="block text-sm font-semibold text-slate-700 mb-1">Kode Kantor</label>
+            <input id="office_code" type="text" value="UTM" maxlength="10"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 uppercase font-mono text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="office_name" class="block text-sm font-semibold text-slate-700 mb-1">Nama Kantor</label>
+            <input id="office_name" type="text" value="ERAPOS PUSAT"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+          </div>
+        </div>
+      </div>
+
+      <!-- LANGKAH 3: DATA PERUSAHAAN & PERIODE KEUANGAN -->
+      <div id="step-3" class="step-panel space-y-4">
+        <div>
+          <label for="company_name" class="block text-sm font-semibold text-slate-700 mb-1">Nama Perusahaan / Toko</label>
+          <input id="company_name" type="text" value="DONET CELL"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+        </div>
+
+        <div>
+          <label for="company_address" class="block text-sm font-semibold text-slate-700 mb-1">Alamat Lengkap</label>
+          <textarea id="company_address" rows="2" placeholder="Jl. Raya Muchtar, Sawangan Baru, Depok"
+            class="w-full px-3.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="company_phone" class="block text-sm font-semibold text-slate-700 mb-1">Telepon / WhatsApp</label>
+            <input id="company_phone" type="text" placeholder="089666303789"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+          </div>
+          <div>
+            <label for="company_fax" class="block text-sm font-semibold text-slate-700 mb-1">Fax (Opsional)</label>
+            <input id="company_fax" type="text" placeholder="-"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Periode Keuangan</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="period_start_month" class="block text-xs font-medium text-slate-600 mb-1">Bulan Mulai</label>
+              <select id="period_start_month" onchange="updatePeriodSummary()"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm">
+                <option value="1">Januari</option>
+                <option value="2">Februari</option>
+                <option value="3">Maret</option>
+                <option value="4">April</option>
+                <option value="5">Mei</option>
+                <option value="6">Juni</option>
+                <option value="7">Juli</option>
+                <option value="8">Agustus</option>
+                <option value="9">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12" selected>Desember</option>
+              </select>
+            </div>
+            <div>
+              <label for="period_start_year" class="block text-xs font-medium text-slate-600 mb-1">Tahun</label>
+              <input id="period_start_year" type="number" value="2026" onchange="updatePeriodSummary()"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label for="period_end_month" class="block text-xs font-medium text-slate-600 mb-1">Akhir Bulan</label>
+              <select id="period_end_month" onchange="updatePeriodSummary()"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm">
+                <option value="12" selected>Desember</option>
+                <option value="6">Juni</option>
+                <option value="3">Maret</option>
+              </select>
+            </div>
+          </div>
+          <div id="period-summary" class="text-xs text-slate-600 pt-1">
+            Periode Keuangan: <b class="text-slate-800">01/01/2026 s/d 31/12/2026</b>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Navigasi Bawah -->
+      <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between">
+        <button id="btn-back" type="button" onclick="prevStep()"
+          class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+          &larr; Kembali
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-next" type="button" onclick="nextStep()"
+            class="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition">
+            Simpan &amp; Lanjut &rarr;
+          </button>
+          <button id="btn-finish" type="button" onclick="finishWizard()"
+            class="hidden px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+            &#10003; Selesai
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentStep = 1;
+    const subtitles = {
+      1: 'Langkah 1 dari 3 — Inisialisasi & Koneksi Database',
+      2: 'Langkah 2 dari 3 — Pengaturan Opsi Beda Lokasi (Kantor)',
+      3: 'Langkah 3 dari 3 — Data Perusahaan & Periode Keuangan'
+    };
+
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.className = 'mb-4 px-4 py-2.5 rounded-lg text-sm font-medium border';
+      if (type === 'error') {
+        toast.classList.add('bg-red-50', 'border-red-200', 'text-red-700');
+      } else if (type === 'success') {
+        toast.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
+      } else {
+        toast.classList.add('bg-sky-50', 'border-sky-200', 'text-sky-700');
+      }
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    function toggleMode() {
+      const mode = document.querySelector('input[name="db_mode"]:checked').value;
+      const fields = document.getElementById('supabase-fields');
+      const badge = document.getElementById('mode-indicator');
+      if (mode === 'hybrid') {
+        fields.classList.remove('hidden');
+        badge.textContent = 'Mode: Hybrid (Lokal + Supabase)';
+        badge.className = 'px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium';
+      } else {
+        fields.classList.add('hidden');
+        badge.textContent = 'Mode: Lokal (Offline)';
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium';
+      }
+    }
+
+    function updateStepUI() {
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById(`step-${i}`).classList.toggle('active', i === currentStep);
+        const badge = document.getElementById(`badge-${i}`);
+        if (i < currentStep) {
+          badge.className = 'w-7 h-7 rounded-full flex items-center justify-center bg-emerald-400 text-white shadow';
+          badge.textContent = '✓';
+        } else if (i === currentStep) {
+          badge.className = 'w-7 h-7 rounded-full flex items-center justify-center bg-white text-sky-700 shadow';
+          badge.textContent = i;
+        } else {
+          badge.className = 'w-7 h-7 rounded-full flex items-center justify-center bg-sky-500/60 text-white';
+          badge.textContent = i;
+        }
+      }
+      document.getElementById('step-subtitle').textContent = subtitles[currentStep];
+      document.getElementById('btn-back').disabled = currentStep === 1;
+      document.getElementById('btn-next').classList.toggle('hidden', currentStep === 3);
+      document.getElementById('btn-finish').classList.toggle('hidden', currentStep !== 3);
+      document.getElementById('btn-next').innerHTML = currentStep === 1 ? 'Simpan &amp; Lanjut &rarr;' : 'Lanjut &rarr;';
+    }
+
+    function nextStep() {
+      hideToast();
+      if (currentStep === 1) {
+        const dbName = document.getElementById('db_name').value.trim();
+        if (!dbName) return showToast('Nama database wajib diisi.', 'error');
+
+        const mode = document.querySelector('input[name="db_mode"]:checked').value;
+        if (mode === 'hybrid') {
+          const url = document.getElementById('supabase_url').value.trim();
+          const key = document.getElementById('supabase_anon_key').value.trim();
+          if (!url || !key) return showToast('Mode Hybrid membutuhkan Supabase URL dan Anon Key.', 'error');
+        }
+
+        // Tampilkan progress bar singkat seperti iPOS 5
+        const box = document.getElementById('progress-box');
+        const bar = document.getElementById('progress-bar');
+        const pct = document.getElementById('progress-pct');
+        const btn = document.getElementById('btn-next');
+        box.classList.remove('hidden');
+        btn.disabled = true;
+
+        let p = 0;
+        const timer = setInterval(() => {
+          p += 25;
+          bar.style.width = `${p}%`;
+          pct.textContent = `${p}%`;
+          if (p >= 100) {
+            clearInterval(timer);
+            setTimeout(() => {
+              box.classList.add('hidden');
+              bar.style.width = '0%';
+              btn.disabled = false;
+              currentStep = 2;
+              updateStepUI();
+            }, 200);
+          }
+        }, 120);
+        return;
+      }
+
+      if (currentStep === 2) {
+        const code = document.getElementById('office_code').value.trim();
+        const name = document.getElementById('office_name').value.trim();
+        if (!code || !name) return showToast('Kode Kantor dan Nama Kantor wajib diisi.', 'error');
+        currentStep = 3;
+        updateStepUI();
+      }
+    }
+
+    function prevStep() {
+      hideToast();
+      if (currentStep > 1) {
+        currentStep--;
+        updateStepUI();
+      }
+    }
+
+    function updatePeriodSummary() {
+      const year = document.getElementById('period_start_year').value || '2026';
+      const endMonth = String(document.getElementById('period_end_month').value).padStart(2, '0');
+      const lastDay = endMonth === '06' ? '30' : '31';
+      document.getElementById('period-summary').innerHTML =
+        `Periode Keuangan: <b class="text-slate-800">01/01/${year} s/d ${lastDay}/${endMonth}/${year}</b>`;
+    }
+
+    async function finishWizard() {
+      hideToast();
+      const companyName = document.getElementById('company_name').value.trim();
+      if (!companyName) return showToast('Nama Perusahaan / Toko wajib diisi.', 'error');
+
+      const payload = {
+        db_mode: document.querySelector('input[name="db_mode"]:checked').value,
+        db_name: document.getElementById('db_name').value.trim(),
+        supabase_url: document.getElementById('supabase_url').value.trim(),
+        supabase_anon_key: document.getElementById('supabase_anon_key').value.trim(),
+        office_type: document.getElementById('office_type').value,
+        office_code: document.getElementById('office_code').value.trim(),
+        office_name: document.getElementById('office_name').value.trim(),
+        company_name: companyName,
+        company_address: document.getElementById('company_address').value.trim(),
+        company_phone: document.getElementById('company_phone').value.trim(),
+        company_fax: document.getElementById('company_fax').value.trim(),
+        period_start_month: Number(document.getElementById('period_start_month').value),
+        period_start_year: Number(document.getElementById('period_start_year').value),
+        period_end_month: Number(document.getElementById('period_end_month').value)
+      };
+
+      try {
+        const res = await fetch('/api/wizard/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Server API /api/wizard/save belum terhubung');
+        const data = await res.json();
+        if (data.ok) {
+          showToast(`Database "${data.dbName}" berhasil dibuat & disimpan! Mengalihkan ke Koneksi Database...`, 'success');
+          const btnFinish = document.getElementById('btn-finish');
+          btnFinish.disabled = true;
+          btnFinish.textContent = 'Mengalihkan...';
+          // Otomatis pindah ke halaman Koneksi Database (seperti iPOS 5)
+          setTimeout(() => {
+            window.location.href = '/databases';
+          }, 1200);
+        } else {
+          showToast(data.error || 'Gagal menyimpan database.', 'error');
+        }
+      } catch (err) {
+        // Mode pratinjau/uji UI jika belum dihubungkan ke server.js
+        console.log('Data Wizard siap dikirim ke backend:', payload);
+        showToast('Tampilan Wizard siap! Langkah berikutnya: hubungkan endpoint /api/wizard/save di server.js.', 'success');
+      }
+    }
+  </script>
+</body>
+</html>

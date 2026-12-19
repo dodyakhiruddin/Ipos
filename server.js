@@ -1,3 +1,5 @@
+import { checkLicenseStatus } from './licenseManager.js';
+import dbModule from './db.js';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -29,10 +31,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3010;
 const HOST = '0.0.0.0';
 
-const DATA_DIR = path.resolve(__dirname, '.data', 'tenants');
+const BASE_DATA_DIR = process.env.ERAPOS_DATA_DIR || process.env.USER_DATA_PATH || path.resolve(__dirname, '.data');
+const DATA_DIR = path.join(BASE_DATA_DIR, 'tenants');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const SERVER_BOOT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -137,6 +140,89 @@ function broadcastTenantUpdate(tid, rec) {
 }
 
 app.use(express.json({ limit: '25mb' }));
+
+// Endpoint untuk menyimpan hasil Wizard 3 Langkah
+app.post('/api/wizard/save', (req, res) => {
+  const result = dbModule.saveWizardConfig(req.body);
+  if (result.ok) {
+    res.json(result);
+  } else {
+    res.status(500).json(result);
+  }
+});
+
+// Endpoint untuk melihat daftar database (.db) yang sudah dibuat
+app.get('/api/wizard/databases', (req, res) => {
+  res.json({ ok: true, databases: dbModule.listDatabases() });
+});
+
+// Endpoint untuk melihat daftar database (.db) yang sudah dibuat
+app.get('/api/wizard/databases', (req, res) => {
+  res.json({ ok: true, databases: dbModule.listDatabases() });
+});
+
+// Endpoint untuk verifikasi Login sebelum membuka database (Multi-Database)
+app.post('/api/auth/login', (req, res) => {
+  const { dbName, username, password } = req.body || {};
+  if (!dbName || !username || !password) {
+    return res.status(400).json({ ok: false, error: 'Database, User, dan Password wajib diisi.' });
+  }
+  try {
+    // Pastikan koneksi database tersedia di pool
+    dbModule.getDatabase(dbName);
+
+    // Default login seperti iPOS 5 (admin / admin)
+    if (username === 'admin' && password === 'admin') {
+      return res.json({ ok: true, dbName, user: { username: 'admin', role: 'Administrator' } });
+    }
+    return res.status(401).json({ ok: false, error: 'User atau Password salah!' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Endpoint untuk Backup file database (.db)
+app.post('/api/wizard/backup', (req, res) => {
+  const { dbName } = req.body || {};
+  if (!dbName) return res.status(400).json({ ok: false, error: 'Nama database wajib diisi.' });
+  try {
+    const result = dbModule.backupDatabase(dbName);
+    return res.json({ ok: true, backupPath: result.backupPath || result });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Endpoint untuk Hapus file database (.db) secara aman
+app.delete('/api/wizard/databases/:name', (req, res) => {
+  const rawName = req.params.name;
+  if (!rawName) return res.status(400).json({ ok: false, error: 'Nama database tidak valid.' });
+  try {
+    const safeName = dbModule.sanitizeDbName(rawName);
+    const dbPath = path.join(dbModule.getDataDir(), `${safeName}.db`);
+    if (!fs.existsSync(dbPath)) {
+      return res.status(404).json({ ok: false, error: 'Database tidak ditemukan.' });
+    }
+    // Tutup semua koneksi di pool agar file tidak terkunci Windows
+    dbModule.closeAllDatabases();
+    fs.unlinkSync(dbPath);
+    if (fs.existsSync(`${dbPath}-wal`)) fs.unlinkSync(`${dbPath}-wal`);
+    if (fs.existsSync(`${dbPath}-shm`)) fs.unlinkSync(`${dbPath}-shm`);
+    return res.json({ ok: true, deleted: safeName });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Route untuk membuka halaman Wizard Database Baru
+app.get('/wizard', (req, res) => {
+  res.sendFile(path.join(__dirname, 'wizard-db.html'));
+});
+
+// Route untuk membuka halaman Koneksi Database (Gaya iPOS 5)
+app.get('/databases', (req, res) => {
+  res.sendFile(path.join(__dirname, 'databases.html'));
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -526,6 +612,12 @@ app.post('/api/fifo/:tenantId/sync-supabase', async (req, res) => {
 
 app.post('/share-target', (_req, res) => {
   res.redirect(303, '/?share-target=1');
+});
+
+app.get('/api/license-status', (req, res) => {
+  const userDataPath = process.env.USER_DATA_PATH || process.cwd();
+  const info = checkLicenseStatus(userDataPath);
+  res.json(info);
 });
 
 app.get('*', (_req, res) => {

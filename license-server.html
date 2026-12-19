@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>EraPOS Lisensi Server</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      background: #f0f0f0;
+      color: #111827;
+      font-size: 13px;
+      user-select: none;
+      overflow: hidden;
+    }
+    .menubar {
+      background: #ffffff;
+      border-bottom: 1px solid #d1d5db;
+      padding: 4px 12px;
+      display: flex;
+      gap: 16px;
+      font-size: 12.5px;
+    }
+    .menubar span { cursor: pointer; color: #1f2937; }
+    .menubar span:hover { text-decoration: underline; }
+
+    .container {
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: 1fr 142px;
+      gap: 14px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .row label {
+      text-align: right;
+      padding-right: 10px;
+      color: #1f2937;
+      font-size: 12.5px;
+    }
+    .row input {
+      width: 100%;
+      padding: 3px 7px;
+      border: 1px solid #9ca3af;
+      background: #fff;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #111;
+    }
+    .version-box {
+      margin-top: 12px;
+      margin-left: 34px;
+      line-height: 1.7;
+      font-size: 12.5px;
+    }
+    .version-box span.val {
+      font-weight: 600;
+      margin-left: 10px;
+    }
+    .status-box {
+      margin-top: 14px;
+    }
+    .service-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #065f46;
+      margin-bottom: 4px;
+    }
+    .net-status { font-size: 12.5px; color: #1f2937; }
+
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      width: 106px;
+      height: 82px;
+      background: linear-gradient(180deg, #526071 0%, #3b4654 100%);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+    .badge-circle {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #ef4444;
+      color: #fff;
+      font-weight: 800;
+      font-size: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #9ca3af;
+      background: #e5e7eb;
+      color: #111827;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button:hover { background: #d1d5db; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.primary { border-color: #2563eb; background: #eff6ff; font-weight: 600; }
+
+    #updateLog {
+      grid-column: 1 / -1;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 30px;
+    }
+    #btnInstallNow {
+      display: none;
+      width: auto;
+      padding: 3px 10px;
+      background: #059669;
+      color: #fff;
+      border-color: #047857;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="menubar">
+    <span onclick="openCashier()">Buka Kasir EraPOS</span>
+    <span onclick="openDeviceModal()">Sistem & Lisensi</span>
+  </div>
+
+  <div class="container">
+    <div>
+      <div class="row">
+        <label>IP Public :</label>
+        <input id="ipPublic" readonly value="Memuat..." />
+      </div>
+      <div class="row">
+        <label>Internet Provider :</label>
+        <input id="isp" readonly value="" />
+      </div>
+      <div class="row">
+        <label>City :</label>
+        <input id="city" readonly value="" />
+      </div>
+      <div class="row">
+        <label>Timezone :</label>
+        <input id="timezone" readonly value="" />
+      </div>
+      <div class="row">
+        <label>IP Local :</label>
+        <input id="ipLocal" readonly value="[127.0.0.1]" />
+      </div>
+
+      <div class="version-box">
+        <div>Versi Sistem : <span class="val" id="curVer">-</span></div>
+        <div>Versi Terbaru : <span class="val" id="newVer">-</span></div>
+      </div>
+
+      <div class="status-box">
+        <div class="service-title" id="srvStatus">Service Aktif</div>
+        <div class="net-status">Connection Internet : <b id="netStatus">Checking...</b></div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="badge"><div class="badge-circle">LS</div></div>
+      <button class="primary" onclick="openDeviceModal()">Daftar Perangkat</button>
+      <button id="btnCheck" onclick="checkUpdate()">Cek Update</button>
+      <button onclick="hideToTray()">Tutup (Tray)</button>
+    </div>
+
+    <div id="updateLog">
+      <span id="logText">Siap memeriksa pembaruan dari GitHub Releases.</span>
+      <button id="btnInstallNow" onclick="installUpdate()">Restart & Pasang</button>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    async function init() {
+      const info = await ipcRenderer.invoke('get-server-panel-info');
+      document.getElementById('ipLocal').value = info.ipLocalList;
+      document.getElementById('curVer').textContent = info.version;
+      document.getElementById('newVer').textContent = info.version;
+
+      const srvEl = document.getElementById('srvStatus');
+      srvEl.textContent = info.licenseStatus === 'ACTIVE'
+  ? 'Service Aktif (Lisensi Penuh)'
+  : info.licenseStatus === 'TRIAL'
+    ? `Service Aktif (Versi Trial: ${info.usedTrx}/${info.maxTrx} Trx)`
+    : 'Service Terkunci (Kuota Trial Habis)';
+      srvEl.style.color = info.licenseStatus === 'EXPIRED' ? '#b91c1c' : '#065f46';
+
+      if (info.online) {
+        document.getElementById('ipPublic').value = info.ipPublic || '';
+        document.getElementById('isp').value = info.isp || '';
+        document.getElementById('city').value = info.city || '';
+        document.getElementById('timezone').value = info.timezone || '';
+        document.getElementById('netStatus').textContent = 'Connected';
+        document.getElementById('netStatus').style.color = '#065f46';
+      } else {
+        document.getElementById('ipPublic').value = '';
+        document.getElementById('netStatus').textContent = 'Offline';
+        document.getElementById('netStatus').style.color = '#b91c1c';
+      }
+    }
+
+    function openDeviceModal() {
+      ipcRenderer.send('open-device-activation');
+    }
+
+    function openCashier() {
+      ipcRenderer.send('open-cashier-window');
+    }
+
+    function hideToTray() {
+      ipcRenderer.send('hide-server-panel');
+    }
+
+    function checkUpdate() {
+      const btn = document.getElementById('btnCheck');
+      btn.disabled = true;
+      document.getElementById('logText').textContent = 'Menghubungi server update GitHub...';
+      ipcRenderer.send('check-for-updates');
+    }
+
+    ipcRenderer.on('update-status', (_e, data) => {
+      const btn = document.getElementById('btnCheck');
+      const log = document.getElementById('logText');
+      const installBtn = document.getElementById('btnInstallNow');
+
+      if (data.latestVersion) {
+        document.getElementById('newVer').textContent = data.latestVersion;
+      }
+      log.textContent = data.message;
+
+      if (data.done) btn.disabled = false;
+      if (data.readyToInstall) installBtn.style.display = 'inline-block';
+    });
+
+    function installUpdate() {
+      ipcRenderer.send('quit-and-install-update');
+    }
+
+    init();
+  </script>
+</body>
+</html>

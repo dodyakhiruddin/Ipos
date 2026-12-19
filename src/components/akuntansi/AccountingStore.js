@@ -96,7 +96,73 @@
     function toIsoDay(d) {
         if (!d) return todayIso();
         if (typeof global.rptLocalDay === 'function') return global.rptLocalDay(d);
-        return String(d).slice(0, 10);
+        const s = String(d).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const dt = new Date(s);
+        if (!Number.isNaN(dt.getTime())) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+        }
+        return s.slice(0, 10);
+    }
+
+    function buildLocalAwareIso(dateStr) {
+        const now = new Date();
+        const raw = String(dateStr || '').trim();
+        if (!raw) return now.toISOString();
+        if (raw.length > 10) return raw;
+        if (raw === todayIso()) return now.toISOString();
+        const parts = raw.split('-').map(Number);
+        if (parts.length === 3 && parts.every(Number.isFinite)) {
+            const dt = new Date(
+                parts[0],
+                parts[1] - 1,
+                parts[2],
+                now.getHours(),
+                now.getMinutes(),
+                now.getSeconds(),
+                now.getMilliseconds()
+            );
+            if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+        }
+        return now.toISOString();
+    }
+
+    function toChronoTimestampMs(dateVal) {
+        if (!dateVal) return 0;
+        if (dateVal instanceof Date) {
+            const t = dateVal.getTime();
+            return Number.isFinite(t) ? t : 0;
+        }
+        const s = String(dateVal).trim();
+        if (!s) return 0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            const [y, m, d] = s.split('-').map(Number);
+            return new Date(y, m - 1, d, 0, 0, 0, 0).getTime() || 0;
+        }
+        const t = Date.parse(s);
+        return Number.isFinite(t) ? t : 0;
+    }
+
+    function compareChronoEntries(a, b) {
+        const dayA = toIsoDay(a?.date || '');
+        const dayB = toIsoDay(b?.date || '');
+        if (dayA !== dayB) return dayA.localeCompare(dayB);
+
+        const ta = Number.isFinite(Number(a?.ts)) ? Number(a.ts) : toChronoTimestampMs(a?.date);
+        const tb = Number.isFinite(Number(b?.ts)) ? Number(b.ts) : toChronoTimestampMs(b?.date);
+        if (ta !== tb) return ta - tb;
+
+        const refA = String(a?.sortRef || a?.ref || a?.noTransaksi || a?.id || '');
+        const refB = String(b?.sortRef || b?.ref || b?.noTransaksi || b?.id || '');
+        const refCmp = refA.localeCompare(refB);
+        if (refCmp !== 0) return refCmp;
+
+        const inA = (Number(a?.inn ?? a?.debit) || 0) > 0 ? 1 : 0;
+        const inB = (Number(b?.inn ?? b?.debit) || 0) > 0 ? 1 : 0;
+        if (inA !== inB) return inB - inA;
+
+        return (Number(a?._idx) || 0) - (Number(b?._idx) || 0);
     }
 
     function getActiveUser() {
@@ -322,8 +388,16 @@
         if (walletId === 'POTONG_UTANG') return cfg.hutangUsaha;
         if (walletId === 'POTONG_PIUTANG') return cfg.piutangUsaha;
         const key = String(walletId).trim();
-        const matched = (app?.accountingCoa || []).find(a => !a.isHeader && (a.linkedWalletId === key || a.code === key));
+        const keyLower = key.toLowerCase();
+        const matched = (app?.accountingCoa || []).find(a =>
+            !a.isHeader && (a.linkedWalletId === key || a.code === key || String(a.name || '').trim().toLowerCase() === keyLower)
+        );
         if (matched) return matched.code;
+        const matchedWallet = (app?.walletList || []).find(w => w && (w.id === key || w.code === key || String(w.name || '').trim().toLowerCase() === keyLower));
+        if (matchedWallet) {
+            const byWid = (app?.accountingCoa || []).find(a => !a.isHeader && (a.linkedWalletId === matchedWallet.id || a.code === matchedWallet.code));
+            if (byWid) return byWid.code;
+        }
         if (LEGACY_WALLET_COA[key] && getAccountByCode(LEGACY_WALLET_COA[key])) return LEGACY_WALLET_COA[key];
         return getFirstCashAccountCode(cfg);
     }
@@ -338,6 +412,12 @@
         return getAccountingSettings().biayaLain || '6-9000';
     }
 
+    function getPpobSourceAccountCode(cfg, fallback) {
+        if (cfg.depositPpob && getAccountByCode(cfg.depositPpob)) return cfg.depositPpob;
+        const server = (getCoaList() || []).find(a => !a.isHeader && isCashBankCoaAccount(a, cfg) && inferCashAccountKind(a, cfg) === 'SERVER');
+        return server ? server.code : (fallback || getFirstCashAccountCode(cfg));
+    }
+
     function buildAutoProjectedJournals() {
         const app = ensureAccountingState();
         if (!app) return [];
@@ -349,13 +429,16 @@
                 .filter(Boolean)
         );
 
-        const pushJ = (id, date, category, desc, user, lines, sourceModule) => {
+        const pushJ = (id, date, category, desc, user, lines, sourceModule, extraProps = null) => {
             const cleanLines = (lines || []).filter(l => (Number(l.debit) || 0) > 0 || (Number(l.kredit) || 0) > 0);
             if (!cleanLines.length) return;
             const totD = cleanLines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
             const totK = cleanLines.reduce((s, l) => s + (Number(l.kredit) || 0), 0);
+            let autoDiff = 0;
             if (Math.abs(totD - totK) > 1) {
                 const diff = totD - totK;
+                autoDiff = diff;
+                console.warn('[AccountingStore] Jurnal otomatis tidak seimbang, ditambal ke Ekuitas Saldo Awal:', id, diff);
                 if (diff > 0) {
                     cleanLines.push({ accountCode: cfg.ekuitasSaldoAwal, accountName: getAccountName(cfg.ekuitasSaldoAwal), debit: 0, kredit: diff, memo: 'Penyeimbang otomatis' });
                 } else {
@@ -372,6 +455,9 @@
                 isManual: false,
                 isAuto: true,
                 sourceModule,
+                isAutoBalanced: autoDiff !== 0,
+                autoBalanceDiff: autoDiff,
+                ...(extraProps || {}),
                 lines: cleanLines.map(l => ({
                     accountCode: l.accountCode,
                     accountName: l.accountName || getAccountName(l.accountCode),
@@ -382,6 +468,20 @@
             });
         };
 
+        const activeServiceDpById = new Map();
+        (app.serviceTickets || []).forEach(st => {
+            if (!st || !st.id || st.status === 'BATAL') return;
+            const dpAmt = Math.max(0, Number(st.dp) || 0);
+            if (dpAmt > 0 && st.dpWallet) {
+                activeServiceDpById.set(String(st.id).trim(), st);
+                const dpAcc = resolveAccountForWallet(st.dpWallet);
+                pushJ(`${st.id}-DP`, st.date, 'PENJUALAN', `DP Service HP ${st.device || ''} - ${st.customer || ''}`.trim(), st.user || 'ADMIN', [
+                    { accountCode: dpAcc, debit: dpAmt, kredit: 0, memo: 'Terima DP Service HP' },
+                    { accountCode: cfg.depositPelanggan, debit: 0, kredit: dpAmt, memo: 'Uang Muka / DP Service HP' }
+                ], 'SERVICE_DP', { sortRef: `${st.id}#0` });
+            }
+        });
+
         // 1. Transaksi Penjualan POS, PPOB, BRILink, Service
         (app.transactions || []).forEach(t => {
             if (!t || !t.id) return;
@@ -390,7 +490,7 @@
             const modal = Math.max(0, Number(t.modal) || 0);
             const fallbackCash = getFirstCashAccountCode(cfg);
             const destAcc = resolveAccountForWallet(t.paymentMethod || fallbackCash);
-            const srcAcc = resolveAccountForWallet(t.sourceWallet || (mod === 'BRILINK' ? (cfg.rekBrilink || fallbackCash) : (cfg.depositPpob || fallbackCash)));
+            const srcAcc = resolveAccountForWallet(t.sourceWallet || (mod === 'BRILINK' ? (cfg.rekBrilink || fallbackCash) : getPpobSourceAccountCode(cfg, fallbackCash)));
 
             if (mod === 'PPOB' || mod === 'BRILINK' || mod === 'TRANSFER') {
                 const revAcc = mod === 'PPOB' ? cfg.pendapatanPpob : cfg.pendapatanBrilink;
@@ -419,16 +519,54 @@
                 }
                 pushJ(t.id, t.date, 'PPOB_BRILINK', t.description || `${mod} ${t.customer || ''}`, t.cashier || t.user, lines, mod);
             } else if (mod === 'SERVICE') {
+                const linkedKey = String(t.serviceTicketId || t.id || '').trim();
+                const tkt = activeServiceDpById.get(linkedKey)
+                    || activeServiceDpById.get(String(t.id || '').trim())
+                    || (app.serviceTickets || []).find(x => x && (x.id === linkedKey || x.id === t.id));
+                const dpKey = tkt ? String(tkt.id || '').trim() : linkedKey;
+                const dpAmt = Math.max(0, Number(t.dp ?? tkt?.dp) || 0);
+                const remAmt = total - dpAmt;
                 const lines = [];
+                if (remAmt > 0) {
+                    lines.push({
+                        accountCode: destAcc,
+                        debit: remAmt,
+                        kredit: 0,
+                        memo: t.paymentMethod === 'PIUTANG_TEMPO' ? 'Piutang Pelunasan Service' : 'Penerimaan Pelunasan Service'
+                    });
+                } else if (remAmt < 0) {
+                    lines.push({
+                        accountCode: destAcc,
+                        debit: 0,
+                        kredit: Math.abs(remAmt),
+                        memo: 'Pengembalian Kelebihan DP Service'
+                    });
+                }
+                if (dpAmt > 0) {
+                    if (activeServiceDpById.has(dpKey)) {
+                        lines.push({
+                            accountCode: cfg.depositPelanggan,
+                            debit: dpAmt,
+                            kredit: 0,
+                            memo: 'Alokasi DP Service HP'
+                        });
+                    } else {
+                        lines.push({
+                            accountCode: destAcc,
+                            debit: dpAmt,
+                            kredit: 0,
+                            memo: 'Penerimaan Jasa Service'
+                        });
+                    }
+                }
                 if (total > 0) {
-                    lines.push({ accountCode: destAcc, debit: total, kredit: 0, memo: 'Penerimaan Jasa Service' });
                     lines.push({ accountCode: cfg.pendapatanService, debit: 0, kredit: total, memo: 'Pendapatan Service HP' });
                 }
                 if (modal > 0) {
                     lines.push({ accountCode: cfg.hppService, debit: modal, kredit: 0, memo: 'Pemakaian Sparepart Service' });
                     lines.push({ accountCode: cfg.persediaan, debit: 0, kredit: modal, memo: 'Pengurangan Stok Sparepart' });
                 }
-                pushJ(t.id, t.date, 'PENJUALAN', t.description || `Service HP - ${t.customer || ''}`, t.user, lines, 'SERVICE');
+                pushJ(t.id, t.date, 'PENJUALAN', t.description || `Service HP - ${t.customer || ''}`, t.user, lines, 'SERVICE', { sortRef: `${t.id}#1` });
             } else {
                 const lines = [];
                 if (total > 0) {
@@ -503,7 +641,7 @@
             const totalModal = Math.max(0, Number(v.totalModal) || 0);
             const totalZero = Math.max(0, Number(v.totalZeroCost) || 0);
             const totalInject = Math.max(0, Number(v.totalInject) || 0);
-            const srcAcc = resolveAccountForWallet(v.sourceWallet || cfg.depositPpob || getFirstCashAccountCode(cfg));
+            const srcAcc = resolveAccountForWallet(v.sourceWallet || getPpobSourceAccountCode(cfg, getFirstCashAccountCode(cfg)));
             const lines = [];
             if (totalModal > 0) {
                 lines.push({ accountCode: cfg.persediaan, debit: totalModal, kredit: 0, memo: `Hasil Perakitan ${v.assemblyType || 'VOUCHER'} (${v.totalQty || 0} pcs)` });
@@ -574,28 +712,69 @@
         });
 
         // 8. Mutasi Dana & PPOB Mutasi Internal -> Kas (jika belum tercatat di accountingJournals)
-        (app.fundTransfers || []).forEach(f => {
-            if (!f || !f.id || savedJournalRefs.has(f.id)) return;
+        (app.fundTransfers || []).forEach((f, fIdx) => {
+            if (!f) return;
+            const refId = f.id || `MTD-AUTO-${fIdx + 1}`;
+            if (savedJournalRefs.has(refId) || (f.id && savedJournalRefs.has(f.id))) return;
             const amt = Math.max(0, Number(f.amount) || 0);
             if (amt <= 0) return;
             const fromAcc = resolveAccountForWallet(f.fromId || f.from);
             const toAcc = resolveAccountForWallet(f.toId || f.to);
             if (fromAcc === toAcc) return;
-            pushJ(f.id, f.date, 'KAS', `Mutasi Dana: ${f.from || f.fromId} -> ${f.to || f.toId}${f.note ? ' (' + f.note + ')' : ''}`, f.user, [
+            pushJ(refId, f.date, 'KAS', `Mutasi Dana: ${f.from || f.fromId} -> ${f.to || f.toId}${f.note ? ' (' + f.note + ')' : ''}`, f.user, [
                 { accountCode: toAcc, debit: amt, kredit: 0, memo: `Masuk ke ${f.to || f.toId}` },
                 { accountCode: fromAcc, debit: 0, kredit: amt, memo: `Keluar dari ${f.from || f.fromId}` }
             ], 'MUTASI_DANA');
         });
 
-        // 9. Pelunasan & Transaksi Baru Utang/Piutang -> Kas
+        // 9. Saldo Awal Piutang & Utang -> Posting ke Jurnal & Buku Besar (Lawan: Modal / Ekuitas Saldo Awal)
+        //    Serta Pelunasan & Transaksi Baru Utang/Piutang -> Kas
+        const openingCutOffDay = getOpeningCutOffDateIso(app);
         (app.debtsReceivables || []).forEach(d => {
             if (!d || !d.id) return;
             const isP = d.type === 'PIUTANG';
-            const debtAcc = d.isNonTrade
-                ? (isP ? cfg.piutangNonDagang : cfg.hutangNonDagang)
-                : (isP ? cfg.piutangUsaha : cfg.hutangUsaha);
+            const customAcc = d.accountCode && getAccountByCode(d.accountCode);
+            const debtAcc = (customAcc && !customAcc.isHeader)
+                ? customAcc.code
+                : (d.isNonTrade
+                    ? (isP ? cfg.piutangNonDagang : cfg.hutangNonDagang)
+                    : (isP ? cfg.piutangUsaha : cfg.hutangUsaha));
+            const srvKey = String(d.id).replace(/^PIU/i, 'SRV');
+            const hasActiveServiceDp = isP && (activeServiceDpById.has(srvKey) || activeServiceDpById.has(String(d.id)));
 
-            if (d.manual && !d.isOpeningBalance && d.initWallet && d.initWallet !== 'NONE') {
+            if (d.isOpeningBalance) {
+                const amt = Math.max(0, Math.round(Number(d.totalAmount) || 0));
+                if (amt > 0) {
+                    const eqAcc = cfg.ekuitasSaldoAwal || '3-9000';
+                    const invNo = String(d.sourceDocNo || d.id).trim();
+                    const jDate = d.openingDate ? toIsoDay(d.openingDate) : openingCutOffDay;
+                    const invDateIso = d.date ? toIsoDay(d.date) : jDate;
+                    const memoTxt = `${isP ? 'Saldo Awal Piutang' : 'Saldo Awal Utang'} ${d.party || ''} (${invNo}, Tgl ${invDateIso})`.trim();
+                    const lines = isP
+                        ? [
+                            { accountCode: debtAcc, debit: amt, kredit: 0, memo: memoTxt },
+                            { accountCode: eqAcc, debit: 0, kredit: amt, memo: memoTxt }
+                        ]
+                        : [
+                            { accountCode: eqAcc, debit: amt, kredit: 0, memo: memoTxt },
+                            { accountCode: debtAcc, debit: 0, kredit: amt, memo: memoTxt }
+                        ];
+                    pushJ(
+                        invNo,
+                        jDate,
+                        'SALDO_AWAL',
+                        `${isP ? 'Saldo Awal Piutang' : 'Saldo Awal Utang'} - ${d.party || '-'} (${invNo})`,
+                        d.user || 'ADMIN',
+                        lines,
+                        isP ? 'SALDO_AWAL_PIUTANG' : 'SALDO_AWAL_HUTANG',
+                        {
+                            isSubLedgerOpening: true,
+                            subType: isP ? 'saldo_awal_piutang' : 'saldo_awal_hutang',
+                            sortRef: `SA#${invNo}`
+                        }
+                    );
+                }
+            } else if (d.manual && d.initWallet && d.initWallet !== 'NONE') {
                 const amt = Math.max(0, Number(d.totalAmount) || 0);
                 const wAcc = resolveAccountForWallet(d.initWallet);
                 if (amt > 0) {
@@ -613,21 +792,69 @@
             }
 
             (Array.isArray(d.payments) ? d.payments : []).forEach((p, pidx) => {
+                if (hasActiveServiceDp && p?.note === 'DP Tanda Terima Service') return;
                 const pAmt = Math.max(0, Number(p.amount) || 0);
-                if (pAmt <= 0 || !p.wallet) return;
-                const wAcc = resolveAccountForWallet(p.wallet);
+                const pDisc = Math.max(0, Number(p.discount) || 0);
+                const totalSettled = pAmt + pDisc;
+                if (totalSettled <= 0 || !p.wallet || p.wallet === 'BG_PENDING') return;
+                const wAcc = resolveAccountForWallet(p.accountCode || p.wallet);
                 const lines = isP
                     ? [
-                        { accountCode: wAcc, debit: pAmt, kredit: 0, memo: `Terima Cicilan Piutang ${d.party}` },
-                        { accountCode: debtAcc, debit: 0, kredit: pAmt, memo: `Pelunasan Piutang ${d.id}` }
+                        ...(pAmt > 0 ? [{ accountCode: wAcc, debit: pAmt, kredit: 0, memo: `Terima Cicilan Piutang ${d.party}` }] : []),
+                        ...(pDisc > 0 ? [{ accountCode: cfg.returPenjualan || cfg.biayaLain || '4-1100', debit: pDisc, kredit: 0, memo: `Potongan Piutang ${d.id}` }] : []),
+                        { accountCode: debtAcc, debit: 0, kredit: totalSettled, memo: `Pelunasan Piutang ${d.id}` }
                     ]
                     : [
-                        { accountCode: debtAcc, debit: pAmt, kredit: 0, memo: `Pembayaran Hutang ${d.id}` },
-                        { accountCode: wAcc, debit: 0, kredit: pAmt, memo: `Bayar ke ${d.party}` }
+                        { accountCode: debtAcc, debit: totalSettled, kredit: 0, memo: `Pembayaran Hutang ${d.id}${p.paymentId ? ' (' + p.paymentId + ')' : ''}` },
+                        ...(pAmt > 0 ? [{ accountCode: wAcc, debit: 0, kredit: pAmt, memo: `Bayar ke ${d.party}` }] : []),
+                        ...(pDisc > 0 ? [{ accountCode: cfg.pendapatanLain || '4-9000', debit: 0, kredit: pDisc, memo: `Potongan Pembelian ${d.id}` }] : [])
                     ];
-                pushJ(`${d.id}-BYR${pidx + 1}`, p.date || d.date, 'KAS', `${isP ? 'Bayar Piutang' : 'Bayar Hutang'} ${d.party}`, p.user, lines, 'PEMBAYARAN_HP');
+                const refId = p.paymentId ? `${p.paymentId}-${d.id}-${pidx + 1}` : `${d.id}-BYR${pidx + 1}`;
+                pushJ(refId, p.date || d.date, 'KAS', `${isP ? 'Bayar Piutang' : 'Bayar Hutang'} ${d.party}`, p.user || 'ADMIN', lines, 'PEMBAYARAN_HP', {
+                    sortRef: `${d.id}#BYR${String(pidx + 1).padStart(4, '0')}`
+                });
             });
         });
+
+        // 9b. Saldo Awal Persediaan Barang Dagang -> Debit Persediaan Barang Dagang, Kredit Modal / Ekuitas Saldo Awal
+        const saiList = Array.isArray(app.saldoAwalItems) ? app.saldoAwalItems : [];
+        if (saiList.length > 0) {
+            const openingJournal = (app.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+            const persCode = cfg.persediaan || '1-1500';
+            const hasExplicitPersInOpeningJournal = Boolean(
+                openingJournal && (openingJournal.lines || []).some(l =>
+                    String(l?.accountCode || '').trim().toUpperCase() === String(persCode).trim().toUpperCase()
+                    && ((Number(l.debit) || 0) > 0 || (Number(l.kredit) || 0) > 0)
+                )
+            );
+            if (!hasExplicitPersInOpeningJournal) {
+                const totalSaiValue = Math.round(saiList.reduce((sum, r) => {
+                    const q = Math.max(0, Number(r?.qty) || 0);
+                    const c = Math.max(0, Number(r?.cost) || 0);
+                    return sum + (q * c);
+                }, 0));
+                if (totalSaiValue > 0) {
+                    const eqAcc = cfg.ekuitasSaldoAwal || '3-9000';
+                    pushJ(
+                        'SALDO-AWAL-ITEM',
+                        openingCutOffDay,
+                        'SALDO_AWAL',
+                        `Saldo Awal Persediaan Barang Dagang (${saiList.length} item)`,
+                        'ADMIN',
+                        [
+                            { accountCode: persCode, debit: totalSaiValue, kredit: 0, memo: `Saldo Awal Persediaan (${saiList.length} item)` },
+                            { accountCode: eqAcc, debit: 0, kredit: totalSaiValue, memo: 'Ekuitas Saldo Awal Persediaan' }
+                        ],
+                        'SALDO_AWAL_PERSEDIAAN',
+                        {
+                            isSubLedgerOpening: true,
+                            subType: 'saldo_awal_persediaan',
+                            sortRef: 'SA#INV'
+                        }
+                    );
+                }
+            }
+        }
 
         return projected;
     }
@@ -681,6 +908,181 @@
         return all;
     }
 
+    function computeWalletNetMovements(targetApp, wid) {
+        const app = targetApp || ensureAccountingState();
+        if (!app || !wid) return 0;
+        if (app === global.appState && typeof global.collectCashMovements === 'function') {
+            try {
+                const collected = global.collectCashMovements();
+                const mv = Array.isArray(collected?.mv) ? collected.mv : [];
+                return Math.round(mv.reduce((sum, m) => {
+                    if (!m || m.wid !== wid || m.src === 'OPEN') return sum;
+                    return sum + (Number(m.inn) || 0) - (Number(m.out) || 0);
+                }, 0));
+            } catch (_) {}
+        }
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        const acc = (app.accountingCoa || []).find(a => !a.isHeader && getWalletIdForCoa(a) === wid && isCashBankCoaAccount(a, cfg));
+        if (!acc) return 0;
+        let net = 0;
+        getAllJournals().forEach(j => {
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening) || j.category === 'TUTUP_TAHUN') return;
+            (j.lines || []).forEach(l => {
+                if (l.accountCode !== acc.code) return;
+                net += (Number(l.debit) || 0) - (Number(l.kredit) || 0);
+            });
+        });
+        return Math.round(net);
+    }
+
+    function hasExplicitOpeningBalanceForAccount(acc, targetApp) {
+        const app = targetApp || ensureAccountingState();
+        if (!app || !acc || acc.isHeader) return false;
+        const hasOpeningJournal = (app.accountingJournals || []).some(j => j && (j.noTransaksi === '0001/SA/UTM' || j.category === 'SALDO_AWAL'));
+        if (hasOpeningJournal) return true;
+        if (Math.round(Number(acc.openingBalance) || 0) !== 0) return true;
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        if (isCashBankCoaAccount(acc, cfg)) {
+            const wid = getWalletIdForCoa(acc);
+            if (app.openingBalances?.wallets && Object.prototype.hasOwnProperty.call(app.openingBalances.wallets, wid)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function hasExplicitOpeningBalanceForWallet(walletId) {
+        const app = ensureAccountingState();
+        if (!app || !walletId) return false;
+        const key = String(walletId).trim();
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        const acc = (app.accountingCoa || []).find(a => !a.isHeader && isCashBankCoaAccount(a, cfg) && (getWalletIdForCoa(a) === key || a.code === key));
+        if (acc) return hasExplicitOpeningBalanceForAccount(acc, app);
+        return Boolean(app.openingBalances?.wallets && Object.prototype.hasOwnProperty.call(app.openingBalances.wallets, key));
+    }
+
+    function getAccountOpeningBalance(code) {
+        const app = ensureAccountingState();
+        const acc = getAccountByCode(code);
+        if (!app || !acc || acc.isHeader) return 0;
+
+        const openingJournal = (app.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+        if (openingJournal) {
+            let saBal = 0;
+            (openingJournal.lines || []).forEach(l => {
+                if (l.accountCode !== acc.code) return;
+                const d = Number(l.debit) || 0;
+                const k = Number(l.kredit) || 0;
+                saBal += acc.normalBalance === 'KREDIT' ? (k - d) : (d - k);
+            });
+            return Math.round(saBal);
+        }
+
+        const rawOb = Math.round(Number(acc.openingBalance) || 0);
+        if (rawOb !== 0) return rawOb;
+
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        if (isCashBankCoaAccount(acc, cfg)) {
+            const wid = getWalletIdForCoa(acc);
+            if (app.openingBalances?.wallets && Object.prototype.hasOwnProperty.call(app.openingBalances.wallets, wid)) {
+                return Math.round(Number(app.openingBalances.wallets[wid]) || 0);
+            }
+            if (app.wallets && app.wallets[wid] !== undefined) {
+                return Math.round((Number(app.wallets[wid]) || 0) - computeWalletNetMovements(app, wid));
+            }
+        }
+
+        return 0;
+    }
+
+    function getAccountOpeningBalanceByWalletId(walletId) {
+        const app = ensureAccountingState();
+        if (!app || !walletId) return 0;
+        const key = String(walletId).trim();
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        const acc = (app.accountingCoa || []).find(a => !a.isHeader && isCashBankCoaAccount(a, cfg) && (getWalletIdForCoa(a) === key || a.code === key));
+        if (acc) return getAccountOpeningBalance(acc.code);
+        if (app.openingBalances?.wallets && Object.prototype.hasOwnProperty.call(app.openingBalances.wallets, key)) {
+            return Math.round(Number(app.openingBalances.wallets[key]) || 0);
+        }
+        return Math.round((Number(app.wallets?.[key]) || 0) - computeWalletNetMovements(app, key));
+    }
+
+    function syncOpeningJournalBalanceForAccount(targetApp, acc, openingVal) {
+        const app = targetApp || ensureAccountingState();
+        if (!app || !acc || acc.isHeader) return;
+        const cfg = app.accountingSettings || DEFAULT_ACC_SETTINGS;
+        const cleanVal = Math.round(Number(openingVal) || 0);
+        acc.openingBalance = cleanVal;
+
+        if (isCashBankCoaAccount(acc, cfg)) {
+            const wid = getWalletIdForCoa(acc);
+            if (app.openingBalances?.wallets) {
+                app.openingBalances.wallets[wid] = cleanVal;
+            }
+        }
+
+        if (!Array.isArray(app.accountingJournals)) return;
+        const saIdx = app.accountingJournals.findIndex(j => j && j.noTransaksi === '0001/SA/UTM');
+        if (saIdx < 0) return;
+
+        const saJrn = app.accountingJournals[saIdx];
+        const eqCode = cfg.ekuitasSaldoAwal || '3-9000';
+        const filtered = (saJrn.lines || []).filter(l => l && l.accountCode !== acc.code && l.accountCode !== eqCode);
+        if (cleanVal > 0) {
+            filtered.push({
+                accountCode: acc.code,
+                accountName: acc.name,
+                debit: acc.normalBalance === 'DEBIT' ? cleanVal : 0,
+                kredit: acc.normalBalance === 'KREDIT' ? cleanVal : 0,
+                memo: 'Saldo Awal Perkiraan'
+            });
+        } else if (cleanVal < 0) {
+            const absV = Math.abs(cleanVal);
+            filtered.push({
+                accountCode: acc.code,
+                accountName: acc.name,
+                debit: acc.normalBalance === 'KREDIT' ? absV : 0,
+                kredit: acc.normalBalance === 'DEBIT' ? absV : 0,
+                memo: 'Saldo Awal Perkiraan (Minus)'
+            });
+        }
+        const eqAcc = getAccountByCode(eqCode);
+        const eqOb = Math.round(Number(eqAcc?.openingBalance) || 0);
+        if (eqOb !== 0 && eqAcc) {
+            filtered.push({
+                accountCode: eqCode,
+                accountName: eqAcc.name,
+                debit: eqOb < 0 ? Math.abs(eqOb) : 0,
+                kredit: eqOb > 0 ? eqOb : 0,
+                memo: 'Saldo Awal Perkiraan'
+            });
+        }
+        const totD = filtered.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+        const totK = filtered.reduce((s, l) => s + (Number(l.kredit) || 0), 0);
+        const diff = totD - totK;
+        if (diff !== 0) {
+            const existingEq = filtered.find(l => l.accountCode === eqCode);
+            if (existingEq) {
+                if (diff > 0) existingEq.kredit += diff;
+                else existingEq.debit += Math.abs(diff);
+            } else {
+                filtered.push({
+                    accountCode: eqCode,
+                    accountName: getAccountName(eqCode),
+                    debit: diff < 0 ? Math.abs(diff) : 0,
+                    kredit: diff > 0 ? diff : 0,
+                    memo: 'Penyeimbang Saldo Awal'
+                });
+            }
+        }
+        if (filtered.length > 0) {
+            saJrn.lines = filtered;
+        } else {
+            app.accountingJournals.splice(saIdx, 1);
+        }
+    }
+
     function getAccountCurrentBalance(code) {
         const app = ensureAccountingState();
         const acc = getAccountByCode(code);
@@ -696,10 +1098,10 @@
         }
 
         const journals = getAllJournals();
-        const openingJournal = (app.accountingJournals || []).find(j => j.noTransaksi === '0001/SA/UTM');
-        let bal = openingJournal ? 0 : (Number(acc.openingBalance) || 0);
+        let bal = getAccountOpeningBalance(code);
 
         journals.forEach(j => {
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
             (j.lines || []).forEach(l => {
                 if (l.accountCode !== code) return;
                 const d = Number(l.debit) || 0;
@@ -709,7 +1111,8 @@
         });
 
         // Jika akun adalah Persediaan dan belum ada jurnal opname/pembelian yang mengisi stok awal fisik, tambahkan stok fisik live bila belum ada jurnal SA
-        if (!openingJournal && code === getAccountingSettings().persediaan) {
+        const hasOpeningJournal = (app.accountingJournals || []).some(j => j && j.noTransaksi === '0001/SA/UTM');
+        if (!hasOpeningJournal && code === getAccountingSettings().persediaan) {
             const physicalVal = typeof global.getTotalPhysicalStockAssetValue === 'function'
                 ? Number(global.getTotalPhysicalStockAssetValue()) || 0
                 : 0;
@@ -717,6 +1120,106 @@
         }
 
         return bal;
+    }
+
+    function getJournalMovementForAccount(code) {
+        const acc = getAccountByCode(code);
+        if (!acc) return 0;
+        let bal = 0;
+        getAllJournals().forEach(j => {
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
+            (j.lines || []).forEach(l => {
+                if (l.accountCode !== code) return;
+                const d = Number(l.debit) || 0;
+                const k = Number(l.kredit) || 0;
+                bal += acc.normalBalance === 'KREDIT' ? (k - d) : (d - k);
+            });
+        });
+        return bal;
+    }
+
+    function getCashReconciliation() {
+        const app = ensureAccountingState();
+        if (!app) return [];
+        return getCashBankAccounts().map(a => {
+            const wid = getWalletIdForCoa(a);
+            const walletBalance = Math.round(Number(app.wallets?.[wid]) || 0);
+            const openingBal = getAccountOpeningBalance(a.code);
+            const journalBalance = Math.round(openingBal + getJournalMovementForAccount(a.code));
+            return { code: a.code, name: a.name, walletBalance, journalBalance, diff: walletBalance - journalBalance };
+        }).filter(r => r.diff !== 0);
+    }
+
+    function getAutoBalancedJournals() {
+        return buildAutoProjectedJournals().filter(j => j.isAutoBalanced);
+    }
+
+    function getDailyCashPosition(accountCode, isoDayInput) {
+        const app = ensureAccountingState();
+        const acc = getAccountByCode(accountCode);
+        if (!app || !acc) return null;
+        const day = toIsoDay(isoDayInput || todayIso());
+        const journals = getAllJournals();
+        const hasSA = journals.some(j => j.noTransaksi === '0001/SA/UTM');
+        let opening = hasSA ? 0 : getAccountOpeningBalance(accountCode);
+        let masuk = 0, keluar = 0, adjOpname = 0;
+        journals.forEach(j => {
+            const jd = toIsoDay(j.date);
+            const isSA = j.noTransaksi === '0001/SA/UTM' || j.category === 'SALDO_AWAL';
+            (j.lines || []).forEach(l => {
+                if (l.accountCode !== accountCode) return;
+                const d = Number(l.debit) || 0;
+                const k = Number(l.kredit) || 0;
+                const delta = acc.normalBalance === 'KREDIT' ? (k - d) : (d - k);
+                if (isSA) {
+                    if (jd <= day) opening += delta;
+                    return;
+                }
+                if (jd < day) { opening += delta; return; }
+                if (jd > day) return;
+                if (j.isOpnameAdjustment) { adjOpname += delta; return; }
+                if (delta >= 0) masuk += delta; else keluar += -delta;
+            });
+        });
+        const key = String(accountCode).toUpperCase();
+        const opnamed = (app.fundOpnames || []).some(o => o && toIsoDay(o.dateTime || o.date) === day
+            && (o.checkedLines || o.lines || []).some(r => String(r.accountCode || '').toUpperCase() === key));
+        const wid = getWalletIdForCoa(acc);
+        return {
+            code: acc.code,
+            name: acc.name,
+            day,
+            opening: Math.round(opening),
+            masuk: Math.round(masuk),
+            keluar: Math.round(keluar),
+            adjOpname: Math.round(adjOpname),
+            closing: Math.round(opening + masuk - keluar + adjOpname),
+            opnamed,
+            walletBalance: day >= todayIso() ? Math.round(Number(app.wallets?.[wid]) || 0) : null
+        };
+    }
+
+    function getDailyCashPositions(isoDayInput) {
+        return getCashBankAccounts().map(a => getDailyCashPosition(a.code, isoDayInput)).filter(Boolean);
+    }
+
+    function getUnopnamedCashAccounts(isoDayInput) {
+        return getDailyCashPositions(isoDayInput).filter(r => !r.opnamed);
+    }
+
+    function getCashOpnameDailyNet(isoDayInput) {
+        const app = ensureAccountingState();
+        const day = toIsoDay(isoDayInput || todayIso());
+        let income = 0, expense = 0;
+        (app?.accountingJournals || []).forEach(j => {
+            if (!j || !j.isOpnameAdjustment || toIsoDay(j.date) !== day) return;
+            (j.lines || []).forEach(l => {
+                const code = String(l.accountCode || '').trim().toUpperCase();
+                if (code === '4-900') income += (Number(l.kredit) || 0) - (Number(l.debit) || 0);
+                else if (code === '5-900') expense += (Number(l.debit) || 0) - (Number(l.kredit) || 0);
+            });
+        });
+        return { day, income: Math.round(income), expense: Math.round(expense), net: Math.round(income - expense) };
     }
 
     function getHeaderRollupBalance(headerCode) {
@@ -735,64 +1238,69 @@
         const acc = getAccountByCode(accountCode);
         if (!acc) return { account: null, openingBalance: 0, totalDebit: 0, totalKredit: 0, closingBalance: 0, rows: [] };
 
-        const allJournals = getAllJournals().slice().sort((a, b) => {
-            const ta = Date.parse(a.date) || 0;
-            const tb = Date.parse(b.date) || 0;
-            if (ta !== tb) return ta - tb;
-            return String(a.noTransaksi || a.id).localeCompare(String(b.noTransaksi || b.id));
+        const allJournals = getAllJournals();
+        const flatItems = [];
+        let seq = 0;
+
+        allJournals.forEach(j => {
+            if (!j || j.noTransaksi === '0001/SA/UTM' || (j.category === 'SALDO_AWAL' && !j.isSubLedgerOpening)) return;
+            (j.lines || []).forEach(l => {
+                if (l.accountCode !== accountCode) return;
+                const d = Number(l.debit) || 0;
+                const k = Number(l.kredit) || 0;
+                if (!d && !k) return;
+                flatItems.push({
+                    j,
+                    l,
+                    date: j.date,
+                    ts: toChronoTimestampMs(j.date),
+                    ref: j.noTransaksi || j.id,
+                    sortRef: j.sortRef || j.noTransaksi || j.id,
+                    debit: d,
+                    kredit: k,
+                    inn: acc.normalBalance === 'KREDIT' ? k : d,
+                    _idx: seq++
+                });
+            });
         });
 
-        const hasOpeningJournal = allJournals.some(j => j.noTransaksi === '0001/SA/UTM');
-        let running = hasOpeningJournal ? 0 : (Number(acc.openingBalance) || 0);
+        flatItems.sort(compareChronoEntries);
+
+        let running = getAccountOpeningBalance(accountCode);
         const rows = [];
         let openingAtStart = running;
         let totalDebit = 0;
         let totalKredit = 0;
         let capturedStart = !startDate;
 
-        allJournals.forEach(j => {
+        flatItems.forEach(({ j, l, debit: d, kredit: k }) => {
             const day = toIsoDay(j.date);
-            (j.lines || []).forEach(l => {
-                if (l.accountCode !== accountCode) return;
-                const d = Number(l.debit) || 0;
-                const k = Number(l.kredit) || 0;
-                const delta = acc.normalBalance === 'KREDIT' ? (k - d) : (d - k);
+            const delta = acc.normalBalance === 'KREDIT' ? (k - d) : (d - k);
 
-                if (startDate && day < startDate) {
-                    running += delta;
-                    openingAtStart = running;
-                    return;
-                }
-                if (!capturedStart) {
-                    openingAtStart = running;
-                    capturedStart = true;
-                }
-                if (endDate && day > endDate) return;
-
+            if (startDate && day < startDate) {
                 running += delta;
-                totalDebit += d;
-                totalKredit += k;
-                rows.push({
-                    date: j.date,
-                    noTransaksi: j.noTransaksi || j.id,
-                    category: j.category,
-                    description: l.memo ? `${j.description} — ${l.memo}` : j.description,
-                    debit: d,
-                    kredit: k,
-                    balance: running
-                });
+                openingAtStart = running;
+                return;
+            }
+            if (!capturedStart) {
+                openingAtStart = running;
+                capturedStart = true;
+            }
+            if (endDate && day > endDate) return;
+
+            running += delta;
+            totalDebit += d;
+            totalKredit += k;
+            rows.push({
+                date: j.date,
+                noTransaksi: j.noTransaksi || j.id,
+                category: j.category,
+                description: l.memo ? `${j.description} — ${l.memo}` : j.description,
+                debit: d,
+                kredit: k,
+                balance: running
             });
         });
-
-        // Jika akun Kas & Bank punya saldo langsung di wallets sebelum jurnal tercatat, selaraskan tampilan saldo awal periode
-        if (isCashBankCoaAccount(acc) && !startDate && !endDate) {
-            const wid = getWalletIdForCoa(acc);
-            const liveWallet = Number(global.appState?.wallets?.[wid]) || 0;
-            if (rows.length === 0 && liveWallet !== running) {
-                openingAtStart = liveWallet;
-                running = liveWallet;
-            }
-        }
 
         return {
             account: acc,
@@ -817,7 +1325,7 @@
     }
 
     function getNeracaSnapshot(cutoffDate = '') {
-        ensureAccountingState();
+        const app = ensureAccountingState();
         const cutoffDay = toIsoDay(cutoffDate || todayIso());
         const coa = getCoaList().filter(a => !a.isHeader);
         const coaByCode = new Map(coa.map(a => [String(a.code || '').trim(), a]));
@@ -840,7 +1348,9 @@
 
         if (!hasOpeningJournal) {
             coa.forEach(acc => {
-                const ob = Number(acc.openingBalance) || 0;
+                const ob = hasExplicitOpeningBalanceForAccount(acc, app)
+                    ? getAccountOpeningBalance(acc.code)
+                    : (Number(acc.openingBalance) || 0);
                 if (!ob) return;
                 if (acc.normalBalance === 'KREDIT') {
                     addAmt(acc.code, ob < 0 ? Math.abs(ob) : 0, ob > 0 ? ob : 0);
@@ -913,7 +1423,8 @@
             totAktiva,
             totKewajibanDanModal,
             selisih,
-            isBalanced
+            isBalanced,
+            cashMismatches: cutoffDay >= todayIso() ? getCashReconciliation() : []
         };
     }
 
@@ -1104,6 +1615,13 @@
         if (validLines.length < 2) {
             return { ok: false, error: 'Jurnal minimal harus memiliki 2 baris perkiraan (Debit dan Kredit).' };
         }
+        const badLine = validLines.find(l => {
+            const a = getAccountByCode(l.accountCode);
+            return !a || a.isHeader;
+        });
+        if (badLine) {
+            return { ok: false, error: `Perkiraan ${badLine.accountCode} tidak ada di Daftar Perkiraan atau merupakan akun header.` };
+        }
         const totalDebit = validLines.reduce((s, l) => s + l.debit, 0);
         const totalKredit = validLines.reduce((s, l) => s + l.kredit, 0);
         if (totalDebit <= 0) {
@@ -1113,8 +1631,8 @@
             return { ok: false, error: `Jurnal tidak seimbang! Selisih Debit vs Kredit = Rp ${fmtRp(Math.abs(totalDebit - totalKredit))}` };
         }
 
-        const docNo = String(noTransaksi || '').trim() || `JM-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${String((app.accountingJournals || []).length + 1).padStart(3, '0')}`;
-        const isoDate = date ? (date.length === 10 ? `${date}T${new Date().toISOString().slice(11)}` : date) : new Date().toISOString();
+        const docNo = String(noTransaksi || '').trim() || `JM-${todayIso().slice(2).replace(/-/g, '')}-${String((app.accountingJournals || []).length + 1).padStart(3, '0')}`;
+        const isoDate = buildLocalAwareIso(date);
 
         try {
             await assertAccountingPeriodOpen(isoDate);
@@ -1178,12 +1696,21 @@
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
         const cfg = getAccountingSettings();
-        const isoDate = dateStr ? `${dateStr}T00:00:00.000Z` : new Date().toISOString();
+        const cleanDateStr = dateStr ? toIsoDay(dateStr) : todayIso();
+        const isoDate = `${cleanDateStr}T00:00:00`;
         try {
             await assertAccountingPeriodOpen(isoDate);
         } catch (err) {
             return { ok: false, error: err?.message || 'Periode akuntansi sudah Tutup Buku.' };
         }
+
+        // Hitung mutasi kas non-opening terlebih dahulu sebelum menulis ulang saldo awal agar app.wallets[wid] = opening + netMovements
+        const netMovementsByWid = {};
+        app.accountingCoa.forEach(acc => {
+            if (acc.isHeader || !isCashBankCoaAccount(acc, cfg)) return;
+            const wid = getWalletIdForCoa(acc);
+            if (wid) netMovementsByWid[wid] = computeWalletNetMovements(app, wid);
+        });
 
         // Hitung total Aktiva vs Kewajiban + Modal untuk validasi keseimbangan (kecuali akun penyeimbang 3-9000)
         let totalAktiva = 0;
@@ -1195,9 +1722,10 @@
             const val = Math.round(Number(balanceMap[acc.code]) || 0);
             acc.openingBalance = val;
 
-            // Sinkronkan saldo akun Kas & Bank secara langsung ke app.wallets
+            // Sinkronkan saldo akun Kas & Bank ke app.wallets = Saldo Awal + Seluruh Mutasi Setelahnya
             if (isCashBankCoaAccount(acc, cfg) && app.wallets) {
-                app.wallets[getWalletIdForCoa(acc)] = val;
+                const wid = getWalletIdForCoa(acc);
+                app.wallets[wid] = val + (Number(netMovementsByWid[wid]) || 0);
             }
 
             if (val === 0) return;
@@ -1277,6 +1805,386 @@
         return { ok: true, totalAktiva, totalPasivaModal, balanced: totalAktiva === totalPasivaModal };
     }
 
+    function getOpeningCutOffDateIso(targetApp = null) {
+        const app = targetApp || ensureAccountingState();
+        if (!app) return todayIso();
+        const tsa = app.settings?.tanggal_saldo_awal;
+        if (tsa) return toIsoDay(tsa);
+        const obDate = app.openingBalances?.date;
+        if (obDate) return toIsoDay(obDate);
+        const saJ = (app.accountingJournals || []).find(j => j && j.noTransaksi === '0001/SA/UTM');
+        if (saJ?.date) return toIsoDay(saJ.date);
+        const periods = Array.isArray(app.accountingPeriods) ? app.accountingPeriods : [];
+        const closed = periods.filter(p => p && p.isClosed).sort((a, b) => (b.year * 100 + b.month) - (a.year * 100 + a.month));
+        if (closed.length) {
+            const top = closed[0];
+            const nextMonth = top.month === 12 ? 1 : (top.month + 1);
+            const nextYear = top.month === 12 ? (top.year + 1) : top.year;
+            return `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+        }
+        return todayIso();
+    }
+
+    function resolveDefaultOpeningAccountCode(debtType = 'PIUTANG') {
+        const cfg = getAccountingSettings();
+        if (String(debtType || '').toUpperCase() === 'UTANG') {
+            const c21100 = getAccountByCode('2-1100');
+            if (c21100 && !c21100.isHeader) return c21100.code;
+            return cfg.hutangUsaha || '2-1100';
+        }
+        const c11220 = getAccountByCode('1-1220');
+        if (c11220 && !c11220.isHeader) return c11220.code;
+        return cfg.piutangUsaha || '1-1400';
+    }
+
+    async function saveOpeningDebtBatch({ type = 'PIUTANG', party = '', partyCode = '', rows = [], deletedIds = [], forceReversePayments = false } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        const cleanParty = String(party || '').trim();
+        if (!cleanParty) {
+            return { ok: false, error: `Pilih ${cleanType === 'PIUTANG' ? 'Pelanggan' : 'Supplier'} terlebih dahulu.` };
+        }
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        if (!Array.isArray(app.debtsReceivables)) app.debtsReceivables = [];
+
+        const cleanDeletedSet = new Set((deletedIds || []).map(x => String(x || '').trim()).filter(Boolean));
+        const usedInBatch = new Set();
+        const normalizedRows = [];
+
+        for (let i = 0; i < (rows || []).length; i++) {
+            const r = rows[i] || {};
+            const noTrx = String(r.noTransaksi || '').trim();
+            const origId = String(r.origId || '').trim();
+            const amt = Math.max(0, Math.round((Number(r.amount) || 0) * 100) / 100);
+            const accCode = String(r.accountCode || '').trim().toUpperCase() || resolveDefaultOpeningAccountCode(cleanType);
+            const dateIso = String(r.dateIso || '').trim();
+            const dueDateIso = String(r.dueDateIso || '').trim() || dateIso;
+
+            if (!noTrx) {
+                return { ok: false, error: `Baris ${i + 1}: No Transaksi wajib diisi.` };
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Format Tanggal tidak valid (gunakan DD/MM/YYYY).` };
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDateIso)) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Format Tanggal JT tidak valid (gunakan DD/MM/YYYY).` };
+            }
+            const acc = getAccountByCode(accCode);
+            if (!acc || acc.isHeader) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Kode Akun ${accCode} tidak ditemukan atau merupakan akun Header.` };
+            }
+            if (amt <= 0) {
+                return { ok: false, error: `Baris ${i + 1} (${noTrx}): Nominal Jumlah harus lebih dari 0.` };
+            }
+
+            const batchKey = noTrx.toUpperCase();
+            if (usedInBatch.has(batchKey)) {
+                return { ok: false, error: `No Transaksi "${noTrx}" duplikat di dalam tabel.` };
+            }
+            usedInBatch.add(batchKey);
+
+            // Cek konflik No Transaksi di debtsReceivables lain (yang bukan dirinya sendiri dan tidak sedang dihapus)
+            const conflict = app.debtsReceivables.find(d => {
+                if (!d) return false;
+                if (origId && d.id === origId) return false;
+                if (cleanDeletedSet.has(d.id)) return false;
+                const dIdUp = String(d.id || '').trim().toUpperCase();
+                const dSrcUp = String(d.sourceDocNo || '').trim().toUpperCase();
+                return dIdUp === batchKey || (dSrcUp && dSrcUp === batchKey);
+            });
+            if (conflict) {
+                return { ok: false, error: `No Transaksi "${noTrx}" sudah digunakan pada transaksi lain (${conflict.party || '-'}).` };
+            }
+
+            const existing = origId ? app.debtsReceivables.find(d => d && d.id === origId) : null;
+            const paid = Math.max(0, Number(existing?.paidAmount) || 0);
+            if (existing && amt < paid) {
+                return { ok: false, error: `No Transaksi "${noTrx}" sudah dibayar Rp ${fmtRp(paid)}. Jumlah baru tidak boleh lebih kecil dari nominal yang sudah dibayar.` };
+            }
+
+            normalizedRows.push({
+                origId,
+                existing,
+                noTransaksi: noTrx,
+                dateIso,
+                dueDateIso,
+                accountCode: acc.code,
+                amount: Math.round(amt)
+            });
+        }
+
+        // Validasi entri yang dihapus bila sudah ada pembayaran
+        const deletedWithPay = [];
+        cleanDeletedSet.forEach(delId => {
+            const rec = app.debtsReceivables.find(d => d && d.id === delId && d.isOpeningBalance);
+            if (rec && ((Number(rec.paidAmount) || 0) > 0 || (Array.isArray(rec.payments) && rec.payments.length > 0))) {
+                deletedWithPay.push(rec);
+            }
+        });
+        if (deletedWithPay.length > 0 && !forceReversePayments) {
+            return {
+                ok: false,
+                needsPaymentConfirm: true,
+                paidDocs: deletedWithPay.map(x => ({ id: x.sourceDocNo || x.id, paidAmount: Number(x.paidAmount) || 0 })),
+                error: `${deletedWithPay.length} transaksi sudah memiliki pembayaran.`
+            };
+        }
+
+        // Hapus entri yang ditandai dihapus (tidak menyentuh stok/FIFO)
+        cleanDeletedSet.forEach(delId => {
+            const idx = app.debtsReceivables.findIndex(d => d && d.id === delId && d.isOpeningBalance);
+            if (idx < 0) return;
+            const rec = app.debtsReceivables[idx];
+            if (typeof global.removeLinkedDebt === 'function') {
+                global.removeLinkedDebt(delId);
+            } else {
+                (Array.isArray(rec.payments) ? rec.payments : []).forEach(p => {
+                    const pAmt = Number(p.amount) || 0;
+                    if (p.wallet && app.wallets && app.wallets[p.wallet] !== undefined) {
+                        if (rec.type === 'PIUTANG') app.wallets[p.wallet] -= pAmt;
+                        else app.wallets[p.wallet] += pAmt;
+                    }
+                });
+                app.debtsReceivables.splice(idx, 1);
+            }
+        });
+
+        const defaultLabel = cleanType === 'PIUTANG' ? 'Saldo Awal Piutang' : 'Saldo Awal Utang';
+        const nowIso = new Date().toISOString();
+        const activeUser = getActiveUser();
+
+        normalizedRows.forEach(r => {
+            const recDate = `${r.dateIso}T12:00:00.000Z`;
+            if (r.existing) {
+                const ex = r.existing;
+                const paid = Math.max(0, Number(ex.paidAmount) || 0);
+                const hasPay = paid > 0 || (Array.isArray(ex.payments) && ex.payments.length > 0);
+                if (!hasPay) {
+                    ex.id = r.noTransaksi;
+                }
+                ex.sourceDocNo = r.noTransaksi;
+                ex.type = cleanType;
+                ex.party = cleanParty;
+                ex.partyCode = partyCode || ex.partyCode || '';
+                ex.partyCategory = 'DAGANG';
+                ex.isNonTrade = false;
+                ex.date = recDate;
+                ex.dueDate = r.dueDateIso;
+                ex.openingDate = cutOffDate;
+                ex.accountCode = r.accountCode;
+                ex.totalAmount = r.amount;
+                ex.status = paid >= r.amount ? 'LUNAS' : 'BELUM_LUNAS';
+                ex.manual = true;
+                ex.fromSahp = true;
+                ex.isOpeningBalance = true;
+                ex.initWallet = 'NONE';
+                ex.entryMode = 'SALDO_AWAL';
+                ex.contraAccount = 'MODAL_SALDO_AWAL';
+                ex.openingNote = ex.openingNote || defaultLabel;
+                ex.description = `${defaultLabel} (${r.noTransaksi})`;
+                ex.updatedAt = nowIso;
+                ex.updatedBy = activeUser;
+            } else {
+                app.debtsReceivables.unshift({
+                    id: r.noTransaksi,
+                    sourceDocNo: r.noTransaksi,
+                    type: cleanType,
+                    partyCategory: 'DAGANG',
+                    isNonTrade: false,
+                    date: recDate,
+                    dueDate: r.dueDateIso,
+                    openingDate: cutOffDate,
+                    accountCode: r.accountCode,
+                    party: cleanParty,
+                    partyCode: partyCode || '',
+                    openingNote: defaultLabel,
+                    description: `${defaultLabel} (${r.noTransaksi})`,
+                    totalAmount: r.amount,
+                    paidAmount: 0,
+                    status: 'BELUM_LUNAS',
+                    payments: [],
+                    manual: true,
+                    fromSahp: true,
+                    initWallet: 'NONE',
+                    isOpeningBalance: true,
+                    entryMode: 'SALDO_AWAL',
+                    contraAccount: 'MODAL_SALDO_AWAL',
+                    user: activeUser,
+                    createdAt: nowIso
+                });
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, savedCount: normalizedRows.length, deletedCount: cleanDeletedSet.size };
+    }
+
+    async function deleteOpeningDebtsByParty({ type = 'PIUTANG', party = '', partyCode = '', forceReversePayments = false } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        const pKey = String(party || '').trim().toLowerCase();
+        const cKey = String(partyCode || '').trim().toLowerCase();
+        if (!pKey && !cKey) return { ok: false, error: 'Pilih pihak terlebih dahulu.' };
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        const targets = (app.debtsReceivables || []).filter(d => {
+            if (!d || !d.isOpeningBalance || d.isNonTrade || d.type !== cleanType) return false;
+            const dParty = String(d.party || '').trim().toLowerCase();
+            const dCode = String(d.partyCode || '').trim().toLowerCase();
+            return (pKey && dParty === pKey) || (cKey && (dCode === cKey || dParty === cKey));
+        });
+        if (!targets.length) {
+            return { ok: false, error: 'Tidak ada data saldo awal tersimpan untuk pihak ini.' };
+        }
+
+        const paidDocs = targets.filter(d => (Number(d.paidAmount) || 0) > 0 || (Array.isArray(d.payments) && d.payments.length > 0));
+        if (paidDocs.length > 0 && !forceReversePayments) {
+            return {
+                ok: false,
+                needsPaymentConfirm: true,
+                paidDocs: paidDocs.map(x => ({ id: x.sourceDocNo || x.id, paidAmount: Number(x.paidAmount) || 0 })),
+                error: `${paidDocs.length} transaksi sudah memiliki cicilan/pelunasan.`
+            };
+        }
+
+        targets.forEach(rec => {
+            if (typeof global.removeLinkedDebt === 'function') {
+                global.removeLinkedDebt(rec.id);
+            } else {
+                (Array.isArray(rec.payments) ? rec.payments : []).forEach(p => {
+                    const pAmt = Number(p.amount) || 0;
+                    if (p.wallet && app.wallets && app.wallets[p.wallet] !== undefined) {
+                        if (rec.type === 'PIUTANG') app.wallets[p.wallet] -= pAmt;
+                        else app.wallets[p.wallet] += pAmt;
+                    }
+                });
+                app.debtsReceivables = app.debtsReceivables.filter(x => x && x.id !== rec.id);
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, deletedCount: targets.length };
+    }
+
+    async function importOpeningDebtsBulk({ type = 'PIUTANG', entries = [] } = {}) {
+        const app = ensureAccountingState();
+        if (!app) return { ok: false, error: 'State aplikasi tidak tersedia.' };
+        const cleanType = String(type || 'PIUTANG').toUpperCase() === 'UTANG' ? 'UTANG' : 'PIUTANG';
+        if (!Array.isArray(entries) || !entries.length) {
+            return { ok: false, error: 'Tidak ada baris valid untuk diimpor.' };
+        }
+
+        const cutOffDate = getOpeningCutOffDateIso(app);
+        try {
+            await assertAccountingPeriodOpen(`${cutOffDate}T00:00:00`);
+        } catch (err) {
+            return { ok: false, error: err?.message || 'Periode akuntansi saat ini sudah Tutup Buku.' };
+        }
+
+        if (!Array.isArray(app.debtsReceivables)) app.debtsReceivables = [];
+        const defaultAcc = resolveDefaultOpeningAccountCode(cleanType);
+        const defaultLabel = cleanType === 'PIUTANG' ? 'Saldo Awal Piutang' : 'Saldo Awal Utang';
+        const nowIso = new Date().toISOString();
+        const activeUser = getActiveUser();
+
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        entries.forEach(item => {
+            const noTrx = String(item.noTransaksi || '').trim();
+            const party = String(item.party || '').trim();
+            const partyCode = String(item.partyCode || '').trim();
+            const dateIso = String(item.dateIso || '').trim();
+            const dueDateIso = String(item.dueDateIso || '').trim() || dateIso;
+            const accCode = String(item.accountCode || '').trim().toUpperCase() || defaultAcc;
+            const amt = Math.round(Math.max(0, Number(item.amount) || 0));
+
+            if (!noTrx || !party || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || amt <= 0) {
+                skipped++;
+                return;
+            }
+            const acc = getAccountByCode(accCode);
+            const finalAcc = (acc && !acc.isHeader) ? acc.code : defaultAcc;
+            const recDate = `${dateIso}T12:00:00.000Z`;
+
+            const existing = app.debtsReceivables.find(d =>
+                d && (String(d.id || '').trim().toUpperCase() === noTrx.toUpperCase()
+                    || String(d.sourceDocNo || '').trim().toUpperCase() === noTrx.toUpperCase())
+            );
+            if (existing) {
+                if (!existing.isOpeningBalance || existing.type !== cleanType) {
+                    skipped++;
+                    return;
+                }
+                const paid = Math.max(0, Number(existing.paidAmount) || 0);
+                if (amt < paid) {
+                    skipped++;
+                    return;
+                }
+                existing.sourceDocNo = noTrx;
+                existing.party = party;
+                existing.partyCode = partyCode || existing.partyCode || '';
+                existing.date = recDate;
+                existing.dueDate = dueDateIso;
+                existing.openingDate = cutOffDate;
+                existing.accountCode = finalAcc;
+                existing.totalAmount = amt;
+                existing.status = paid >= amt ? 'LUNAS' : 'BELUM_LUNAS';
+                existing.updatedAt = nowIso;
+                existing.updatedBy = activeUser;
+                updated++;
+            } else {
+                app.debtsReceivables.unshift({
+                    id: noTrx,
+                    sourceDocNo: noTrx,
+                    type: cleanType,
+                    partyCategory: 'DAGANG',
+                    isNonTrade: false,
+                    date: recDate,
+                    dueDate: dueDateIso,
+                    openingDate: cutOffDate,
+                    accountCode: finalAcc,
+                    party,
+                    partyCode,
+                    openingNote: defaultLabel,
+                    description: `${defaultLabel} (${noTrx})`,
+                    totalAmount: amt,
+                    paidAmount: 0,
+                    status: 'BELUM_LUNAS',
+                    payments: [],
+                    manual: true,
+                    fromSahp: true,
+                    initWallet: 'NONE',
+                    isOpeningBalance: true,
+                    entryMode: 'SALDO_AWAL',
+                    contraAccount: 'MODAL_SALDO_AWAL',
+                    user: activeUser,
+                    createdAt: nowIso
+                });
+                added++;
+            }
+        });
+
+        await persistAndSyncModules();
+        return { ok: true, added, updated, skipped };
+    }
+
     function resolveKasJournalMode(j) {
         if (!j || j.isAuto) return '';
         if (j.subType === 'kas_masuk' || j.subType === 'kas_keluar' || j.subType === 'kas_transfer') {
@@ -1300,18 +2208,67 @@
         return '';
     }
 
-    async function saveKasTransaksi({ editId = '', mode, date, kasAccountCode, contraAccountCode, amount, note, noTransaksi }) {
+    async function saveKasTransaksi({ editId = '', mode, date, kasAccountCode, contraAccountCode, amount, detailLines = null, note, noTransaksi }) {
         const app = ensureAccountingState();
         if (!app) return { ok: false, error: 'State tidak tersedia.' };
         const cfg = getAccountingSettings();
-        const amt = Math.round(Number(amount) || 0);
-        if (amt <= 0) return { ok: false, error: 'Nominal harus lebih dari 0.' };
+
+        const todayStr = todayIso();
+        const inputDay = date ? toIsoDay(date) : todayStr;
+        if (inputDay > todayStr) {
+            return { ok: false, error: 'Tanggal transaksi maksimal adalah tanggal hari ini (tidak bisa input tanggal masa depan).' };
+        }
 
         const kasAcc = getAccountByCode(kasAccountCode);
-        const contraAcc = getAccountByCode(contraAccountCode);
-        if (!kasAcc || !contraAcc) return { ok: false, error: 'Pilih perkiraan Kas dan Akun Lawan/Tujuan dengan benar.' };
-        if (mode === 'kas_transfer' && kasAcc.code === contraAcc.code) {
-            return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
+        if (!kasAcc || kasAcc.isHeader) return { ok: false, error: 'Pilih perkiraan Kas/Bank utama dengan benar.' };
+
+        const isMultiMode = (mode === 'kas_masuk' || mode === 'kas_keluar') && Array.isArray(detailLines);
+        let validatedDetails = null;
+        let contraAcc = null;
+        let amt = 0;
+
+        if (isMultiMode) {
+            const nonEmptyRows = detailLines.filter(r => {
+                if (!r) return false;
+                const code = String(r.accountCode || '').trim();
+                const rowAmt = Math.round(Number(r.amount) || 0);
+                const memo = String(r.memo ?? r.note ?? '').trim();
+                return Boolean(code || rowAmt > 0 || memo);
+            });
+            if (nonEmptyRows.length === 0) {
+                return { ok: false, error: 'Isi minimal 1 baris rincian akun dan nominal lebih dari 0.' };
+            }
+            validatedDetails = [];
+            for (let i = 0; i < nonEmptyRows.length; i++) {
+                const r = nonEmptyRows[i];
+                const lineCode = String(r.accountCode || '').trim();
+                const lineAcc = getAccountByCode(lineCode);
+                if (!lineAcc || lineAcc.isHeader) {
+                    return { ok: false, error: `Baris #${i + 1}: Pilih Kode Akun perkiraan detail yang valid.` };
+                }
+                if (lineAcc.code === kasAcc.code) {
+                    return { ok: false, error: `Baris #${i + 1}: Akun rincian (${lineAcc.code}) tidak boleh sama dengan akun Kas/Bank utama.` };
+                }
+                const lineAmt = Math.round(Number(r.amount) || 0);
+                if (lineAmt <= 0) {
+                    return { ok: false, error: `Baris #${i + 1} (${lineAcc.code}): Nominal harus lebih dari 0.` };
+                }
+                validatedDetails.push({
+                    account: lineAcc,
+                    amount: lineAmt,
+                    memo: String(r.memo ?? r.note ?? '').trim()
+                });
+            }
+            amt = validatedDetails.reduce((s, d) => s + d.amount, 0);
+            if (amt <= 0) return { ok: false, error: 'Total nominal harus lebih dari 0.' };
+        } else {
+            amt = Math.round(Number(amount) || 0);
+            if (amt <= 0) return { ok: false, error: 'Nominal harus lebih dari 0.' };
+            contraAcc = getAccountByCode(contraAccountCode);
+            if (!contraAcc || contraAcc.isHeader) return { ok: false, error: 'Pilih perkiraan Kas dan Akun Lawan/Tujuan dengan benar.' };
+            if (mode === 'kas_transfer' && kasAcc.code === contraAcc.code) {
+                return { ok: false, error: 'Akun Asal dan Akun Tujuan tidak boleh sama.' };
+            }
         }
 
         let oldIdx = -1;
@@ -1325,11 +2282,11 @@
         }
 
         const kasWid = isCashBankCoaAccount(kasAcc, cfg) ? getWalletIdForCoa(kasAcc) : '';
-        const contraWid = isCashBankCoaAccount(contraAcc, cfg) ? getWalletIdForCoa(contraAcc) : '';
+        const contraWid = (contraAcc && isCashBankCoaAccount(contraAcc, cfg)) ? getWalletIdForCoa(contraAcc) : '';
 
-        const isoDate = (oldRecord && date && toIsoDay(oldRecord.date) === date)
+        const isoDate = (oldRecord && inputDay && toIsoDay(oldRecord.date) === inputDay)
             ? oldRecord.date
-            : (date ? (date.length === 10 ? `${date}T${new Date().toISOString().slice(11)}` : date) : new Date().toISOString());
+            : buildLocalAwareIso(inputDay);
 
         try {
             if (oldRecord?.date) {
@@ -1382,26 +2339,55 @@
         }
 
         const prefix = mode === 'kas_masuk' ? 'KM' : (mode === 'kas_keluar' ? 'KK' : 'KT');
-        const docNo = String(noTransaksi || '').trim()
+        const rawDocNo = String(noTransaksi || '').trim();
+        const explicitDocNo = (rawDocNo && rawDocNo.toLowerCase() !== 'auto') ? rawDocNo : '';
+        const docNo = explicitDocNo
             || (oldRecord ? (oldRecord.noTransaksi || oldRecord.sourceRef) : '')
             || (typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId(prefix) : `${prefix}-${Date.now()}`);
         const cleanNote = String(note || '').trim() || (mode === 'kas_masuk' ? 'Kas Masuk' : (mode === 'kas_keluar' ? 'Kas Keluar' : `Transfer ${kasAcc.name} -> ${contraAcc.name}`));
 
         // Susun baris jurnal ganda
-        const lines = mode === 'kas_masuk'
-            ? [
-                { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
-                { accountCode: contraAcc.code, accountName: contraAcc.name, debit: 0, kredit: amt, memo: cleanNote }
-            ]
-            : mode === 'kas_keluar'
-                ? [
-                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: cleanNote },
-                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
-                ]
-                : [
-                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: `Terima dari ${kasAcc.name}` },
-                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: `Transfer ke ${contraAcc.name}` }
+        let lines;
+        if (validatedDetails) {
+            if (mode === 'kas_masuk') {
+                lines = [
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                    ...validatedDetails.map(d => ({
+                        accountCode: d.account.code,
+                        accountName: d.account.name,
+                        debit: 0,
+                        kredit: d.amount,
+                        memo: d.memo || cleanNote
+                    }))
                 ];
+            } else {
+                lines = [
+                    ...validatedDetails.map(d => ({
+                        accountCode: d.account.code,
+                        accountName: d.account.name,
+                        debit: d.amount,
+                        kredit: 0,
+                        memo: d.memo || cleanNote
+                    })),
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                ];
+            }
+        } else {
+            lines = mode === 'kas_masuk'
+                ? [
+                    { accountCode: kasAcc.code, accountName: kasAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                    { accountCode: contraAcc.code, accountName: contraAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                ]
+                : mode === 'kas_keluar'
+                    ? [
+                        { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: cleanNote },
+                        { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: cleanNote }
+                    ]
+                    : [
+                        { accountCode: contraAcc.code, accountName: contraAcc.name, debit: amt, kredit: 0, memo: `Terima dari ${kasAcc.name}` },
+                        { accountCode: kasAcc.code, accountName: kasAcc.name, debit: 0, kredit: amt, memo: `Transfer ke ${contraAcc.name}` }
+                    ];
+        }
 
         // Terapkan mutasi saldo akun Kas & Bank secara simetris dari baris jurnal (Single Source of Truth)
         applyWalletDeltaForJournalLines(app, lines, 1);
@@ -1422,13 +2408,16 @@
             });
         }
 
+        let savedId = '';
         if (oldRecord) {
+            savedId = oldRecord.id;
             app.accountingJournals[oldIdx] = {
                 ...oldRecord,
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
                 location: oldRecord.location || getActiveBranchCode(),
+                currency: oldRecord.currency || 'IDR',
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1437,12 +2426,14 @@
                 updatedBy: getActiveUser()
             };
         } else {
+            savedId = `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
             app.accountingJournals.unshift({
-                id: `KAS-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                id: savedId,
                 noTransaksi: docNo,
                 sourceRef: docNo,
                 date: isoDate,
                 location: getActiveBranchCode(),
+                currency: 'IDR',
                 category: 'KAS',
                 subType: mode,
                 description: cleanNote,
@@ -1453,7 +2444,7 @@
         }
 
         await persistAndSyncModules();
-        return { ok: true, noTransaksi: docNo, isEdit: Boolean(oldRecord) };
+        return { ok: true, id: savedId, noTransaksi: docNo, isEdit: Boolean(oldRecord) };
     }
 
     async function deleteKasTransaksi(id) {
@@ -1497,7 +2488,7 @@
         const amt = Math.round(Number(amount) || 0);
         if (amt <= 0) return { ok: false, error: 'Nominal deposit harus lebih dari 0.' };
 
-        const isoDate = date ? `${date}T${new Date().toISOString().slice(11)}` : new Date().toISOString();
+        const isoDate = buildLocalAwareIso(date);
         try {
             await assertAccountingPeriodOpen(isoDate);
         } catch (err) {
@@ -1719,7 +2710,7 @@
         if (preview.alreadyClosed) {
             return { ok: false, error: `Tahun buku ${preview.year} sudah pernah ditutup sebelumnya.` };
         }
-        const closeDate = `${preview.year}-12-31T23:59:59.000Z`;
+        const closeDate = `${preview.year}-12-31T12:00:00.000Z`;
         const docNo = `TT-${preview.year}/UTM`;
         const lines = [];
 
@@ -2020,35 +3011,387 @@
         );
     }
 
+    const NON_JOURNAL_CASH_SRCS = new Set([
+        'TRX', 'TRX_MODAL', 'SRV_DP', 'BUY', 'RET_BUY', 'CB_BUY', 'RET_SALE', 'DEBT', 'MUTASI', 'RAKIT', 'BIAYA', 'OPEN'
+    ]);
+
+    function isOpnameRecordJournalMatch(j, keys) {
+        if (!j || !keys) return false;
+        const jSource = String(j.sourceRef || '').trim().toUpperCase();
+        const jNo = String(j.noTransaksi || '').trim().toUpperCase();
+        const jId = String(j.id || '').trim().toUpperCase();
+        const isOpnameJrn = Boolean(
+            j.isOpnameAdjustment ||
+            j.subType === 'OPNAME_SUMBER_DANA' ||
+            (j.category === 'PENYESUAIAN' && (
+                (keys.oldRef && jSource === keys.oldRef) ||
+                (keys.oldId && jSource === keys.oldId) ||
+                (keys.oldJrnRef && jNo === keys.oldJrnRef)
+            ))
+        );
+        if (!isOpnameJrn) return false;
+        if (keys.oldRef && (jSource === keys.oldRef || jId === `OPD-${keys.oldRef}`)) return true;
+        if (keys.oldId && (jSource === keys.oldId || jId === `OPD-${keys.oldId}`)) return true;
+        if (keys.oldJrnRef && (jNo === keys.oldJrnRef || jId === keys.oldJrnRef)) return true;
+        if (keys.oldJrnId && jId === keys.oldJrnId) return true;
+        return false;
+    }
+
+    function buildOpnameJournalKeys(record) {
+        const oldId = String(record?.id || '').trim().toUpperCase();
+        const oldRef = String(record?.refNo || record?.id || '').trim().toUpperCase();
+        const oldJrnRef = String(record?.journalRef || (oldRef ? `JRN-${oldRef}` : '')).trim().toUpperCase();
+        const oldJrnId = String(record?.journalId || '').trim().toUpperCase();
+        return { oldId, oldRef, oldJrnRef, oldJrnId };
+    }
+
+    function getOpnameWalletJournalDeltaMap(app, oldRecord) {
+        const deltaByWallet = {};
+        if (!app || !oldRecord) return deltaByWallet;
+        const keys = buildOpnameJournalKeys(oldRecord);
+
+        let matchedFromJournal = false;
+        (app.accountingJournals || []).forEach(j => {
+            if (!isOpnameRecordJournalMatch(j, keys)) return;
+
+            matchedFromJournal = true;
+            (j.lines || []).forEach(l => {
+                const code = String(l?.accountCode || '').trim().toUpperCase();
+                if (!code || code === '4-900' || code === '5-900') return;
+                const acc = getAccountByCode(code);
+                const wid = acc ? getWalletIdForCoa(acc) : '';
+                if (!wid) return;
+                const net = Math.round((Number(l.debit) || 0) - (Number(l.kredit) || 0));
+                if (net !== 0) {
+                    deltaByWallet[wid] = (deltaByWallet[wid] || 0) + net;
+                }
+            });
+        });
+
+        if (!matchedFromJournal) {
+            (oldRecord.lines || []).forEach(line => {
+                const amt = line?.journalAdjustment !== undefined
+                    ? Math.round(Number(line.journalAdjustment) || 0)
+                    : Math.round(Number(line?.difference) || 0);
+                if (!amt) return;
+                let wid = line.walletId;
+                if (!wid && line.accountCode) {
+                    const coaAcc = getAccountByCode(line.accountCode);
+                    if (coaAcc) wid = getWalletIdForCoa(coaAcc);
+                }
+                if (wid) {
+                    deltaByWallet[wid] = (deltaByWallet[wid] || 0) + amt;
+                }
+            });
+        }
+
+        return deltaByWallet;
+    }
+
     function reverseOpnameRecordEffects(app, oldRecord) {
         if (!app || !oldRecord) return;
         if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
 
-        (oldRecord.lines || []).forEach(line => {
-            const diff = Math.round(Number(line?.difference) || 0);
-            if (!diff) return;
-            let wid = line.walletId;
-            if (!wid && line.accountCode) {
-                const coaAcc = getAccountByCode(line.accountCode);
-                if (coaAcc) wid = getWalletIdForCoa(coaAcc);
-            }
-            if (wid) {
-                app.wallets[wid] = Math.round(Number(app.wallets[wid]) || 0) - diff;
+        const deltaByWallet = getOpnameWalletJournalDeltaMap(app, oldRecord);
+        Object.keys(deltaByWallet).forEach(wid => {
+            const delta = Math.round(Number(deltaByWallet[wid]) || 0);
+            if (!delta) return;
+            app.wallets[wid] = Math.round(Number(app.wallets[wid]) || 0) - delta;
+        });
+
+        const keys = buildOpnameJournalKeys(oldRecord);
+        app.accountingJournals = (app.accountingJournals || []).filter(j => !isOpnameRecordJournalMatch(j, keys));
+    }
+
+    function getOpnameTimestampMs(rec) {
+        if (!rec) return 0;
+        const raw = rec.dateTime || rec.createdAt || rec.date;
+        if (!raw) return 0;
+        const s = String(raw).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            const [y, m, d] = s.split('-').map(Number);
+            return new Date(y, m - 1, d, 23, 59, 59, 999).getTime() || 0;
+        }
+        const t = Date.parse(s);
+        return Number.isFinite(t) ? t : 0;
+    }
+
+    function isAfterOpnameChronology(dateVal, recTs, recDay) {
+        if (!dateVal) return false;
+        const s = String(dateVal).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            return Boolean(recDay && s > recDay);
+        }
+        const ts = Date.parse(s);
+        if (Number.isFinite(ts) && recTs > 0) {
+            return ts > recTs;
+        }
+        const mDay = toIsoDay(s);
+        return Boolean(recDay && mDay && mDay > recDay);
+    }
+
+    function isMovementOwnedByOpname(m, recRefUpper, recJrnUpper) {
+        if (!m || m.src !== 'OPNAME_DANA') return false;
+        const mRef = String(m.ref || '').trim().toUpperCase();
+        if (!mRef) return false;
+        return (recRefUpper && mRef === recRefUpper) || (recJrnUpper && mRef === recJrnUpper);
+    }
+
+    function getOpnameChronologyImpact(recordOrId) {
+        const app = ensureAccountingState();
+        let rec = null;
+        if (recordOrId && typeof recordOrId === 'object') {
+            rec = recordOrId;
+        } else if (recordOrId && app) {
+            const idx = findFundOpnameIndex(app, recordOrId);
+            if (idx >= 0) rec = app.fundOpnames[idx];
+        }
+        if (!rec) {
+            return {
+                hasNewerActivity: false,
+                newerOpnameCount: 0,
+                newerOpnameRefs: [],
+                newerTxCount: 0,
+                newerMovementCount: 0,
+                recRef: '',
+                recDateTime: ''
+            };
+        }
+
+        const recIdUpper = String(rec.id || '').trim().toUpperCase();
+        const recRefUpper = String(rec.refNo || rec.id || '').trim().toUpperCase();
+        const recJrnUpper = String(rec.journalRef || (recRefUpper ? `JRN-${recRefUpper}` : '')).trim().toUpperCase();
+        const recTs = getOpnameTimestampMs(rec);
+        const recDay = toIsoDay(rec.dateTime || rec.date || '');
+
+        const newerOpnames = (app?.fundOpnames || []).filter(o => {
+            if (!o) return false;
+            const oId = String(o.id || '').trim().toUpperCase();
+            const oRef = String(o.refNo || o.id || '').trim().toUpperCase();
+            if ((recIdUpper && oId === recIdUpper) || (recRefUpper && oRef === recRefUpper)) return false;
+            return getOpnameTimestampMs(o) > recTs;
+        });
+
+        let newerMovements = [];
+        const uniqueNewerTx = new Set();
+        if (typeof global.collectCashMovements === 'function') {
+            try {
+                const collected = global.collectCashMovements();
+                const mv = Array.isArray(collected?.mv) ? collected.mv : [];
+                newerMovements = mv.filter(m => {
+                    if (!m || m.src === 'OPEN' || m.src === 'OPNAME_DANA') return false;
+                    if (isMovementOwnedByOpname(m, recRefUpper, recJrnUpper)) return false;
+                    return isAfterOpnameChronology(m.date, recTs, recDay);
+                });
+                newerMovements.forEach((m, i) => {
+                    uniqueNewerTx.add(`${m.src || 'TX'}:${m.ref || i}`);
+                });
+            } catch (_) {}
+        }
+
+        return {
+            hasNewerActivity: newerOpnames.length > 0 || uniqueNewerTx.size > 0,
+            newerOpnameCount: newerOpnames.length,
+            newerOpnameRefs: newerOpnames.slice(0, 3).map(o => o.refNo || o.id),
+            newerTxCount: uniqueNewerTx.size,
+            newerMovementCount: newerMovements.length,
+            recRef: rec.refNo || rec.id || '',
+            recDateTime: rec.dateTime || rec.date || ''
+        };
+    }
+
+    function getLockedOpnameSystemMap(rec, accountsList = null) {
+        const accounts = Array.isArray(accountsList) ? accountsList : getFundOpnameAccounts();
+        const map = {};
+        if (!rec) {
+            accounts.forEach(a => {
+                const ck = String(a.code || '').trim().toUpperCase();
+                if (ck) map[ck] = Math.round(Number(a.balance) || 0);
+            });
+            return map;
+        }
+
+        // 1. Prioritas utama: snapshot saldo_sistem historis yang dikunci saat transaksi opname disimpan
+        if (rec.systemSnapshots && typeof rec.systemSnapshots === 'object') {
+            Object.keys(rec.systemSnapshots).forEach(k => {
+                const ck = String(k || '').trim().toUpperCase();
+                const v = Number(rec.systemSnapshots[k]);
+                if (ck && Number.isFinite(v)) {
+                    map[ck] = Math.round(v);
+                }
+            });
+        }
+
+        // 2. Fallback untuk riwayat lama: gunakan systemBalance yang tersimpan di checkedLines / lines
+        const storedRows = []
+            .concat(Array.isArray(rec.checkedLines) ? rec.checkedLines : [])
+            .concat(Array.isArray(rec.lines) ? rec.lines : []);
+        storedRows.forEach(r => {
+            const ck = String(r?.accountCode || '').trim().toUpperCase();
+            if (!ck || Object.prototype.hasOwnProperty.call(map, ck)) return;
+            const v = Number(r?.systemBalance);
+            if (Number.isFinite(v)) {
+                map[ck] = Math.round(v);
             }
         });
 
-        const oldRef = String(oldRecord.refNo || oldRecord.id || '').trim().toUpperCase();
-        const oldJrnRef = String(oldRecord.journalRef || (oldRef ? `JRN-${oldRef}` : '')).trim().toUpperCase();
-        app.accountingJournals = (app.accountingJournals || []).filter(j => {
-            if (!j) return false;
-            const isOpnameJrn = Boolean(j.isOpnameAdjustment || j.subType === 'OPNAME_SUMBER_DANA');
-            if (!isOpnameJrn) return true;
-            const jSource = String(j.sourceRef || '').trim().toUpperCase();
-            const jNo = String(j.noTransaksi || '').trim().toUpperCase();
-            if (oldRef && jSource === oldRef) return false;
-            if (oldJrnRef && jNo === oldJrnRef) return false;
-            return true;
+        // 3. Rekonstruksi kronologis hanya untuk akun yang belum punya snapshot pada riwayat lama
+        const missingAccounts = accounts.filter(a => {
+            const ck = String(a.code || '').trim().toUpperCase();
+            return ck && !Object.prototype.hasOwnProperty.call(map, ck);
         });
+        if (missingAccounts.length > 0) {
+            const recRefUpper = String(rec.refNo || rec.id || '').trim().toUpperCase();
+            const recJrnUpper = String(rec.journalRef || (recRefUpper ? `JRN-${recRefUpper}` : '')).trim().toUpperCase();
+            const recTs = getOpnameTimestampMs(rec);
+            const recDay = toIsoDay(rec.dateTime || rec.date || '');
+
+            const oldDiffByCode = {};
+            (rec.lines || []).forEach(l => {
+                const ck = String(l?.accountCode || '').trim().toUpperCase();
+                if (!ck) return;
+                oldDiffByCode[ck] = (oldDiffByCode[ck] || 0) + Math.round(Number(l.difference) || 0);
+            });
+
+            const netAfterByWallet = {};
+            if (typeof global.collectCashMovements === 'function') {
+                try {
+                    const collected = global.collectCashMovements();
+                    const mv = Array.isArray(collected?.mv) ? collected.mv : [];
+                    mv.forEach(m => {
+                        if (!m || !m.wid || m.src === 'OPEN') return;
+                        if (isMovementOwnedByOpname(m, recRefUpper, recJrnUpper)) return;
+                        if (!isAfterOpnameChronology(m.date, recTs, recDay)) return;
+                        const net = (Number(m.inn) || 0) - (Number(m.out) || 0);
+                        netAfterByWallet[m.wid] = (netAfterByWallet[m.wid] || 0) + net;
+                    });
+                } catch (_) {}
+            }
+
+            missingAccounts.forEach(a => {
+                const ck = String(a.code || '').trim().toUpperCase();
+                const liveBal = Math.round(Number(a.balance) || 0);
+                const oldDiff = oldDiffByCode[ck] || 0;
+                const netAfter = Math.round(netAfterByWallet[a.walletId] || 0);
+                map[ck] = liveBal - oldDiff - netAfter;
+            });
+        }
+
+        return map;
+    }
+
+    function getLockedOpnameSystemBalance(rec, acc) {
+        if (!acc) return 0;
+        if (!rec) return Math.round(Number(acc.balance) || 0);
+        const ck = String(acc.code || '').trim().toUpperCase();
+        const map = getLockedOpnameSystemMap(rec, [acc]);
+        return Object.prototype.hasOwnProperty.call(map, ck)
+            ? map[ck]
+            : Math.round(Number(acc.balance) || 0);
+    }
+
+    function toLocalMinuteKey(dateObj) {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function resolveEffectiveOpnameIsoDateTime(dateTimeInput, oldRecord = null) {
+        const raw = String(dateTimeInput || '').trim();
+        if (oldRecord && oldRecord.dateTime) {
+            const oldDateObj = new Date(oldRecord.dateTime);
+            if (!Number.isNaN(oldDateObj.getTime())) {
+                if (!raw || raw === toLocalMinuteKey(oldDateObj)) {
+                    return oldDateObj.toISOString();
+                }
+            }
+        }
+        if (!raw) return new Date().toISOString();
+        if (!oldRecord && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) && raw === toLocalMinuteKey(new Date())) {
+            return new Date().toISOString();
+        }
+        const dtObj = new Date(raw);
+        return Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+    }
+
+    function getWalletHistoryBalanceBefore(accOrWalletId, targetDateTime, excludeOpnameRecord = null) {
+        const app = ensureAccountingState();
+        if (!app) return 0;
+
+        let wid = '';
+        if (accOrWalletId && typeof accOrWalletId === 'object') {
+            wid = accOrWalletId.walletId || getWalletIdForCoa(accOrWalletId);
+        } else {
+            const s = String(accOrWalletId || '').trim();
+            const coaAcc = getAccountByCode(s);
+            wid = coaAcc ? getWalletIdForCoa(coaAcc) : s;
+        }
+        if (!wid) return 0;
+
+        const liveBal = Math.round(Number(app.wallets?.[wid]) || 0);
+        const effectiveIso = resolveEffectiveOpnameIsoDateTime(targetDateTime, excludeOpnameRecord);
+        const targetTs = new Date(effectiveIso).getTime();
+
+        const exRefUpper = excludeOpnameRecord
+            ? String(excludeOpnameRecord.refNo || excludeOpnameRecord.id || '').trim().toUpperCase()
+            : '';
+        const exJrnUpper = excludeOpnameRecord
+            ? String(excludeOpnameRecord.journalRef || (exRefUpper ? `JRN-${exRefUpper}` : '')).trim().toUpperCase()
+            : '';
+
+        if (typeof global.collectCashMovements !== 'function') {
+            const oldMap = excludeOpnameRecord ? getOpnameWalletJournalDeltaMap(app, excludeOpnameRecord) : {};
+            return liveBal - Math.round(Number(oldMap[wid]) || 0);
+        }
+
+        const collected = global.collectCashMovements();
+        const allMv = Array.isArray(collected?.mv) ? collected.mv : [];
+
+        let excludedNetOnWallet = 0;
+        const list = [];
+        allMv.forEach((m, idx) => {
+            if (!m || m.src === 'OPEN' || m.wid !== wid) return;
+            const inn = Number(m.inn) || 0;
+            const out = Number(m.out) || 0;
+            if (excludeOpnameRecord && isMovementOwnedByOpname(m, exRefUpper, exJrnUpper)) {
+                excludedNetOnWallet += (inn - out);
+                return;
+            }
+            list.push({ ...m, _idx: idx });
+        });
+
+        let totalAllIn = 0;
+        let totalAllOut = 0;
+        list.forEach(m => {
+            totalAllIn += Number(m.inn) || 0;
+            totalAllOut += Number(m.out) || 0;
+        });
+
+        const oldMap = excludeOpnameRecord ? getOpnameWalletJournalDeltaMap(app, excludeOpnameRecord) : {};
+        const oldDelta = excludeOpnameRecord
+            ? (excludedNetOnWallet !== 0 ? excludedNetOnWallet : Math.round(Number(oldMap[wid]) || 0))
+            : 0;
+        const curBalWithoutExcluded = liveBal - oldDelta;
+
+        // Gunakan basis Saldo Awal Perkiraan bila tersedia agar identik dengan Buku Besar & Riwayat Sumber Dana
+        const baseBal = hasExplicitOpeningBalanceForWallet(wid)
+            ? getAccountOpeningBalanceByWalletId(wid)
+            : (curBalWithoutExcluded - totalAllIn + totalAllOut);
+
+        // Urutkan persis seperti computeWalletLedgerData & Buku Besar
+        list.sort(compareChronoEntries);
+
+        let runningBefore = baseBal;
+        for (const m of list) {
+            const mTs = Number.isFinite(Number(m.ts)) ? Number(m.ts) : toChronoTimestampMs(m.date);
+            if (mTs < targetTs) {
+                runningBefore += (Number(m.inn) || 0) - (Number(m.out) || 0);
+            } else if (mTs === targetTs && NON_JOURNAL_CASH_SRCS.has(m.src)) {
+                runningBefore += (Number(m.inn) || 0) - (Number(m.out) || 0);
+            }
+        }
+
+        return Math.round(runningBefore);
     }
 
     async function saveFundOpname({ dateTime, refNo, categoryFilterSnapshot = 'SEMUA', entries = [], editingRecordId = '' }) {
@@ -2073,8 +3416,7 @@
             return { ok: false, error: `Nomor referensi ${cleanRef} sudah pernah digunakan.` };
         }
 
-        const dtObj = dateTime ? new Date(dateTime) : new Date();
-        const isoDateTime = Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+        const isoDateTime = resolveEffectiveOpnameIsoDateTime(dateTime, oldRecord);
         const isoDay = toIsoDay(isoDateTime);
 
         try {
@@ -2089,17 +3431,23 @@
         const liveAccounts = getFundOpnameAccounts();
         const liveByCode = new Map(liveAccounts.map(a => [String(a.code).toUpperCase(), a]));
 
-        const oldDiffByCode = new Map();
-        if (oldRecord) {
-            (oldRecord.lines || []).forEach(l => {
-                const ck = String(l?.accountCode || '').trim().toUpperCase();
-                if (!ck) return;
-                oldDiffByCode.set(ck, (oldDiffByCode.get(ck) || 0) + Math.round(Number(l.difference) || 0));
-            });
-        }
+        // Kunci snapshot saldo_sistem historis:
+        // - Dokumen baru: gunakan posisi saldo Riwayat Sumber Dana tepat sebelum waktu opname ini
+        // - Mode Edit: WAJIB mempertahankan saldo_sistem historis terkunci milik dokumen tersebut
+        const systemSnapshots = oldRecord
+            ? getLockedOpnameSystemMap(oldRecord, liveAccounts)
+            : (() => {
+                const snap = {};
+                liveAccounts.forEach(a => {
+                    const ck = String(a.code || '').trim().toUpperCase();
+                    if (ck) snap[ck] = getWalletHistoryBalanceBefore(a, isoDateTime, null);
+                });
+                return snap;
+            })();
 
         const checkedRows = [];
         const adjustedRows = [];
+        const journalRows = [];
 
         for (const raw of (entries || [])) {
             const codeKey = String(raw.accountCode || '').trim().toUpperCase();
@@ -2107,12 +3455,18 @@
             if (!acc) continue;
             if (raw.actualRaw === '' || raw.actualRaw === null || raw.actualRaw === undefined) continue;
             const actualBal = Math.round(Number(raw.actualBalance) || 0);
-            const liveBal = Math.round(Number(acc.balance) || 0);
-            const oldDiff = oldDiffByCode.get(codeKey) || 0;
-            const sysBal = liveBal - oldDiff;
+            const sysBal = Object.prototype.hasOwnProperty.call(systemSnapshots, codeKey)
+                ? systemSnapshots[codeKey]
+                : Math.round(Number(acc.balance) || 0);
             const diff = actualBal - sysBal;
+
+            // Hitung saldo berjalan tepat sebelum waktu opname di Riwayat Sumber Dana
+            // agar (saldoRiwayatSebelumOpname + jurnalPenyesuaianOpname === actualBal)
+            const histBefore = getWalletHistoryBalanceBefore(acc, isoDateTime, oldRecord);
+            const journalAdj = actualBal - histBefore;
+
             const rawNote = String(raw.note || '').trim();
-            const note = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
+            const note = rawNote || ((diff !== 0 || journalAdj !== 0) ? formatDefaultOpnameNote(acc.name) : '');
             const rowObj = {
                 accountCode: acc.code,
                 accountName: acc.name,
@@ -2121,33 +3475,43 @@
                 systemBalance: sysBal,
                 actualBalance: actualBal,
                 difference: diff,
+                historyBalanceBefore: histBefore,
+                journalAdjustment: journalAdj,
                 note
             };
             checkedRows.push(rowObj);
-            if (diff !== 0) {
+            if (diff !== 0 || journalAdj !== 0) {
                 adjustedRows.push(rowObj);
+            }
+            if (journalAdj !== 0) {
+                journalRows.push(rowObj);
             }
         }
 
-        if (adjustedRows.length === 0) {
+        if (!oldRecord && adjustedRows.length === 0) {
             return { ok: false, error: 'Tidak ada baris sumber dana yang memiliki selisih untuk disesuaikan.' };
+        }
+        if (oldRecord && checkedRows.length === 0) {
+            return { ok: false, error: 'Isi minimal satu akun Saldo Aktual untuk menyimpan perubahan opname.' };
         }
 
         // Pastikan akun 4-900 dan 5-900 tersedia di Daftar Perkiraan sebelum posting jurnal
         ensureOpnameDifferenceAccounts(app);
 
         const journalLines = [];
-        adjustedRows.forEach(r => {
-            const absDiff = Math.abs(r.difference);
+        journalRows.forEach(r => {
+            const adj = Math.round(Number(r.journalAdjustment) || 0);
+            if (!adj) return;
+            const absAdj = Math.abs(adj);
             const contraMemo = r.note.startsWith('Penyesuaian Opname Harian - ')
                 ? r.note
                 : `${r.accountName} (${r.note})`;
-            if (r.difference < 0) {
+            if (adj < 0) {
                 // Tekor: Debet 5-900 Beban Selisih Kas & Bank, Kredit Akun Sumber Dana
                 journalLines.push({
                     accountCode: '5-900',
                     accountName: getAccountName('5-900'),
-                    debit: absDiff,
+                    debit: absAdj,
                     kredit: 0,
                     memo: contraMemo
                 });
@@ -2155,7 +3519,7 @@
                     accountCode: r.accountCode,
                     accountName: r.accountName,
                     debit: 0,
-                    kredit: absDiff,
+                    kredit: absAdj,
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
             } else {
@@ -2163,7 +3527,7 @@
                 journalLines.push({
                     accountCode: r.accountCode,
                     accountName: r.accountName,
-                    debit: absDiff,
+                    debit: absAdj,
                     kredit: 0,
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
@@ -2171,43 +3535,62 @@
                     accountCode: '4-900',
                     accountName: getAccountName('4-900'),
                     debit: 0,
-                    kredit: absDiff,
+                    kredit: absAdj,
                     memo: contraMemo
                 });
             }
         });
 
-        const totD = journalLines.reduce((s, l) => s + l.debit, 0);
-        const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
-        if (totD !== totK || totD <= 0) {
-            return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+        if (journalRows.length > 0) {
+            const totD = journalLines.reduce((s, l) => s + l.debit, 0);
+            const totK = journalLines.reduce((s, l) => s + l.kredit, 0);
+            if (totD !== totK || totD <= 0) {
+                return { ok: false, error: 'Validasi internal gagal: jurnal penyesuaian tidak seimbang.' };
+            }
         }
 
-        // Bila mode Edit, batalkan saldo & jurnal penyesuaian opname lama terlebih dahulu agar tidak double
+        // Bila mode Edit, batalkan dampak jurnal penyesuaian opname lama terlebih dahulu
+        // lalu terapkan jurnal penyesuaian baru (actualBal - saldoRiwayatSebelumOpname)
+        // sehingga Saldo Akhir di Riwayat Sumber Dana tepat pada baris JRN-OPD === Saldo Aktual (faktual)
         if (oldRecord) {
             reverseOpnameRecordEffects(app, oldRecord);
         }
 
-        // Perbarui saldo akhir sumber dana menjadi sama persis dengan Saldo Aktual
+        const journalNo = journalRows.length > 0 ? `JRN-${cleanRef}` : '';
+        const detJournalId = oldRecord?.journalId || `OPD-${cleanRef}`;
+        const cleanupKeys = {
+            oldId: String(oldRecord?.id || cleanRef).trim().toUpperCase(),
+            oldRef: cleanRef.toUpperCase(),
+            oldJrnRef: `JRN-${cleanRef}`.toUpperCase(),
+            oldJrnId: detJournalId.toUpperCase()
+        };
+        app.accountingJournals = (app.accountingJournals || []).filter(j => !isOpnameRecordJournalMatch(j, cleanupKeys));
+
         if (!app.wallets || typeof app.wallets !== 'object') app.wallets = {};
-        adjustedRows.forEach(r => {
-            app.wallets[r.walletId] = r.actualBalance;
+        journalRows.forEach(r => {
+            if (!r.walletId) return;
+            app.wallets[r.walletId] = Math.round(Number(app.wallets[r.walletId]) || 0) + r.journalAdjustment;
         });
 
-        const journalNo = `JRN-${cleanRef}`;
-        app.accountingJournals.unshift({
-            id: `OPD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            noTransaksi: journalNo,
-            sourceRef: cleanRef,
-            date: isoDateTime,
-            category: 'PENYESUAIAN',
-            subType: 'OPNAME_SUMBER_DANA',
-            description: `Penyesuaian Opname Sumber Dana (${cleanRef}) - ${adjustedRows.length} akun`,
-            user: getActiveUser(),
-            isManual: false,
-            isOpnameAdjustment: true,
-            lines: journalLines
-        });
+        const jrnDesc = journalRows.length === 1
+            ? `Penyesuaian Opname (${cleanRef}): ${journalRows[0].note}`
+            : `Penyesuaian Opname Sumber Dana (${cleanRef}) - ${journalRows.length} akun`;
+
+        if (journalRows.length > 0) {
+            app.accountingJournals.unshift({
+                id: detJournalId,
+                noTransaksi: journalNo,
+                sourceRef: cleanRef,
+                date: isoDateTime,
+                category: 'PENYESUAIAN',
+                subType: 'OPNAME_SUMBER_DANA',
+                description: jrnDesc,
+                user: getActiveUser(),
+                isManual: false,
+                isOpnameAdjustment: true,
+                lines: journalLines
+            });
+        }
 
         const totalSystemBalance = checkedRows.reduce((s, r) => s + r.systemBalance, 0);
         const totalActualBalance = checkedRows.reduce((s, r) => s + r.actualBalance, 0);
@@ -2221,6 +3604,7 @@
             date: isoDay,
             user: getActiveUser(),
             categoryFilterSnapshot: String(categoryFilterSnapshot || 'SEMUA'),
+            systemSnapshots,
             summary: {
                 checkedCount: checkedRows.length,
                 adjustedCount: adjustedRows.length,
@@ -2229,6 +3613,7 @@
                 netDifference
             },
             journalRef: journalNo,
+            journalId: journalNo ? detJournalId : '',
             lines: adjustedRows,
             checkedLines: checkedRows,
             locked: true,
@@ -2291,6 +3676,13 @@
         getAccountingSettings,
         resolveAccountForWallet,
         getAllJournals,
+        getJournalMovementForAccount,
+        getCashReconciliation,
+        getAutoBalancedJournals,
+        getDailyCashPosition,
+        getDailyCashPositions,
+        getUnopnamedCashAccounts,
+        getCashOpnameDailyNet,
         getAccountCurrentBalance,
         getHeaderRollupBalance,
         getLedgerForAccount,
@@ -2299,6 +3691,10 @@
         getFundOpnameAccounts,
         generateNextFundOpnameRef,
         getFundOpnameHistory,
+        getOpnameChronologyImpact,
+        getLockedOpnameSystemMap,
+        getLockedOpnameSystemBalance,
+        getWalletHistoryBalanceBefore,
         getCashOpnameVarianceTotals,
         getOperationalExpenseSummary,
         saveFundOpname,
@@ -2320,6 +3716,18 @@
         fmtRp,
         esc,
         todayIso,
-        toIsoDay
+        toIsoDay,
+        toChronoTimestampMs,
+        compareChronoEntries,
+        computeWalletNetMovements,
+        hasExplicitOpeningBalanceForWallet,
+        getAccountOpeningBalance,
+        getAccountOpeningBalanceByWalletId,
+        syncOpeningJournalBalanceForAccount,
+        getOpeningCutOffDateIso,
+        resolveDefaultOpeningAccountCode,
+        saveOpeningDebtBatch,
+        deleteOpeningDebtsByParty,
+        importOpeningDebtsBulk
     };
 })(window);

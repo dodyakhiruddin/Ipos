@@ -109,6 +109,11 @@
             confirmPayload: null,
             detailRecordId: '',
             deleteRecordId: '',
+            deleteChronologyImpact: null,
+            deleteWarningAck: false,
+            editWarningRecordId: '',
+            editWarningImpact: null,
+            lockedSystemBalances: null,
             busy: false
         }
     };
@@ -322,6 +327,7 @@
             state.modal.open ||
             state.deleteConfirmId ||
             state.mobileOpname.deleteRecordId ||
+            state.mobileOpname.editWarningRecordId ||
             state.mobileOpname.confirmOpen ||
             state.mobileOpname.detailRecordId
         );
@@ -334,6 +340,10 @@
         }
         if (state.mobileOpname.deleteRecordId) {
             closeMobileOpnameDelete();
+            return true;
+        }
+        if (state.mobileOpname.editWarningRecordId) {
+            closeMobileOpnameEditWarning();
             return true;
         }
         if (state.mobileOpname.detailRecordId) {
@@ -638,6 +648,13 @@
         state.unlockedRows = {};
         state.draftRows = [createBlankDraft()];
         render();
+    }
+
+    function shiftFilterDate(dayDelta) {
+        const base = new Date(`${toLocalIsoDay(state.filterDate)}T12:00:00`);
+        if (isNaN(base.getTime())) return;
+        base.setDate(base.getDate() + (Number(dayDelta) || 0));
+        setFilterDate(toLocalIsoDay(base));
     }
 
     function getRowModelByKey(rowKey) {
@@ -1379,17 +1396,20 @@
         return { category: 'Transfer Bank', targetNote: full };
     }
 
-    function openAddModal() {
+    function openAddModal(initialCategory) {
         if (typeof global.requirePermission === 'function' && !global.requirePermission('ppob.transact', 'Mencatat Transaksi Jasa Transfer & PPOB')) {
             return;
         }
         const brilink = getDefaultBrilinkWallet();
+        const cat = (initialCategory && MOBILE_SERVICE_CHIPS.includes(initialCategory))
+            ? initialCategory
+            : MOBILE_SERVICE_CHIPS[0];
         state.modal = {
             open: true,
             mode: 'add',
             editingId: '',
             bankWalletId: brilink.id || 'SALDO_BRILINK',
-            category: MOBILE_SERVICE_CHIPS[0],
+            category: cat,
             targetNote: '',
             nominal: 0,
             jasa: 0,
@@ -1397,6 +1417,10 @@
         };
         notifyMobileBackGuard();
         render();
+    }
+
+    function openAddModalWithCategory(cat) {
+        openAddModal(cat);
     }
 
     function openEditModal(trxId) {
@@ -1867,9 +1891,19 @@
 
     // ==================== MOBILE HEADER + TABS ====================
 
+    function getMobileServiceMeta(serviceLabel) {
+        const s = String(serviceLabel || '').toLowerCase();
+        if (s.includes('tarik')) {
+            return { icon: 'fa-money-bill-wave', bg: 'bg-amber-50', color: 'text-amber-700' };
+        }
+        if (s.includes('wallet') || s.includes('dana') || s.includes('ovo') || s.includes('gopay') || s.includes('shopee') || s.includes('topup') || s.includes('linkaja')) {
+            return { icon: 'fa-wallet', bg: 'bg-sky-50', color: 'text-sky-700' };
+        }
+        return { icon: 'fa-exchange-alt', bg: 'bg-emerald-50', color: 'text-[#113f22]' };
+    }
+
     function renderMobileHeaderAndTabs() {
         const isJasa = state.activeTab === 'jasa';
-        const kasCtx = getDefaultKasContext();
         const storeName = getStoreBadgeName();
         const activeDb = String(global.activeDatabaseName || '').trim() || 'SERVER';
         const isStandalone = typeof global.isStandaloneMode === 'function' ? global.isStandaloneMode() : false;
@@ -1877,62 +1911,64 @@
         const loggedIn = typeof global.isLoggedIn !== 'undefined' ? Boolean(global.isLoggedIn) : true;
 
         return `
-            <div class="bg-[#113f22] text-white px-3.5 pt-3 pb-2.5 rounded-b-2xl shadow-md mb-3">
-                <div class="flex items-start justify-between gap-2">
+            <header class="sticky top-0 z-30 bg-[#113f22] text-white px-4 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
+                <div class="min-w-0 flex items-center gap-2.5">
+                    <button type="button" onclick="window.location.href = window.location.pathname || '/'" title="Tampilkan Semua Menu" aria-label="Tampilkan Semua Menu"
+                        class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/15 flex items-center justify-center shrink-0 transition">
+                        <i class="fas fa-th-large text-amber-300 text-sm"></i>
+                    </button>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <h1 class="text-[15px] font-bold tracking-tight text-white leading-snug">
-                                Jasa Transfer &amp; PPOB
-                            </h1>
-                            <span class="text-[10.5px] font-semibold text-amber-300/95 truncate max-w-[140px]">${escHtml(storeName)}</span>
-                        </div>
-                        <p class="text-[10.5px] text-emerald-100/85 leading-snug mt-0.5">
-                            Jurnal: <b class="font-mono text-amber-300">${escHtml(kasCtx.kasCode)}</b> &rarr; <b class="font-mono text-amber-300">${escHtml(kasCtx.revCode)}</b>
+                        <h1 class="text-[15px] font-extrabold tracking-tight text-white leading-tight truncate">
+                            ${escHtml(storeName)}
+                        </h1>
+                        <p class="text-[11px] font-medium text-emerald-100/80 leading-tight truncate">
+                            PPOB &amp; BRILink
                         </p>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="window.openDbModal && window.openDbModal()" title="Pilih / Ganti Database Server"
-                            class="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-300 text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5">
-                            <i class="fas fa-database text-[10px]"></i>
-                            <span>${escHtml(activeDb)}</span>
-                        </button>
-                        ${!isStandalone ? `
-                            <button type="button" id="ppob-mob-install-btn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" title="Install Aplikasi PPOB ke Layar Utama HP"
-                                class="min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-400/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
-                                <i class="fas ${canInstallPrompt ? 'fa-download' : 'fa-mobile-alt'} text-amber-300 text-[10px]"></i>
-                                <span>Install</span>
-                            </button>
-                        ` : ''}
-                        ${loggedIn ? `
-                            <button type="button" onclick="window.logoutUser && window.logoutUser()" title="Keluar Akun" aria-label="Logout"
-                                class="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 border border-rose-300/40 text-white text-xs font-bold inline-flex items-center justify-center">
-                                <i class="fas fa-sign-out-alt"></i>
-                            </button>
-                        ` : `
-                            <button type="button" onclick="window.openLoginModal && window.openLoginModal()" title="Masuk Akun" aria-label="Login"
-                                class="min-h-[36px] px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 border border-sky-300/40 text-white text-[11px] font-bold inline-flex items-center gap-1">
-                                <i class="fas fa-sign-in-alt"></i>
-                                <span>Login</span>
-                            </button>
-                        `}
-                    </div>
                 </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="window.openDbModal && window.openDbModal()" title="Pilih / Ganti Database Server"
+                        class="min-h-[38px] px-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.97] border border-white/20 text-white text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                        <i class="fas fa-database text-amber-300 text-[10px]"></i>
+                        <span>${escHtml(activeDb)}</span>
+                    </button>
+                    ${!isStandalone ? `
+                        <button type="button" id="ppob-mob-install-btn" onclick="window.triggerPwaInstall && window.triggerPwaInstall()" title="Install Aplikasi ke Layar Utama HP" aria-label="Install Aplikasi"
+                            class="min-w-[38px] min-h-[38px] rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.97] border border-white/20 text-amber-300 text-xs inline-flex items-center justify-center shrink-0 transition">
+                            <i class="fas ${canInstallPrompt ? 'fa-download' : 'fa-mobile-alt'}"></i>
+                        </button>
+                    ` : ''}
+                    ${loggedIn ? `
+                        <button type="button" onclick="window.logoutUser && window.logoutUser()" title="Keluar Akun" aria-label="Logout"
+                            class="min-w-[38px] min-h-[38px] rounded-xl bg-white/10 hover:bg-rose-500/85 active:scale-[0.97] border border-white/20 text-white text-xs inline-flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    ` : `
+                        <button type="button" onclick="window.openLoginModal && window.openLoginModal()" title="Masuk Akun" aria-label="Login"
+                            class="min-h-[38px] px-3 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.97] text-[#113f22] text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition">
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span>Login</span>
+                        </button>
+                    `}
+                </div>
+            </header>
 
-                <!-- 2 Tab Navigasi Utama Ramah Jempol -->
-                <div class="grid grid-cols-2 gap-2 mt-2.5 bg-black/20 p-1 rounded-xl">
+            <!-- Segmented Switch 1 Baris Rapi -->
+            <div class="bg-white border-b border-slate-200/80 px-4 py-2">
+                <div class="grid grid-cols-2 gap-1 bg-[#eef2ef] p-1 rounded-xl">
                     <button type="button" onclick="PpobTransferModule.setTab('jasa')"
-                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${isJasa
+                        class="min-h-[40px] px-2.5 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
-                            : 'text-emerald-100/90 hover:bg-white/10'}">
-                        <i class="fas fa-exchange-alt"></i>
+                            : 'text-slate-600 hover:text-slate-900'}">
+                        <i class="fas fa-exchange-alt text-[11px]"></i>
                         <span>Input Transaksi</span>
                     </button>
                     <button type="button" onclick="PpobTransferModule.setTab('opname_saldo')"
-                        class="min-h-[42px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${!isJasa
+                        class="min-h-[40px] px-2.5 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${!isJasa
                             ? 'bg-white text-[#113f22] shadow-sm'
-                            : 'text-emerald-100/90 hover:bg-white/10'}">
-                        <i class="fas fa-clipboard-check"></i>
-                        <span>Stock Opname Saldo</span>
+                            : 'text-slate-600 hover:text-slate-900'}">
+                        <i class="fas fa-clipboard-check text-[11px]"></i>
+                        <span>Opname Saldo</span>
                     </button>
                 </div>
             </div>
@@ -1953,73 +1989,63 @@
             const safeKey = escHtml(r.rowKey);
             const timeStr = formatTimeHHMM(r.trx?.date);
             const walletText = getWalletDisplayWithCode(r.bankWalletId, r.trx?.ppob?.bankName);
+            const meta = getMobileServiceMeta(r.serviceLabel);
 
             return `
-                <article class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
-                    <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
-                        <div class="flex items-center gap-1.5 font-medium">
-                            <span class="font-mono font-bold text-[#113f22]">#${no}</span>
-                            <span aria-hidden="true">&middot;</span>
-                            <span class="font-mono tabular-nums">${escHtml(timeStr)}</span>
-                            ${r.isLegacy ? '<span aria-hidden="true">&middot;</span><span class="text-amber-700 font-semibold">Riwayat Lama</span>' : ''}
+                <article class="bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl ${meta.bg} ${meta.color} flex items-center justify-center shrink-0 text-sm">
+                            <i class="fas ${meta.icon}"></i>
                         </div>
-                        <span class="font-mono text-[11px] text-slate-400 truncate max-w-[140px]">${escHtml(r.rowKey)}</span>
-                    </div>
-
-                    <div>
-                        <h3 class="text-[14px] font-bold text-slate-900 leading-snug break-words">
-                            ${escHtml(r.serviceLabel)}
-                        </h3>
-                        <p class="text-[12px] text-slate-600 mt-0.5 truncate">
-                            ${escHtml(walletText)}
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100">
-                        <div>
-                            <div class="text-[11px] text-slate-500">Nominal</div>
-                            <div class="font-mono tabular-nums text-[13.5px] font-bold text-slate-800 mt-0.5">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
+                                ${escHtml(r.serviceLabel)}
+                            </h3>
+                            <p class="text-[11.5px] text-slate-500 mt-0.5 truncate">
+                                #${no} &middot; <span class="tabular-nums">${escHtml(timeStr)}</span> &middot; ${escHtml(walletText)}
+                            </p>
+                            ${r.isLegacy ? '<p class="text-[11px] font-semibold text-amber-700 mt-0.5">Riwayat lama</p>' : ''}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="tabular-nums text-[14px] font-extrabold text-[#113f22] leading-tight">
+                                +Rp ${fmtComma(r.jasa)}
+                            </div>
+                            <div class="tabular-nums text-[11px] font-medium text-slate-500 mt-1">
                                 Rp ${fmtComma(r.nominal)}
                             </div>
                         </div>
-                        <div class="text-right">
-                            <div class="text-[11px] text-slate-500">Jasa (Profit)</div>
-                            <div class="font-mono tabular-nums text-[13.5px] font-extrabold text-[#113f22] mt-0.5">
-                                Rp ${fmtComma(r.jasa)}
-                            </div>
-                        </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100">
                         <button type="button"
                             ${r.isLegacy ? 'disabled title="Riwayat lama tidak dapat diedit"' : `onclick="PpobTransferModule.openEditModal('${safeKey}')"`}
-                            class="min-h-[42px] px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${r.isLegacy
-                                ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                                : 'border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 active:scale-[0.98]'}">
-                            <i class="fas fa-pen text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition ${r.isLegacy
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 active:scale-[0.98]'}">
+                            <i class="fas fa-pen text-[10.5px]"></i>
                             <span>Edit</span>
                         </button>
                         <button type="button" onclick="PpobTransferModule.printRowReceipt('${safeKey}')"
-                            class="min-h-[42px] px-2 rounded-xl border border-emerald-700/25 bg-emerald-50 hover:bg-emerald-100 text-[#113f22] text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                            <i class="fas fa-print text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl bg-[#ebf3ee] hover:bg-[#dcebe2] text-[#113f22] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-print text-[10.5px]"></i>
                             <span>Struk</span>
                         </button>
                         <button type="button" onclick="PpobTransferModule.requestDeleteRow('${safeKey}')"
-                            class="min-h-[42px] px-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
-                            <i class="fas fa-trash-alt text-[11px]"></i>
+                            class="min-h-[40px] px-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                            <i class="fas fa-trash-alt text-[10.5px]"></i>
                             <span>Hapus</span>
                         </button>
                     </div>
                 </article>
             `;
         }).join('') : `
-            <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-2 shadow-sm">
-                <div class="w-11 h-11 rounded-full bg-emerald-50 text-[#113f22] flex items-center justify-center mx-auto text-lg">
+            <div class="bg-white/90 border border-dashed border-slate-300/90 rounded-2xl px-5 py-7 text-center space-y-2.5">
+                <div class="w-12 h-12 rounded-2xl bg-[#ebf3ee] text-[#113f22] flex items-center justify-center mx-auto text-lg">
                     <i class="fas fa-receipt"></i>
                 </div>
-                <div class="text-sm font-bold text-slate-800">Belum ada transaksi PPOB</div>
-                <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
-                    Tekan tombol <b>+ Tambah Transaksi PPOB</b> di bawah untuk mencatat transaksi baru pada tanggal ini.
+                <div class="text-[14px] font-bold text-slate-900">Belum ada transaksi</div>
+                <p class="text-[12px] text-slate-500 max-w-[260px] mx-auto leading-relaxed">
+                    Pilih layanan cepat di atas atau tekan tombol tambah di bawah untuk mencatat transaksi.
                 </p>
             </div>
         `;
@@ -2027,53 +2053,96 @@
         const showFab = !state.modal.open && !state.deleteConfirmId;
 
         return `
-            <div class="px-2.5 space-y-3 pb-24">
-                <!-- Pemilih Tanggal Transaksi -->
-                <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-[11px] font-semibold text-slate-500">Tanggal Transaksi</div>
-                        <div class="text-xs font-bold text-slate-800 mt-0.5 truncate">${escHtml(formatDisplayDateId(state.filterDate))}</div>
+            <div class="px-4 pt-3.5 space-y-3.5 pb-28">
+                <!-- Bar Pemilih Tanggal Kompak -->
+                <div class="space-y-1.5">
+                    <div class="bg-white border border-slate-200/80 rounded-2xl p-1 flex items-center justify-between gap-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                        <button type="button" onclick="PpobTransferModule.shiftFilterDate(-1)" aria-label="Hari sebelumnya"
+                            class="min-w-[42px] min-h-[42px] rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-chevron-left text-xs"></i>
+                        </button>
+                        <div class="relative flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-xl hover:bg-slate-50 px-2 transition">
+                            <i class="far fa-calendar-alt text-[#113f22] text-sm"></i>
+                            <span class="text-[13.5px] font-bold text-slate-900 whitespace-nowrap">${escHtml(formatDisplayDateId(state.filterDate))}</span>
+                            <input type="date" id="ppob-mob-filter-date" value="${escHtml(state.filterDate)}"
+                                aria-label="Pilih tanggal transaksi"
+                                onclick="if(this.showPicker) try{this.showPicker();}catch(_){}"
+                                onchange="PpobTransferModule.setFilterDate(this.value)"
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        </div>
+                        <button type="button" onclick="PpobTransferModule.shiftFilterDate(1)" aria-label="Hari berikutnya"
+                            class="min-w-[42px] min-h-[42px] rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 flex items-center justify-center shrink-0 transition">
+                            <i class="fas fa-chevron-right text-xs"></i>
+                        </button>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        ${!isToday ? `
+                    ${!isToday ? `
+                        <div class="flex justify-center">
                             <button type="button" onclick="PpobTransferModule.setFilterDate('${todayIso}')"
-                                class="min-h-[40px] px-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#113f22] text-xs font-bold">
-                                Hari Ini
+                                class="text-[11.5px] font-bold text-[#113f22] hover:underline px-2 py-0.5">
+                                Kembali ke Hari Ini
                             </button>
-                        ` : ''}
-                        <input type="date" id="ppob-mob-filter-date" value="${escHtml(state.filterDate)}"
-                            onchange="PpobTransferModule.setFilterDate(this.value)"
-                            class="min-h-[40px] border border-slate-300 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 outline-none focus:border-[#113f22]">
-                    </div>
+                        </div>
+                    ` : ''}
                 </div>
 
-                <!-- 2 Kartu Ringkasan KPI Real-Time -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                        <div class="text-[11px] font-semibold text-slate-500">Total Nominal</div>
-                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-slate-900 mt-1 break-all leading-tight">
-                            Rp ${fmtComma(totals.nominal)}
+                <!-- 1 Kartu Ringkasan Utama (Focal Anchor) -->
+                <section class="rounded-2xl p-4 text-white shadow-[0_12px_28px_-14px_rgba(17,63,34,0.65)]"
+                    style="background: linear-gradient(135deg, #113f22 0%, #1b5932 100%);">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-medium text-emerald-100/85">Total Jasa / Profit</span>
+                        <span class="text-[11px] font-medium text-amber-200/90 tabular-nums whitespace-nowrap">
+                            Kas ${escHtml(kasCtx.kasCode)}
+                        </span>
+                    </div>
+                    <div class="mt-2 tabular-nums text-[30px] font-extrabold tracking-tight leading-none flex items-baseline gap-1.5">
+                        <span class="text-[17px] font-bold text-amber-300">Rp</span>
+                        <span class="text-white break-all">${fmtComma(totals.jasa)}</span>
+                    </div>
+                    <div class="grid grid-cols-2 divide-x divide-white/15 mt-4 pt-3 border-t border-white/15">
+                        <div class="pr-3">
+                            <div class="text-[11px] text-emerald-100/75">Total Nominal</div>
+                            <div class="tabular-nums text-[15px] font-bold text-white mt-0.5 truncate">
+                                Rp ${fmtComma(totals.nominal)}
+                            </div>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-1.5">
-                            ${savedRows.length} transaksi hari ini
+                        <div class="pl-3.5">
+                            <div class="text-[11px] text-emerald-100/75">Jumlah Transaksi</div>
+                            <div class="tabular-nums text-[15px] font-bold text-white mt-0.5 truncate">
+                                ${savedRows.length} transaksi
+                            </div>
                         </div>
                     </div>
+                </section>
 
-                    <div class="bg-[#113f22] border border-[#0b2a16] rounded-2xl p-3.5 shadow-sm">
-                        <div class="text-[11px] font-semibold text-emerald-100/90">Total Jasa / Profit</div>
-                        <div class="font-mono tabular-nums text-[16px] font-extrabold text-[#fbbf24] mt-1 break-all leading-tight">
-                            Rp ${fmtComma(totals.jasa)}
-                        </div>
-                        <div class="text-[11px] text-emerald-200/80 mt-1.5 truncate">
-                            Masuk Kas ${escHtml(kasCtx.kasCode)}
-                        </div>
-                    </div>
+                <!-- Akses Cepat 1-Ketuk Jenis Transaksi -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Transfer Bank')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-[#ebf3ee] text-[#113f22] flex items-center justify-center text-sm">
+                            <i class="fas fa-exchange-alt"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">Transfer</span>
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Tarik Tunai')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center text-sm">
+                            <i class="fas fa-money-bill-wave"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">Tarik Tunai</span>
+                    </button>
+                    <button type="button" onclick="PpobTransferModule.openAddModalWithCategory('Topup E-Wallet')"
+                        class="bg-white border border-slate-200/80 hover:border-emerald-700/30 active:scale-[0.97] rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 min-h-[74px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition">
+                        <span class="w-9 h-9 rounded-full bg-sky-50 text-sky-700 flex items-center justify-center text-sm">
+                            <i class="fas fa-wallet"></i>
+                        </span>
+                        <span class="text-[12px] font-bold text-slate-800 whitespace-nowrap">E-Wallet</span>
+                    </button>
                 </div>
 
                 <!-- Header Daftar Transaksi -->
-                <div class="flex items-center justify-between px-1 pt-0.5">
-                    <h2 class="text-xs font-bold text-slate-700">Daftar Transaksi</h2>
-                    <span class="text-[11px] font-medium text-slate-500">${savedRows.length} transaksi</span>
+                <div class="flex items-center justify-between px-0.5 pt-1">
+                    <h2 class="text-[13.5px] font-extrabold text-slate-900">Daftar Transaksi</h2>
+                    <span class="text-[12px] font-medium text-slate-500 tabular-nums">${savedRows.length} transaksi</span>
                 </div>
 
                 <!-- Card View Transaksi -->
@@ -2083,10 +2152,11 @@
             </div>
 
             ${showFab ? `
-                <div class="fixed bottom-3 left-3 right-3 z-40 pointer-events-none">
+                <div class="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-4 pt-5 pb-3.5"
+                    style="background: linear-gradient(to top, #f3f6f4 65%, rgba(243,246,244,0)); padding-bottom: max(14px, env(safe-area-inset-bottom));">
                     <button type="button" onclick="PpobTransferModule.openAddModal()"
-                        class="pointer-events-auto w-full min-h-[48px] px-4 rounded-xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-950/30 border border-amber-300/40 flex items-center justify-center gap-2 transition">
-                        <span class="text-[#fbbf24] font-extrabold text-base leading-none">+</span>
+                        class="pointer-events-auto w-full min-h-[50px] px-4 rounded-2xl bg-[#113f22] hover:bg-[#0d311a] active:scale-[0.985] text-white font-bold text-[14px] shadow-[0_10px_24px_-8px_rgba(17,63,34,0.55)] flex items-center justify-center gap-2 transition">
+                        <i class="fas fa-plus text-amber-300 text-xs"></i>
                         <span>Tambah Transaksi PPOB</span>
                     </button>
                 </div>
@@ -2107,6 +2177,7 @@
         const m = state.mobileOpname;
         if (forceReset || !m.dateTime) {
             m.dateTime = getLocalDateTimeValue();
+            m.dateTimeManuallyEdited = false;
         }
         if ((forceReset || !m.refNo) && S && typeof S.generateNextFundOpnameRef === 'function') {
             m.refNo = S.generateNextFundOpnameRef(m.dateTime);
@@ -2135,7 +2206,22 @@
     }
 
     function getMobileEffectiveSystemBalance(acc) {
-        return Math.round(Number(acc?.balance) || 0) - getMobileOldDiffForAccount(acc?.code);
+        if (!acc) return 0;
+        const editingRec = getMobileEditingRecord();
+        if (editingRec) {
+            const ck = String(acc.code || '').trim().toUpperCase();
+            const locked = state.mobileOpname.lockedSystemBalances;
+            if (locked && Object.prototype.hasOwnProperty.call(locked, ck)) {
+                return Math.round(Number(locked[ck]) || 0);
+            }
+            if (typeof global.AccountingStore?.getLockedOpnameSystemBalance === 'function') {
+                return global.AccountingStore.getLockedOpnameSystemBalance(editingRec, acc);
+            }
+        }
+        if (typeof global.AccountingStore?.getWalletHistoryBalanceBefore === 'function') {
+            return global.AccountingStore.getWalletHistoryBalanceBefore(acc, state.mobileOpname.dateTime, null);
+        }
+        return Math.round(Number(acc?.balance) || 0);
     }
 
     function formatDefaultOpnameNote(accountName) {
@@ -2341,8 +2427,37 @@
         render();
     }
 
+    function syncMobileOpnameDateTimeDraft(val) {
+        const clean = String(val || '').trim();
+        if (!clean) return;
+        state.mobileOpname.dateTime = clean;
+        state.mobileOpname.dateTimeManuallyEdited = true;
+        if (!state.mobileOpname.refManuallyEdited && !state.mobileOpname.editingRecordId && /^\d{4}-\d{2}-\d{2}/.test(clean) && global.AccountingStore?.generateNextFundOpnameRef) {
+            state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+        }
+    }
+
+    function onOpnameTabOpened() {
+        if (state.mobileOpname.editingRecordId) return;
+        state.mobileOpname.dateTime = getLocalDateTimeValue();
+        state.mobileOpname.dateTimeManuallyEdited = false;
+        if (!state.mobileOpname.refManuallyEdited && global.AccountingStore?.generateNextFundOpnameRef) {
+            state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+        }
+    }
+
+    function onOpnameTabClosed() {
+        if (state.mobileOpname.editingRecordId) return;
+        state.mobileOpname.dateTime = '';
+        state.mobileOpname.dateTimeManuallyEdited = false;
+        if (!state.mobileOpname.refManuallyEdited) {
+            state.mobileOpname.refNo = '';
+        }
+    }
+
     function setMobileOpnameDateTime(val) {
         state.mobileOpname.dateTime = val || getLocalDateTimeValue();
+        state.mobileOpname.dateTimeManuallyEdited = Boolean(val);
         if (!state.mobileOpname.refManuallyEdited && !state.mobileOpname.editingRecordId && global.AccountingStore?.generateNextFundOpnameRef) {
             state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
         }
@@ -2356,8 +2471,20 @@
     }
 
     function refreshMobileOpnameBalances() {
+        if (state.mobileOpname.editingRecordId) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Mode Edit aktif: Saldo Sistem tetap dikunci pada snapshot historis dokumen.', 'info');
+            }
+            return;
+        }
         if (global.AccountingStore?.ensureAccountingState) {
             global.AccountingStore.ensureAccountingState();
+        }
+        if (!state.mobileOpname.dateTimeManuallyEdited) {
+            state.mobileOpname.dateTime = getLocalDateTimeValue();
+            if (!state.mobileOpname.refManuallyEdited && global.AccountingStore?.generateNextFundOpnameRef) {
+                state.mobileOpname.refNo = global.AccountingStore.generateNextFundOpnameRef(state.mobileOpname.dateTime);
+            }
         }
         render();
         if (typeof global.showToast === 'function') {
@@ -2379,6 +2506,9 @@
     function cancelMobileOpnameEdit() {
         const m = state.mobileOpname;
         m.editingRecordId = '';
+        m.lockedSystemBalances = null;
+        m.editWarningRecordId = '';
+        m.editWarningImpact = null;
         m.drafts = {};
         m.confirmOpen = false;
         m.confirmPayload = null;
@@ -2389,27 +2519,25 @@
         }
     }
 
-    function startMobileOpnameEdit(recordId) {
-        if (!canExecuteOpnameAdjustment()) {
-            if (typeof global.showToast === 'function') {
-                global.showToast('Akses ditolak: butuh izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
-            }
-            return;
-        }
-        const rec = global.AccountingStore?.getFundOpnameHistory?.().find(r => r.id === recordId || r.refNo === recordId);
-        if (!rec) {
-            if (typeof global.showToast === 'function') global.showToast('Data riwayat opname tidak ditemukan.', 'error');
-            return;
-        }
+    function enterMobileOpnameEditMode(rec) {
+        if (!rec) return;
         const m = state.mobileOpname;
         m.editingRecordId = rec.id || rec.refNo;
+        m.lockedSystemBalances = typeof global.AccountingStore?.getLockedOpnameSystemMap === 'function'
+            ? global.AccountingStore.getLockedOpnameSystemMap(rec)
+            : null;
         m.dateTime = getLocalDateTimeValue(new Date(rec.dateTime || rec.date));
+        m.dateTimeManuallyEdited = true;
         m.refNo = rec.refNo || rec.id;
         m.refManuallyEdited = true;
         m.categoryFilter = 'SEMUA';
         m.search = '';
         m.detailRecordId = '';
         m.deleteRecordId = '';
+        m.deleteChronologyImpact = null;
+        m.deleteWarningAck = false;
+        m.editWarningRecordId = '';
+        m.editWarningImpact = null;
         m.confirmOpen = false;
         m.confirmPayload = null;
         m.drafts = {};
@@ -2430,8 +2558,54 @@
         m.subTab = 'lembar';
         render();
         if (typeof global.showToast === 'function') {
-            global.showToast(`Mode Edit aktif untuk ${rec.refNo || rec.id}.`, 'info');
+            global.showToast(`Mode Edit aktif untuk ${rec.refNo || rec.id}. Saldo Sistem dikunci pada nilai historis.`, 'info');
         }
+    }
+
+    function startMobileOpnameEdit(recordId) {
+        if (!canExecuteOpnameAdjustment()) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Akses ditolak: butuh izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
+            }
+            return;
+        }
+        const rec = global.AccountingStore?.getFundOpnameHistory?.().find(r => r.id === recordId || r.refNo === recordId);
+        if (!rec) {
+            if (typeof global.showToast === 'function') global.showToast('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        const impact = typeof global.AccountingStore?.getOpnameChronologyImpact === 'function'
+            ? global.AccountingStore.getOpnameChronologyImpact(rec)
+            : { hasNewerActivity: false };
+        if (impact && impact.hasNewerActivity) {
+            state.mobileOpname.editWarningRecordId = rec.id || rec.refNo;
+            state.mobileOpname.editWarningImpact = impact;
+            notifyMobileBackGuard();
+            render();
+            return;
+        }
+        enterMobileOpnameEditMode(rec);
+    }
+
+    function closeMobileOpnameEditWarning() {
+        if (state.mobileOpname.busy) return;
+        state.mobileOpname.editWarningRecordId = '';
+        state.mobileOpname.editWarningImpact = null;
+        render();
+    }
+
+    function confirmMobileOpnameEditWarning() {
+        const eid = state.mobileOpname.editWarningRecordId;
+        if (!eid) return;
+        const rec = global.AccountingStore?.getFundOpnameHistory?.().find(r => r.id === eid || r.refNo === eid);
+        state.mobileOpname.editWarningRecordId = '';
+        state.mobileOpname.editWarningImpact = null;
+        if (!rec) {
+            if (typeof global.showToast === 'function') global.showToast('Data riwayat opname tidak ditemukan.', 'error');
+            render();
+            return;
+        }
+        enterMobileOpnameEditMode(rec);
     }
 
     function canExecuteOpnameAdjustment() {
@@ -2449,9 +2623,11 @@
         ensureMobileOpnameSession(false);
         const S = global.AccountingStore;
         if (!S || typeof S.getFundOpnameAccounts !== 'function') return;
+        const editingRec = getMobileEditingRecord();
         const allAccounts = S.getFundOpnameAccounts();
         const entries = [];
         const adjusted = [];
+        const journalAdjusted = [];
 
         allAccounts.forEach(acc => {
             const d = getMobileOpnameDraft(acc.code);
@@ -2459,9 +2635,13 @@
             if (parsed === null) return;
             const sysBal = getMobileEffectiveSystemBalance(acc);
             const diff = parsed - sysBal;
+            const histBefore = typeof S.getWalletHistoryBalanceBefore === 'function'
+                ? S.getWalletHistoryBalanceBefore(acc, state.mobileOpname.dateTime, editingRec)
+                : sysBal;
+            const journalAdj = parsed - histBefore;
             const rawNote = String(d.note || '').trim();
-            const effectiveNote = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
-            entries.push({
+            const effectiveNote = rawNote || ((diff !== 0 || journalAdj !== 0) ? formatDefaultOpnameNote(acc.name) : '');
+            const rowObj = {
                 accountCode: acc.code,
                 accountName: acc.name,
                 category: acc.category,
@@ -2469,29 +2649,38 @@
                 actualBalance: parsed,
                 systemBalance: sysBal,
                 difference: diff,
+                historyBalanceBefore: histBefore,
+                journalAdjustment: journalAdj,
                 note: rawNote
-            });
-            if (diff !== 0) {
+            };
+            entries.push(rowObj);
+            if (diff !== 0 || journalAdj !== 0) {
                 adjusted.push({
-                    accountCode: acc.code,
-                    accountName: acc.name,
-                    category: acc.category,
-                    systemBalance: sysBal,
-                    actualBalance: parsed,
-                    difference: diff,
+                    ...rowObj,
+                    note: effectiveNote
+                });
+            }
+            if (journalAdj !== 0) {
+                journalAdjusted.push({
+                    ...rowObj,
                     note: effectiveNote
                 });
             }
         });
 
-        if (adjusted.length === 0) {
+        if (!editingRec && adjusted.length === 0 && journalAdjusted.length === 0) {
             if (typeof global.showToast === 'function') {
                 global.showToast('Belum ada akun dengan selisih. Isi Saldo Aktual pada akun yang berselisih.', 'error');
             }
             return;
         }
+        if (editingRec && entries.length === 0) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Isi minimal satu akun Saldo Aktual untuk menyimpan perubahan.', 'error');
+            }
+            return;
+        }
 
-        const editingRec = getMobileEditingRecord();
         state.mobileOpname.confirmPayload = {
             editingRecordId: editingRec ? (editingRec.id || editingRec.refNo) : '',
             isEdit: Boolean(editingRec),
@@ -2499,7 +2688,8 @@
             refNo: editingRec ? (editingRec.refNo || editingRec.id) : (String(state.mobileOpname.refNo || '').trim() || S.generateNextFundOpnameRef(state.mobileOpname.dateTime)),
             categoryFilterSnapshot: state.mobileOpname.categoryFilter,
             entries,
-            adjusted
+            adjusted,
+            journalAdjusted
         };
         state.mobileOpname.confirmOpen = true;
         notifyMobileBackGuard();
@@ -2536,6 +2726,7 @@
             m.confirmOpen = false;
             m.confirmPayload = null;
             m.editingRecordId = '';
+            m.lockedSystemBalances = null;
             m.drafts = {};
             m.busy = false;
             ensureMobileOpnameSession(true);
@@ -2545,7 +2736,9 @@
             if (typeof global.showToast === 'function') {
                 global.showToast(
                     res.isEdit
-                        ? `Opname ${res.record.refNo} diperbarui! Jurnal ${res.journalNo} diselaraskan.`
+                        ? (res.journalNo
+                            ? `Opname ${res.record.refNo} diperbarui! Jurnal ${res.journalNo} diselaraskan.`
+                            : `Opname ${res.record.refNo} diperbarui tanpa selisih (jurnal lama dibatalkan).`)
                         : `Opname ${res.record.refNo} berhasil disimpan! Jurnal ${res.journalNo} dibuat.`,
                     'success'
                 );
@@ -2584,25 +2777,45 @@
             return;
         }
         state.mobileOpname.deleteRecordId = rec.id || rec.refNo;
+        state.mobileOpname.deleteChronologyImpact = typeof global.AccountingStore?.getOpnameChronologyImpact === 'function'
+            ? global.AccountingStore.getOpnameChronologyImpact(rec)
+            : null;
+        state.mobileOpname.deleteWarningAck = false;
         notifyMobileBackGuard();
         render();
+    }
+
+    function setMobileOpnameDeleteAck(checked) {
+        state.mobileOpname.deleteWarningAck = Boolean(checked);
+        const btn = document.getElementById('ppob-mob-opd-del-btn');
+        if (btn) btn.disabled = !state.mobileOpname.deleteWarningAck || state.mobileOpname.busy;
     }
 
     function closeMobileOpnameDelete() {
         if (state.mobileOpname.busy) return;
         state.mobileOpname.deleteRecordId = '';
+        state.mobileOpname.deleteChronologyImpact = null;
+        state.mobileOpname.deleteWarningAck = false;
         render();
     }
 
     async function executeMobileOpnameDelete() {
         const m = state.mobileOpname;
         if (!m.deleteRecordId || m.busy) return;
+        if (m.deleteChronologyImpact?.hasNewerActivity && !m.deleteWarningAck) {
+            if (typeof global.showToast === 'function') {
+                global.showToast('Centang konfirmasi peringatan kronologis terlebih dahulu.', 'error');
+            }
+            return;
+        }
         m.busy = true;
         const targetId = m.deleteRecordId;
         try {
             const res = await global.AccountingStore.deleteFundOpname(targetId);
             m.busy = false;
             m.deleteRecordId = '';
+            m.deleteChronologyImpact = null;
+            m.deleteWarningAck = false;
             if (!res.ok) {
                 if (typeof global.showToast === 'function') global.showToast(res.error || 'Gagal menghapus riwayat opname.', 'error');
                 render();
@@ -2614,6 +2827,7 @@
             }
             if (m.editingRecordId && (m.editingRecordId === targetId || m.editingRecordId === res.deletedRecord?.id)) {
                 m.editingRecordId = '';
+                m.lockedSystemBalances = null;
                 m.drafts = {};
                 ensureMobileOpnameSession(true);
             }
@@ -2705,8 +2919,10 @@
     function renderMobileOpnameConfirmModal() {
         const p = state.mobileOpname.confirmPayload;
         if (!state.mobileOpname.confirmOpen || !p) return '';
-        const totSys = p.adjusted.reduce((s, r) => s + r.systemBalance, 0);
-        const totAct = p.adjusted.reduce((s, r) => s + r.actualBalance, 0);
+        const displayRows = p.adjusted.length ? p.adjusted : p.entries;
+        const jrnRows = Array.isArray(p.journalAdjusted) ? p.journalAdjusted : p.adjusted;
+        const totSys = displayRows.reduce((s, r) => s + r.systemBalance, 0);
+        const totAct = displayRows.reduce((s, r) => s + r.actualBalance, 0);
         const net = totAct - totSys;
 
         return `
@@ -2724,25 +2940,32 @@
                     <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
                         <div class="${p.isEdit ? 'bg-amber-50 border-amber-200 text-amber-950' : 'bg-emerald-50 border-emerald-200 text-slate-700'} border rounded-xl p-3 leading-relaxed">
                             ${p.isEdit
-                                ? `Mode Edit <b>${escHtml(p.refNo)}</b>: Jurnal (<b>JRN-${escHtml(p.refNo)}</b>) dan mutasi lama dibatalkan terlebih dahulu, lalu diganti penyesuaian baru untuk <b>${p.adjusted.length} akun</b>.`
-                                : `Sistem akan menyesuaikan saldo <b>${p.adjusted.length} akun</b> dan membuat Jurnal Penyesuaian otomatis (<b>JRN-${escHtml(p.refNo)}</b>).`}
+                                ? (jrnRows.length > 0
+                                    ? `Mode Edit <b>${escHtml(p.refNo)}</b>: <b>Saldo Sistem</b> tetap dikunci pada nilai historis dokumen. Jurnal (<b>JRN-${escHtml(p.refNo)}</b>) diselaraskan terhadap saldo riwayat tepat sebelum opname agar <b>Saldo Akhir Riwayat = Saldo Aktual</b> pada <b>${jrnRows.length} akun</b>.`
+                                    : `Mode Edit <b>${escHtml(p.refNo)}</b>: Saldo riwayat tepat sebelum opname sudah sama dengan <b>Saldo Aktual</b>. Jurnal penyesuaian lama (<b>JRN-${escHtml(p.refNo)}</b>) akan dibatalkan.`)
+                                : `Sistem akan membuat Jurnal Penyesuaian otomatis (<b>JRN-${escHtml(p.refNo)}</b>) pada <b>${jrnRows.length} akun</b> sehingga Saldo Akhir Riwayat Sumber Dana sama persis dengan Saldo Aktual.`}
                         </div>
                         <div class="space-y-2">
-                            ${p.adjusted.map(r => `
+                            ${displayRows.map(r => {
+                                const jrnAdj = r.journalAdjustment !== undefined ? Math.round(Number(r.journalAdjustment) || 0) : Math.round(Number(r.difference) || 0);
+                                const jrnDiffers = jrnAdj !== r.difference;
+                                return `
                                 <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 space-y-1">
                                     <div class="font-bold text-slate-900">${escHtml(r.accountCode)} - ${escHtml(r.accountName)}</div>
                                     <div class="flex justify-between text-[11px]">
                                         <span>Sistem: <b class="font-mono tabular-nums">Rp ${fmtComma(r.systemBalance)}</b></span>
                                         <span>Aktual: <b class="font-mono tabular-nums">Rp ${fmtComma(r.actualBalance)}</b></span>
                                     </div>
+                                    ${jrnDiffers ? `<div class="text-[10.5px] font-mono text-[#113f22]">Sblm Opname (Riwayat): Rp ${fmtComma(r.historyBalanceBefore ?? r.systemBalance)} · Jurnal: ${jrnAdj < 0 ? `-Rp ${fmtComma(Math.abs(jrnAdj))}` : `+Rp ${fmtComma(jrnAdj)}`}</div>` : ''}
                                     <div class="flex justify-between text-[11px] gap-2">
-                                        <span class="text-slate-500 truncate">Ket: ${escHtml(r.note)}</span>
-                                        <b class="font-mono tabular-nums shrink-0 ${r.difference < 0 ? 'text-red-700' : 'text-emerald-700'}">
-                                            ${r.difference < 0 ? `-Rp ${fmtComma(Math.abs(r.difference))}` : `+Rp ${fmtComma(r.difference)}`}
+                                        <span class="text-slate-500 truncate">Ket: ${escHtml(r.note || '-')}</span>
+                                        <b class="font-mono tabular-nums shrink-0 ${r.difference < 0 ? 'text-red-700' : (r.difference > 0 ? 'text-emerald-700' : 'text-slate-600')}">
+                                            ${r.difference < 0 ? `-Rp ${fmtComma(Math.abs(r.difference))}` : (r.difference > 0 ? `+Rp ${fmtComma(r.difference)}` : 'Rp 0')}
                                         </b>
                                     </div>
                                 </div>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </div>
                     </div>
                     <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2.5">
@@ -2853,6 +3076,54 @@
         `;
     }
 
+    function renderMobileOpnameEditWarningModal() {
+        const eid = state.mobileOpname.editWarningRecordId;
+        const imp = state.mobileOpname.editWarningImpact;
+        if (!eid || !imp || !global.AccountingStore?.getFundOpnameHistory) return '';
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === eid || r.refNo === eid);
+        if (!rec) return '';
+        const parts = [];
+        if (imp.newerOpnameCount > 0) {
+            const refs = (imp.newerOpnameRefs || []).length ? ` (${imp.newerOpnameRefs.join(', ')})` : '';
+            parts.push(`<b>${imp.newerOpnameCount} dokumen Opname Dana lebih baru</b>${escHtml(refs)}`);
+        }
+        if (imp.newerTxCount > 0) {
+            parts.push(`<b>${imp.newerTxCount} transaksi sumber dana lain</b> setelah waktu dokumen ini`);
+        }
+
+        return `
+            <div class="fixed inset-0 z-[9995] bg-black/60 flex items-end justify-center"
+                onclick="if(event.target===this) PpobTransferModule.closeMobileOpnameEditWarning()">
+                <div class="w-full bg-white rounded-t-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+                        <div class="w-10 h-1.5 rounded-full bg-slate-300"></div>
+                    </div>
+                    <div class="px-4 pb-3 pt-1 border-b border-slate-200 flex items-center justify-between bg-[#1B5E20] text-white">
+                        <h3 class="text-sm font-bold"><i class="fas fa-exclamation-triangle mr-1.5 text-amber-300"></i>Peringatan Edit Opname Lama</h3>
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameEditWarning()"
+                            class="min-w-[36px] min-h-[36px] rounded-xl bg-white/10 text-white font-bold text-lg">&times;</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
+                        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-amber-950 leading-relaxed">
+                            <div class="font-bold text-amber-900 mb-1">Dokumen ${escHtml(rec.refNo || rec.id)} (${escHtml(formatDateTimeDisplay(rec.dateTime || rec.date))}) bukan transaksi terakhir.</div>
+                            <div>Sudah tercatat ${parts.join(' dan ')} setelah opname ini.</div>
+                        </div>
+                        <div class="text-[11px] text-slate-700 leading-relaxed space-y-1">
+                            <div>• <b>Saldo Sistem</b> saat Edit tetap dikunci pada snapshot historis dokumen ini (tidak menarik saldo hari ini).</div>
+                            <div>• Perubahan hanya menggeser selisih jurnal (<b>${escHtml(rec.journalRef || `JRN-${rec.refNo || rec.id}`)}</b>) secara kronologis.</div>
+                        </div>
+                    </div>
+                    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 grid grid-cols-3 gap-2">
+                        <button type="button" onclick="PpobTransferModule.closeMobileOpnameEditWarning()"
+                            class="min-h-[44px] rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">Batal</button>
+                        <button type="button" onclick="PpobTransferModule.confirmMobileOpnameEditWarning()"
+                            class="col-span-2 min-h-[44px] rounded-xl bg-[#1B5E20] text-white font-bold text-xs">Ya, Lanjut Edit</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderMobileOpnameDeleteModal() {
         const id = state.mobileOpname.deleteRecordId;
         if (!id || !global.AccountingStore?.getFundOpnameHistory) return '';
@@ -2860,6 +3131,16 @@
         if (!rec) return '';
         const lines = Array.isArray(rec.lines) ? rec.lines : [];
         const jrnRef = rec.journalRef || `JRN-${rec.refNo || rec.id}`;
+        const imp = state.mobileOpname.deleteChronologyImpact;
+        const hasNewer = Boolean(imp && imp.hasNewerActivity);
+        const newerParts = [];
+        if (imp?.newerOpnameCount > 0) {
+            const refs = (imp.newerOpnameRefs || []).length ? ` (${imp.newerOpnameRefs.join(', ')})` : '';
+            newerParts.push(`<b>${imp.newerOpnameCount} dokumen Opname Dana lebih baru</b>${escHtml(refs)}`);
+        }
+        if (imp?.newerTxCount > 0) {
+            newerParts.push(`<b>${imp.newerTxCount} transaksi sumber dana</b> setelah waktu opname ini`);
+        }
 
         return `
             <div class="fixed inset-0 z-[9994] bg-black/60 flex items-end justify-center"
@@ -2874,18 +3155,29 @@
                             class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-100 text-slate-600 font-bold text-lg">&times;</button>
                     </div>
                     <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
+                        ${hasNewer ? `
+                            <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-3 text-amber-950 space-y-2 leading-relaxed">
+                                <div class="font-bold text-red-800"><i class="fas fa-exclamation-circle mr-1"></i>PERINGATAN KRONOLOGIS</div>
+                                <div>Tercatat ${newerParts.join(' dan ')} setelah dokumen ini. Menghapusnya akan menggeser saldo berjalan transaksi setelahnya.</div>
+                                <label class="flex items-start gap-2 font-semibold text-slate-900">
+                                    <input type="checkbox" ${state.mobileOpname.deleteWarningAck ? 'checked' : ''} onchange="PpobTransferModule.setMobileOpnameDeleteAck(this.checked)" class="mt-0.5 accent-[#1B5E20]">
+                                    <span>Saya yakin ingin menghapus opname lama ini.</span>
+                                </label>
+                            </div>
+                        ` : ''}
                         <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-red-900 leading-relaxed">
                             Sesi <b>${escHtml(rec.refNo || rec.id)}</b> &amp; jurnal <b>${escHtml(jrnRef)}</b> (4-900 / 5-900) beserta mutasi Riwayat Sumber Dana akan dihapus, dan saldo sumber dana dipulihkan:
                         </div>
                         <div class="space-y-2">
                             ${lines.map(r => {
                                 const d = Math.round(Number(r.difference) || 0);
-                                const restore = -d;
+                                const jrnAmt = r.journalAdjustment !== undefined ? Math.round(Number(r.journalAdjustment) || 0) : d;
+                                const restore = -jrnAmt;
                                 return `
                                     <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-bold text-slate-900 truncate">${escHtml(r.accountCode)} - ${escHtml(r.accountName)}</div>
-                                            <div class="text-[11px] text-slate-500">Selisih lama: ${d < 0 ? `-Rp ${fmtComma(Math.abs(d))}` : `+Rp ${fmtComma(d)}`}</div>
+                                            <div class="text-[11px] text-slate-500">Jurnal lama: ${jrnAmt < 0 ? `-Rp ${fmtComma(Math.abs(jrnAmt))}` : `+Rp ${fmtComma(jrnAmt)}`}</div>
                                         </div>
                                         <div class="text-right font-mono tabular-nums font-bold shrink-0 ${restore >= 0 ? 'text-emerald-700' : 'text-red-700'}">
                                             ${restore >= 0 ? `+Rp ${fmtComma(restore)}` : `-Rp ${fmtComma(Math.abs(restore))}`}
@@ -2898,8 +3190,8 @@
                     <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 grid grid-cols-3 gap-2">
                         <button type="button" onclick="PpobTransferModule.closeMobileOpnameDelete()" ${state.mobileOpname.busy ? 'disabled' : ''}
                             class="min-h-[44px] rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">Batal</button>
-                        <button type="button" onclick="PpobTransferModule.executeMobileOpnameDelete()" ${state.mobileOpname.busy ? 'disabled' : ''}
-                            class="col-span-2 min-h-[44px] rounded-xl bg-red-700 text-white font-bold text-xs">
+                        <button type="button" id="ppob-mob-opd-del-btn" onclick="PpobTransferModule.executeMobileOpnameDelete()" ${(state.mobileOpname.busy || (hasNewer && !state.mobileOpname.deleteWarningAck)) ? 'disabled' : ''}
+                            class="col-span-2 min-h-[44px] rounded-xl bg-red-700 text-white font-bold text-xs disabled:opacity-40">
                             ${state.mobileOpname.busy ? 'Menghapus...' : 'Ya, Hapus & Pulihkan'}
                         </button>
                     </div>
@@ -2930,7 +3222,7 @@
             });
 
             return `
-                <div class="px-2.5 space-y-3 pb-6">
+                <div class="px-4 pt-3.5 space-y-3 pb-6">
                     <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                         <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
                             class="min-h-[40px] rounded-lg text-xs font-bold text-slate-600">
@@ -2996,6 +3288,7 @@
                         `}
                     </div>
                 </div>
+                ${renderMobileOpnameEditWarningModal()}
                 ${renderMobileOpnameDetailModal()}
                 ${renderMobileOpnameDeleteModal()}
             `;
@@ -3014,7 +3307,7 @@
             : (net < 0 ? `-Rp ${fmtComma(Math.abs(net))} (Tekor)` : (net > 0 ? `+Rp ${fmtComma(net)} (Lebih)` : 'Rp 0 (Sesuai)'));
 
         return `
-            <div class="px-2.5 space-y-3 pb-6">
+            <div class="px-4 pt-3.5 space-y-3 pb-6">
                 <!-- Sub-tab Lembar Kerja / Riwayat -->
                 <div class="grid grid-cols-2 gap-2 bg-white border border-slate-200 p-1 rounded-xl shadow-sm">
                     <button type="button" onclick="PpobTransferModule.setMobileOpnameSubTab('lembar')"
@@ -3030,8 +3323,8 @@
                 ${isEditMode ? `
                     <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-950 flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="font-bold"><i class="fas fa-edit mr-1 text-amber-700"></i>Mode Edit: ${escHtml(editingRec.refNo || editingRec.id)}</div>
-                            <div class="text-[11px] text-amber-900">Jurnal &amp; mutasi lama diganti otomatis saat disimpan.</div>
+                            <div class="font-bold"><i class="fas fa-lock mr-1 text-amber-700"></i>Mode Edit: ${escHtml(editingRec.refNo || editingRec.id)}</div>
+                            <div class="text-[11px] text-amber-900">Saldo Sistem terkunci pada snapshot historis dokumen ini. Jurnal &amp; saldo bergeser secara kronologis.</div>
                         </div>
                         <button type="button" onclick="PpobTransferModule.cancelMobileOpnameEdit()"
                             class="shrink-0 min-h-[36px] px-3 rounded-xl border border-amber-400 bg-white text-amber-900 font-bold text-[11px]">
@@ -3046,6 +3339,7 @@
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal &amp; Jam</label>
                             <input type="datetime-local" value="${escHtml(m.dateTime)}"
+                                oninput="PpobTransferModule.syncMobileOpnameDateTimeDraft(this.value)"
                                 onchange="PpobTransferModule.setMobileOpnameDateTime(this.value)"
                                 class="w-full min-h-[40px] px-2 rounded-xl border border-slate-300 bg-slate-50 text-[11px] font-mono outline-none">
                         </div>
@@ -3129,6 +3423,7 @@
                 </button>
             </div>
             ${renderMobileOpnameConfirmModal()}
+            ${renderMobileOpnameEditWarningModal()}
             ${renderMobileOpnameDetailModal()}
             ${renderMobileOpnameDeleteModal()}
         `;
@@ -3728,7 +4023,7 @@
                     </div>
                     <div class="text-[10px] space-y-0.5 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
                         <div class="flex justify-between gap-2"><span>No</span><span class="font-bold">${escHtml(trx.id)}</span></div>
-                        <div class="flex justify-between gap-2"><span>Tgl</span><span>${new Date(trx.date).toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between gap-2"><span>Tgl</span><span>${typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')}</span></div>
                         <div class="flex justify-between gap-2"><span>Sumber</span><span class="font-bold text-right">${escHtml(bankName)}</span></div>
                         ${p.ref ? `<div class="flex justify-between gap-2"><span>Ref/SN</span><span class="font-bold">${escHtml(p.ref)}</span></div>` : ''}
                     </div>
@@ -3769,7 +4064,7 @@
                 </div>
                 <div class="text-[10px] space-y-0.5 border-b border-dashed border-slate-500 pb-1.5 mb-1.5">
                     <div class="flex justify-between gap-2"><span>No</span><span class="font-bold">${escHtml(trx.id)}</span></div>
-                    <div class="flex justify-between gap-2"><span>Tgl</span><span>${new Date(trx.date).toLocaleString('id-ID')}</span></div>
+                    <div class="flex justify-between gap-2"><span>Tgl</span><span>${typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')}</span></div>
                     <div>
                         <div class="text-slate-600">Tujuan / Ket:</div>
                         <div class="font-bold break-words">${escHtml(target)}</div>
@@ -3818,7 +4113,7 @@
             push(String(serviceLabel).toUpperCase(), { a: 'c', b: true });
             L.push(dash);
             push('No    : ' + trx.id);
-            push('Tgl   : ' + new Date(trx.date).toLocaleString('id-ID'));
+            push('Tgl   : ' + (typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')));
             push('Sumber: ' + bankName);
             if (p.ref) push('Ref/SN: ' + p.ref);
             L.push(dash);
@@ -3844,7 +4139,7 @@
         push(String(tabName).toUpperCase(), { a: 'c', b: true });
         L.push(dash);
         push('No : ' + trx.id);
-        push('Tgl: ' + new Date(trx.date).toLocaleString('id-ID'));
+        push('Tgl: ' + (typeof global.formatHistoryDateTime === 'function' ? global.formatHistoryDateTime(trx.date) : new Date(trx.date).toLocaleString('id-ID')));
         push('Tujuan/Ket: ' + target);
         if (p.ref) push('Ref/SN: ' + p.ref);
         L.push(dash);
@@ -3945,6 +4240,7 @@
         refresh,
         setTab,
         setFilterDate,
+        shiftFilterDate,
         setRiwayatPreset,
         setRiwayatDate,
         setRiwayatSearch,
@@ -3961,6 +4257,7 @@
         cancelDeleteRow,
         confirmDeleteRow,
         openAddModal,
+        openAddModalWithCategory,
         openEditModal,
         closeModal,
         setModalCategory,
@@ -3974,12 +4271,17 @@
         setMobileOpnameCategory,
         setMobileOpnameSearch,
         setMobileOpnameHistorySearch,
+        syncMobileOpnameDateTimeDraft,
+        onOpnameTabOpened,
+        onOpnameTabClosed,
         setMobileOpnameDateTime,
         setMobileOpnameRef,
         refreshMobileOpnameBalances,
         clearMobileOpnameDrafts,
         cancelMobileOpnameEdit,
         startMobileOpnameEdit,
+        closeMobileOpnameEditWarning,
+        confirmMobileOpnameEditWarning,
         onMobileOpnameActualInput,
         onMobileOpnameNoteInput,
         matchMobileOpnameSystem,
@@ -3989,6 +4291,7 @@
         openMobileOpnameDetail,
         closeMobileOpnameDetail,
         requestMobileOpnameDelete,
+        setMobileOpnameDeleteAck,
         closeMobileOpnameDelete,
         executeMobileOpnameDelete,
         applyOcr,

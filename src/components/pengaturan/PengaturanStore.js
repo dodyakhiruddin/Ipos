@@ -149,8 +149,12 @@
             cfg.tema = {
                 preset: 'emerald-gold',
                 fontSize: 'normal',
-                legacyMode: false
+                legacyMode: false,
+                iconTheme: 'klasik-warna'
             };
+        }
+        if (!cfg.tema.iconTheme) {
+            cfg.tema.iconTheme = 'klasik-warna';
         }
         if (!cfg.autoBackup) {
             cfg.autoBackup = {

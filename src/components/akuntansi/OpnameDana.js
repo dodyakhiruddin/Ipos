@@ -26,6 +26,7 @@
     const state = {
         subTab: 'lembar', // 'lembar' | 'riwayat'
         dateTime: '',
+        dateTimeManuallyEdited: false,
         refNo: '',
         refManuallyEdited: false,
         editingRecordId: '',
@@ -44,6 +45,11 @@
         confirmPayload: null,
         detailRecordId: '',
         deleteRecordId: '',
+        deleteChronologyImpact: null,
+        deleteWarningAck: false,
+        editWarningRecordId: '',
+        editWarningImpact: null,
+        lockedSystemBalances: null,
         historySearch: '',
         busy: false
     };
@@ -60,6 +66,7 @@
         const S = global.AccountingStore;
         if (forceReset || !state.dateTime) {
             state.dateTime = getLocalDateTimeValue();
+            state.dateTimeManuallyEdited = false;
         }
         if (forceReset || !state.refNo) {
             state.refNo = S.generateNextFundOpnameRef(state.dateTime);
@@ -149,7 +156,21 @@
     }
 
     function getEffectiveSystemBalance(acc) {
-        return Math.round(Number(acc?.balance) || 0) - getOldDiffForAccount(acc?.code);
+        if (!acc) return 0;
+        const editingRec = getEditingRecord();
+        if (editingRec) {
+            const ck = String(acc.code || '').trim().toUpperCase();
+            if (state.lockedSystemBalances && Object.prototype.hasOwnProperty.call(state.lockedSystemBalances, ck)) {
+                return Math.round(Number(state.lockedSystemBalances[ck]) || 0);
+            }
+            if (typeof global.AccountingStore?.getLockedOpnameSystemBalance === 'function') {
+                return global.AccountingStore.getLockedOpnameSystemBalance(editingRec, acc);
+            }
+        }
+        if (typeof global.AccountingStore?.getWalletHistoryBalanceBefore === 'function') {
+            return global.AccountingStore.getWalletHistoryBalanceBefore(acc, state.dateTime, null);
+        }
+        return Math.round(Number(acc?.balance) || 0);
     }
 
     function formatDefaultOpnameNote(accountName) {
@@ -353,8 +374,39 @@
         rerender();
     }
 
+    function syncDateTimeDraft(val) {
+        const clean = String(val || '').trim();
+        if (!clean) return;
+        state.dateTime = clean;
+        state.dateTimeManuallyEdited = true;
+        if (!state.refManuallyEdited && !state.editingRecordId && /^\d{4}-\d{2}-\d{2}/.test(clean)) {
+            state.refNo = global.AccountingStore.generateNextFundOpnameRef(state.dateTime);
+        }
+    }
+
+    function onTabOpened() {
+        if (state.editingRecordId) return;
+        const S = global.AccountingStore;
+        if (!S) return;
+        state.dateTime = getLocalDateTimeValue();
+        state.dateTimeManuallyEdited = false;
+        if (!state.refManuallyEdited) {
+            state.refNo = S.generateNextFundOpnameRef(state.dateTime);
+        }
+    }
+
+    function onTabClosed() {
+        if (state.editingRecordId) return;
+        state.dateTime = '';
+        state.dateTimeManuallyEdited = false;
+        if (!state.refManuallyEdited) {
+            state.refNo = '';
+        }
+    }
+
     function setDateTime(val) {
         state.dateTime = val || getLocalDateTimeValue();
+        state.dateTimeManuallyEdited = Boolean(val);
         if (!state.refManuallyEdited && !state.editingRecordId) {
             state.refNo = global.AccountingStore.generateNextFundOpnameRef(state.dateTime);
         }
@@ -394,6 +446,9 @@
 
     function cancelEditMode() {
         state.editingRecordId = '';
+        state.lockedSystemBalances = null;
+        state.editWarningRecordId = '';
+        state.editWarningImpact = null;
         state.drafts = {};
         state.confirmOpen = false;
         state.confirmPayload = null;
@@ -402,24 +457,24 @@
         notify('Mode Edit dibatalkan. Lembar kerja kembali ke sesi opname baru.', 'info');
     }
 
-    function startEditHistory(recordId) {
-        if (!canExecuteAdjustment()) {
-            notify('Akses ditolak: Anda tidak memiliki izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
-            return;
-        }
-        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === recordId || r.refNo === recordId);
-        if (!rec) {
-            notify('Data riwayat opname tidak ditemukan.', 'error');
-            return;
-        }
+    function enterEditMode(rec) {
+        if (!rec) return;
         state.editingRecordId = rec.id || rec.refNo;
+        state.lockedSystemBalances = typeof global.AccountingStore?.getLockedOpnameSystemMap === 'function'
+            ? global.AccountingStore.getLockedOpnameSystemMap(rec)
+            : null;
         state.dateTime = getLocalDateTimeValue(new Date(rec.dateTime || rec.date));
+        state.dateTimeManuallyEdited = true;
         state.refNo = rec.refNo || rec.id;
         state.refManuallyEdited = true;
         state.categoryFilter = 'SEMUA';
         state.search = '';
         state.detailRecordId = '';
         state.deleteRecordId = '';
+        state.deleteChronologyImpact = null;
+        state.deleteWarningAck = false;
+        state.editWarningRecordId = '';
+        state.editWarningImpact = null;
         state.confirmOpen = false;
         state.confirmPayload = null;
         state.drafts = {};
@@ -439,11 +494,65 @@
 
         state.subTab = 'lembar';
         rerender();
-        notify(`Mode Edit aktif untuk ${rec.refNo || rec.id}. Silakan ubah Saldo Aktual atau Keterangan lalu simpan.`, 'info');
+        notify(`Mode Edit aktif untuk ${rec.refNo || rec.id}. Saldo Sistem terkunci pada nilai historis dokumen.`, 'info');
+    }
+
+    function startEditHistory(recordId) {
+        if (!canExecuteAdjustment()) {
+            notify('Akses ditolak: Anda tidak memiliki izin Kelola Dompet untuk mengedit riwayat opname.', 'error');
+            return;
+        }
+        const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === recordId || r.refNo === recordId);
+        if (!rec) {
+            notify('Data riwayat opname tidak ditemukan.', 'error');
+            return;
+        }
+        const impact = typeof global.AccountingStore?.getOpnameChronologyImpact === 'function'
+            ? global.AccountingStore.getOpnameChronologyImpact(rec)
+            : { hasNewerActivity: false };
+        if (impact && impact.hasNewerActivity) {
+            state.editWarningRecordId = rec.id || rec.refNo;
+            state.editWarningImpact = impact;
+            rerender();
+            return;
+        }
+        enterEditMode(rec);
+    }
+
+    function closeEditWarning() {
+        if (state.busy) return;
+        state.editWarningRecordId = '';
+        state.editWarningImpact = null;
+        rerender();
+    }
+
+    function confirmEditWarning() {
+        if (!state.editWarningRecordId) return;
+        const rec = global.AccountingStore.getFundOpnameHistory().find(
+            r => r.id === state.editWarningRecordId || r.refNo === state.editWarningRecordId
+        );
+        state.editWarningRecordId = '';
+        state.editWarningImpact = null;
+        if (!rec) {
+            notify('Data riwayat opname tidak ditemukan.', 'error');
+            rerender();
+            return;
+        }
+        enterEditMode(rec);
     }
 
     function refreshBalances() {
+        if (state.editingRecordId) {
+            notify('Mode Edit aktif: Saldo Sistem tetap dikunci pada snapshot historis dokumen ini.', 'info');
+            return;
+        }
         global.AccountingStore.ensureAccountingState();
+        if (!state.dateTimeManuallyEdited) {
+            state.dateTime = getLocalDateTimeValue();
+            if (!state.refManuallyEdited) {
+                state.refNo = global.AccountingStore.generateNextFundOpnameRef(state.dateTime);
+            }
+        }
         rerender();
         notify('Saldo sistem terbaru berhasil dimuat ulang.', 'info');
     }
@@ -455,9 +564,11 @@
         }
         ensureSessionHeader(false);
         const S = global.AccountingStore;
+        const editingRec = getEditingRecord();
         const allAccounts = S.getFundOpnameAccounts();
         const entries = [];
         const adjusted = [];
+        const journalAdjusted = [];
 
         allAccounts.forEach(acc => {
             const d = getDraft(acc.code);
@@ -465,9 +576,13 @@
             if (parsed === null) return;
             const sysBal = getEffectiveSystemBalance(acc);
             const diff = parsed - sysBal;
+            const histBefore = typeof S.getWalletHistoryBalanceBefore === 'function'
+                ? S.getWalletHistoryBalanceBefore(acc, state.dateTime, editingRec)
+                : sysBal;
+            const journalAdj = parsed - histBefore;
             const rawNote = String(d.note || '').trim();
-            const effectiveNote = rawNote || (diff !== 0 ? formatDefaultOpnameNote(acc.name) : '');
-            entries.push({
+            const effectiveNote = rawNote || ((diff !== 0 || journalAdj !== 0) ? formatDefaultOpnameNote(acc.name) : '');
+            const rowObj = {
                 accountCode: acc.code,
                 accountName: acc.name,
                 category: acc.category,
@@ -475,27 +590,34 @@
                 actualBalance: parsed,
                 systemBalance: sysBal,
                 difference: diff,
+                historyBalanceBefore: histBefore,
+                journalAdjustment: journalAdj,
                 note: rawNote
-            });
-            if (diff !== 0) {
+            };
+            entries.push(rowObj);
+            if (diff !== 0 || journalAdj !== 0) {
                 adjusted.push({
-                    accountCode: acc.code,
-                    accountName: acc.name,
-                    category: acc.category,
-                    systemBalance: sysBal,
-                    actualBalance: parsed,
-                    difference: diff,
+                    ...rowObj,
+                    note: effectiveNote
+                });
+            }
+            if (journalAdj !== 0) {
+                journalAdjusted.push({
+                    ...rowObj,
                     note: effectiveNote
                 });
             }
         });
 
-        if (adjusted.length === 0) {
+        if (!editingRec && adjusted.length === 0 && journalAdjusted.length === 0) {
             notify('Belum ada akun dengan selisih (Selisih != 0). Isi Saldo Aktual pada akun yang berselisih terlebih dahulu.', 'error');
             return;
         }
+        if (editingRec && entries.length === 0) {
+            notify('Isi minimal satu akun Saldo Aktual untuk menyimpan perubahan opname.', 'error');
+            return;
+        }
 
-        const editingRec = getEditingRecord();
         state.confirmPayload = {
             editingRecordId: editingRec ? (editingRec.id || editingRec.refNo) : '',
             isEdit: Boolean(editingRec),
@@ -503,7 +625,8 @@
             refNo: editingRec ? (editingRec.refNo || editingRec.id) : (String(state.refNo || '').trim() || S.generateNextFundOpnameRef(state.dateTime)),
             categoryFilterSnapshot: state.categoryFilter,
             entries,
-            adjusted
+            adjusted,
+            journalAdjusted
         };
         state.confirmOpen = true;
         rerender();
@@ -537,6 +660,7 @@
             state.confirmOpen = false;
             state.confirmPayload = null;
             state.editingRecordId = '';
+            state.lockedSystemBalances = null;
             state.drafts = {};
             state.busy = false;
             ensureSessionHeader(true);
@@ -544,7 +668,9 @@
             state.subTab = 'riwayat';
             notify(
                 res.isEdit
-                    ? `Perubahan Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah diperbarui.`
+                    ? (res.journalNo
+                        ? `Perubahan Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah diperbarui.`
+                        : `Perubahan Opname ${res.record.refNo} berhasil disimpan tanpa selisih (jurnal penyesuaian lama dibatalkan).`)
                     : `Opname ${res.record.refNo} berhasil disimpan! Jurnal penyesuaian ${res.journalNo} telah dibuat.`,
                 'success'
             );
@@ -577,23 +703,41 @@
             return;
         }
         state.deleteRecordId = rec.id || rec.refNo;
+        state.deleteChronologyImpact = typeof global.AccountingStore?.getOpnameChronologyImpact === 'function'
+            ? global.AccountingStore.getOpnameChronologyImpact(rec)
+            : null;
+        state.deleteWarningAck = false;
         rerender();
+    }
+
+    function setDeleteWarningAck(checked) {
+        state.deleteWarningAck = Boolean(checked);
+        const btn = document.getElementById('opd-del-confirm-btn');
+        if (btn) btn.disabled = !state.deleteWarningAck || state.busy;
     }
 
     function closeDeleteConfirm() {
         if (state.busy) return;
         state.deleteRecordId = '';
+        state.deleteChronologyImpact = null;
+        state.deleteWarningAck = false;
         rerender();
     }
 
     async function executeConfirmedDelete() {
         if (!state.deleteRecordId || state.busy) return;
+        if (state.deleteChronologyImpact?.hasNewerActivity && !state.deleteWarningAck) {
+            notify('Centang konfirmasi peringatan kronologis terlebih dahulu sebelum menghapus opname lama.', 'error');
+            return;
+        }
         state.busy = true;
         const targetId = state.deleteRecordId;
         try {
             const res = await global.AccountingStore.deleteFundOpname(targetId);
             state.busy = false;
             state.deleteRecordId = '';
+            state.deleteChronologyImpact = null;
+            state.deleteWarningAck = false;
             if (!res.ok) {
                 notify(res.error || 'Gagal menghapus riwayat opname sumber dana.', 'error');
                 rerender();
@@ -606,6 +750,7 @@
             }
             if (state.editingRecordId && (state.editingRecordId === targetId || state.editingRecordId === res.deletedRecord?.id)) {
                 state.editingRecordId = '';
+                state.lockedSystemBalances = null;
                 state.drafts = {};
                 ensureSessionHeader(true);
             }
@@ -926,8 +1071,10 @@
     function renderConfirmationModal() {
         const p = state.confirmPayload;
         if (!state.confirmOpen || !p) return '';
-        const totSys = p.adjusted.reduce((s, r) => s + r.systemBalance, 0);
-        const totAct = p.adjusted.reduce((s, r) => s + r.actualBalance, 0);
+        const displayRows = p.adjusted.length ? p.adjusted : p.entries;
+        const jrnRows = Array.isArray(p.journalAdjusted) ? p.journalAdjusted : p.adjusted;
+        const totSys = displayRows.reduce((s, r) => s + r.systemBalance, 0);
+        const totAct = displayRows.reduce((s, r) => s + r.actualBalance, 0);
         const net = totAct - totSys;
 
         return `
@@ -940,8 +1087,10 @@
                     <div class="p-3 space-y-2.5 bg-white">
                         <div class="text-[11px] ${p.isEdit ? 'text-amber-900 bg-amber-50 border-amber-200' : 'text-slate-700 bg-[#ecfdf5] border-[#bbf7d0]'} border rounded-[2px] px-2.5 py-2">
                             ${p.isEdit
-                                ? `Mode Edit <b>${esc(p.refNo)}</b>: Sistem akan membatalkan terlebih dahulu jurnal penyesuaian (<b>JRN-${esc(p.refNo)}</b>) dan mutasi Riwayat Sumber Dana lama, lalu menggantinya dengan saldo aktual dan jurnal baru untuk <b>${p.adjusted.length} akun</b>.`
-                                : `Sistem akan memperbarui saldo akhir <b>${p.adjusted.length} akun sumber dana</b> menjadi sama dengan Saldo Aktual dan membuat Jurnal Penyesuaian Umum otomatis (<b>JRN-${esc(p.refNo)}</b>).`}
+                                ? (jrnRows.length > 0
+                                    ? `Mode Edit <b>${esc(p.refNo)}</b>: Kolom <b>Saldo Sistem</b> tetap dikunci pada nilai historis dokumen. Jurnal <b>JRN-${esc(p.refNo)}</b> diselaraskan terhadap saldo riwayat tepat sebelum opname agar <b>Saldo Akhir Riwayat Sumber Dana = Saldo Aktual</b> pada <b>${jrnRows.length} akun</b>.`
+                                    : `Mode Edit <b>${esc(p.refNo)}</b>: Saldo riwayat tepat sebelum opname sudah sama dengan <b>Saldo Aktual</b>. Jurnal penyesuaian <b>JRN-${esc(p.refNo)}</b> akan dibatalkan sehingga Saldo Akhir Riwayat Sumber Dana tetap sama persis dengan Saldo Aktual.`)
+                                : `Sistem akan membuat Jurnal Penyesuaian Umum otomatis (<b>JRN-${esc(p.refNo)}</b>) pada <b>${jrnRows.length} akun sumber dana</b> sehingga Saldo Akhir di Riwayat Sumber Dana tepat pada waktu opname sama persis dengan Saldo Aktual.`}
                         </div>
 
                         <div class="ipos5-table-box max-h-60">
@@ -957,25 +1106,32 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${p.adjusted.map(r => `
+                                    ${displayRows.map(r => {
+                                        const jrnAdj = r.journalAdjustment !== undefined ? Math.round(Number(r.journalAdjustment) || 0) : Math.round(Number(r.difference) || 0);
+                                        const jrnDiffers = jrnAdj !== r.difference;
+                                        return `
                                         <tr>
                                             <td class="font-mono font-bold text-[#14532d]">${esc(r.accountCode)}</td>
                                             <td>
                                                 <div class="font-semibold">${esc(r.accountName)}</div>
-                                                <div class="text-[10px] text-slate-500">Ket: ${esc(r.note)}</div>
+                                                <div class="text-[10px] text-slate-500">Ket: ${esc(r.note || '-')}</div>
+                                                ${jrnDiffers ? `<div class="text-[10px] text-[#14532d] font-mono">Sblm Opname (Riwayat): Rp ${fmtRp(r.historyBalanceBefore ?? r.systemBalance)} · Jurnal: ${jrnAdj < 0 ? `-${fmtRp(Math.abs(jrnAdj))}` : `+${fmtRp(jrnAdj)}`}</div>` : ''}
                                             </td>
                                             <td class="text-right font-mono tabular-nums">${fmtRp(r.systemBalance)}</td>
                                             <td class="text-right font-mono tabular-nums font-bold">${fmtRp(r.actualBalance)}</td>
-                                            <td class="text-right font-mono tabular-nums font-bold ${r.difference < 0 ? 'text-red-700' : 'text-emerald-700'}">
-                                                ${r.difference < 0 ? `-${fmtRp(Math.abs(r.difference))}` : `+${fmtRp(r.difference)}`}
+                                            <td class="text-right font-mono tabular-nums font-bold ${r.difference < 0 ? 'text-red-700' : (r.difference > 0 ? 'text-emerald-700' : 'text-slate-600')}">
+                                                ${r.difference < 0 ? `-${fmtRp(Math.abs(r.difference))}` : (r.difference > 0 ? `+${fmtRp(r.difference)}` : '0')}
                                             </td>
                                             <td class="text-[10.5px]">
-                                                ${r.difference < 0
+                                                ${jrnAdj < 0
                                                     ? '<span class="text-red-700 font-semibold">Debet 5-900 Beban Selisih</span>'
-                                                    : '<span class="text-emerald-700 font-semibold">Kredit 4-900 Pendapatan Selisih</span>'}
+                                                    : (jrnAdj > 0
+                                                        ? '<span class="text-emerald-700 font-semibold">Kredit 4-900 Pendapatan Selisih</span>'
+                                                        : '<span class="text-slate-500">Tanpa Jurnal (Sesuai)</span>')}
                                             </td>
                                         </tr>
-                                    `).join('')}
+                                    `;
+                                    }).join('')}
                                 </tbody>
                                 <tfoot>
                                     <tr class="bg-[#f3f4f6] font-bold text-[#14532d]">
@@ -1097,12 +1253,70 @@
         `;
     }
 
+    function renderEditChronologyWarningModal() {
+        if (!state.editWarningRecordId || !state.editWarningImpact) return '';
+        const rec = global.AccountingStore.getFundOpnameHistory().find(
+            r => r.id === state.editWarningRecordId || r.refNo === state.editWarningRecordId
+        );
+        if (!rec) return '';
+        const imp = state.editWarningImpact;
+        const parts = [];
+        if (imp.newerOpnameCount > 0) {
+            const refs = (imp.newerOpnameRefs || []).length ? ` (${imp.newerOpnameRefs.join(', ')})` : '';
+            parts.push(`<b>${imp.newerOpnameCount} dokumen Opname Dana lebih baru</b>${esc(refs)}`);
+        }
+        if (imp.newerTxCount > 0) {
+            parts.push(`<b>${imp.newerTxCount} transaksi sumber dana lain</b> setelah waktu dokumen ini`);
+        }
+
+        return `
+            <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiOpnameDana.closeEditWarning()">
+                <div class="ipos5-modal-card w-full max-w-lg">
+                    <div class="ipos5-modal-head" style="background:#1B5E20;">
+                        <span><i class="fas fa-exclamation-triangle mr-1.5 text-amber-300"></i>Peringatan Edit Opname Dana Lama</span>
+                        <button type="button" onclick="AkuntansiOpnameDana.closeEditWarning()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
+                    </div>
+                    <div class="p-3.5 space-y-3 bg-white text-[11.5px] text-slate-800">
+                        <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-[2px] px-3 py-2.5 leading-relaxed">
+                            <div class="font-bold text-amber-900 mb-1">
+                                <i class="fas fa-history mr-1"></i>Dokumen <span class="font-mono">${esc(rec.refNo || rec.id)}</span> (${esc(formatDateTimeDisplay(rec.dateTime || rec.date))}) bukan transaksi terakhir.
+                            </div>
+                            <div>
+                                Sudah tercatat ${parts.join(' dan ')} setelah tanggal opname ini.
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-slate-700 leading-relaxed space-y-1">
+                            <div>• Kolom <b>Saldo Sistem</b> saat Edit akan tetap dikunci pada <b>snapshot historis dokumen ini</b> (tidak menarik saldo berjalan hari ini).</div>
+                            <div>• Jika Anda mengubah Saldo Aktual, perubahan hanya menggeser <b>selisih jurnal (${esc(rec.journalRef || `JRN-${rec.refNo || rec.id}`)})</b> sehingga saldo berjalan setelahnya di <b>Riwayat Sumber Dana</b> ikut bergeser secara kronologis.</div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-200">
+                            <button type="button" onclick="AkuntansiOpnameDana.closeEditWarning()" class="ipos5-btn px-3">Batal</button>
+                            <button type="button" onclick="AkuntansiOpnameDana.confirmEditWarning()" class="ipos5-btn-primary px-4">
+                                <i class="fas fa-edit mr-1"></i>Ya, Lanjut Edit Dokumen Lama
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderDeleteConfirmModal() {
         if (!state.deleteRecordId) return '';
         const rec = global.AccountingStore.getFundOpnameHistory().find(r => r.id === state.deleteRecordId || r.refNo === state.deleteRecordId);
         if (!rec) return '';
         const lines = Array.isArray(rec.lines) ? rec.lines : [];
         const jrnRef = rec.journalRef || `JRN-${rec.refNo || rec.id}`;
+        const imp = state.deleteChronologyImpact;
+        const hasNewer = Boolean(imp && imp.hasNewerActivity);
+        const newerParts = [];
+        if (imp?.newerOpnameCount > 0) {
+            const refs = (imp.newerOpnameRefs || []).length ? ` (${imp.newerOpnameRefs.join(', ')})` : '';
+            newerParts.push(`<b>${imp.newerOpnameCount} dokumen Opname Dana lebih baru</b>${esc(refs)}`);
+        }
+        if (imp?.newerTxCount > 0) {
+            newerParts.push(`<b>${imp.newerTxCount} transaksi sumber dana</b> setelah tanggal opname ini`);
+        }
 
         return `
             <div class="ipos5-modal-backdrop" onclick="if(event.target===this)AkuntansiOpnameDana.closeDeleteConfirm()">
@@ -1112,6 +1326,21 @@
                         <button type="button" onclick="AkuntansiOpnameDana.closeDeleteConfirm()" class="text-white hover:text-amber-300 font-bold px-1">&times;</button>
                     </div>
                     <div class="p-3 space-y-2.5 bg-white">
+                        ${hasNewer ? `
+                            <div class="text-[11px] text-amber-950 bg-amber-50 border-2 border-amber-400 rounded-[2px] px-2.5 py-2 space-y-1.5">
+                                <div class="font-bold text-red-800">
+                                    <i class="fas fa-exclamation-circle mr-1"></i>PERINGATAN KRONOLOGIS: Dokumen opname ini lebih lama daripada aktivitas setelahnya!
+                                </div>
+                                <div>
+                                    Tercatat ${newerParts.join(' dan ')} setelah <b>${esc(formatDateTimeDisplay(rec.dateTime || rec.date))}</b>. Menghapus dokumen ini akan membatalkan penyesuaian historis dan menggeser seluruh saldo berjalan setelahnya di <b>Riwayat Sumber Dana</b>.
+                                </div>
+                                <label class="flex items-start gap-2 pt-1 cursor-pointer select-none font-semibold text-slate-900">
+                                    <input type="checkbox" id="opd-del-ack" ${state.deleteWarningAck ? 'checked' : ''} onchange="AkuntansiOpnameDana.setDeleteWarningAck(this.checked)" class="mt-0.5 accent-[#1B5E20]">
+                                    <span>Saya yakin dan memahami dampak perubahan saldo berjalan kronologis akibat penghapusan dokumen opname lama ini.</span>
+                                </label>
+                            </div>
+                        ` : ''}
+
                         <div class="text-[11px] text-red-900 bg-red-50 border border-red-200 rounded-[2px] px-2.5 py-2">
                             Menghapus sesi <b>${esc(rec.refNo || rec.id)}</b> akan membatalkan serta menghapus jurnal penyesuaian <b>${esc(jrnRef)}</b> (4-900 / 5-900), menghapus entri mutasinya di <b>Riwayat Sumber Dana</b>, dan memulihkan saldo sumber dana di bawah ini:
                         </div>
@@ -1135,13 +1364,14 @@
                                 <tbody>
                                     ${lines.map(r => {
                                         const d = Math.round(Number(r.difference) || 0);
-                                        const restore = -d;
+                                        const jrnAmt = r.journalAdjustment !== undefined ? Math.round(Number(r.journalAdjustment) || 0) : d;
+                                        const restore = -jrnAmt;
                                         return `
                                             <tr>
                                                 <td class="font-mono font-bold text-[#14532d]">${esc(r.accountCode)}</td>
                                                 <td>${esc(r.accountName)}</td>
-                                                <td class="text-right font-mono tabular-nums ${d < 0 ? 'text-red-700' : 'text-emerald-700'}">
-                                                    ${d < 0 ? `-${fmtRp(Math.abs(d))}` : `+${fmtRp(d)}`}
+                                                <td class="text-right font-mono tabular-nums ${jrnAmt < 0 ? 'text-red-700' : (jrnAmt > 0 ? 'text-emerald-700' : 'text-slate-600')}">
+                                                    ${jrnAmt < 0 ? `-${fmtRp(Math.abs(jrnAmt))}` : (jrnAmt > 0 ? `+${fmtRp(jrnAmt)}` : '0')}
                                                 </td>
                                                 <td class="text-right font-mono tabular-nums font-bold ${restore >= 0 ? 'text-emerald-700' : 'text-red-700'}">
                                                     ${restore >= 0 ? `+Rp ${fmtRp(restore)}` : `-Rp ${fmtRp(Math.abs(restore))}`}
@@ -1155,7 +1385,7 @@
 
                         <div class="flex items-center justify-end gap-2 pt-1">
                             <button type="button" onclick="AkuntansiOpnameDana.closeDeleteConfirm()" class="ipos5-btn px-3" ${state.busy ? 'disabled' : ''}>Batal</button>
-                            <button type="button" onclick="AkuntansiOpnameDana.executeConfirmedDelete()" class="ipos5-btn bg-red-700 hover:bg-red-800 text-white border-red-800 px-4 font-bold" ${state.busy ? 'disabled' : ''}>
+                            <button type="button" id="opd-del-confirm-btn" onclick="AkuntansiOpnameDana.executeConfirmedDelete()" class="ipos5-btn bg-red-700 hover:bg-red-800 text-white border-red-800 px-4 font-bold disabled:opacity-40 disabled:cursor-not-allowed" ${(state.busy || (hasNewer && !state.deleteWarningAck)) ? 'disabled' : ''}>
                                 <i class="fas fa-trash-alt mr-1"></i>${state.busy ? 'Menghapus...' : 'Ya, Hapus &amp; Pulihkan Saldo'}
                             </button>
                         </div>
@@ -1194,8 +1424,8 @@
             ${isEditMode ? `
                 <div class="bg-amber-50 border border-amber-300 rounded-[2px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
                     <div>
-                        <i class="fas fa-edit mr-1 text-amber-700"></i>
-                        <b>Mode Edit Riwayat Opname (${esc(editingRec.refNo || editingRec.id)})</b> — Saldo Sistem menampilkan saldo sebelum sesi ini. Saat disimpan, jurnal (<b>${esc(editingRec.journalRef || `JRN-${editingRec.refNo}`)}</b>) dan mutasi lama dibatalkan lalu diganti hasil baru.
+                        <i class="fas fa-lock mr-1 text-amber-700"></i>
+                        <b>Mode Edit Riwayat Opname (${esc(editingRec.refNo || editingRec.id)})</b> — <b>Saldo Sistem</b> dikunci pada snapshot historis dokumen ini (tidak menarik saldo berjalan hari ini). Perubahan hanya memperbarui selisih jurnal (<b>${esc(editingRec.journalRef || `JRN-${editingRec.refNo}`)}</b>) secara kronologis.
                     </div>
                     <button type="button" onclick="AkuntansiOpnameDana.cancelEditMode()" class="ipos5-btn border-amber-400 bg-white text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0">
                         <i class="fas fa-times mr-1"></i>Batal Edit
@@ -1210,6 +1440,7 @@
                         <label class="ipos5-lbl">Tanggal &amp; Jam Opname</label>
                         <input type="datetime-local"
                             value="${esc(state.dateTime)}"
+                            oninput="AkuntansiOpnameDana.syncDateTimeDraft(this.value)"
                             onchange="AkuntansiOpnameDana.setDateTime(this.value)"
                             class="ipos5-input w-full font-mono">
                     </div>
@@ -1439,6 +1670,7 @@
 
                 ${state.subTab === 'riwayat' ? renderHistoryTab() : renderWorksheetTab()}
                 ${renderConfirmationModal()}
+                ${renderEditChronologyWarningModal()}
                 ${renderHistoryDetailModal()}
                 ${renderDeleteConfirmModal()}
             </div>
@@ -1468,6 +1700,9 @@
     global.AkuntansiOpnameDana = {
         render,
         setSubTab,
+        syncDateTimeDraft,
+        onTabOpened,
+        onTabClosed,
         setDateTime,
         setRefNo,
         setCategoryFilter,
@@ -1476,6 +1711,8 @@
         clearDrafts,
         cancelEditMode,
         startEditHistory,
+        confirmEditWarning,
+        closeEditWarning,
         refreshBalances,
         onActualInput,
         onNoteInput,
@@ -1487,6 +1724,7 @@
         openHistoryDetail,
         closeHistoryDetail,
         requestDeleteHistory,
+        setDeleteWarningAck,
         closeDeleteConfirm,
         executeConfirmedDelete,
         printRecordPdf,

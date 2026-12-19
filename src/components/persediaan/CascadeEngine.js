@@ -1226,8 +1226,10 @@
         const seedPairs = [];
         if (oldNote && Array.isArray(oldNote.items)) {
             oldNote.items.forEach(it => {
-                const zc = it.zeroCode || oldNote.zeroCode || '';
-                if (zc) seedPairs.push({ code: zc, wh: oldWh });
+                const zRaw = it.zeroCode || oldNote.zeroCode || '';
+                String(zRaw).split(',').map(s => s.trim()).filter(Boolean).forEach(zc => {
+                    seedPairs.push({ code: zc, wh: oldWh });
+                });
                 if (it.targetCode) seedPairs.push({ code: it.targetCode, wh: oldWh });
             });
         }
@@ -1427,8 +1429,10 @@
 
         const seedPairs = [];
         (oldNote.items || []).forEach(it => {
-            const zc = it.zeroCode || oldNote.zeroCode || '';
-            if (zc) seedPairs.push({ code: zc, wh: oldWh });
+            const zRaw = it.zeroCode || oldNote.zeroCode || '';
+            String(zRaw).split(',').map(s => s.trim()).filter(Boolean).forEach(zc => {
+                seedPairs.push({ code: zc, wh: oldWh });
+            });
             if (it.targetCode) seedPairs.push({ code: it.targetCode, wh: oldWh });
         });
 
@@ -1441,8 +1445,10 @@
             affectedSeedPairs: seedPairs,
             applyEditedDocFn: async (touchedPairs) => {
                 (oldNote.items || []).forEach(it => {
-                    const zc = it.zeroCode || oldNote.zeroCode || '';
-                    if (zc) trackTouchedPair(touchedPairs, zc, oldWh);
+                    const zRaw = it.zeroCode || oldNote.zeroCode || '';
+                    String(zRaw).split(',').map(s => s.trim()).filter(Boolean).forEach(zc => {
+                        trackTouchedPair(touchedPairs, zc, oldWh);
+                    });
                     if (it.targetCode) trackTouchedPair(touchedPairs, it.targetCode, oldWh);
                 });
                 if (oldNote.sourceWallet && app.wallets[oldNote.sourceWallet] !== undefined) {

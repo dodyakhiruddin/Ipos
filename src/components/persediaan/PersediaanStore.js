@@ -760,19 +760,20 @@
             if (!v || !matchesWh(v.location || v.warehouse)) return;
             const subItems = Array.isArray(v.items) && v.items.length
                 ? v.items
-                : [{ targetCode: v.targetCode, targetName: v.targetName, qty: v.qty }];
-            let totalZeroOut = 0;
+                : [{ zeroCode: v.zeroCode, zeroName: v.zeroName, targetCode: v.targetCode, targetName: v.targetName, qty: v.qty }];
+            const singleFallbackZero = !String(v.zeroCode || '').includes(',') ? String(v.zeroCode || '').trim() : '';
+            const ts = parseDateMs(v.date);
             subItems.forEach(sub => {
                 const qty = Number(sub.qty) || 0;
                 if (!qty) return;
-                totalZeroOut += qty;
                 const b = getBucket(sub.targetCode, sub.targetName);
-                if (b) b.events.push({ ts: parseDateMs(v.date), delta: qty });
+                if (b) b.events.push({ ts, delta: qty });
+                const rowZero = String(sub.zeroCode || singleFallbackZero || '').trim();
+                if (rowZero) {
+                    const bz = getBucket(rowZero, sub.zeroName || '');
+                    if (bz) bz.events.push({ ts, delta: -qty });
+                }
             });
-            if (v.zeroCode && totalZeroOut > 0) {
-                const bz = getBucket(v.zeroCode, '');
-                if (bz) bz.events.push({ ts: parseDateMs(v.date), delta: -totalZeroOut });
-            }
         });
 
         // 7. Koreksi Stok manual dari stockLedger
