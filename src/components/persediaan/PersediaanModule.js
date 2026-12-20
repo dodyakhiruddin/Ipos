@@ -1351,11 +1351,11 @@
                 </div>
 
                 <div class="px-6 py-5 text-[12.5px] text-slate-800 space-y-4">
-                    <h2 class="text-center text-[18px] font-semibold tracking-wide text-slate-900">PERBAIKAN SALDO &amp; HITUNG ULANG HPP (FIFO)</h2>
+                    <h2 class="text-center text-[18px] font-semibold tracking-wide text-slate-900">PERBAIKAN SALDO &amp; HITUNG ULANG HPP (AKS)</h2>
 
                     <div class="space-y-2.5 text-[12px] leading-[1.48] text-slate-800 max-w-[440px] mx-auto">
-                        <p>Proses ini menyinkronkan antrean offline FIFO ke cloud, menghitung ulang seluruh layer FIFO dan HPP historis per gudang secara kronologis, serta memperbaiki saldo akhir master barang.</p>
-                        <p>Jalankan utilitas ini setelah transaksi backdate atau ketika terdapat selisih nilai persediaan maupun HPP laporan.</p>
+                        <p>Proses ini menggunakan mesin rekalkulasi kronologis <b>Analisa Kesalahan Sistem (AKS)</b> secara offline (FIFO/LIFO/AVG) untuk Dept./Gudang yang dipilih, membaca seluruh dokumen mutasi terbaru tanpa bergantung pada koneksi cloud.</p>
+                        <p>Stok awal Master Data (<code>INITIAL_MASTER</code>) bagi barang tanpa riwayat transaksi mutasi akan tetap dipertahankan otomatis agar tidak pernah ter-nol-kan.</p>
                     </div>
 
                     <div class="flex items-center justify-center gap-2 pt-2">
@@ -1423,21 +1423,25 @@
         perbaikanSaldoRunning = true;
         if (runBtn) runBtn.disabled = true;
         if (closeBtn) closeBtn.disabled = true;
-        if (statusEl) statusEl.textContent = 'Menghitung & menyinkronkan data persediaan...';
-        if (sumEl) sumEl.textContent = '';
-        if (barEl) barEl.style.width = '18%';
+        if (statusEl) statusEl.textContent = 'Menjalankan mesin rekalkulasi kronologis AKS...';
+        if (sumEl) {
+            sumEl.textContent = '';
+            sumEl.className = 'text-center text-[11px] text-emerald-800 font-medium min-h-[16px]';
+        }
+        if (barEl) barEl.style.width = '10%';
 
-        await new Promise(r => setTimeout(r, 120));
-        if (barEl) barEl.style.width = '55%';
-        await new Promise(r => setTimeout(r, 140));
+        const onProgress = (pct, msg) => {
+            if (barEl && Number.isFinite(pct)) barEl.style.width = `${Math.max(5, Math.min(100, Math.round(pct)))}%`;
+            if (statusEl && msg) statusEl.textContent = msg;
+        };
 
         let res = { ok: false, error: 'Modul PersediaanStore tidak tersedia.' };
         if (global.PersediaanStore && typeof global.PersediaanStore.recalculateInventoryBalances === 'function') {
-            res = await global.PersediaanStore.recalculateInventoryBalances(wh);
+            res = await global.PersediaanStore.recalculateInventoryBalances(wh, { onProgress });
         }
 
         if (barEl) barEl.style.width = '100%';
-        await new Promise(r => setTimeout(r, 160));
+        await new Promise(r => setTimeout(r, 120));
 
         perbaikanSaldoRunning = false;
         if (runBtn) runBtn.disabled = false;
@@ -1449,12 +1453,30 @@
             return;
         }
 
-        if (statusEl) statusEl.textContent = 'Proses Selesai';
-        if (sumEl) {
-            const fifoCount = Number(res.fifoRecalculatedPairs) || 0;
-            sumEl.textContent = `${fmtNum(res.totalItems)} item • ${fmtNum(fifoCount)} layer FIFO dihitung ulang • ${fmtNum(res.adjustedCount)} penyesuaian stok • Nilai Stok: Rp ${fmtRp(res.totalAssetValue)}`;
+        if (typeof global.refreshAllUI === 'function') {
+            try { global.refreshAllUI(); } catch (_) {}
         }
-        toast(`Perbaikan Saldo & Hitung Ulang HPP (${res.warehouse}) selesai: ${res.totalItems} item diperiksa, ${res.adjustedCount} disesuaikan.`, 'success');
+
+        const deficitCount = Array.isArray(res.deficitItems) ? res.deficitItems.length : (Number(res.fifoDeficitEvents) || 0);
+        const preservedCount = Number(res.preservedInitialMasterCount) || 0;
+        const ordersUpdated = Number(res.ordersUpdated) || 0;
+        if (statusEl) statusEl.textContent = 'Proses Selesai (Mesin AKS)';
+        if (sumEl) {
+            const parts = [
+                `${fmtNum(res.checkedItems ?? res.totalItems)} item diperiksa`,
+                `${fmtNum(res.fifoRecalculatedPairs || 0)} pasangan (item-gudang)`,
+                `${fmtNum(res.adjustedCount || 0)} disesuaikan`
+            ];
+            if (preservedCount > 0) parts.push(`${fmtNum(preservedCount)} INITIAL_MASTER dipertahankan`);
+            if (ordersUpdated > 0) parts.push(`${fmtNum(ordersUpdated)} SO/PO diperbarui`);
+            if (deficitCount > 0) parts.push(`${fmtNum(deficitCount)} item minus`);
+            parts.push(`Nilai Stok: Rp ${fmtRp(res.totalAssetValue || 0)}`);
+            sumEl.className = deficitCount > 0
+                ? 'text-center text-[11px] text-amber-800 font-medium min-h-[16px]'
+                : 'text-center text-[11px] text-emerald-800 font-medium min-h-[16px]';
+            sumEl.textContent = parts.join(' • ');
+        }
+        toast(`Perbaikan Saldo via AKS (${res.warehouse}) selesai: ${res.checkedItems ?? res.totalItems} item diperiksa, ${res.adjustedCount || 0} disesuaikan${preservedCount > 0 ? `, ${preservedCount} INITIAL_MASTER dipertahankan` : ''}${deficitCount > 0 ? `, ${deficitCount} minus` : ''}.`, deficitCount > 0 ? 'warning' : 'success');
     }
 
     // =========================================================================

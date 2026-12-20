@@ -250,7 +250,9 @@
     function scanSystemDiscrepancies(includeDemoFallback = true) {
         const st = getState();
         const items = Array.isArray(st.items) ? st.items : [];
-        const layers = Array.isArray(st.stockLayers) ? st.stockLayers : [];
+        const layers = Array.isArray(st.fifo?.stockLayers)
+            ? st.fifo.stockLayers
+            : (Array.isArray(st.stockLayers) ? st.stockLayers : []);
         const ledger = Array.isArray(st.stockLedger) ? st.stockLedger : [];
         const findings = [];
 

@@ -26808,15 +26808,90 @@ END $$;</div>
         // =========================================================================
         const DB_LIST_STORAGE_KEY = 'donet_cell_ipos5_db_list';
         const ACTIVE_DB_STORAGE_KEY = 'donet_cell_ipos5_active_db';
+        const ERAPOS_ACTIVE_DB_KEY = 'erapos_active_db';
         const SESSION_STORAGE_KEY = 'donet_cell_session_v1';
 
+        function resolveStoredActiveDatabaseName() {
+            const norm = (val) => String(val || '').trim().toUpperCase();
+            try {
+                if (typeof window !== 'undefined' && window.location && window.location.search) {
+                    const params = new URLSearchParams(window.location.search);
+                    const urlDb = norm(params.get('db'));
+                    if (urlDb) return urlDb;
+                }
+            } catch (_) {}
+            try {
+                const sEra = norm(sessionStorage.getItem(ERAPOS_ACTIVE_DB_KEY));
+                if (sEra) return sEra;
+                const sIpos = norm(sessionStorage.getItem(ACTIVE_DB_STORAGE_KEY));
+                if (sIpos) return sIpos;
+            } catch (_) {}
+            try {
+                const lEra = norm(localStorage.getItem(ERAPOS_ACTIVE_DB_KEY));
+                if (lEra) return lEra;
+                const lIpos = norm(localStorage.getItem(ACTIVE_DB_STORAGE_KEY));
+                if (lIpos) return lIpos;
+            } catch (_) {}
+            return '';
+        }
+
+        function persistActiveDatabaseToStorages(dbName) {
+            const clean = String(dbName || '').trim().toUpperCase();
+            try {
+                if (clean) {
+                    sessionStorage.setItem(ACTIVE_DB_STORAGE_KEY, clean);
+                    sessionStorage.setItem(ERAPOS_ACTIVE_DB_KEY, clean);
+                } else {
+                    sessionStorage.removeItem(ACTIVE_DB_STORAGE_KEY);
+                    sessionStorage.removeItem(ERAPOS_ACTIVE_DB_KEY);
+                }
+            } catch (e) {
+                console.warn('Gagal menyimpan database aktif ke sessionStorage:', e);
+            }
+            try {
+                if (clean) {
+                    localStorage.setItem(ACTIVE_DB_STORAGE_KEY, clean);
+                    localStorage.setItem(ERAPOS_ACTIVE_DB_KEY, clean);
+                } else {
+                    localStorage.removeItem(ACTIVE_DB_STORAGE_KEY);
+                    localStorage.removeItem(ERAPOS_ACTIVE_DB_KEY);
+                }
+            } catch (_) {}
+        }
+
         let availableDatabases = [];
-        let activeDatabaseName = '';
+        let activeDatabaseName = resolveStoredActiveDatabaseName();
         try {
             localStorage.removeItem(DB_LIST_STORAGE_KEY);
         } catch (_) {}
+        if (activeDatabaseName) {
+            persistActiveDatabaseToStorages(activeDatabaseName);
+        }
+
+        // Pasang interceptor fetch global agar seluruh request /api/* membawa header database aktif
         try {
-            activeDatabaseName = String(sessionStorage.getItem(ACTIVE_DB_STORAGE_KEY) || '').trim().toUpperCase();
+            if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__eraposDbFetchWrapped) {
+                const __origFetch = window.fetch.bind(window);
+                window.__eraposDbFetchWrapped = true;
+                window.fetch = function (input, init) {
+                    try {
+                        const rawUrl = typeof input === 'string'
+                            ? input
+                            : (input && typeof input.url === 'string' ? input.url : '');
+                        const isApiReq = rawUrl.startsWith('/api/') || rawUrl.includes('/api/');
+                        const dbHeaderVal = String(activeDatabaseName || resolveStoredActiveDatabaseName() || '').trim().toUpperCase();
+                        if (isApiReq && dbHeaderVal) {
+                            const nextInit = init ? { ...init } : {};
+                            const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined));
+                            if (!headers.has('X-Database-Name')) headers.set('X-Database-Name', dbHeaderVal);
+                            if (!headers.has('x-db-name')) headers.set('x-db-name', dbHeaderVal);
+                            nextInit.headers = headers;
+                            return __origFetch(input, nextInit);
+                        }
+                    } catch (_) {}
+                    return __origFetch(input, init);
+                };
+            }
         } catch (_) {}
 
         let selectedDbCandidate = activeDatabaseName;
@@ -26840,7 +26915,10 @@ END $$;</div>
             });
             Object.defineProperty(window, 'activeDatabaseName', {
                 get: () => activeDatabaseName,
-                set: (v) => { activeDatabaseName = String(v || '').trim().toUpperCase(); },
+                set: (v) => {
+                    activeDatabaseName = String(v || '').trim().toUpperCase();
+                    saveAvailableDatabasesList();
+                },
                 configurable: true
             });
             Object.defineProperty(window, 'isLoggedIn', {
@@ -26853,18 +26931,36 @@ END $$;</div>
         async function notifyServerActiveDatabase(dbName) {
             const clean = String(dbName || '').trim().toUpperCase();
             if (!clean) return;
+            const headers = {
+                'Content-Type': 'application/json',
+                'X-Database-Name': clean,
+                'x-db-name': clean
+            };
+            try {
+                await fetch('/api/databases/select', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ name: clean, dbName: clean, database: clean })
+                });
+            } catch (_) {}
             try {
                 await fetch('/api/tenants/active', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ database: clean })
+                    headers,
+                    body: JSON.stringify({ database: clean, name: clean })
                 });
             } catch (_) {}
         }
 
         async function syncServerTenantsList({ autoSelectServerActiveIfUnset = false } = {}) {
             try {
-                const res = await fetch('/api/tenants', { cache: 'no-store' });
+                const storedBefore = resolveStoredActiveDatabaseName();
+                const reqHeaders = {};
+                if (storedBefore) {
+                    reqHeaders['X-Database-Name'] = storedBefore;
+                    reqHeaders['x-db-name'] = storedBefore;
+                }
+                const res = await fetch('/api/tenants', { cache: 'no-store', headers: reqHeaders });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 if (!data || !Array.isArray(data.databases)) return availableDatabases;
@@ -26874,20 +26970,23 @@ END $$;</div>
                     .filter(Boolean);
                 availableDatabases = serverNames;
 
-                let sessionActive = '';
-                try {
-                    sessionActive = String(sessionStorage.getItem(ACTIVE_DB_STORAGE_KEY) || '').trim().toUpperCase();
-                } catch (_) {}
-
+                const storedActive = resolveStoredActiveDatabaseName();
                 const serverActive = String(data.activeDatabase || '').trim().toUpperCase();
-                const validSession = sessionActive && (availableDatabases.length === 0 || availableDatabases.includes(sessionActive));
 
-                if (!validSession || (autoSelectServerActiveIfUnset && !sessionActive)) {
+                // Prioritaskan database aktif dari URL / sessionStorage / localStorage
+                // Jangan timpa pilihan eksplisit pengguna (mis. ERA_POS) hanya karena belum ada file .json di .data/tenants
+                if (storedActive) {
+                    activeDatabaseName = storedActive;
+                    if (!availableDatabases.includes(storedActive)) {
+                        availableDatabases = [...availableDatabases, storedActive].sort((a, b) => a.localeCompare(b));
+                    }
+                    if (serverActive !== storedActive) {
+                        notifyServerActiveDatabase(storedActive);
+                    }
+                } else if (autoSelectServerActiveIfUnset || !activeDatabaseName) {
                     activeDatabaseName = (serverActive && availableDatabases.includes(serverActive))
                         ? serverActive
                         : (serverActive || availableDatabases[0] || '');
-                } else if (!activeDatabaseName) {
-                    activeDatabaseName = sessionActive;
                 }
 
                 if (!selectedDbCandidate || (availableDatabases.length && !availableDatabases.includes(selectedDbCandidate))) {
@@ -26896,11 +26995,17 @@ END $$;</div>
                 saveAvailableDatabasesList();
             } catch (e) {
                 console.warn('Gagal mengambil daftar database server (.data/tenants):', e);
+                const fallbackStored = resolveStoredActiveDatabaseName();
+                if (fallbackStored && !activeDatabaseName) {
+                    activeDatabaseName = fallbackStored;
+                    saveAvailableDatabasesList();
+                }
             }
             return availableDatabases;
         }
         window.syncServerTenantsList = syncServerTenantsList;
         window.notifyServerActiveDatabase = notifyServerActiveDatabase;
+        window.resolveStoredActiveDatabaseName = resolveStoredActiveDatabaseName;
 
         function loadSessionState() {
             try {
@@ -26930,15 +27035,10 @@ END $$;</div>
         }
 
         function saveAvailableDatabasesList() {
+            persistActiveDatabaseToStorages(activeDatabaseName);
             try {
-                if (activeDatabaseName) {
-                    sessionStorage.setItem(ACTIVE_DB_STORAGE_KEY, activeDatabaseName);
-                } else {
-                    sessionStorage.removeItem(ACTIVE_DB_STORAGE_KEY);
-                }
-            } catch (e) {
-                console.warn('Gagal menyimpan database aktif ke sessionStorage:', e);
-            }
+                if (typeof syncDynamicTitleBar === 'function') syncDynamicTitleBar();
+            } catch (_) {}
         }
 
         // ---------- Helper umum: escape HTML ----------
@@ -28439,9 +28539,10 @@ END $$;</div>
                     ? window.location.host
                     : 'localhost';
             }
-            const namaDatabase = (typeof activeDatabaseName === 'string' && activeDatabaseName.trim())
+            const resolvedDb = (typeof activeDatabaseName === 'string' && activeDatabaseName.trim())
                 ? activeDatabaseName.trim().toUpperCase()
-                : 'DEFAULT';
+                : ((typeof resolveStoredActiveDatabaseName === 'function') ? resolveStoredActiveDatabaseName() : '');
+            const namaDatabase = resolvedDb || 'DEFAULT';
             const safeEsc = (v) => (typeof esc === 'function')
                 ? esc(v)
                 : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41495,6 +41596,8 @@ END $$;</div>
             if (!appState || !fifo || !Array.isArray(appState.items)) return false;
             const tid = window.FifoEngine?.getTenantId?.() || 'DEFAULT';
             const defWh = (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM';
+            const rawWhFilter = String(opts?.warehouseFilter || 'ALL').trim().toUpperCase();
+            const isWhFiltered = rawWhFilter && rawWhFilter !== 'ALL' && rawWhFilter !== '*';
             const targetSet = Array.isArray(itemCodes) && itemCodes.length > 0
                 ? new Set(itemCodes.map(c => String(c || '').trim().toUpperCase()).filter(Boolean))
                 : null;
@@ -41505,6 +41608,14 @@ END $$;</div>
             );
             validWhSet.add(String(defWh).trim().toUpperCase() || 'UTM');
             validWhSet.add('UTM');
+            if (isWhFiltered) validWhSet.add(rawWhFilter);
+
+            const mutationHistoryInfo = (typeof window.FifoEngine?.collectItemsWithMutationHistory === 'function')
+                ? window.FifoEngine.collectItemsWithMutationHistory(appState)
+                : null;
+            const mutationHistorySet = mutationHistoryInfo instanceof Set
+                ? mutationHistoryInfo
+                : (mutationHistoryInfo?.docItemSet instanceof Set ? mutationHistoryInfo.docItemSet : null);
 
             const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
             const allLayers = (fifo.stockLayers || []).filter(sl => sl && (!sl.tenant_id || sl.tenant_id === tid));
@@ -41518,11 +41629,27 @@ END $$;</div>
                 const ck = String(master.code).trim().toUpperCase();
                 if (targetSet && !targetSet.has(ck)) continue;
 
-                const itemLayers = allLayers
+                const allItemLayers = allLayers
                     .filter(sl => String(sl.item_code || '').trim().toUpperCase() === ck)
                     .sort((a, b) => ((Date.parse(a.trx_timestamp) || 0) - (Date.parse(b.trx_timestamp) || 0)) || ((Number(a.id) || 0) - (Number(b.id) || 0)));
-                const itemDeficits = allDeficitAllocs.filter(al => String(al.item_code || '').trim().toUpperCase() === ck);
-                if (itemLayers.length === 0 && itemDeficits.length === 0 && !(opts && opts.zeroMissing && targetSet && targetSet.has(ck))) continue;
+                const allItemDeficits = allDeficitAllocs.filter(al => String(al.item_code || '').trim().toUpperCase() === ck);
+
+                const itemLayers = isWhFiltered
+                    ? allItemLayers.filter(sl => (String(sl.warehouse_code || defWh || 'UTM').trim().toUpperCase() || 'UTM') === rawWhFilter)
+                    : allItemLayers;
+                const itemDeficits = isWhFiltered
+                    ? allItemDeficits.filter(al => (String(al.warehouse_code || defWh || 'UTM').trim().toUpperCase() || 'UTM') === rawWhFilter)
+                    : allItemDeficits;
+
+                // Lindungi stok awal Master Item yang belum memiliki riwayat mutasi stok sama sekali
+                const hasMutationHistory = mutationHistorySet ? mutationHistorySet.has(ck) : (allItemLayers.length > 0 || allItemDeficits.length > 0);
+                const existingMasterStock = isWhFiltered
+                    ? (Number(master.stockByLoc?.[rawWhFilter]) || 0)
+                    : (Number(master.stock) || 0);
+                if (itemLayers.length === 0 && itemDeficits.length === 0) {
+                    if (!hasMutationHistory && existingMasterStock > 0) continue;
+                    if (!(opts && opts.zeroMissing && targetSet && targetSet.has(ck))) continue;
+                }
 
                 const whTotals = new Map();
                 for (const sl of itemLayers) {
@@ -41537,24 +41664,34 @@ END $$;</div>
                 if (!master.stockByLoc || typeof master.stockByLoc !== 'object') {
                     master.stockByLoc = {};
                 }
-                Object.keys(master.stockByLoc).forEach(k => {
-                    const ku = String(k || '').trim().toUpperCase();
-                    if (!validWhSet.has(ku) && !whTotals.has(ku)) {
-                        delete master.stockByLoc[k];
-                        anyChanged = true;
-                    } else if (!whTotals.has(ku) && (Number(master.stockByLoc[k]) || 0) !== 0) {
-                        master.stockByLoc[k] = 0;
-                        anyChanged = true;
-                    }
-                });
-                whTotals.forEach((remQty, wh) => {
+                if (isWhFiltered) {
+                    const remQty = whTotals.get(rawWhFilter) || 0;
                     const rounded = Math.round(remQty * 10000) / 10000;
                     const effVal = allowNeg ? rounded : Math.max(0, rounded);
-                    if ((Number(master.stockByLoc[wh]) || 0) !== effVal) {
-                        master.stockByLoc[wh] = effVal;
+                    if ((Number(master.stockByLoc[rawWhFilter]) || 0) !== effVal) {
+                        master.stockByLoc[rawWhFilter] = effVal;
                         anyChanged = true;
                     }
-                });
+                } else {
+                    Object.keys(master.stockByLoc).forEach(k => {
+                        const ku = String(k || '').trim().toUpperCase();
+                        if (!validWhSet.has(ku) && !whTotals.has(ku)) {
+                            delete master.stockByLoc[k];
+                            anyChanged = true;
+                        } else if (!whTotals.has(ku) && (Number(master.stockByLoc[k]) || 0) !== 0) {
+                            master.stockByLoc[k] = 0;
+                            anyChanged = true;
+                        }
+                    });
+                    whTotals.forEach((remQty, wh) => {
+                        const rounded = Math.round(remQty * 10000) / 10000;
+                        const effVal = allowNeg ? rounded : Math.max(0, rounded);
+                        if ((Number(master.stockByLoc[wh]) || 0) !== effVal) {
+                            master.stockByLoc[wh] = effVal;
+                            anyChanged = true;
+                        }
+                    });
+                }
 
                 const nextStock = Math.round(Object.values(master.stockByLoc).reduce((s, v) => {
                     const n = Number(v) || 0;
@@ -41565,7 +41702,8 @@ END $$;</div>
                     anyChanged = true;
                 }
 
-                const oldestActive = itemLayers.find(sl => (Number(sl.qty_remaining) || 0) > 0 && (Number(sl.unit_cost) || 0) > 0);
+                const oldestActive = itemLayers.find(sl => (Number(sl.qty_remaining) || 0) > 0 && (Number(sl.unit_cost) || 0) > 0)
+                    || allItemLayers.find(sl => (Number(sl.qty_remaining) || 0) > 0 && (Number(sl.unit_cost) || 0) > 0);
                 if (oldestActive) {
                     const nextCost = Math.round(Number(oldestActive.unit_cost) || 0);
                     if (nextCost > 0 && (Number(master.cost) || 0) !== nextCost) {
@@ -79240,7 +79378,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const step = async (name, fn) => {
                 try { await fn(); } catch (e) { console.error('Langkah awal gagal [' + name + ']:', e); }
             };
-            // Sinkronkan daftar database dari server (.data/tenants/*.json) & pilih otomatis database aktif server bila sessionStorage belum diset
+            // Sinkronkan database aktif dari URL/sessionStorage/localStorage ke server terlebih dahulu
+            if (activeDatabaseName) {
+                await step('notify-db', () => notifyServerActiveDatabase(activeDatabaseName));
+            }
+            // Sinkronkan daftar database dari server (SQLite + .data/tenants/*.json) & pilih otomatis database aktif server bila belum diset
             await step('tenants', () => syncServerTenantsList({ autoSelectServerActiveIfUnset: true }));
             try { applyDatabaseVisualIdentity(activeDatabaseName); } catch (e) {}
             try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} // cegah browser menghapus data otomatis

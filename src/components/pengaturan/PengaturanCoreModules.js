@@ -738,6 +738,12 @@
                             <div class="text-base font-mono font-bold ${deficits.length > 0 ? 'text-rose-700' : 'text-emerald-700'}">${fmtNum(deficits.length)}</div>
                         </div>
                     </div>
+                    ${Number(summary.preservedInitialMasterCount) > 0 ? `
+                        <div class="mt-2.5 bg-sky-50 border border-sky-200 text-sky-900 rounded px-3 py-1.5 text-[11px]">
+                            <i class="fas fa-shield-alt mr-1 text-sky-700"></i>
+                            <b>${fmtNum(summary.preservedInitialMasterCount)}</b> stok awal Master Data (<code>INITIAL_MASTER</code>) tanpa dokumen mutasi berhasil dipertahankan dan tidak di-nol-kan.
+                        </div>
+                    ` : ''}
                     ${deficitTableHtml}
                 </div>
                 <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex justify-end gap-2">
@@ -750,23 +756,61 @@
         document.body.appendChild(overlay);
     }
 
+    async function runAksEngine(warehouseCode = 'ALL', opts = {}) {
+        const whRaw = String(warehouseCode || 'ALL').trim().toUpperCase();
+        const isAll = !whRaw || whRaw === 'ALL' || whRaw === 'SEMUA';
+        const effectiveWh = isAll ? 'ALL' : whRaw;
+        const onProgress = typeof opts?.onProgress === 'function' ? opts.onProgress : null;
+        const skipSave = Boolean(opts?.skipSave);
+
+        let recalcRes = {
+            ok: true,
+            warehouse: effectiveWh,
+            itemCount: 0,
+            itemCodes: [],
+            recalculatedPairs: 0,
+            rebuiltPairs: 0,
+            preservedInitialMasterCount: 0,
+            deficitEvents: 0,
+            deficitItems: []
+        };
+
+        if (global.FifoEngine && typeof global.FifoEngine.recalculateAllItemsFifo === 'function') {
+            recalcRes = await global.FifoEngine.recalculateAllItemsFifo(effectiveWh, {
+                allowDeficitScan: true,
+                skipCloudSync: true,
+                reconcileDocs: true,
+                onProgress
+            });
+        }
+
+        if (onProgress) onProgress(82, 'Menyinkronkan saldo akhir Master Item...');
+        if (typeof global.syncMasterItemsFromFifoMirror === 'function') {
+            global.syncMasterItemsFromFifoMirror(null, { warehouseFilter: effectiveWh });
+        }
+
+        if (onProgress) onProgress(90, 'Memperbarui status Jml Terima pesanan (SO/PO)...');
+        const ordersUpdated = recalcOrdersReceivedQtyForAks();
+
+        if (!skipSave && typeof global.saveAppState === 'function') {
+            if (onProgress) onProgress(95, 'Menyimpan hasil rekalkulasi...');
+            await global.saveAppState();
+        }
+
+        return {
+            ...recalcRes,
+            warehouse: effectiveWh,
+            ordersUpdated
+        };
+    }
+
     async function runAksAnalisa() {
         if (_aksRunning) return;
         _aksRunning = true;
         _aksState.selectedCode = '';
         global.PengaturanModule.renderPane('analisa_sistem');
         try {
-            let recalcRes = { ok: true, itemCount: 0, recalculatedPairs: 0, deficitEvents: 0, deficitItems: [] };
-            if (global.FifoEngine && typeof global.FifoEngine.recalculateAllItemsFifo === 'function') {
-                recalcRes = await global.FifoEngine.recalculateAllItemsFifo('ALL', { allowDeficitScan: true });
-            }
-            if (typeof global.syncMasterItemsFromFifoMirror === 'function') {
-                global.syncMasterItemsFromFifoMirror();
-            }
-            const ordersUpdated = recalcOrdersReceivedQtyForAks();
-            if (typeof global.saveAppState === 'function') {
-                await global.saveAppState();
-            }
+            const recalcRes = await runAksEngine('ALL');
             const totalItemsChecked = Math.max(
                 Number(recalcRes?.itemCount) || 0,
                 (global.appState?.items || []).filter(it => !global.FifoEngine?.isExemptItem?.(it)).length
@@ -774,17 +818,22 @@
             const summary = {
                 itemCount: totalItemsChecked,
                 recalculatedPairs: Number(recalcRes?.recalculatedPairs) || 0,
+                rebuiltPairs: Number(recalcRes?.rebuiltPairs) || 0,
+                preservedInitialMasterCount: Number(recalcRes?.preservedInitialMasterCount) || 0,
                 deficitEvents: Number(recalcRes?.deficitEvents) || 0,
                 deficitItems: Array.isArray(recalcRes?.deficitItems) ? recalcRes.deficitItems : [],
-                ordersUpdated
+                ordersUpdated: Number(recalcRes?.ordersUpdated) || 0
             };
             global.PengaturanStore.addActivityLog(
                 'Analisa Kesalahan Sistem',
                 'Edit',
-                `AKS & rekalkulasi FIFO/LIFO/AVG selesai (${summary.itemCount} item, ${summary.recalculatedPairs} pasangan item-gudang, ${summary.deficitItems.length} minus, ${summary.ordersUpdated} SO/PO diperbarui).`
+                `AKS & rekalkulasi FIFO/LIFO/AVG selesai (${summary.itemCount} item, ${summary.recalculatedPairs} pasangan item-gudang, ${summary.preservedInitialMasterCount} INITIAL_MASTER dipertahankan, ${summary.deficitItems.length} minus, ${summary.ordersUpdated} SO/PO diperbarui).`
             );
             _aksRunning = false;
             global.PengaturanModule.renderPane('analisa_sistem');
+            if (typeof global.refreshAllUI === 'function') {
+                try { global.refreshAllUI(); } catch (_) {}
+            }
             showAksReportModal(summary);
             toast('Analisa Kesalahan Sistem dan rekalkulasi FIFO selesai.', 'success');
         } catch (err) {
@@ -1625,6 +1674,8 @@
         searchAks,
         selectAksItem,
         runAksAnalisa,
+        runAksEngine,
+        recalcOrdersReceivedQtyForAks,
         openKartuStokFromAks,
         renderModulTerbuka,
         selectOpenModuleRow,

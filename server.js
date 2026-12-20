@@ -146,12 +146,17 @@ app.use(express.json({ limit: '25mb' }));
 app.use('/api', (req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-db-name, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-db-name, X-Database-Name, Authorization');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
 });
+
+function getRequestedDbFromHeaders(req) {
+  const raw = req?.headers?.['x-database-name'] || req?.headers?.['x-db-name'] || '';
+  return normalizeTenantDbName(raw);
+}
 
 function listCombinedDatabases() {
   const seen = new Set();
@@ -190,11 +195,12 @@ function listCombinedDatabases() {
 }
 
 // Endpoint kompatibel: daftar database aktif
-app.get('/api/databases', (_req, res) => {
+app.get('/api/databases', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const items = listCombinedDatabases();
-    const activeDatabase = resolveServerActiveDatabase(items);
+    const headerDb = getRequestedDbFromHeaders(req);
+    const activeDatabase = headerDb || resolveServerActiveDatabase(items);
     res.json({
       ok: true,
       serverBootId: SERVER_BOOT_ID,
@@ -207,10 +213,11 @@ app.get('/api/databases', (_req, res) => {
 });
 
 // Endpoint kompatibel: ambil database yang sedang aktif
-app.get('/api/databases/active', (_req, res) => {
+app.get('/api/databases/active', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const items = listCombinedDatabases();
-  const activeDatabase = resolveServerActiveDatabase(items);
+  const headerDb = getRequestedDbFromHeaders(req);
+  const activeDatabase = headerDb || resolveServerActiveDatabase(items);
   res.json({
     ok: true,
     activeDatabase,
@@ -221,7 +228,7 @@ app.get('/api/databases/active', (_req, res) => {
 // Endpoint kompatibel: pilih / aktifkan database
 app.post('/api/databases/select', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const raw = req.body?.name || req.body?.dbName || req.body?.database || req.body?.tenantId;
+  const raw = req.body?.name || req.body?.dbName || req.body?.database || req.body?.tenantId || req.headers?.['x-database-name'] || req.headers?.['x-db-name'];
   const clean = normalizeTenantDbName(raw);
   if (!clean) {
     return res.status(400).json({ ok: false, error: 'Nama database tidak valid.' });
@@ -331,7 +338,7 @@ app.use(express.static(__dirname, {
   }
 }));
 
-app.get('/api/tenants', (_req, res) => {
+app.get('/api/tenants', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const files = fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR) : [];
@@ -355,7 +362,31 @@ app.get('/api/tenants', (_req, res) => {
         size: stat ? stat.size : 0
       });
     }
-    const activeDatabase = resolveServerActiveDatabase(databases);
+    // Gabungkan database SQLite (.db) agar database seperti ERA_POS ikut terbaca valid oleh frontend
+    try {
+      const combined = listCombinedDatabases();
+      for (const item of combined) {
+        if (!item?.name || seen.has(item.name)) continue;
+        seen.add(item.name);
+        let stat = null;
+        if (item.source === 'sqlite') {
+          try {
+            const dbPath = path.join(dbModule.getDataDir(), `${item.name}.db`);
+            if (fs.existsSync(dbPath)) stat = fs.statSync(dbPath);
+          } catch (_) {}
+        }
+        databases.push({
+          name: item.name,
+          tenantId: `tenant_${item.name}`,
+          source: item.source,
+          updatedAt: stat ? stat.mtime.toISOString() : null,
+          mtimeMs: stat ? stat.mtimeMs : 0,
+          size: stat ? stat.size : 0
+        });
+      }
+    } catch (_) {}
+    const headerDb = getRequestedDbFromHeaders(req);
+    const activeDatabase = headerDb || resolveServerActiveDatabase(databases);
     databases.sort((a, b) => a.name.localeCompare(b.name));
     res.json({
       ok: true,
@@ -370,7 +401,7 @@ app.get('/api/tenants', (_req, res) => {
 
 app.post('/api/tenants/active', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const raw = req.body?.database || req.body?.tenantId || req.body?.name;
+  const raw = req.body?.database || req.body?.tenantId || req.body?.name || req.body?.dbName || req.headers?.['x-database-name'] || req.headers?.['x-db-name'];
   const clean = setServerActiveDatabase(raw);
   if (!clean) {
     return res.status(400).json({ ok: false, error: 'Nama database tidak valid' });

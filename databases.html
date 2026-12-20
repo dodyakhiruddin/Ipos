@@ -1943,13 +1943,18 @@
         }
 
         const activeUser = data.user || { username, role: 'Administrator' };
+        const cleanPendingDb = String(pendingDbName || '').trim().toUpperCase();
         try {
-          sessionStorage.setItem(ACTIVE_DB_KEY, pendingDbName);
-          sessionStorage.setItem(INDEX_ACTIVE_DB_KEY, pendingDbName);
+          sessionStorage.setItem(ACTIVE_DB_KEY, cleanPendingDb);
+          sessionStorage.setItem(INDEX_ACTIVE_DB_KEY, cleanPendingDb);
           sessionStorage.setItem(ACTIVE_USER_KEY, JSON.stringify(activeUser));
         } catch (_) {}
+        try {
+          localStorage.setItem(ACTIVE_DB_KEY, cleanPendingDb);
+          localStorage.setItem(INDEX_ACTIVE_DB_KEY, cleanPendingDb);
+        } catch (_) {}
 
-        await openSelectedDatabase(pendingDbName);
+        await openSelectedDatabase(cleanPendingDb);
       } catch (err) {
         errEl.textContent = `Gagal terhubung ke server: ${err.message || 'Koneksi terputus'}`;
         errEl.classList.add('show');
@@ -1969,6 +1974,16 @@
         sessionStorage.setItem(ACTIVE_DB_KEY, cleanDb);
         sessionStorage.setItem(INDEX_ACTIVE_DB_KEY, cleanDb);
       } catch (_) {}
+      try {
+        localStorage.setItem(ACTIVE_DB_KEY, cleanDb);
+        localStorage.setItem(INDEX_ACTIVE_DB_KEY, cleanDb);
+      } catch (_) {}
+
+      const dbHeaders = {
+        'Content-Type': 'application/json',
+        'X-Database-Name': cleanDb,
+        'x-db-name': cleanDb
+      };
 
       // Beri tahu backend database aktif (kompatibel /api/databases/select & fallback /api/tenants/active)
       try {
@@ -1976,7 +1991,7 @@
           `${baseUrl}/api/databases/select`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: dbHeaders,
             body: JSON.stringify({ name: cleanDb, dbName: cleanDb, database: cleanDb })
           },
           3000
@@ -1987,8 +2002,8 @@
             `${baseUrl}/api/tenants/active`,
             {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ database: cleanDb })
+              headers: dbHeaders,
+              body: JSON.stringify({ database: cleanDb, name: cleanDb })
             },
             2500
           );

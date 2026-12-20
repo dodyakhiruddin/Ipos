@@ -926,7 +926,14 @@ export async function migrateExistingStockToFifo(rawTid, params = {}) {
 
 function isOpeningDocNo(docNo) {
   const d = String(docNo || '').trim().toUpperCase();
-  return d === 'SALDO-AWAL' || d === 'MIGRASI-SALDO-AWAL';
+  return d === 'SALDO-AWAL' || d === 'MIGRASI-SALDO-AWAL' || d === 'INITIAL_MASTER' || d === 'INITIAL-MASTER';
+}
+
+function isInitialMasterLayer(layer) {
+  if (!layer) return false;
+  const doc = String(layer.source_doc_no || '').trim().toUpperCase();
+  const src = String(layer.source_type || '').trim().toUpperCase();
+  return doc === 'INITIAL_MASTER' || doc === 'INITIAL-MASTER' || src === 'INITIAL_MASTER';
 }
 
 export async function reconcileOpeningLayers(rawTid, params = {}) {
@@ -1310,6 +1317,10 @@ export async function recalculateAllFifo(rawTid, params = {}) {
   const fallbackMap = (params.fallback_costs && typeof params.fallback_costs === 'object') ? params.fallback_costs : {};
   const hppMethodsMap = (params.hpp_methods && typeof params.hpp_methods === 'object') ? params.hpp_methods : {};
   const docTimestamps = (params.doc_timestamps && typeof params.doc_timestamps === 'object') ? params.doc_timestamps : {};
+  const initialMasterLayers = Array.isArray(params.initial_master_layers || params.initialMasterLayers)
+    ? (params.initial_master_layers || params.initialMasterLayers)
+    : [];
+  const defaultOpeningTs = parseTimestampIso(params.default_opening_timestamp || '2000-01-01T00:00:00.000Z');
 
   return withFifoLock(`${tid}::RECALC_ALL`, async () => {
     const store = readFifoStore(tid);
@@ -1337,6 +1348,58 @@ export async function recalculateAllFifo(rawTid, params = {}) {
       const wh = normWarehouse(al.warehouse_code);
       if (!item || (!isAll && wh !== whFilterRaw)) continue;
       pairSet.add(`${item}::${wh}`);
+    }
+
+    // Lindungi stok awal Master Data (INITIAL_MASTER) untuk barang tanpa riwayat transaksi mutasi sama sekali
+    let preservedInitialMasterCount = 0;
+    for (const raw of initialMasterLayers) {
+      const item = normCode(raw?.item_code || raw?.code);
+      const wh = normWarehouse(raw?.warehouse_code || raw?.warehouse || 'UTM');
+      const qty = roundQty(raw?.qty ?? raw?.stock ?? 0);
+      const unitCost = roundCost(raw?.unit_cost ?? raw?.cost ?? 0);
+      if (!item || qty <= 0 || (!isAll && wh !== whFilterRaw)) continue;
+
+      const existingLayers = (clone.stock_layers || []).filter(sl =>
+        sl.tenant_id === tid && normCode(sl.item_code) === item && normWarehouse(sl.warehouse_code) === wh
+      );
+      const hasAllocs = (clone.stock_layer_allocations || []).some(al =>
+        al.tenant_id === tid && normCode(al.item_code) === item && normWarehouse(al.warehouse_code) === wh
+      );
+      const hasNonInitialLayer = existingLayers.some(sl => !isInitialMasterLayer(sl));
+      if (hasAllocs || hasNonInitialLayer) continue;
+
+      const existingInit = existingLayers.find(sl => isInitialMasterLayer(sl));
+      const ts = parseTimestampIso(raw?.trx_timestamp || defaultOpeningTs);
+      if (existingInit) {
+        existingInit.source_type = 'INITIAL_MASTER';
+        existingInit.source_doc_no = 'INITIAL_MASTER';
+        existingInit.source_detail_id = `INITIAL_MASTER#${wh}#${item}`;
+        existingInit.qty_in = qty;
+        existingInit.qty_remaining = qty;
+        existingInit.unit_cost = unitCost;
+        if (existingLayers.length > 1) {
+          clone.stock_layers = (clone.stock_layers || []).filter(sl =>
+            !(sl.tenant_id === tid && normCode(sl.item_code) === item && normWarehouse(sl.warehouse_code) === wh && sl.id !== existingInit.id)
+          );
+        }
+      } else {
+        clone.stock_layers.push({
+          id: clone.nextLayerId++,
+          tenant_id: tid,
+          item_code: item,
+          warehouse_code: wh,
+          source_type: 'INITIAL_MASTER',
+          source_doc_no: 'INITIAL_MASTER',
+          source_detail_id: `INITIAL_MASTER#${wh}#${item}`,
+          trx_timestamp: ts,
+          qty_in: qty,
+          qty_remaining: qty,
+          unit_cost: unitCost,
+          created_at: new Date().toISOString()
+        });
+      }
+      pairSet.add(`${item}::${wh}`);
+      preservedInitialMasterCount++;
     }
 
     const results = [];
@@ -1381,6 +1444,7 @@ export async function recalculateAllFifo(rawTid, params = {}) {
       tenant_id: tid,
       warehouse_code: isAll ? 'ALL' : whFilterRaw,
       recalculated_pairs: results.length,
+      preserved_initial_master_count: preservedInitialMasterCount,
       item_codes: Array.from(touchedItems),
       deficit_events: totalDeficits,
       deficit_items: deficitItems,
@@ -1982,7 +2046,8 @@ export async function rebuildPairsFromDocuments(rawTid, params = {}) {
           });
         }
 
-        const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost);
+        const pairMethod = normHppMethod(pair.hpp_method || pair.hppMethod || 'FIFO');
+        const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost, pairMethod);
         rebuiltCount++;
         rebuiltItems.add(item);
         for (const [docNo, hppVal] of Object.entries(r?.doc_hpp_map || {})) {
