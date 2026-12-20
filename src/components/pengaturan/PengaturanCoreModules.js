@@ -1375,7 +1375,7 @@
         const ITM = global.IconThemeManager;
         const S = global.PengaturanStore;
         if (!ITM) return;
-        const chosen = ITM.setTheme(themeId);
+        const chosen = ITM.setTheme(themeId, { skipPersist: true });
         const meta = ITM.getThemeMeta(chosen);
         if (S) {
             S.addActivityLog('Tema Ikon', 'Edit', `Mengganti tema ikon menu & ribbon ke "${meta.name}".`);
@@ -1432,13 +1432,11 @@
     // =========================================================================
     let _logFilter = { from: '', to: '', user: 'ALL', action: 'ALL', q: '' };
 
-    function renderLogAktivitas() {
-        const S = global.PengaturanStore;
-        S.ensureConfig();
-        const logs = Array.isArray(global.appState?.activityLogs) ? global.appState.activityLogs : [];
-        const users = [...new Set(logs.map(l => l.user).filter(Boolean))].sort();
-
-        const filtered = logs.filter(l => {
+    function getFilteredActivityLogs(logsInput) {
+        const logs = Array.isArray(logsInput)
+            ? logsInput
+            : (Array.isArray(global.appState?.activityLogs) ? global.appState.activityLogs : []);
+        return logs.filter(l => {
             const d = String(l.time || '').slice(0, 10);
             if (_logFilter.from && d < _logFilter.from) return false;
             if (_logFilter.to && d > _logFilter.to) return false;
@@ -1450,6 +1448,15 @@
             }
             return true;
         });
+    }
+
+    function renderLogAktivitas() {
+        const S = global.PengaturanStore;
+        S.ensureConfig();
+        const logs = Array.isArray(global.appState?.activityLogs) ? global.appState.activityLogs : [];
+        const users = [...new Set(logs.map(l => l.user).filter(Boolean))].sort();
+
+        const filtered = getFilteredActivityLogs(logs);
 
         const tbody = filtered.map(l => {
             const actCls = l.action === 'Hapus' ? 'text-rose-700 font-bold'
@@ -1537,17 +1544,21 @@
     }
 
     function exportLogCsv() {
-        const logs = Array.isArray(global.appState?.activityLogs) ? global.appState.activityLogs : [];
+        const filtered = getFilteredActivityLogs();
         const rows = [['Waktu', 'Nama User', 'Modul/Menu', 'Jenis Aksi', 'Detail Keterangan']].concat(
-            logs.map(l => [l.time, l.user, l.module, l.action, l.detail])
+            filtered.map(l => [l.time, l.user, l.module, l.action, l.detail])
         );
         const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
+        a.href = url;
         a.download = `Log_Aktivitas_${global.activeDatabaseName || 'ERAPOS'}.csv`;
+        document.body.appendChild(a);
         a.click();
-        toast('Log Aktivitas berhasil diekspor ke CSV.', 'success');
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`Log Aktivitas (${filtered.length} baris) berhasil diekspor ke CSV.`, 'success');
     }
 
     // =========================================================================

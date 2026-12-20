@@ -48,9 +48,35 @@ import('./server.js').catch((err) => {
 
 let mainWindow = null;
 const extraWindows = new Set();
+let activationWin = null;
 let serverPanelWin = null;
 let tray = null;
 let isQuitting = false;
+
+// Jendela khusus halaman aktivasi lisensi (activation.html memakai require('electron') langsung)
+function openActivationWindow() {
+  if (activationWin && !activationWin.isDestroyed()) {
+    activationWin.show();
+    activationWin.focus();
+    return;
+  }
+  activationWin = new BrowserWindow({
+    width: 680,
+    height: 520,
+    resizable: false,
+    autoHideMenuBar: true,
+    title: 'EraPOS - Aktivasi Lisensi',
+    icon: getSafeIcon(),
+    webPreferences: {
+      nodeIntegration: true,
+      contextIsolation: false
+    }
+  });
+  activationWin.loadFile('activation.html');
+  activationWin.on('closed', () => {
+    activationWin = null;
+  });
+}
 
 // Mengizinkan semua pop-up cetak faktur/struk (window.open) di dalam aplikasi .exe
 function configurePrintPopupHandler(targetWin) {
@@ -63,8 +89,9 @@ function configurePrintPopupHandler(targetWin) {
       autoHideMenuBar: true,
       icon: getSafeIcon(),
       webPreferences: {
-        nodeIntegration: true,
-        contextIsolation: false
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true
       }
     }
   }));
@@ -74,10 +101,7 @@ function configurePrintPopupHandler(targetWin) {
 function openNewDatabaseWindow() {
   const lic = checkLicenseStatus(app.getPath('userData'));
   if (lic.status === 'EXPIRED') {
-    createCashierWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.loadFile('activation.html');
-    }
+    openActivationWindow();
     return;
   }
 
@@ -91,8 +115,9 @@ function openNewDatabaseWindow() {
     title: titleSuffix,
     icon: getSafeIcon(),
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true
     }
   });
 
@@ -113,6 +138,11 @@ function createCashierWindow() {
   }
 
   const lic = checkLicenseStatus(app.getPath('userData'));
+  if (lic.status === 'EXPIRED') {
+    openActivationWindow();
+    return;
+  }
+
   const titleSuffix = lic.status === 'ACTIVE'
     ? 'EraPOS - Sistem Kasir, Stok FIFO & Akuntansi'
     : `EraPOS - VERSI TRIAL (${lic.usedTrx || 0}/${lic.maxTrx || 50} Transaksi)`;
@@ -123,18 +153,14 @@ function createCashierWindow() {
     title: titleSuffix,
     icon: getSafeIcon(),
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true
     }
   });
 
   configurePrintPopupHandler(mainWindow);
-
-  if (lic.status === 'EXPIRED') {
-    mainWindow.loadFile('activation.html');
-  } else {
-    mainWindow.loadURL('http://localhost:3010/databases');
-  }
+  mainWindow.loadURL('http://localhost:3010/databases');
 
   let retryCount = 0;
   const MAX_RETRIES = 3;
@@ -275,9 +301,17 @@ app.whenReady().then(() => {
   ipcMain.handle('submit-serial', (_e, serial) => {
     const res = activateSerial(app.getPath('userData'), serial);
     if (res.success) {
+      if (activationWin && !activationWin.isDestroyed()) {
+        activationWin.close();
+        activationWin = null;
+      }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.setTitle('EraPOS - Sistem Kasir, Stok FIFO & Akuntansi');
         mainWindow.loadURL('http://localhost:3010/databases');
+        mainWindow.show();
+        mainWindow.focus();
+      } else {
+        createCashierWindow();
       }
       if (serverPanelWin && !serverPanelWin.isDestroyed()) {
         serverPanelWin.reload();
@@ -333,10 +367,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('open-device-activation', () => {
-    createCashierWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.loadFile('activation.html');
-    }
+    openActivationWindow();
   });
 
   ipcMain.on('open-cashier-window', () => {
@@ -451,9 +482,7 @@ app.whenReady().then(() => {
         {
           label: 'Aktivasi Serial Key',
           click: () => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.loadFile('activation.html');
-            }
+            openActivationWindow();
           }
         },
         {

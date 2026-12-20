@@ -192,7 +192,7 @@
             const pad = n => String(n).padStart(2, '0');
             const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
             st.activityLogs.unshift({
-                id: 'LOG-' + Date.now(),
+                id: 'LOG-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                 time: ts,
                 user,
                 module: moduleName,
@@ -384,7 +384,7 @@
         const users = Array.isArray(st.users) ? st.users : [];
         const admins = users.filter(u => u && String(u.role || '').toUpperCase() === 'ADMIN');
         if (admins.length === 0) {
-            return pw === 'admin' ? { ok: true } : { ok: false, reason: 'Password Admin tidak valid.' };
+            return { ok: false, reason: 'Tidak ada akun ADMIN aktif yang terdaftar. Daftarkan akun ADMIN terlebih dahulu.' };
         }
         for (const adm of admins) {
             if (typeof global.verifyPassword === 'function') {

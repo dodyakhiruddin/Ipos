@@ -1,6 +1,7 @@
 import { checkLicenseStatus } from './licenseManager.js';
 import dbModule from './db.js';
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -142,11 +143,96 @@ function broadcastTenantUpdate(tid, rec) {
 
 app.use(express.json({ limit: '25mb' }));
 
-// Izinkan akses lintas host/port (LAN client seperti http://192.168.x.x:3010 atau Electron file://)
+const ALLOWED_EXTRA_ORIGINS = new Set(
+  String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+);
+
+function isAllowedCorsOrigin(origin, reqHost) {
+  if (!origin || origin === 'null') return false;
+  if (ALLOWED_EXTRA_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (reqHost && parsed.host.toLowerCase() === String(reqHost).toLowerCase()) return true;
+    const isLoopback = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (isLoopback && (!parsed.port || Number(parsed.port) === PORT)) return true;
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
+
+function timingSafeTextEqual(a, b) {
+  const bufA = Buffer.from(String(a ?? ''), 'utf8');
+  const bufB = Buffer.from(String(b ?? ''), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyStoredPassword(stored, plain) {
+  const s = String(stored ?? '');
+  const p = String(plain ?? '');
+  if (!s || !p) return false;
+  if (s.startsWith('pbkdf2$')) {
+    const parts = s.split('$');
+    if (parts.length !== 4) return false;
+    const iter = parseInt(parts[1], 10);
+    if (!(iter > 0) || iter > 10000000) return false;
+    try {
+      const salt = Buffer.from(parts[2], 'hex');
+      const expected = Buffer.from(parts[3], 'hex');
+      if (!salt.length || !expected.length) return false;
+      const derived = crypto.pbkdf2Sync(p, salt, iter, expected.length, 'sha256');
+      return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+    } catch (_) {
+      return false;
+    }
+  }
+  return timingSafeTextEqual(s, p);
+}
+
+function findTenantIdForDb(dbName) {
+  const clean = normalizeTenantDbName(dbName);
+  if (!clean) return null;
+  const candidates = [`tenant_${clean}`, clean];
+  for (const cand of candidates) {
+    const safe = sanitizeTenantId(cand);
+    if (!safe) continue;
+    const fp = getTenantFilePath(safe);
+    if (fp && fs.existsSync(fp)) return safe;
+  }
+  return null;
+}
+
+function deleteTenantFile(tid) {
+  const safe = sanitizeTenantId(tid);
+  if (!safe) return false;
+  const fp = getTenantFilePath(safe);
+  tenantCache.delete(safe);
+  if (fp && fs.existsSync(fp)) {
+    fs.unlinkSync(fp);
+    return true;
+  }
+  return false;
+}
+
+// Batasi CORS hanya ke origin same-host, loopback lokal, atau daftar ALLOWED_ORIGINS
 app.use('/api', (req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-db-name, X-Database-Name, Authorization');
+  const origin = req.headers.origin;
+  const allowed = isAllowedCorsOrigin(origin, req.headers.host);
+  if (origin) {
+    res.setHeader('Vary', 'Origin');
+    if (allowed) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-db-name, X-Database-Name, Authorization');
+    } else if (req.method === 'OPTIONS') {
+      return res.status(403).json({ ok: false, error: 'Origin tidak diizinkan oleh kebijakan CORS.' });
+    }
+  }
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
@@ -235,14 +321,94 @@ app.post('/api/databases/select', (req, res) => {
   }
   try {
     // Jika file SQLite ada, buka/validasi tanpa mengubah skema
-    const dbPath = path.join(dbModule.getDataDir(), `${clean}.db`);
-    if (fs.existsSync(dbPath)) {
+    const dbPath = path.resolve(dbModule.getDataDir(), `${clean}.db`);
+    if (dbPath.startsWith(path.resolve(dbModule.getDataDir()) + path.sep) && fs.existsSync(dbPath)) {
       dbModule.getDatabase(clean);
     }
     setServerActiveDatabase(clean);
     return res.json({ ok: true, activeDatabase: clean, database: clean, serverBootId: SERVER_BOOT_ID });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'Gagal memilih database.' });
+  }
+});
+
+// Endpoint buat database tenant baru secara aman
+app.post('/api/databases', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const raw = req.body?.name || req.body?.dbName || req.body?.database || '';
+  const clean = normalizeTenantDbName(raw);
+  if (!clean) {
+    return res.status(400).json({ ok: false, error: 'Nama database tidak valid (gunakan huruf, angka, garis bawah, atau tanda hubung).' });
+  }
+  try {
+    const existingTid = findTenantIdForDb(clean);
+    const dbDir = path.resolve(dbModule.getDataDir());
+    const sqlitePath = path.resolve(dbDir, `${clean}.db`);
+    const sqliteExists = sqlitePath.startsWith(dbDir + path.sep) && fs.existsSync(sqlitePath);
+    if (existingTid || sqliteExists) {
+      return res.status(409).json({ ok: false, error: `Database "${clean}" sudah ada.` });
+    }
+    const tid = sanitizeTenantId(`tenant_${clean}`);
+    if (!tid) {
+      return res.status(400).json({ ok: false, error: 'Tenant ID tidak valid.' });
+    }
+    const nextRec = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      payload: {
+        settings: {
+          storeName: clean,
+          bookEpoch: Date.now()
+        },
+        users: [],
+        items: [],
+        transactions: []
+      }
+    };
+    writeTenantRecord(tid, nextRec);
+    return res.status(201).json({ ok: true, name: clean, tenantId: tid, serverBootId: SERVER_BOOT_ID });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Gagal membuat database baru.' });
+  }
+});
+
+// Endpoint hapus database (tenant JSON dan/atau file SQLite .db) secara aman
+app.delete('/api/databases/:name', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const clean = normalizeTenantDbName(req.params.name);
+  if (!clean) {
+    return res.status(400).json({ ok: false, error: 'Nama database tidak valid.' });
+  }
+  const activeHeaderDb = getRequestedDbFromHeaders(req);
+  if (activeHeaderDb && activeHeaderDb === clean) {
+    return res.status(409).json({ ok: false, error: `Database "${clean}" sedang aktif digunakan.` });
+  }
+  try {
+    let removed = false;
+    const tid = findTenantIdForDb(clean);
+    if (tid) {
+      removed = deleteTenantFile(tid) || removed;
+    }
+    // Hapus file SQLite bila ada (dengan batas path ketat)
+    const safeSqlite = dbModule.sanitizeDbName(clean);
+    const dbDir = path.resolve(dbModule.getDataDir());
+    const dbPath = path.resolve(dbDir, `${safeSqlite}.db`);
+    if (dbPath.startsWith(dbDir + path.sep) && fs.existsSync(dbPath)) {
+      dbModule.closeAllDatabases();
+      fs.unlinkSync(dbPath);
+      if (fs.existsSync(`${dbPath}-wal`)) fs.unlinkSync(`${dbPath}-wal`);
+      if (fs.existsSync(`${dbPath}-shm`)) fs.unlinkSync(`${dbPath}-shm`);
+      removed = true;
+    }
+    if (!removed) {
+      return res.status(404).json({ ok: false, error: `Database "${clean}" tidak ditemukan di server.` });
+    }
+    if (serverActiveDatabase === clean) {
+      serverActiveDatabase = null;
+    }
+    return res.json({ ok: true, deleted: clean, serverBootId: SERVER_BOOT_ID });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Gagal menghapus database.' });
   }
 });
 
@@ -265,18 +431,53 @@ app.get('/api/wizard/databases', (_req, res) => {
 // Endpoint untuk verifikasi Login sebelum membuka database (Multi-Database)
 app.post('/api/auth/login', (req, res) => {
   const { dbName, username, password } = req.body || {};
-  if (!dbName || !username || !password) {
+  const cleanDb = normalizeTenantDbName(dbName);
+  const cleanUser = String(username || '').trim();
+  const rawPass = String(password ?? '');
+  if (!cleanDb || !cleanUser || !rawPass) {
     return res.status(400).json({ ok: false, error: 'Database, User, dan Password wajib diisi.' });
   }
   try {
-    // Pastikan koneksi database tersedia di pool
-    dbModule.getDatabase(dbName);
-
-    // Default login seperti iPOS 5 (admin / admin)
-    if (username === 'admin' && password === 'admin') {
-      return res.json({ ok: true, dbName, user: { username: 'admin', role: 'Administrator' } });
+    // Pastikan koneksi database SQLite tersedia bila file .db ada
+    const dbDir = path.resolve(dbModule.getDataDir());
+    const dbPath = path.resolve(dbDir, `${cleanDb}.db`);
+    if (dbPath.startsWith(dbDir + path.sep) && fs.existsSync(dbPath)) {
+      dbModule.getDatabase(cleanDb);
     }
-    return res.status(401).json({ ok: false, error: 'User atau Password salah!' });
+
+    // 1. Verifikasi terhadap env ADMIN_DEFAULT_PASSWORD bila dikonfigurasi operator server
+    const envAdminPass = String(process.env.ADMIN_DEFAULT_PASSWORD || '');
+    if (envAdminPass && cleanUser.toLowerCase() === 'admin' && timingSafeTextEqual(rawPass, envAdminPass)) {
+      return res.json({ ok: true, dbName: cleanDb, user: { username: 'admin', role: 'ADMIN' } });
+    }
+
+    // 2. Verifikasi terhadap daftar users di record tenant JSON
+    const tid = findTenantIdForDb(cleanDb);
+    const rec = tid ? readTenantRecord(tid) : null;
+    const users = Array.isArray(rec?.payload?.users) ? rec.payload.users : [];
+    if (users.length === 0) {
+      return res.status(401).json({
+        ok: false,
+        error: 'Belum ada akun pengguna terdaftar pada database ini. Konfigurasi akun admin atau variabel ADMIN_DEFAULT_PASSWORD di server.'
+      });
+    }
+
+    const matchedUser = users.find(
+      u => u && String(u.username || '').trim().toLowerCase() === cleanUser.toLowerCase()
+    );
+    if (!matchedUser || !verifyStoredPassword(matchedUser.password, rawPass)) {
+      return res.status(401).json({ ok: false, error: 'User atau Password salah!' });
+    }
+
+    return res.json({
+      ok: true,
+      dbName: cleanDb,
+      user: {
+        username: matchedUser.username,
+        role: matchedUser.role || 'KASIR',
+        location: matchedUser.location || ''
+      }
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -325,18 +526,124 @@ app.get('/databases', (req, res) => {
   res.sendFile(path.join(__dirname, 'databases.html'));
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const SRC_COMPONENTS_DIR = path.resolve(__dirname, 'src', 'components');
+const SRC_ASSETS_DIR = path.resolve(__dirname, 'src', 'assets');
 
-app.use(express.static(__dirname, {
-  extensions: ['html'],
-  setHeaders(res, filePath) {
-    if (filePath.endsWith('sw.js') || filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.webmanifest')) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+const ALLOWED_ROOT_FILES = new Set([
+  '/index.html',
+  '/databases.html',
+  '/wizard-db.html',
+  '/activation.html',
+  '/license-server.html',
+  '/active-db-badge.js',
+  '/sw.js',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
+  '/favicon.ico'
+]);
+
+const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico']);
+
+function setNoCacheForCode(res, filePath) {
+  if (filePath.endsWith('sw.js') || filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.webmanifest')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+}
+
+// Blokir akses publik ke folder upload/snapshot public/assets/aistudio
+app.use('/assets/aistudio', (_req, res) => {
+  return res.status(404).end();
+});
+app.use('/public/assets/aistudio', (_req, res) => {
+  return res.status(404).end();
+});
+
+// Layani aset publik terkendali dari folder public/ (selain aistudio)
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const reqPath = req.path || '/';
+  if (reqPath === '/api' || reqPath.startsWith('/api/')) return next();
+
+  let decoded = reqPath;
+  try {
+    decoded = decodeURIComponent(reqPath);
+  } catch (_) {
+    return res.status(400).end();
+  }
+  if (decoded.includes('\0') || decoded.includes('\\')) return res.status(400).end();
+  const normalized = path.posix.normalize(decoded);
+
+  // Blokir tegas path sensitif & dotfiles (.data, .env, .git, backup JSON, server/lisensi/keygen)
+  if (
+    normalized.split('/').some(seg => seg.startsWith('.') && seg.length > 0) ||
+    normalized.startsWith('/src/server') ||
+    normalized.startsWith('/assets/aistudio') ||
+    normalized.startsWith('/public/assets/aistudio')
+  ) {
+    return res.status(404).end();
+  }
+
+  // 1. Izinkan file root eksplisit saja
+  if (ALLOWED_ROOT_FILES.has(normalized)) {
+    const filePath = path.resolve(__dirname, normalized.slice(1));
+    if (filePath.startsWith(__dirname + path.sep) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      setNoCacheForCode(res, filePath);
+      return res.sendFile(filePath);
+    }
+    return next();
+  }
+
+  // 2. Izinkan JS komponen frontend di bawah /src/components/
+  if (normalized.startsWith('/src/components/') && normalized.endsWith('.js')) {
+    const filePath = path.resolve(__dirname, normalized.slice(1));
+    if (filePath.startsWith(SRC_COMPONENTS_DIR + path.sep) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      setNoCacheForCode(res, filePath);
+      return res.sendFile(filePath);
+    }
+    return res.status(404).end();
+  }
+
+  // 3. Izinkan gambar statis di bawah /src/assets/
+  if (normalized.startsWith('/src/assets/')) {
+    const ext = path.extname(normalized).toLowerCase();
+    if (!ALLOWED_IMAGE_EXTS.has(ext)) return res.status(404).end();
+    const filePath = path.resolve(__dirname, normalized.slice(1));
+    if (filePath.startsWith(SRC_ASSETS_DIR + path.sep) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      return res.sendFile(filePath);
+    }
+    return res.status(404).end();
+  }
+
+  // 4. Izinkan aset publik di bawah /public/ (mis. /assets/lucide.min.js) kecuali aistudio
+  const pubCandidate = path.resolve(PUBLIC_DIR, normalized.replace(/^\/+/, ''));
+  if (pubCandidate.startsWith(PUBLIC_DIR + path.sep) && !pubCandidate.startsWith(path.join(PUBLIC_DIR, 'assets', 'aistudio'))) {
+    if (fs.existsSync(pubCandidate) && fs.statSync(pubCandidate).isFile()) {
+      setNoCacheForCode(res, pubCandidate);
+      return res.sendFile(pubCandidate);
     }
   }
-}));
+
+  // Blokir langsung file kode/data sensitif agar tidak jatuh ke fallback SPA
+  const lower = normalized.toLowerCase();
+  if (
+    lower.endsWith('.json') ||
+    lower.endsWith('.sql') ||
+    lower.endsWith('.txt') ||
+    lower.endsWith('.md') ||
+    lower.endsWith('.db') ||
+    lower.endsWith('.env') ||
+    lower.endsWith('.js')
+  ) {
+    return res.status(404).end();
+  }
+
+  return next();
+});
 
 app.get('/api/tenants', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

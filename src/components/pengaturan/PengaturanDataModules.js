@@ -161,8 +161,10 @@
         let mime = 'application/json';
         if (ext === 'sql') {
             mime = 'text/sql';
-            const dbName = global.activeDatabaseName || 'DONETCELL';
-            content = `-- EraPOS SQL Backup (${dbName})\n-- Generated: ${new Date().toISOString()}\nINSERT INTO donet_cell_state (id, payload, version) VALUES ('${dbName}', '${JSON.stringify(stateCopy).replace(/'/g, "''")}', 1)\nON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();\n`;
+            const dbName = String(global.activeDatabaseName || 'DONETCELL');
+            const safeCommentDb = dbName.replace(/[\r\n]/g, ' ');
+            const safeSqlDb = dbName.replace(/'/g, "''");
+            content = `-- EraPOS SQL Backup (${safeCommentDb})\n-- Generated: ${new Date().toISOString()}\nINSERT INTO donet_cell_state (id, payload, version) VALUES ('${safeSqlDb}', '${JSON.stringify(stateCopy).replace(/'/g, "''")}', 1)\nON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();\n`;
         } else {
             content = JSON.stringify({ format: 'ERAPOS_BACKUP', ext, exportedAt: new Date().toISOString(), database: global.activeDatabaseName || 'DONETCELL', data: stateCopy }, null, 2);
             if (ext === 'json') content = JSON.stringify(stateCopy, null, 2);
@@ -486,7 +488,7 @@
     function renderPengaturanDatabase() {
         const cfg = global.PengaturanStore.ensureConfig().databaseManager;
         const dynamicHost = (typeof window !== 'undefined' && window.location && window.location.host) ? window.location.host : '';
-        if (!cfg.serverHost || cfg.serverHost === '192.168.100.49') {
+        if (!cfg.serverHost) {
             cfg.serverHost = dynamicHost;
         }
         const baseDbs = Array.isArray(global.availableDatabases) ? [...global.availableDatabases] : [];
@@ -634,8 +636,35 @@
             return;
         }
         if (actionId === 'delete') {
+            if (!db) {
+                toast('Pilih database yang ingin dihapus terlebih dahulu.', 'error');
+                return;
+            }
             if (db === global.activeDatabaseName) {
                 toast(`Database [${db}] sedang aktif! Aktifkan database lain sebelum menghapus.`, 'error');
+                global.PengaturanModule.renderPane('pengaturan_database');
+                return;
+            }
+            try {
+                const headers = {};
+                if (global.activeDatabaseName) {
+                    headers['X-Database-Name'] = String(global.activeDatabaseName);
+                    headers['x-db-name'] = String(global.activeDatabaseName);
+                }
+                const res = await fetch(`/api/databases/${encodeURIComponent(db)}`, {
+                    method: 'DELETE',
+                    headers
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok && res.status !== 404) {
+                    toast(data.error || `Gagal menghapus database [${db}] di server.`, 'error');
+                    _dbMgrState.actionLog.unshift(`[${ts}] Gagal menghapus database [${db}]: ${data.error || 'HTTP ' + res.status}`);
+                    global.PengaturanModule.renderPane('pengaturan_database');
+                    return;
+                }
+            } catch (err) {
+                toast(`Gagal menghubungi server saat menghapus [${db}]: ${err?.message || 'Koneksi terputus'}`, 'error');
+                _dbMgrState.actionLog.unshift(`[${ts}] Error jaringan saat menghapus [${db}].`);
                 global.PengaturanModule.renderPane('pengaturan_database');
                 return;
             }
@@ -646,7 +675,10 @@
             if (typeof global.deleteStateFromIndexedDBForDb === 'function') {
                 await global.deleteStateFromIndexedDBForDb(db);
             }
-            _dbMgrState.actionLog.unshift(`[${ts}] Database [${db}] dihapus dari daftar.`);
+            if (typeof global.syncServerTenantsList === 'function') {
+                try { await global.syncServerTenantsList(); } catch (_) {}
+            }
+            _dbMgrState.actionLog.unshift(`[${ts}] Database [${db}] dihapus dari server & daftar lokal.`);
             _dbMgrState.selectedDb = global.activeDatabaseName || global.availableDatabases?.[0] || '';
             global.PengaturanStore.addActivityLog('Pengaturan Database', 'Hapus', `Menghapus database ${db}.`);
             toast(`Database [${db}] berhasil dihapus.`, 'info');
@@ -660,16 +692,39 @@
         global.PengaturanModule.renderPane('pengaturan_database');
     }
 
-    function confirmCreateDb() {
-        const raw = (document.getElementById('pgt-db-new-name')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    async function confirmCreateDb() {
+        const raw = (document.getElementById('pgt-db-new-name')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 64);
         if (!raw) { toast('Nama database tidak boleh kosong.', 'error'); return; }
+        const ts = new Date().toLocaleTimeString('id-ID');
+        try {
+            const res = await fetch('/api/databases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: raw })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                toast(data.error || `Gagal membuat database [${raw}] di server.`, 'error');
+                _dbMgrState.actionLog.unshift(`[${ts}] Gagal membuat database [${raw}]: ${data.error || 'HTTP ' + res.status}`);
+                global.PengaturanModule.renderPane('pengaturan_database');
+                return;
+            }
+        } catch (err) {
+            toast(`Gagal menghubungi server saat membuat [${raw}]: ${err?.message || 'Koneksi terputus'}`, 'error');
+            _dbMgrState.actionLog.unshift(`[${ts}] Error jaringan saat membuat [${raw}].`);
+            global.PengaturanModule.renderPane('pengaturan_database');
+            return;
+        }
         if (Array.isArray(global.availableDatabases) && !global.availableDatabases.includes(raw)) {
             global.availableDatabases.push(raw);
             if (typeof global.saveAvailableDatabasesList === 'function') global.saveAvailableDatabasesList();
         }
+        if (typeof global.syncServerTenantsList === 'function') {
+            try { await global.syncServerTenantsList(); } catch (_) {}
+        }
         _dbMgrState.selectedDb = raw;
         _dbMgrState.showCreateBox = false;
-        _dbMgrState.actionLog.unshift(`[${new Date().toLocaleTimeString('id-ID')}] Database baru [${raw}] berhasil dibuat.`);
+        _dbMgrState.actionLog.unshift(`[${ts}] Database baru [${raw}] berhasil dibuat di server.`);
         global.PengaturanStore.addActivityLog('Pengaturan Database', 'Tambah', `Membuat database baru ${raw}.`);
         toast(`Database [${raw}] berhasil dibuat.`, 'success');
         global.PengaturanModule.renderPane('pengaturan_database');
@@ -804,6 +859,44 @@
         reader.readAsArrayBuffer(file);
     }
 
+    function parseIdNumber(raw) {
+        if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+        let s = String(raw ?? '').trim();
+        if (!s) return 0;
+        s = s.replace(/rp\.?/gi, '').replace(/[\s\u00A0]/g, '');
+        const neg = s.startsWith('-') || (s.startsWith('(') && s.endsWith(')'));
+        s = s.replace(/[^\d.,]/g, '');
+        if (!s) return 0;
+        const lastComma = s.lastIndexOf(',');
+        const lastDot = s.lastIndexOf('.');
+        if (lastComma > -1 && lastDot > -1) {
+            if (lastComma > lastDot) {
+                // Format Indonesia: 12.500,75
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                // Format EN: 12,500.75
+                s = s.replace(/,/g, '');
+            }
+        } else if (lastComma > -1) {
+            const parts = s.split(',');
+            if (parts.length === 2 && parts[1].length !== 3) {
+                s = parts[0] + '.' + parts[1];
+            } else if (parts.length > 2 || parts[1].length === 3) {
+                // Ribuan dengan koma: 12,000 atau 1,234,567
+                s = s.replace(/,/g, '');
+            }
+        } else if (lastDot > -1) {
+            const parts = s.split('.');
+            if (parts.length > 2 || parts[1].length === 3) {
+                // Ribuan Indonesia: 12.000 atau 1.234.567
+                s = s.replace(/\./g, '');
+            }
+        }
+        const num = parseFloat(s);
+        if (!Number.isFinite(num)) return 0;
+        return neg ? -num : num;
+    }
+
     async function applyImportExcel() {
         if (!_importState.rows.length) { toast('Unggah file Excel yang memiliki baris data terlebih dahulu.', 'error'); return; }
         const st = global.appState;
@@ -821,8 +914,8 @@
                         name,
                         category: String(r[2] || 'Umum').trim(),
                         unit: String(r[3] || 'PCS').trim(),
-                        cost: Number(r[4]) || 0,
-                        price: Number(r[5]) || 0,
+                        cost: parseIdNumber(r[4]),
+                        price: parseIdNumber(r[5]),
                         stock: 0
                     });
                     added++;

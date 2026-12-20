@@ -92,7 +92,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_barang_barcode_unique
     WHERE barcode IS NOT NULL;
 
 -- 5. Row Level Security (RLS)
--- Di Supabase, mengaktifkan RLS + policy untuk role anon & authenticated.
+-- Di Supabase, hanya role authenticated yang memiliki klaim JWT `tenant_id` yang sesuai
+-- yang dapat mengakses data tenant-nya. Role `anon` ditolak secara default;
+-- sinkronisasi sisi server memakai `SUPABASE_SERVICE_ROLE_KEY` (bypass RLS otomatis).
 -- Di PostgreSQL lokal (Laragon), role anon tidak ada sehingga RLS dilewati agar query lokal lancar.
 DO $$
 BEGIN
@@ -103,24 +105,28 @@ BEGIN
         ALTER TABLE barang ENABLE ROW LEVEL SECURITY;
 
         DROP POLICY IF EXISTS "donet_cell_state_all_access" ON donet_cell_state;
-        CREATE POLICY "donet_cell_state_all_access"
-            ON donet_cell_state FOR ALL TO anon, authenticated
-            USING (true) WITH CHECK (true);
+        CREATE POLICY "donet_cell_state_tenant_access"
+            ON donet_cell_state FOR ALL TO authenticated
+            USING (id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''))
+            WITH CHECK (id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''));
 
         DROP POLICY IF EXISTS "setoran_toko_all_access" ON setoran_toko;
-        CREATE POLICY "setoran_toko_all_access"
-            ON setoran_toko FOR ALL TO anon, authenticated
-            USING (true) WITH CHECK (true);
+        CREATE POLICY "setoran_toko_tenant_access"
+            ON setoran_toko FOR ALL TO authenticated
+            USING (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''))
+            WITH CHECK (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''));
 
         DROP POLICY IF EXISTS "kas_laci_all_access" ON kas_laci;
-        CREATE POLICY "kas_laci_all_access"
-            ON kas_laci FOR ALL TO anon, authenticated
-            USING (true) WITH CHECK (true);
+        CREATE POLICY "kas_laci_tenant_access"
+            ON kas_laci FOR ALL TO authenticated
+            USING (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''))
+            WITH CHECK (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''));
 
         DROP POLICY IF EXISTS "barang_all_access" ON barang;
-        CREATE POLICY "barang_all_access"
-            ON barang FOR ALL TO anon, authenticated
-            USING (true) WITH CHECK (true);
+        CREATE POLICY "barang_tenant_access"
+            ON barang FOR ALL TO authenticated
+            USING (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''))
+            WITH CHECK (tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', ''));
     ELSE
         ALTER TABLE donet_cell_state DISABLE ROW LEVEL SECURITY;
         ALTER TABLE setoran_toko DISABLE ROW LEVEL SECURITY;

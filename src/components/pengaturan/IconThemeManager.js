@@ -2976,7 +2976,11 @@
         try {
             if (global.PengaturanStore && typeof global.PengaturanStore.ensureConfig === 'function') {
                 const cfg = global.PengaturanStore.ensureConfig();
+                const prevTheme = cfg.tema.iconTheme;
                 cfg.tema.iconTheme = chosen;
+                if (!opts.skipPersist && prevTheme !== chosen && typeof global.saveAppState === 'function') {
+                    Promise.resolve(global.saveAppState()).catch(() => {});
+                }
             }
         } catch (_) {}
 

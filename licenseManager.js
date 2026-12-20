@@ -3,8 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
 
-// GANTI KUNCI RAHASIA INI DENGAN KATA SANDI ANDA SENDIRI (JANGAN DIBAGIKAN)
-const SECRET_SALT = 'ERAPOS-DONETCELL-2026-RAHASIA-KUNCI';
+// Baca kunci rahasia lisensi dari variabel lingkungan server (jangan hardcode di source code)
+const SECRET_SALT = String(process.env.ERAPOS_LICENSE_SECRET || '');
 const TRIAL_MAX_TRX = 50; // Batas maksimal transaksi Mode Trial ala IPOS 5
 
 export function getMachineId() {
@@ -31,6 +31,7 @@ export function getMachineId() {
 }
 
 export function generateExpectedSerial(machineId) {
+  if (!SECRET_SALT) return null;
   const hash = crypto
     .createHmac('sha256', SECRET_SALT)
     .update(machineId.trim().toUpperCase())
@@ -84,7 +85,7 @@ export function checkLicenseStatus(userDataPath) {
   }
 
   // Jika sudah diaktivasi dan Serial Key cocok
-  if (data.serial === expectedSerial) {
+  if (expectedSerial && data.serial === expectedSerial) {
     return {
       status: 'ACTIVE',
       machineId,
@@ -120,6 +121,12 @@ export function checkLicenseStatus(userDataPath) {
 export function activateSerial(userDataPath, inputSerial) {
   const machineId = getMachineId();
   const expectedSerial = generateExpectedSerial(machineId);
+  if (!expectedSerial) {
+    return {
+      success: false,
+      message: 'Kunci rahasia lisensi belum dikonfigurasi pada server (ERAPOS_LICENSE_SECRET).'
+    };
+  }
   const cleaned = String(inputSerial || '').trim().toUpperCase();
 
   if (cleaned === expectedSerial) {
