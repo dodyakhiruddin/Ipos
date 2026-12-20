@@ -82,8 +82,9 @@
                 --ws-bg: #ecfdf5;
                 background-color: #ecfdf5 !important;
             }
-            body.pgt-theme-classic .ipos-sidebar {
-                background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%) !important;
+            body.pgt-theme-classic:not([data-icon-theme]) .ipos-sidebar,
+            body.pgt-theme-classic[data-icon-theme="ipos5-hijau"] .ipos-sidebar {
+                background: linear-gradient(to top, #C2D6C2 0, #C2D6C2 1px, #DCECDC 1px, #DCECDC 100%) !important;
             }
             body.pgt-legacy-mode .ipos-panel,
             body.pgt-legacy-mode button,
