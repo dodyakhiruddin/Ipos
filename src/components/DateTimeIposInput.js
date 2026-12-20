@@ -19,21 +19,53 @@
     ];
     const DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
+    const WIB_OFFSET_MS = 7 * 60 * 60 * 1000; // Asia/Jakarta (UTC+7, tanpa DST)
+    const WIB_OFFSET_STR = '+07:00';
+
     const pad2 = (n) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, '0');
 
+    function getWibParts(dateObj) {
+        const base = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const shifted = new Date(base.getTime() + WIB_OFFSET_MS);
+        const year = shifted.getUTCFullYear();
+        const month = shifted.getUTCMonth() + 1;
+        const day = shifted.getUTCDate();
+        const hours = shifted.getUTCHours();
+        const minutes = shifted.getUTCMinutes();
+        const seconds = shifted.getUTCSeconds();
+        return {
+            year,
+            month,
+            day,
+            hours,
+            minutes,
+            seconds,
+            ymd: `${year}-${pad2(month)}-${pad2(day)}`,
+            hm: `${pad2(hours)}.${pad2(minutes)}`,
+            hms: `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`
+        };
+    }
+
+    function buildWibIso(ymd, hms) {
+        const safeYmd = /^\d{4}-\d{2}-\d{2}$/.test(String(ymd || '')) ? String(ymd) : getTodayYmd();
+        const rawTime = String(hms || '00:00:00').trim().replace(/\./g, ':');
+        const m = rawTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+        const safeHms = m
+            ? `${pad2(Math.min(23, Math.max(0, Number(m[1]) || 0)))}:${pad2(Math.min(59, Math.max(0, Number(m[2]) || 0)))}:${pad2(Math.min(59, Math.max(0, Number(m[3]) || 0)))}`
+            : '00:00:00';
+        return `${safeYmd}T${safeHms}${WIB_OFFSET_STR}`;
+    }
+
     function getTodayYmd() {
-        const d = new Date();
-        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        return getWibParts().ymd;
     }
 
     function getNowHm() {
-        const d = new Date();
-        return `${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
+        return getWibParts().hm;
     }
 
     function getNowHms() {
-        const d = new Date();
-        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+        return getWibParts().hms;
     }
 
     function isValidCalendarDate(year, month, day) {
@@ -79,26 +111,32 @@
             if (fb) {
                 hm = fb.hm;
                 hms = fb.hms;
-                const combined = new Date(`${ymd}T${hms}`);
-                if (!isNaN(combined.getTime())) origIso = combined.toISOString();
+                origIso = buildWibIso(ymd, hms);
             } else {
                 hm = '00.00';
                 hms = '00:00:00';
-                const combined = new Date(`${ymd}T00:00:00`);
-                if (!isNaN(combined.getTime())) origIso = combined.toISOString();
+                origIso = buildWibIso(ymd, '00:00:00');
             }
         } else if (raw) {
-            const d = new Date(raw);
-            if (!isNaN(d.getTime())) {
-                ymd = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-                hm = `${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
-                hms = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-                origIso = d.toISOString();
-                if (fb && !raw.includes('T')) {
-                    hm = fb.hm;
-                    hms = fb.hms;
-                    const c = new Date(`${ymd}T${hms}`);
-                    if (!isNaN(c.getTime())) origIso = c.toISOString();
+            const naiveMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/);
+            if (naiveMatch) {
+                ymd = `${naiveMatch[1]}-${naiveMatch[2]}-${naiveMatch[3]}`;
+                hm = `${naiveMatch[4]}.${naiveMatch[5]}`;
+                hms = `${naiveMatch[4]}:${naiveMatch[5]}:${naiveMatch[6] || '00'}`;
+                origIso = buildWibIso(ymd, hms);
+            } else {
+                const d = new Date(raw);
+                if (!isNaN(d.getTime())) {
+                    const p = getWibParts(d);
+                    ymd = p.ymd;
+                    hm = p.hm;
+                    hms = p.hms;
+                    origIso = buildWibIso(ymd, hms);
+                    if (fb && !raw.includes('T')) {
+                        hm = fb.hm;
+                        hms = fb.hms;
+                        origIso = buildWibIso(ymd, hms);
+                    }
                 }
             }
         }
@@ -208,8 +246,8 @@
     // ==================== POPOVER PICKER SINGLETON ====================
     let popoverEl = null;
     let activeInput = null;
-    let viewYear = new Date().getFullYear();
-    let viewMonth = new Date().getMonth(); // 0-11
+    let viewYear = getWibParts().year;
+    let viewMonth = getWibParts().month - 1; // 0-11
 
     function ensurePopover() {
         if (popoverEl && document.body.contains(popoverEl)) return popoverEl;
@@ -320,9 +358,9 @@
                     activeInput.dataset.dtManualTime = '1';
                 }
                 activeInput.value = formatDisplay(ymd, hm);
-                const nowD = new Date();
-                viewYear = nowD.getFullYear();
-                viewMonth = nowD.getMonth();
+                const nowParts = getWibParts();
+                viewYear = nowParts.year;
+                viewMonth = nowParts.month - 1;
                 renderCalendar();
                 notifyChange(activeInput);
             } else if (act === 'ok') {
@@ -665,12 +703,12 @@
         resolveSaveData(idOrEl, oldIso) {
             const el = resolveEl(idOrEl);
             if (!el) {
-                const now = new Date();
+                const nowParts = getWibParts();
                 return {
-                    dateYmd: getTodayYmd(),
-                    timeStr: getNowHms(),
-                    hm: getNowHm(),
-                    iso: oldIso || now.toISOString()
+                    dateYmd: nowParts.ymd,
+                    timeStr: nowParts.hms,
+                    hm: nowParts.hm,
+                    iso: oldIso || buildWibIso(nowParts.ymd, nowParts.hms)
                 };
             }
 
@@ -684,19 +722,17 @@
 
             if (mode === 'new') {
                 if (!manualTime) {
-                    const now = new Date();
-                    const hms = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
-                    const hm = `${pad2(now.getHours())}.${pad2(now.getMinutes())}`;
-                    const combined = new Date(`${ymd}T${hms}`);
-                    const iso = !isNaN(combined.getTime()) ? combined.toISOString() : now.toISOString();
+                    const nowParts = getWibParts();
+                    const hms = nowParts.hms;
+                    const hm = nowParts.hm;
+                    const iso = buildWibIso(ymd, hms);
                     el.dataset.dtHm = hm;
                     el.value = formatDisplay(ymd, hm);
                     return { dateYmd: ymd, timeStr: hms, hm, iso };
                 } else {
                     const hm = el.dataset.dtHm || getNowHm();
                     const hms = `${hm.replace('.', ':')}:00`;
-                    const combined = new Date(`${ymd}T${hms}`);
-                    const iso = !isNaN(combined.getTime()) ? combined.toISOString() : new Date().toISOString();
+                    const iso = buildWibIso(ymd, hms);
                     return { dateYmd: ymd, timeStr: hms, hm, iso };
                 }
             }
@@ -712,24 +748,23 @@
                 return { dateYmd: ymd, timeStr: origHms, hm, iso: origIso };
             }
             if (ymd !== origYmd && hm === origHm && origHms) {
-                const combined = new Date(`${ymd}T${origHms}`);
-                if (!isNaN(combined.getTime())) {
-                    return { dateYmd: ymd, timeStr: origHms, hm, iso: combined.toISOString() };
-                }
+                return { dateYmd: ymd, timeStr: origHms, hm, iso: buildWibIso(ymd, origHms) };
             }
             const hms = `${hm.replace('.', ':')}:00`;
-            const combined = new Date(`${ymd}T${hms}`);
             return {
                 dateYmd: ymd,
                 timeStr: hms,
                 hm,
-                iso: !isNaN(combined.getTime()) ? combined.toISOString() : (origIso || new Date().toISOString())
+                iso: buildWibIso(ymd, hms)
             };
         },
 
         resolvePreviewData(idOrEl, oldIso) {
             const el = resolveEl(idOrEl);
-            if (!el) return { dateYmd: getTodayYmd(), timeStr: getNowHms(), hm: getNowHm(), iso: oldIso || new Date().toISOString() };
+            if (!el) {
+                const nowParts = getWibParts();
+                return { dateYmd: nowParts.ymd, timeStr: nowParts.hms, hm: nowParts.hm, iso: oldIso || buildWibIso(nowParts.ymd, nowParts.hms) };
+            }
             const parsed = parseUserInput(el.value);
             if (parsed) applyParsedToElement(el, parsed, false);
             const ymd = el.dataset.dtYmd || getTodayYmd();
@@ -738,12 +773,11 @@
             const hms = (mode === 'edit' && oldIso && ymd === el.dataset.dtOrigYmd && hm === el.dataset.dtOrigHm)
                 ? (el.dataset.dtOrigHms || `${hm.replace('.', ':')}:00`)
                 : `${hm.replace('.', ':')}:00`;
-            const combined = new Date(`${ymd}T${hms}`);
             return {
                 dateYmd: ymd,
                 timeStr: hms,
                 hm,
-                iso: !isNaN(combined.getTime()) ? combined.toISOString() : (oldIso || new Date().toISOString())
+                iso: buildWibIso(ymd, hms)
             };
         },
 
@@ -827,9 +861,14 @@
                 const [y, m, d] = raw.split('-');
                 return `${d}/${m}/${y} 00.00`;
             }
+            const naiveMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+            if (naiveMatch && !/[Z+\-]\d{2}:?\d{2}$|Z$/i.test(raw)) {
+                return `${naiveMatch[3]}/${naiveMatch[2]}/${naiveMatch[1]} ${naiveMatch[4]}.${naiveMatch[5]}`;
+            }
             const d = new Date(raw);
             if (!isNaN(d.getTime())) {
-                return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
+                const p = getWibParts(d);
+                return `${pad2(p.day)}/${pad2(p.month)}/${p.year} ${p.hm}`;
             }
             return raw;
         },

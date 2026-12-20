@@ -1508,8 +1508,8 @@
                                   row('TOTAL BIAYA OPERASIONAL', `(${fmtRp(pl.biaya)})`, 'bg-[#fef2f2] text-red-700', true)
                                 : (Object.entries(pl.byCat || {}).map(([c, v]) => row('Biaya ' + S.esc(c), `(${fmtRp(v)})`, 'text-red-700')).join('') || row('Biaya Operasional', '(0)', 'text-red-700'))}
                             ${row('Selisih Stok Opname', fmtRp(pl.opn), pl.opn < 0 ? 'text-red-700' : 'text-[#166534]')}
-                            ${(pl.cashOpnameIncome || 0) !== 0 ? row('Pendapatan Selisih Kas &amp; Bank (4-900)', fmtRp(pl.cashOpnameIncome), 'text-[#166534]') : ''}
-                            ${(pl.cashOpnameExpense || 0) !== 0 ? row('Beban Selisih Kas &amp; Bank (5-900)', `(${fmtRp(pl.cashOpnameExpense)})`, 'text-red-700') : ''}
+                            ${(pl.cashOpnameIncome || 0) !== 0 ? row('Pendapatan Selisih Kas &amp; Bank (4-9000)', fmtRp(pl.cashOpnameIncome), 'text-[#166534]') : ''}
+                            ${(pl.cashOpnameExpense || 0) !== 0 ? row('Beban Selisih Kas &amp; Bank (6-9000, termasuk di Biaya Operasional)', `(${fmtRp(pl.cashOpnameExpense)})`, 'text-slate-500 italic') : ''}
                             ${row(pl.bersih >= 0 ? 'LABA BERSIH USAHA' : 'RUGI BERSIH USAHA', fmtRp(pl.bersih), `bg-[#dcfce7] ${pl.bersih >= 0 ? 'text-[#14532d]' : 'text-red-700'}`, true)}
                         </tbody>
                     </table>
@@ -1757,6 +1757,9 @@
 
     function setTab(subId) {
         const norm = normalizeSub(subId);
+        if (norm !== 'tambah_kas_masuk' && norm !== 'tambah_kas_keluar' && norm !== 'tambah_kas_transfer') {
+            global.AkuntansiKasTransaksi?.stopLiveClock?.();
+        }
         activeTab = norm;
         if (global.activeSubState) global.activeSubState.akuntansi = norm;
         if (typeof global.openGlobalViewTab === 'function') {
@@ -1784,6 +1787,9 @@
         if (!host) return;
         lastRenderedTab = activeTab;
 
+        if (activeTab !== 'tambah_kas_masuk' && activeTab !== 'tambah_kas_keluar' && activeTab !== 'tambah_kas_transfer') {
+            global.AkuntansiKasTransaksi?.stopLiveClock?.();
+        }
         let pageHtml = '';
         if (activeTab === 'daftar_perkiraan') pageHtml = global.AkuntansiDaftarPerkiraan.render();
         else if (activeTab === 'kas_masuk' || activeTab === 'tambah_kas_masuk' || activeTab === 'kas_keluar' || activeTab === 'tambah_kas_keluar' || activeTab === 'kas_transfer' || activeTab === 'tambah_kas_transfer') {

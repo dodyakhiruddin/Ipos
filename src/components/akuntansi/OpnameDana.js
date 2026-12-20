@@ -3,7 +3,7 @@
  * - Mendukung grid spreadsheet dengan lebar kolom dapat diubah (resizable)
  * - Navigasi keyboard cepat (Enter, Panah Atas/Bawah, Tab)
  * - Keterangan bersifat opsional (otomatis terisi default bila dikosongkan)
- * - Posting Jurnal Penyesuaian Otomatis (4-900 / 5-900) dan pembaruan saldo perkiraan terkait
+ * - Posting Jurnal Penyesuaian Otomatis (4-9000 / 6-9000) dan pembaruan saldo perkiraan terkait
  * - Riwayat Opname Dana mendukung Detail, Edit, Hapus (pemulihan saldo & jurnal otomatis), Cetak & Unduh PDF
  * - 100% terisolasi dari modul FIFO, Layer Stok, HPP, Kartu Stok, Stock Opname Barang, dan Transaksi Kasir
  */
@@ -838,7 +838,7 @@
                             <td style="border:1px solid #cbd5e1;padding:5px 6px;text-align:right;font-family:'JetBrains Mono',Consolas,monospace;">Rp ${fmtRp(sum.totalSystemBalance || 0)}</td>
                             <td style="border:1px solid #cbd5e1;padding:5px 6px;text-align:right;font-family:'JetBrains Mono',Consolas,monospace;">Rp ${fmtRp(sum.totalActualBalance || 0)}</td>
                             <td style="border:1px solid #cbd5e1;padding:5px 6px;text-align:right;font-family:'JetBrains Mono',Consolas,monospace;color:${net < 0 ? '#b91c1c' : (net > 0 ? '#15803d' : '#14532d')};">${net < 0 ? '-' : (net > 0 ? '+' : '')}Rp ${fmtRp(Math.abs(net))}</td>
-                            <td style="border:1px solid #cbd5e1;padding:5px 6px;">${net < 0 ? 'Debet 5-900 (Beban Selisih)' : (net > 0 ? 'Kredit 4-900 (Pendapatan Selisih)' : 'Seimbang')}</td>
+                            <td style="border:1px solid #cbd5e1;padding:5px 6px;">${net < 0 ? 'Debet 6-9000 (Beban Selisih)' : (net > 0 ? 'Kredit 4-9000 (Pendapatan Selisih)' : 'Seimbang')}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -1124,9 +1124,9 @@
                                             </td>
                                             <td class="text-[10.5px]">
                                                 ${jrnAdj < 0
-                                                    ? '<span class="text-red-700 font-semibold">Debet 5-900 Beban Selisih</span>'
+                                                    ? '<span class="text-red-700 font-semibold">Debet 6-9000 Beban Selisih</span>'
                                                     : (jrnAdj > 0
-                                                        ? '<span class="text-emerald-700 font-semibold">Kredit 4-900 Pendapatan Selisih</span>'
+                                                        ? '<span class="text-emerald-700 font-semibold">Kredit 4-9000 Pendapatan Selisih</span>'
                                                         : '<span class="text-slate-500">Tanpa Jurnal (Sesuai)</span>')}
                                             </td>
                                         </tr>
@@ -1342,7 +1342,7 @@
                         ` : ''}
 
                         <div class="text-[11px] text-red-900 bg-red-50 border border-red-200 rounded-[2px] px-2.5 py-2">
-                            Menghapus sesi <b>${esc(rec.refNo || rec.id)}</b> akan membatalkan serta menghapus jurnal penyesuaian <b>${esc(jrnRef)}</b> (4-900 / 5-900), menghapus entri mutasinya di <b>Riwayat Sumber Dana</b>, dan memulihkan saldo sumber dana di bawah ini:
+                            Menghapus sesi <b>${esc(rec.refNo || rec.id)}</b> akan membatalkan serta menghapus jurnal penyesuaian <b>${esc(jrnRef)}</b> (4-9000 / 6-9000), menghapus entri mutasinya di <b>Riwayat Sumber Dana</b>, dan memulihkan saldo sumber dana di bawah ini:
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] bg-slate-50 border border-slate-200 p-2 rounded-[2px]">
@@ -1651,7 +1651,7 @@
                         <span class="ipos5-page-title"><i class="fas fa-clipboard-check mr-1.5"></i>Opname Sumber Dana (Rekonsiliasi Kas, Bank &amp; Server PPOB)</span>
                     </div>
                     <div class="ipos5-toolbar-right text-[10.5px] text-slate-600">
-                        <span>Jurnal Penyesuaian Otomatis: <b class="font-mono text-[#14532d]">4-900</b> / <b class="font-mono text-red-700">5-900</b></span>
+                        <span>Jurnal Penyesuaian Otomatis: <b class="font-mono text-[#14532d]">4-9000</b> / <b class="font-mono text-red-700">6-9000</b></span>
                     </div>
                 </div>
 

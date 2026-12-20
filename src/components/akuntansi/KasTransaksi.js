@@ -132,11 +132,47 @@
     }
 
     function parseMoneyInput(val) {
-        if (typeof val === 'number') return Math.max(0, Math.round(val));
-        const str = String(val ?? '').trim();
+        if (typeof val === 'number') return Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+        let str = String(val ?? '').trim();
         if (!str) return 0;
-        const cleaned = str.replace(/[^0-9,.-]/g, '').replace(/\./g, '').replace(',', '.');
-        const num = Number(cleaned);
+        str = str.replace(/[^0-9,.-]/g, '');
+        if (!str || str === '-' || str === ',' || str === '.') return 0;
+
+        const hasDot = str.includes('.');
+        const hasComma = str.includes(',');
+        let normalized = str;
+
+        if (hasDot && hasComma) {
+            const lastDot = str.lastIndexOf('.');
+            const lastComma = str.lastIndexOf(',');
+            if (lastComma > lastDot) {
+                // Format Indonesia: 1.250.000,50
+                normalized = str.replace(/\./g, '').replace(',', '.');
+            } else {
+                // Format US/JS: 1,250,000.50
+                normalized = str.replace(/,/g, '');
+            }
+        } else if (hasComma) {
+            const parts = str.split(',');
+            if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2) {
+                // Desimal Indonesia: 1250,50
+                normalized = `${parts[0]}.${parts[1]}`;
+            } else {
+                // Ribuan koma: 100,000 atau 1,250,000
+                normalized = str.replace(/,/g, '');
+            }
+        } else if (hasDot) {
+            const parts = str.split('.');
+            if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2) {
+                // Desimal titik: 1250.50
+                normalized = `${parts[0]}.${parts[1]}`;
+            } else {
+                // Ribuan titik Indonesia: 1.250.000
+                normalized = str.replace(/\./g, '');
+            }
+        }
+
+        const num = Number(normalized);
         return Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
     }
 
@@ -165,9 +201,21 @@
         return idx === form.lines.length - 1 && isBlankLine(form.lines[idx]);
     }
 
+    function stopLiveClock() {
+        if (clockIntervalId) {
+            clearInterval(clockIntervalId);
+            clockIntervalId = null;
+        }
+    }
+
     function ensureLiveClock() {
         if (clockIntervalId) return;
         clockIntervalId = setInterval(() => {
+            const viewEl = document.getElementById('view-akuntansi');
+            if (!viewEl || viewEl.classList.contains('hidden')) {
+                stopLiveClock();
+                return;
+            }
             const tab = global.AkuntansiModule?.getActiveTab?.();
             if (tab === 'tambah_kas_transfer') {
                 const elTrf = document.getElementById('kas-trf-jam');
@@ -176,9 +224,12 @@
                 }
                 return;
             }
+            if (tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') {
+                stopLiveClock();
+                return;
+            }
             const el = document.getElementById('kas-hdr-jam');
             if (!el) return;
-            if (tab !== 'tambah_kas_masuk' && tab !== 'tambah_kas_keluar') return;
             const mode = tab === 'tambah_kas_keluar' ? 'kas_keluar' : 'kas_masuk';
             const form = state.formByMode[mode];
             if (form && !form.editId) {
@@ -193,6 +244,9 @@
             if (String(j.sourceModule || '').toUpperCase() === 'MUTASI_DANA') return 'kas_transfer';
             return '';
         }
+        if (typeof global.AccountingStore?.resolveKasJournalMode === 'function') {
+            return global.AccountingStore.resolveKasJournalMode(j);
+        }
         const sub = String(j.subType || '').trim();
         if (sub === 'kas_masuk' || sub === 'kas_keluar' || sub === 'kas_transfer') {
             return sub;
@@ -201,9 +255,6 @@
         if (no.startsWith('KM-') || no.startsWith('KM')) return 'kas_masuk';
         if (no.startsWith('KK-') || no.startsWith('KK')) return 'kas_keluar';
         if (no.startsWith('MK-') || no.startsWith('MK') || no.startsWith('KT-') || no.startsWith('KT')) return 'kas_transfer';
-        if (typeof global.AccountingStore?.resolveKasJournalMode === 'function') {
-            return global.AccountingStore.resolveKasJournalMode(j);
-        }
         return '';
     }
 
@@ -1321,7 +1372,11 @@
     // =========================================================================
     function render(mode = 'kas_masuk') {
         ensureKeyListener();
-        ensureLiveClock();
+        if (mode === 'tambah_kas_masuk' || mode === 'tambah_kas_keluar' || mode === 'tambah_kas_transfer') {
+            ensureLiveClock();
+        } else {
+            stopLiveClock();
+        }
 
         if (mode === 'kas_transfer' || mode === 'tambah_kas_transfer') {
             const isTambahTransfer = mode === 'tambah_kas_transfer';
@@ -1459,7 +1514,10 @@
         if (!selId) return;
         const tbody = document.getElementById('kas-daftar-tbody');
         if (!tbody) return;
-        const row = tbody.querySelector(`tr[data-kas-id="${CSS.escape(selId)}"]`);
+        const safeId = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+            ? CSS.escape(selId)
+            : String(selId).replace(/["\\]/g, '\\$&');
+        const row = tbody.querySelector(`tr[data-kas-id="${safeId}"]`);
         row?.scrollIntoView?.({ block: 'nearest' });
     }
 
@@ -2653,6 +2711,7 @@
     }
 
     function closePage() {
+        stopLiveClock();
         if (typeof global.closeActiveTab === 'function') {
             global.closeActiveTab();
         }
@@ -2665,6 +2724,7 @@
 
     global.AkuntansiKasTransaksi = {
         render,
+        stopLiveClock,
         setSubTab,
         openNewForm,
         setListSearch,

@@ -434,16 +434,11 @@
             if (!cleanLines.length) return;
             const totD = cleanLines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
             const totK = cleanLines.reduce((s, l) => s + (Number(l.kredit) || 0), 0);
-            let autoDiff = 0;
-            if (Math.abs(totD - totK) > 1) {
-                const diff = totD - totK;
-                autoDiff = diff;
-                console.warn('[AccountingStore] Jurnal otomatis tidak seimbang, ditambal ke Ekuitas Saldo Awal:', id, diff);
-                if (diff > 0) {
-                    cleanLines.push({ accountCode: cfg.ekuitasSaldoAwal, accountName: getAccountName(cfg.ekuitasSaldoAwal), debit: 0, kredit: diff, memo: 'Penyeimbang otomatis' });
-                } else {
-                    cleanLines.push({ accountCode: cfg.ekuitasSaldoAwal, accountName: getAccountName(cfg.ekuitasSaldoAwal), debit: Math.abs(diff), kredit: 0, memo: 'Penyeimbang otomatis' });
-                }
+            const diff = totD - totK;
+            const isUnbalanced = Math.abs(diff) > 1;
+            const autoDiff = isUnbalanced ? diff : 0;
+            if (isUnbalanced) {
+                console.warn('[AccountingStore] Jurnal otomatis tidak seimbang (tidak diseimbangkan otomatis ke 3-9000):', id, { totD, totK, diff });
             }
             projected.push({
                 id: `AUTO-${id}`,
@@ -455,7 +450,8 @@
                 isManual: false,
                 isAuto: true,
                 sourceModule,
-                isAutoBalanced: autoDiff !== 0,
+                isUnbalanced,
+                isAutoBalanced: false,
                 autoBalanceDiff: autoDiff,
                 ...(extraProps || {}),
                 lines: cleanLines.map(l => ({
@@ -599,16 +595,60 @@
             pushJ(r.id, r.date, 'PENJUALAN', `Retur Penjualan: ${r.itemName || ''} (${r.customer || 'UMUM'})`, r.user, lines, 'RETUR_JUAL');
         });
 
-        // 3. Pembelian -> Pembelian
+        // 3. Pembelian -> Pembelian (mendukung dpPo, deposit, taxAmount, discNota, otherCost)
         (app.purchaseRecords || []).forEach(r => {
             if (!r || !r.id) return;
             const tot = Math.max(0, Number(r.total) || 0);
-            if (tot <= 0) return;
+            const dpPo = Math.max(0, Number(r.dpPo) || 0);
+            const deposit = Math.max(0, Number(r.deposit) || 0);
+            const rawTax = Math.max(0, Number(r.taxAmount) || 0);
+            const discNota = Math.max(0, Number(r.discNota) || 0);
+            const otherCost = Math.max(0, Number(r.otherCost) || 0);
+            if (tot <= 0 && otherCost <= 0 && dpPo <= 0 && deposit <= 0) return;
+
+            const ppnMode = String(r.ppnMode || 'Include').trim();
+            const isNonTax = /^non/i.test(ppnMode);
+            const isExcludeTax = ppnMode.toLowerCase() === 'exclude';
+            const effectiveTax = isNonTax ? 0 : rawTax;
+            const addTax = isExcludeTax ? effectiveTax : 0;
+
             const creditAcc = r.isTempo ? cfg.hutangUsaha : resolveAccountForWallet(r.sourceWallet || getFirstCashAccountCode(cfg));
-            const lines = [
-                { accountCode: cfg.persediaan, debit: tot, kredit: 0, memo: `Persediaan Masuk (${r.qty || 0} item)` },
-                { accountCode: creditAcc, debit: 0, kredit: tot, memo: r.isTempo ? `Hutang ke ${r.supplier || '-'}` : `Bayar dari ${r.sourceWallet || '-'}` }
-            ];
+            const hasDetails = dpPo > 0 || deposit > 0 || effectiveTax > 0 || discNota > 0 || otherCost > 0;
+            const lines = [];
+
+            if (!hasDetails) {
+                lines.push({ accountCode: cfg.persediaan, debit: tot, kredit: 0, memo: `Persediaan Masuk (${r.qty || 0} item)` });
+                lines.push({ accountCode: creditAcc, debit: 0, kredit: tot, memo: r.isTempo ? `Hutang ke ${r.supplier || '-'}` : `Bayar dari ${r.sourceWallet || '-'}` });
+            } else {
+                const persediaanAmt = Math.max(0, tot - addTax - otherCost + discNota - (isExcludeTax ? 0 : effectiveTax));
+                const ppnAcc = (cfg.ppnMasukan && getAccountByCode(cfg.ppnMasukan)) ? cfg.ppnMasukan : cfg.persediaan;
+                const dpAcc = cfg.depositSupplier || '1-1600';
+                const biayaLainAcc = cfg.biayaLain || '6-9000';
+                const pendapatanLainAcc = cfg.pendapatanLain || '4-9000';
+                const netPayable = Math.max(0, tot - dpPo - deposit);
+
+                if (persediaanAmt > 0) {
+                    lines.push({ accountCode: cfg.persediaan, debit: persediaanAmt, kredit: 0, memo: `Persediaan Masuk (${r.qty || 0} item)` });
+                }
+                if (effectiveTax > 0) {
+                    lines.push({ accountCode: ppnAcc, debit: effectiveTax, kredit: 0, memo: `PPN Masukan Pembelian (${ppnMode})` });
+                }
+                if (otherCost > 0) {
+                    lines.push({ accountCode: biayaLainAcc, debit: otherCost, kredit: 0, memo: 'Biaya Lain-Lain Pembelian' });
+                }
+                if (discNota > 0) {
+                    lines.push({ accountCode: pendapatanLainAcc, debit: 0, kredit: discNota, memo: 'Potongan Nota Pembelian' });
+                }
+                if (dpPo > 0) {
+                    lines.push({ accountCode: dpAcc, debit: 0, kredit: dpPo, memo: 'Pemakaian DP PO' });
+                }
+                if (deposit > 0) {
+                    lines.push({ accountCode: dpAcc, debit: 0, kredit: deposit, memo: 'Pemakaian Deposit Supplier' });
+                }
+                if (netPayable > 0) {
+                    lines.push({ accountCode: creditAcc, debit: 0, kredit: netPayable, memo: r.isTempo ? `Hutang ke ${r.supplier || '-'}` : `Bayar dari ${r.sourceWallet || '-'}` });
+                }
+            }
             pushJ(r.id, r.date, 'PEMBELIAN', `Pembelian dari ${r.supplier || '-'}`, r.createdBy || r.user, lines, 'PEMBELIAN');
         });
 
@@ -1151,7 +1191,7 @@
     }
 
     function getAutoBalancedJournals() {
-        return buildAutoProjectedJournals().filter(j => j.isAutoBalanced);
+        return buildAutoProjectedJournals().filter(j => j.isUnbalanced || j.isAutoBalanced || Math.abs(j.autoBalanceDiff || 0) > 1);
     }
 
     function getDailyCashPosition(accountCode, isoDayInput) {
@@ -1215,8 +1255,8 @@
             if (!j || !j.isOpnameAdjustment || toIsoDay(j.date) !== day) return;
             (j.lines || []).forEach(l => {
                 const code = String(l.accountCode || '').trim().toUpperCase();
-                if (code === '4-900') income += (Number(l.kredit) || 0) - (Number(l.debit) || 0);
-                else if (code === '5-900') expense += (Number(l.debit) || 0) - (Number(l.kredit) || 0);
+                if (code === '4-9000' || code === '4-900') income += (Number(l.kredit) || 0) - (Number(l.debit) || 0);
+                else if (code === '6-9000' || code === '5-900') expense += (Number(l.debit) || 0) - (Number(l.kredit) || 0);
             });
         });
         return { day, income: Math.round(income), expense: Math.round(expense), net: Math.round(income - expense) };
@@ -2198,7 +2238,7 @@
         const no = String(j.noTransaksi || '').toUpperCase();
         if (no.startsWith('KM')) return 'kas_masuk';
         if (no.startsWith('KK')) return 'kas_keluar';
-        if (no.startsWith('KT')) return 'kas_transfer';
+        if (no.startsWith('KT') || no.startsWith('MK')) return 'kas_transfer';
         const lines = Array.isArray(j.lines) ? j.lines : [];
         const dLine = lines.find(l => (Number(l.debit) || 0) > 0);
         const kLine = lines.find(l => (Number(l.kredit) || 0) > 0);
@@ -2790,8 +2830,8 @@
         let changed = false;
         const requiredAccounts = [
             {
-                code: '4-900',
-                name: 'Pendapatan Selisih Kas & Bank',
+                code: '4-9000',
+                name: 'Pendapatan Lain-Lain / Selisih Opname',
                 type: 'PENDAPATAN',
                 level: 2,
                 isHeader: false,
@@ -2799,8 +2839,8 @@
                 openingBalance: 0
             },
             {
-                code: '5-900',
-                name: 'Beban Selisih Kas & Bank',
+                code: '6-9000',
+                name: 'Biaya Operasional Lain-Lain',
                 type: 'BIAYA',
                 level: 2,
                 isHeader: false,
@@ -2870,25 +2910,28 @@
         let docCount = 0;
         (app.accountingJournals || []).forEach(j => {
             if (!j || !matchDate(j.date)) return;
+            const isOpname = Boolean(j.isOpnameAdjustment || j.subType === 'OPNAME_SUMBER_DANA');
             let touched = false;
             (j.lines || []).forEach(l => {
                 const code = String(l.accountCode || '').trim().toUpperCase();
                 const d = Number(l.debit) || 0;
                 const k = Number(l.kredit) || 0;
-                if (code === '4-900') {
+                if (code === '4-900' || (isOpname && code === '4-9000')) {
                     income4900 += (k - d);
                     touched = true;
-                } else if (code === '5-900') {
+                } else if (code === '5-900' || (isOpname && code === '6-9000')) {
                     expense5900 += (d - k);
                     touched = true;
                 }
             });
             if (touched) docCount++;
         });
+        // Beban selisih (6-9000 dan legacy 5-900) sudah masuk di getOperationalExpenseSummary(),
+        // sehingga netVariance hanya mengembalikan pendapatan selisih agar tidak terjadi double-subtraction di Laba Rugi.
         return {
             income4900: Math.round(income4900),
             expense5900: Math.round(expense5900),
-            netVariance: Math.round(income4900 - expense5900),
+            netVariance: Math.round(income4900),
             docCount
         };
     }
@@ -2944,12 +2987,14 @@
 
             lines.forEach(l => {
                 if (!l) return;
-                const code = String(l.accountCode || '').trim().toUpperCase();
-                if (!code.startsWith('6-')) return;
+                const rawCode = String(l.accountCode || '').trim().toUpperCase();
+                const isLegacyOpnameLoss = rawCode === '5-900';
+                if (!rawCode.startsWith('6-') && !isLegacyOpnameLoss) return;
                 const debit = Number(l.debit) || 0;
                 const kredit = Number(l.kredit) || 0;
                 if (debit === 0 && kredit === 0) return;
 
+                const code = isLegacyOpnameLoss ? '6-9000' : rawCode;
                 journalTouched6 = true;
                 totalDebit += debit;
                 totalKredit += kredit;
@@ -2959,7 +3004,7 @@
                     const accObj = getAccountByCode(code);
                     entry = {
                         code,
-                        name: accObj?.name || l.accountName || code,
+                        name: accObj?.name || (isLegacyOpnameLoss ? 'Biaya Operasional Lain-Lain' : (l.accountName || code)),
                         debit: 0,
                         kredit: 0,
                         amount: 0,
@@ -3062,7 +3107,7 @@
             matchedFromJournal = true;
             (j.lines || []).forEach(l => {
                 const code = String(l?.accountCode || '').trim().toUpperCase();
-                if (!code || code === '4-900' || code === '5-900') return;
+                if (!code || code === '4-900' || code === '5-900' || code === '4-9000' || code === '6-9000') return;
                 const acc = getAccountByCode(code);
                 const wid = acc ? getWalletIdForCoa(acc) : '';
                 if (!wid) return;
@@ -3500,8 +3545,11 @@
             return { ok: false, error: 'Isi minimal satu akun Saldo Aktual untuk menyimpan perubahan opname.' };
         }
 
-        // Pastikan akun 4-900 dan 5-900 tersedia di Daftar Perkiraan sebelum posting jurnal
+        // Pastikan akun 4-9000 dan 6-9000 tersedia di Daftar Perkiraan sebelum posting jurnal
         ensureOpnameDifferenceAccounts(app);
+        const cfgOpname = getAccountingSettings();
+        const lossAcc = cfgOpname.biayaLain || '6-9000';
+        const gainAcc = cfgOpname.pendapatanLain || '4-9000';
 
         const journalLines = [];
         journalRows.forEach(r => {
@@ -3512,10 +3560,10 @@
                 ? r.note
                 : `${r.accountName} (${r.note})`;
             if (adj < 0) {
-                // Tekor: Debet 5-900 Beban Selisih Kas & Bank, Kredit Akun Sumber Dana
+                // Tekor: Debet 6-9000 Biaya Operasional Lain-Lain (Selisih Opname), Kredit Akun Sumber Dana
                 journalLines.push({
-                    accountCode: '5-900',
-                    accountName: getAccountName('5-900'),
+                    accountCode: lossAcc,
+                    accountName: getAccountName(lossAcc),
                     debit: absAdj,
                     kredit: 0,
                     memo: contraMemo
@@ -3528,7 +3576,7 @@
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
             } else {
-                // Lebih: Debet Akun Sumber Dana, Kredit 4-900 Pendapatan Selisih Kas & Bank
+                // Lebih: Debet Akun Sumber Dana, Kredit 4-9000 Pendapatan Lain-Lain / Selisih Opname
                 journalLines.push({
                     accountCode: r.accountCode,
                     accountName: r.accountName,
@@ -3537,8 +3585,8 @@
                     memo: `Opname ${cleanRef}: ${r.note}`
                 });
                 journalLines.push({
-                    accountCode: '4-900',
-                    accountName: getAccountName('4-900'),
+                    accountCode: gainAcc,
+                    accountName: getAccountName(gainAcc),
                     debit: 0,
                     kredit: absAdj,
                     memo: contraMemo

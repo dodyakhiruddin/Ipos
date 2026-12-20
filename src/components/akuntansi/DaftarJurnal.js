@@ -146,10 +146,12 @@
                                 const lines = j.lines || [];
                                 const expanded = isExpanded(j.id);
                                 const totD = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+                                const totK = lines.reduce((s, l) => s + (Number(l.kredit) || 0), 0);
+                                const isUnbalanced = Math.abs(totD - totK) > 0;
                                 const isSelected = isManualTab && state.selectedManualId === j.id;
                                 const masterRow = `
                                     <tr onclick="${isManualTab ? `AkuntansiDaftarJurnal.selectManual('${esc(j.id)}')` : ''}"
-                                        class="ipos5-journal-master ${isSelected ? 'ipos5-journal-selected' : ''} ${isManualTab ? 'cursor-pointer' : ''}">
+                                        class="ipos5-journal-master ${isSelected ? 'ipos5-journal-selected' : ''} ${isUnbalanced ? 'bg-red-50' : ''} ${isManualTab ? 'cursor-pointer' : ''}">
                                         <td class="text-center">
                                             <button type="button"
                                                 onclick="event.stopPropagation();AkuntansiDaftarJurnal.toggleRow('${esc(j.id)}')"
@@ -163,10 +165,11 @@
                                         <td>
                                             <span class="font-bold text-slate-900">${esc(j.description)}</span>
                                             <span class="ml-2 text-[10px] font-bold text-[#166534]">Baris: ${lines.length}</span>
+                                            ${isUnbalanced ? `<span class="ml-2 text-[10px] font-bold text-red-700" title="Selisih Debit vs Kredit: Rp ${fmtRp(Math.abs(totD - totK))}">&#9888; TIDAK SEIMBANG (Selisih ${fmtRp(Math.abs(totD - totK))})</span>` : ''}
                                         </td>
                                         <td>${esc(j.user || '-')}</td>
-                                        <td class="text-right font-mono font-bold tabular-nums">${fmtRp(totD)}</td>
-                                        <td class="text-right font-mono font-bold tabular-nums">${fmtRp(totD)}</td>
+                                        <td class="text-right font-mono font-bold tabular-nums ${isUnbalanced ? 'text-red-700' : ''}">${fmtRp(totD)}</td>
+                                        <td class="text-right font-mono font-bold tabular-nums ${isUnbalanced ? 'text-red-700' : ''}">${fmtRp(totK)}</td>
                                     </tr>
                                 `;
                                 const detailRows = expanded ? lines.map((l, idx) => `
@@ -394,7 +397,16 @@
 
     async function deleteSelected() {
         if (state.activeCat !== 'MANUAL' || !state.selectedManualId) return;
-        if (!confirm('Hapus jurnal Input Manual yang dipilih?')) return;
+        if (typeof global.showIposConfirmDialog !== 'function') {
+            if (typeof global.showToast === 'function') global.showToast('Dialog konfirmasi tidak tersedia.', 'warning');
+            return;
+        }
+        const choice = await global.showIposConfirmDialog({
+            type: 'confirm',
+            buttons: 'yesno',
+            message: 'Hapus jurnal Input Manual yang dipilih?'
+        });
+        if (choice !== 'yes') return;
         const res = await global.AccountingStore.deleteManualJournal(state.selectedManualId);
         if (!res.ok) {
             if (typeof global.showToast === 'function') global.showToast(res.error, 'error');

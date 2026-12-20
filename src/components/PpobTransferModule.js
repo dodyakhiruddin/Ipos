@@ -126,6 +126,14 @@
         return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
+    function cssEscape(v) {
+        const s = String(v ?? '');
+        if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+            return CSS.escape(s);
+        }
+        return s.replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+    }
+
     function fmtRp(n) {
         const num = Math.round(Number(n) || 0);
         const absStr = Math.abs(num).toLocaleString('id-ID');
@@ -778,7 +786,7 @@
                 if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
 
                 const trxId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('PPB') : `PPB-${Date.now()}`;
-                const activeUser = global.currentSessionUser?.username || 'ADMIN';
+                const activeUser = global.currentUser?.username || global.currentUser?.name || 'ADMIN';
                 const trx = {
                     id: trxId,
                     date: dateIso,
@@ -1044,7 +1052,7 @@
             if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
             if (!Array.isArray(app.transactions)) app.transactions = [];
 
-            const activeUser = global.currentSessionUser?.username || 'ADMIN';
+            const activeUser = global.currentUser?.username || global.currentUser?.name || 'ADMIN';
             const baseNow = Date.now();
             let savedNewCount = 0;
 
@@ -1216,7 +1224,7 @@
     }
 
     function focusCell(rowKey, col, selectAll = false) {
-        const selector = `[data-ppob-row="${CSS.escape(rowKey)}"] [data-ppob-col="${col}"]`;
+        const selector = `[data-ppob-row="${cssEscape(rowKey)}"] [data-ppob-col="${col}"]`;
         const el = document.querySelector(selector);
         if (!el || el.disabled) return false;
         try {
@@ -1595,9 +1603,12 @@
                     tabLabel: 'JASA TRANSFER & PPOB',
                     bankWalletId,
                     bankName,
+                    transaksiType: normalizeDesktopTransaksi(category),
+                    keterangan: targetClean,
                     serviceLabel,
                     provider: serviceLabel,
                     target: targetClean || bankName,
+                    ref: trx.ppob?.ref || '',
                     nominal,
                     jasa,
                     totalAkhir: nominal + jasa
@@ -1641,7 +1652,7 @@
             if (app.wallets[kasWalletId] === undefined) app.wallets[kasWalletId] = 0;
 
             const trxId = typeof global.generateInvoiceId === 'function' ? global.generateInvoiceId('PPB') : `PPB-${Date.now()}`;
-            const activeUser = global.currentSessionUser?.username || 'ADMIN';
+            const activeUser = global.currentUser?.username || global.currentUser?.name || 'ADMIN';
             const trx = {
                 id: trxId,
                 date: dateIso,
@@ -1661,6 +1672,8 @@
                     tabLabel: 'JASA TRANSFER & PPOB',
                     bankWalletId,
                     bankName,
+                    transaksiType: normalizeDesktopTransaksi(category),
+                    keterangan: targetClean,
                     serviceLabel,
                     provider: serviceLabel,
                     target: targetClean || bankName,
@@ -1908,7 +1921,7 @@
         const activeDb = String(global.activeDatabaseName || '').trim() || 'SERVER';
         const isStandalone = typeof global.isStandaloneMode === 'function' ? global.isStandaloneMode() : false;
         const canInstallPrompt = typeof global.hasPwaInstallPrompt === 'function' ? global.hasPwaInstallPrompt() : false;
-        const loggedIn = typeof global.isLoggedIn !== 'undefined' ? Boolean(global.isLoggedIn) : true;
+        const loggedIn = typeof global.isLoggedIn !== 'undefined' ? Boolean(global.isLoggedIn) : false;
 
         return `
             <header class="sticky top-0 z-30 bg-[#113f22] text-white px-4 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
@@ -2346,17 +2359,17 @@
         if (!acc) return;
         const st = computeMobileOpnameStatus(acc);
 
-        const diffEl = document.querySelector(`[data-ppob-opd-diff="${CSS.escape(acc.code)}"]`);
+        const diffEl = document.querySelector(`[data-ppob-opd-diff="${cssEscape(acc.code)}"]`);
         if (diffEl) diffEl.innerHTML = buildMobileOpnameDiffHtml(st);
 
-        const noteInp = document.querySelector(`input[data-ppob-opd-note="${CSS.escape(acc.code)}"]`);
+        const noteInp = document.querySelector(`input[data-ppob-opd-note="${cssEscape(acc.code)}"]`);
         if (noteInp) {
             noteInp.placeholder = 'Catatan (opsional)';
             noteInp.classList.remove('border-red-500', 'bg-red-50/60');
             noteInp.classList.add('border-slate-300', 'bg-white');
         }
 
-        const cardEl = document.querySelector(`[data-ppob-opd-card="${CSS.escape(acc.code)}"]`);
+        const cardEl = document.querySelector(`[data-ppob-opd-card="${cssEscape(acc.code)}"]`);
         if (cardEl) {
             cardEl.classList.toggle('border-red-300', st.hasInput && st.diff < 0);
             cardEl.classList.toggle('border-emerald-300', st.hasInput && st.diff > 0);
@@ -2396,7 +2409,7 @@
         const formatted = fmtComma(getMobileEffectiveSystemBalance(acc));
         const d = getMobileOpnameDraft(code);
         d.actualRaw = formatted;
-        const inp = document.querySelector(`input[data-ppob-opd-actual="${CSS.escape(acc.code)}"]`);
+        const inp = document.querySelector(`input[data-ppob-opd-actual="${cssEscape(acc.code)}"]`);
         if (inp) inp.value = formatted;
         updateMobileOpnameRowDom(acc.code);
     }
@@ -3166,7 +3179,7 @@
                             </div>
                         ` : ''}
                         <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-red-900 leading-relaxed">
-                            Sesi <b>${escHtml(rec.refNo || rec.id)}</b> &amp; jurnal <b>${escHtml(jrnRef)}</b> (4-900 / 5-900) beserta mutasi Riwayat Sumber Dana akan dihapus, dan saldo sumber dana dipulihkan:
+                            Sesi <b>${escHtml(rec.refNo || rec.id)}</b> &amp; jurnal <b>${escHtml(jrnRef)}</b> (4-9000 / 6-9000) beserta mutasi Riwayat Sumber Dana akan dihapus, dan saldo sumber dana dipulihkan:
                         </div>
                         <div class="space-y-2">
                             ${lines.map(r => {
@@ -3933,8 +3946,8 @@
             let opdSelStart = null;
             let opdSelEnd = null;
             if (root && activeEl && root.contains(activeEl)) {
-                if (activeEl.dataset?.ppobOpdActual) activeOpdAttr = `input[data-ppob-opd-actual="${CSS.escape(activeEl.dataset.ppobOpdActual)}"]`;
-                else if (activeEl.dataset?.ppobOpdNote) activeOpdAttr = `input[data-ppob-opd-note="${CSS.escape(activeEl.dataset.ppobOpdNote)}"]`;
+                if (activeEl.dataset?.ppobOpdActual) activeOpdAttr = `input[data-ppob-opd-actual="${cssEscape(activeEl.dataset.ppobOpdActual)}"]`;
+                else if (activeEl.dataset?.ppobOpdNote) activeOpdAttr = `input[data-ppob-opd-note="${cssEscape(activeEl.dataset.ppobOpdNote)}"]`;
                 else if (activeEl.id) activeOpdId = activeEl.id;
                 try {
                     if (typeof activeEl.selectionStart === 'number') {
@@ -3990,7 +4003,7 @@
                 } catch (_) {}
             }
         } else if (activeRowKey && activeCol) {
-            const restored = document.querySelector(`[data-ppob-row="${CSS.escape(activeRowKey)}"] [data-ppob-col="${activeCol}"]`);
+            const restored = document.querySelector(`[data-ppob-row="${cssEscape(activeRowKey)}"] [data-ppob-col="${activeCol}"]`);
             if (restored) {
                 try {
                     restored.focus();

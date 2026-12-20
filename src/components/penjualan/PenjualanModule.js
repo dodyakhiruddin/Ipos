@@ -387,9 +387,11 @@
         }
         const cur = st.salesTradeIns[selectedTradeInIdx];
         const msgTi = `Hapus catatan Tukar Tambah ${cur.id}?`;
-        const okTi = typeof global.showIposConfirmDialog === 'function'
-            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgTi })) === 'yes'
-            : confirm(msgTi);
+        if (typeof global.showIposConfirmDialog !== 'function') {
+            toastFn('Dialog konfirmasi tidak tersedia.', 'warning');
+            return;
+        }
+        const okTi = (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgTi })) === 'yes';
         if (!okTi) return;
         st.salesTradeIns.splice(selectedTradeInIdx, 1);
         selectedTradeInIdx = -1;
@@ -613,9 +615,11 @@
         }
         const cur = st.salesCommissionPayments[selectedKomisiIdx];
         const msgKm = `Hapus pembayaran komisi ${cur.id}?`;
-        const okKm = typeof global.showIposConfirmDialog === 'function'
-            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgKm })) === 'yes'
-            : confirm(msgKm);
+        if (typeof global.showIposConfirmDialog !== 'function') {
+            toastFn('Dialog konfirmasi tidak tersedia.', 'warning');
+            return;
+        }
+        const okKm = (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgKm })) === 'yes';
         if (!okKm) return;
         st.salesCommissionPayments.splice(selectedKomisiIdx, 1);
         selectedKomisiIdx = -1;
@@ -869,9 +873,11 @@
         }
         const cur = st.salesDeliveries[selectedDeliveryIdx];
         const msgDl = `Hapus data pengiriman ${cur.id}?`;
-        const okDl = typeof global.showIposConfirmDialog === 'function'
-            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgDl })) === 'yes'
-            : confirm(msgDl);
+        if (typeof global.showIposConfirmDialog !== 'function') {
+            toastFn('Dialog konfirmasi tidak tersedia.', 'warning');
+            return;
+        }
+        const okDl = (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgDl })) === 'yes';
         if (!okDl) return;
         st.salesDeliveries.splice(selectedDeliveryIdx, 1);
         selectedDeliveryIdx = -1;
@@ -887,14 +893,50 @@
         return (getState().transactions || []).filter(t => t && t.module === 'POS' && inDateRange(t.date, from, to));
     }
 
+    function findTaxCustomer(custList, t) {
+        const cid = String(t?.customerId ?? t?.custId ?? t?.customerCode ?? '').trim();
+        if (cid) {
+            const byId = custList.find(c => c && (String(c.id ?? '').trim() === cid || String(c.code ?? '').trim() === cid));
+            if (byId) return byId;
+        }
+        const cname = String(t?.customer || '').trim();
+        if (cname) {
+            return custList.find(c => c && String(c.name || '').trim() === cname) || null;
+        }
+        return null;
+    }
+
+    function calcTaxBreakdown(t, fallbackPpnPct) {
+        const total = Number(t?.total) || 0;
+        const rawTax = t?.taxAmount;
+        if (rawTax !== undefined && rawTax !== null && rawTax !== '' && Number.isFinite(Number(rawTax))) {
+            const ppn = Math.max(0, Math.round(Number(rawTax)));
+            const dpp = Math.max(0, Math.round(Number(t?.dppAmount ?? (total - ppn)) || 0));
+            return { total, dpp, ppn };
+        }
+        const pct = Number.isFinite(Number(t?.ppnPct)) && Number(t?.ppnPct) >= 0 ? Number(t.ppnPct) : fallbackPpnPct;
+        const ppnMode = String(t?.ppnMode || 'Include').toLowerCase();
+        if (ppnMode.startsWith('non') || pct <= 0) {
+            return { total, dpp: Math.round(total), ppn: 0 };
+        }
+        const dpp = Math.round(total / (1 + pct / 100));
+        return { total, dpp, ppn: Math.round(total - dpp) };
+    }
+
     function updateTaxPreview() {
         const from = document.getElementById('pm-tax-from')?.value || '';
         const to = document.getElementById('pm-tax-to')?.value || '';
         const ppnPct = Math.max(0, Number(document.getElementById('pm-tax-rate')?.value ?? 11));
         const rows = getTaxInvoices(from, to);
-        const totalBruto = rows.reduce((s, t) => s + (Number(t.total) || 0), 0);
-        const dpp = ppnPct > 0 ? Math.round(totalBruto / (1 + ppnPct / 100)) : totalBruto;
-        const ppn = totalBruto - dpp;
+        let totalBruto = 0;
+        let dpp = 0;
+        let ppn = 0;
+        rows.forEach(t => {
+            const bd = calcTaxBreakdown(t, ppnPct);
+            totalBruto += bd.total;
+            dpp += bd.dpp;
+            ppn += bd.ppn;
+        });
         const box = document.getElementById('pm-tax-preview');
         if (box) {
             box.innerHTML = `Faktur ditemukan: <b>${rows.length}</b> · Total Bruto: <b>Rp ${rpFn(totalBruto)}</b> · DPP: <b>Rp ${rpFn(dpp)}</b> · PPN (${ppnPct}%): <b>Rp ${rpFn(ppn)}</b>`;
@@ -949,10 +991,8 @@
         const headers = ['FK', 'KD_JENIS_TRANSAKSI', 'FG_PENGGANTI', 'NOMOR_FAKTUR', 'TANGGAL_FAKTUR', 'NPWP', 'NAMA_PELANGGAN', 'JUMLAH_DPP', 'JUMLAH_PPN', 'JUMLAH_PPNBM', 'REFERENSI'];
         const custList = getState().customers || [];
         const lines = rows.map(t => {
-            const total = Number(t.total) || 0;
-            const dpp = ppnPct > 0 ? Math.round(total / (1 + ppnPct / 100)) : total;
-            const ppn = total - dpp;
-            const cust = custList.find(c => c && c.name === t.customer);
+            const { dpp, ppn } = calcTaxBreakdown(t, ppnPct);
+            const cust = findTaxCustomer(custList, t);
             return [
                 'FK',
                 '01',
@@ -960,7 +1000,7 @@
                 t.id || '',
                 toLocalDateStr(t.date),
                 cust?.npwp || '000000000000000',
-                t.customer || 'UMUM',
+                cust?.name || t.customer || 'UMUM',
                 dpp,
                 ppn,
                 0,
