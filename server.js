@@ -142,6 +142,103 @@ function broadcastTenantUpdate(tid, rec) {
 
 app.use(express.json({ limit: '25mb' }));
 
+// Izinkan akses lintas host/port (LAN client seperti http://192.168.x.x:3010 atau Electron file://)
+app.use('/api', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-db-name, Authorization');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
+function listCombinedDatabases() {
+  const seen = new Set();
+  const list = [];
+
+  // 1. Dari file SQLite (.db) di folder data
+  try {
+    const sqliteDbs = dbModule.listDatabases();
+    for (const raw of sqliteDbs) {
+      const clean = normalizeTenantDbName(raw);
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      list.push({ name: clean, source: 'sqlite' });
+    }
+  } catch (err) {
+    console.warn('Gagal membaca daftar database SQLite:', err?.message || err);
+  }
+
+  // 2. Dari file tenant JSON (.data/tenants) bila ada
+  try {
+    const files = fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR) : [];
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+      const stem = file.slice(0, -5);
+      const clean = normalizeTenantDbName(stem);
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      list.push({ name: clean, source: 'tenant' });
+    }
+  } catch (err) {
+    console.warn('Gagal membaca daftar tenant JSON:', err?.message || err);
+  }
+
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return list;
+}
+
+// Endpoint kompatibel: daftar database aktif
+app.get('/api/databases', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const items = listCombinedDatabases();
+    const activeDatabase = resolveServerActiveDatabase(items);
+    res.json({
+      ok: true,
+      serverBootId: SERVER_BOOT_ID,
+      activeDatabase,
+      databases: items.map((d) => d.name)
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Gagal membaca daftar database.' });
+  }
+});
+
+// Endpoint kompatibel: ambil database yang sedang aktif
+app.get('/api/databases/active', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const items = listCombinedDatabases();
+  const activeDatabase = resolveServerActiveDatabase(items);
+  res.json({
+    ok: true,
+    activeDatabase,
+    serverBootId: SERVER_BOOT_ID
+  });
+});
+
+// Endpoint kompatibel: pilih / aktifkan database
+app.post('/api/databases/select', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const raw = req.body?.name || req.body?.dbName || req.body?.database || req.body?.tenantId;
+  const clean = normalizeTenantDbName(raw);
+  if (!clean) {
+    return res.status(400).json({ ok: false, error: 'Nama database tidak valid.' });
+  }
+  try {
+    // Jika file SQLite ada, buka/validasi tanpa mengubah skema
+    const dbPath = path.join(dbModule.getDataDir(), `${clean}.db`);
+    if (fs.existsSync(dbPath)) {
+      dbModule.getDatabase(clean);
+    }
+    setServerActiveDatabase(clean);
+    return res.json({ ok: true, activeDatabase: clean, database: clean, serverBootId: SERVER_BOOT_ID });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Gagal memilih database.' });
+  }
+});
+
 // Endpoint untuk menyimpan hasil Wizard 3 Langkah
 app.post('/api/wizard/save', (req, res) => {
   const result = dbModule.saveWizardConfig(req.body);
@@ -153,12 +250,8 @@ app.post('/api/wizard/save', (req, res) => {
 });
 
 // Endpoint untuk melihat daftar database (.db) yang sudah dibuat
-app.get('/api/wizard/databases', (req, res) => {
-  res.json({ ok: true, databases: dbModule.listDatabases() });
-});
-
-// Endpoint untuk melihat daftar database (.db) yang sudah dibuat
-app.get('/api/wizard/databases', (req, res) => {
+app.get('/api/wizard/databases', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ ok: true, databases: dbModule.listDatabases() });
 });
 

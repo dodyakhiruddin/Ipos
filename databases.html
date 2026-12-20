@@ -3,471 +3,2221 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Koneksi Database — EraPOS</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Koneksi Database — EraPos Profesional 5</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow: hidden;
+      background: #00AEEF;
+      color: #1F2937;
+      user-select: none;
+    }
+
+    /* ========== 1. LATAR BELAKANG DESKTOP iPOS 5 ========== */
+    .desktop-bg {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(circle at 70% 25%, rgba(77, 208, 255, 0.55) 0%, rgba(0, 174, 239, 0) 58%),
+        linear-gradient(160deg, #1EB7EE 0%, #00AEEF 48%, #0099D6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 16px 38px 16px;
+      overflow: hidden;
+    }
+
+    /* Ornamen Poligon Warna-Warni Sudut Kiri Bawah Desktop */
+    .bg-poly-art {
+      position: absolute;
+      left: 0;
+      bottom: 24px;
+      width: min(640px, 68vw);
+      height: min(440px, 62vh);
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.96;
+    }
+
+    /* Teks Besar di Tengah Belakang Dialog: EraPos PROFESIONAL 5 */
+    .bg-brand {
+      position: absolute;
+      inset: 0 0 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 2;
+      padding: 0 24px;
+      text-align: center;
+    }
+
+    .bg-brand-inner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      color: rgba(255, 255, 255, 0.94);
+      text-shadow: 0 2px 12px rgba(0, 82, 130, 0.18);
+      transform: translateY(-4px);
+    }
+
+    .bg-brand-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 0.95;
+    }
+
+    .bg-brand-title {
+      font-size: clamp(46px, 7.2vw, 96px);
+      font-weight: 700;
+      letter-spacing: -2px;
+      white-space: nowrap;
+    }
+
+    .bg-brand-sub {
+      font-size: clamp(16px, 2.2vw, 28px);
+      font-weight: 300;
+      letter-spacing: 6px;
+      margin-top: 6px;
+      color: rgba(255, 255, 255, 0.9);
+      white-space: nowrap;
+    }
+
+    .bg-brand-num {
+      font-size: clamp(120px, 19vw, 240px);
+      font-weight: 300;
+      line-height: 0.8;
+      letter-spacing: -6px;
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    /* ========== 2. JENDELA DIALOG UTAMA ("Koneksi Database") ========== */
+    .dialog-window {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 620px;
+      background: #FFFFFF;
+      border: 1px solid #8DA0B2;
+      border-radius: 6px;
+      box-shadow:
+        0 14px 36px rgba(0, 56, 94, 0.34),
+        0 2px 6px rgba(0, 0, 0, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Ornamen Segitiga Warna-Warni Sudut Kiri Bawah Dialog */
+    .dialog-poly-art {
+      position: absolute;
+      left: 0;
+      bottom: 24px;
+      width: 118px;
+      height: 118px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.92;
+    }
+
+    /* Header Dialog */
+    .dialog-header {
+      position: relative;
+      z-index: 2;
+      height: 36px;
+      background: linear-gradient(180deg, #FBFDFE 0%, #EEF3F7 100%);
+      border-bottom: 1px solid #D9E2EC;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+    }
+
+    .dialog-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dialog-title-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .dialog-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0099E5;
+      letter-spacing: 0.1px;
+    }
+
+    .dialog-close-btn {
+      width: 28px;
+      height: 24px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #374151;
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .dialog-close-btn:hover {
+      background: #E81123;
+      color: #FFFFFF;
+    }
+
+    /* Konten Dialog (2 Kolom) */
+    .dialog-body {
+      position: relative;
+      z-index: 2;
+      padding: 14px 16px 10px 16px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .col-server {
+      width: 164px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .col-db {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-label {
+      font-size: 12px;
+      color: #111827;
+      margin-bottom: 6px;
+      line-height: 1.25;
+      font-weight: 600;
+    }
+
+    .section-label strong {
+      font-weight: 800;
+    }
+
+    /* Dropdown / ComboBox Komputer Server */
+    .server-combobox-wrap {
+      position: relative;
+    }
+
+    .server-combobox {
+      width: 100%;
+      height: 118px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFC 100%);
+      border: 1px solid #B8C4D0;
+      border-radius: 4px;
+      padding: 10px 20px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      position: relative;
+      text-align: center;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .server-combobox:hover {
+      border-color: #66B5E8;
+      background: #F4FAFF;
+    }
+
+    .server-combobox:focus-visible,
+    .server-combobox.open {
+      outline: none;
+      border-color: #0099E5;
+      box-shadow: 0 0 0 2px rgba(0, 153, 229, 0.2);
+    }
+
+    .server-tower-icon {
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
+    }
+
+    .server-combobox:hover .server-tower-icon {
+      transform: translateY(-1px);
+    }
+
+    .server-label-text {
+      font-size: 11px;
+      font-weight: 600;
+      color: #1F2937;
+      line-height: 1.25;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+
+    .server-arrow {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #4B5563;
+      pointer-events: none;
+      transition: transform 0.15s ease;
+    }
+
+    .server-combobox.open .server-arrow {
+      transform: translateY(-50%) rotate(180deg);
+    }
+
+    /* Dropdown List */
+    .server-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0;
+      width: 245px;
+      max-height: 210px;
+      overflow-y: auto;
+      background: #FFFFFF;
+      border: 1px solid #8DA0B2;
+      border-radius: 3px;
+      box-shadow: 0 8px 20px rgba(0, 40, 70, 0.22);
+      z-index: 40;
+    }
+
+    .server-dropdown.open {
+      display: block;
+    }
+
+    .server-option {
+      width: 100%;
+      border: none;
+      background: #FFFFFF;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      cursor: pointer;
+      border-bottom: 1px solid #F1F5F9;
+      font-family: inherit;
+    }
+
+    .server-option:last-child {
+      border-bottom: none;
+    }
+
+    .server-option:hover {
+      background: #E6F4FC;
+    }
+
+    .server-option.active {
+      background: #D3ECFA;
+      font-weight: 600;
+    }
+
+    .server-option-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #9CA3AF;
+    }
+
+    .server-option-dot.online { background: #16A085; }
+    .server-option-dot.offline { background: #DC2626; }
+
+    .server-option-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .server-option-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #111827;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .server-option-ip {
+      font-size: 10.5px;
+      color: #4B5563;
+      font-family: Consolas, "Courier New", monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Tombol Kelola Server di bawah ComboBox */
+    .server-actions {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .icon-square-btn {
+      width: 30px;
+      height: 28px;
+      border-radius: 3px;
+      border: 1px solid #9CB3C9;
+      background: linear-gradient(180deg, #FFFFFF 0%, #EBF2F8 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 #FFFFFF;
+      transition: border-color 0.12s, background 0.12s;
+    }
+
+    .icon-square-btn:hover {
+      border-color: #0099E5;
+      background: linear-gradient(180deg, #F4FAFF 0%, #DCECF9 100%);
+    }
+
+    .icon-square-btn:active {
+      background: #D0E5F5;
+    }
+
+    .icon-square-btn.secondary {
+      border-color: #C7D1DB;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F3F6F9 100%);
+    }
+
+    .icon-square-btn.spinning svg {
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Panel Daftar Database (Horizontal Scroll Grid) */
+    .db-panel {
+      height: 154px;
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #B8C4D0;
+      border-radius: 2px;
+      padding: 8px 8px 6px 8px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      display: flex;
+      align-items: stretch;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Scrollbar Horizontal Klasik Desktop */
+    .db-panel::-webkit-scrollbar {
+      height: 13px;
+    }
+
+    .db-panel::-webkit-scrollbar-track {
+      background: #EBEFF2;
+      border-top: 1px solid #D3DBE3;
+    }
+
+    .db-panel::-webkit-scrollbar-thumb {
+      background: #9BA5AE;
+      border: 2px solid #EBEFF2;
+      border-radius: 1px;
+    }
+
+    .db-panel::-webkit-scrollbar-thumb:hover {
+      background: #7A8691;
+    }
+
+    .db-grid {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 8px;
+      min-width: 100%;
+      height: 100%;
+    }
+
+    .db-card {
+      flex: 0 0 94px;
+      width: 94px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 3px;
+      padding: 10px 6px 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: center;
+      font-family: inherit;
+      transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+    }
+
+    .db-card:hover {
+      border-color: #38BDF8;
+      background: #F0F9FF;
+    }
+
+    .db-card.selected {
+      border-color: #0099E5;
+      background: #E1F2FC;
+      box-shadow: inset 0 0 0 1px #0099E5;
+    }
+
+    .db-card:focus-visible {
+      outline: 1px dotted #0077B6;
+      outline-offset: -3px;
+    }
+
+    .db-cylinder-svg {
+      width: 56px;
+      height: 58px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .db-card-name {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #111827;
+      text-transform: uppercase;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: 0.1px;
+      margin-top: 4px;
+    }
+
+    .db-state-msg {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      color: #64748B;
+      font-size: 11.5px;
+      line-height: 1.45;
+      gap: 6px;
+    }
+
+    .db-state-msg.error {
+      color: #B91C1C;
+    }
+
+    /* Baris 3 Tombol Aksi Klasik Desktop */
+    .dialog-actions-row {
+      position: relative;
+      z-index: 2;
+      padding: 2px 16px 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .classic-btn {
+      height: 32px;
+      padding: 0 13px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F1F4F8 100%);
+      border: 1px solid #B8C4D0;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: #1F2937;
+      cursor: pointer;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04), inset 0 1px 0 #FFFFFF;
+      transition: border-color 0.12s, background 0.12s;
+      white-space: nowrap;
+    }
+
+    .classic-btn:hover:not(:disabled) {
+      border-color: #0099E5;
+      background: linear-gradient(180deg, #F8FCFF 0%, #E3F2FC 100%);
+    }
+
+    .classic-btn:active:not(:disabled) {
+      background: #D5E9F7;
+    }
+
+    .classic-btn:disabled {
+      opacity: 0.52;
+      filter: grayscale(85%);
+      cursor: not-allowed;
+      background: #ECEFF1;
+      border-color: #CBD5E1;
+      color: #6B7280;
+    }
+
+    .classic-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* Baris Status Bawah di Dalam Dialog */
+    .dialog-status {
+      position: relative;
+      z-index: 2;
+      min-height: 28px;
+      padding: 5px 12px;
+      background: rgba(243, 246, 249, 0.94);
+      border-top: 1px solid #D5DDE5;
+      font-size: 11px;
+      line-height: 1.35;
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .status-label {
+      font-weight: 700;
+      color: #111827;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-message {
+      color: #111827;
+      word-break: break-word;
+    }
+
+    .status-message.error {
+      color: #DC2626;
+      font-weight: 500;
+    }
+
+    /* Resize grip halus di pojok kanan bawah dialog */
+    .dialog-grip {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 9px;
+      height: 9px;
+      background-image: radial-gradient(#94A3B8 1px, transparent 1px);
+      background-size: 3px 3px;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    /* ========== 3. STATUS BAR PALING BAWAH ========== */
+    .desktop-statusbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 24px;
+      background: linear-gradient(180deg, #F8FAFC 0%, #E5ECF2 100%);
+      border-top: 1px solid #9EB0C2;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 11.5px;
+      color: #1E293B;
+      z-index: 20;
+    }
+
+    /* ========== 4. MODAL KLASIK (KELOLA SERVER & PETUNJUK) ========== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 470px;
+      background: #FFFFFF;
+      border: 1px solid #7C8FA1;
+      border-radius: 5px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      height: 34px;
+      background: linear-gradient(180deg, #FBFDFE 0%, #EDF2F7 100%);
+      border-bottom: 1px solid #D5DDE5;
+      padding: 0 8px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0077B6;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-content {
+      padding: 14px;
+      font-size: 12px;
+      color: #1F2937;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 130px;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 3px;
+    }
+
+    .form-field input {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid #B8C4D0;
+      border-radius: 3px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    .form-field input.mono {
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .form-field input:focus {
+      outline: none;
+      border-color: #0099E5;
+      box-shadow: 0 0 0 2px rgba(0, 153, 229, 0.16);
+    }
+
+    .form-hint {
+      font-size: 10.5px;
+      color: #64748B;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .form-error {
+      display: none;
+      background: #FEF2F2;
+      border: 1px solid #FCA5A5;
+      color: #B91C1C;
+      padding: 6px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+
+    .form-error.show {
+      display: block;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .table-wrap {
+      border: 1px solid #CBD5E1;
+      border-radius: 3px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    table.server-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    table.server-table th {
+      background: #F1F5F9;
+      border-bottom: 1px solid #CBD5E1;
+      padding: 6px 8px;
+      text-align: left;
+      font-weight: 700;
+      color: #334155;
+      position: sticky;
+      top: 0;
+    }
+
+    table.server-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: middle;
+    }
+
+    table.server-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .link-btn {
+      border: none;
+      background: none;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 3px;
+      font-family: inherit;
+    }
+
+    .link-btn.edit { color: #0284C7; }
+    .link-btn.del { color: #DC2626; }
+    .link-btn.use { color: #16A085; }
+    .link-btn:hover { text-decoration: underline; }
+
+    .modal-footer {
+      background: #F3F6F9;
+      border-top: 1px solid #D5DDE5;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .guide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      line-height: 1.48;
+      font-size: 12px;
+    }
+
+    .guide-item {
+      padding: 8px 10px;
+      border: 1px solid #DBEAFE;
+      background: #F8FBFF;
+      border-radius: 3px;
+    }
+
+    .guide-item strong {
+      display: block;
+      color: #0369A1;
+      margin-bottom: 2px;
+    }
+
+    .guide-code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #E2E8F0;
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-size: 11px;
+    }
+
+    /* Responsif Layar Kecil */
+    @media (max-width: 600px) {
+      .dialog-body {
+        flex-direction: column;
+      }
+      .col-server {
+        width: 100%;
+      }
+      .server-combobox {
+        height: 92px;
+      }
+      .server-tower-icon {
+        width: 46px;
+        height: 46px;
+      }
+      .server-dropdown {
+        width: 100%;
+      }
+      .dialog-actions-row {
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .login-body {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 18px 16px 18px;
+      }
+      .login-illustration {
+        width: 100%;
+        margin-bottom: 6px;
+      }
+      .login-row {
+        grid-template-columns: 76px 1fr;
+      }
+    }
+
+    /* ========== 5. DIALOG LOGIN KLASIK iPOS 5 (~450px × 230px) ========== */
+    .login-window {
+      display: none;
+      position: relative;
+      z-index: 12;
+      width: 100%;
+      max-width: 450px;
+      min-height: 230px;
+      background: #FFFFFF;
+      border: 1px solid #8DA0B2;
+      border-radius: 3px;
+      box-shadow:
+        0 14px 36px rgba(0, 56, 94, 0.34),
+        0 2px 6px rgba(0, 0, 0, 0.16);
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .login-window.open {
+      display: flex;
+    }
+
+    .login-header {
+      height: 36px;
+      padding: 0 10px 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FFFFFF;
+    }
+
+    .login-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .login-title {
+      font-size: 16px;
+      font-weight: 400;
+      color: #1DA1E2;
+      letter-spacing: 0.1px;
+    }
+
+    .login-close-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: #888888;
+      font-size: 19px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .login-close-btn:hover {
+      background: #E81123;
+      color: #FFFFFF;
+    }
+
+    .login-body {
+      flex: 1;
+      padding: 6px 24px 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .login-illustration {
+      width: 148px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .login-user-key-svg {
+      width: 122px;
+      height: 112px;
+      display: block;
+    }
+
+    .login-default-hint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #1F2937;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+
+    .login-form {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 6px;
+    }
+
+    .login-row {
+      display: grid;
+      grid-template-columns: 66px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .login-row label {
+      font-size: 12px;
+      color: #1F2937;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .login-row input {
+      width: 100%;
+      height: 26px;
+      padding: 0 7px;
+      border: 1px solid #9AA5B1;
+      border-radius: 1px;
+      font-family: inherit;
+      font-size: 12px;
+      color: #111827;
+      background: #FFFFFF;
+    }
+
+    .login-row input:focus {
+      outline: none;
+      border-color: #0099E5;
+      box-shadow: 0 0 0 1px rgba(0, 153, 229, 0.25);
+    }
+
+    .login-error {
+      display: none;
+      padding: 4px 8px;
+      background: #FEF2F2;
+      border: 1px solid #FCA5A5;
+      color: #B91C1C;
+      font-size: 11px;
+      border-radius: 2px;
+      text-align: center;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .login-actions {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .login-btn {
+      min-width: 96px;
+      height: 34px;
+      padding: 0 12px;
+      background: linear-gradient(180deg, #F7F7F7 0%, #E6E6E6 100%);
+      border: 1px solid #A6A6A6;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: #1F2937;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 #FFFFFF;
+      transition: border-color 0.12s, background 0.12s;
+    }
+
+    .login-btn:hover:not(:disabled) {
+      border-color: #0099E5;
+      background: linear-gradient(180deg, #F3FAFF 0%, #DCEEFB 100%);
+    }
+
+    .login-btn:active:not(:disabled) {
+      background: #D0E5F5;
+    }
+
+    .login-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .login-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+  </style>
 </head>
-<body class="bg-gradient-to-br from-sky-500 via-blue-500 to-cyan-500 min-h-screen flex items-center justify-center p-4 font-sans text-slate-800">
+<body>
+  <div class="desktop-bg">
+    <!-- Ornamen Poligon Warna-Warni Sudut Kiri Bawah Desktop -->
+    <svg class="bg-poly-art" viewBox="0 0 600 420" preserveAspectRatio="xMinYMax slice" aria-hidden="true">
+      <polygon points="0,420 0,210 120,300" fill="#6D28D9" opacity="0.58"/>
+      <polygon points="0,420 120,300 185,420" fill="#D946EF" opacity="0.48"/>
+      <polygon points="0,210 95,120 120,300" fill="#1E3A8A" opacity="0.42"/>
+      <polygon points="95,120 215,175 120,300" fill="#0EA5E9" opacity="0.34"/>
+      <polygon points="120,300 215,175 265,305" fill="#F97316" opacity="0.52"/>
+      <polygon points="120,300 265,305 185,420" fill="#FACC15" opacity="0.62"/>
+      <polygon points="185,420 265,305 355,420" fill="#FB923C" opacity="0.56"/>
+      <polygon points="265,305 340,210 410,335" fill="#16A085" opacity="0.28"/>
+      <polygon points="265,305 410,335 355,420" fill="#1E40AF" opacity="0.35"/>
+      <polygon points="215,175 340,210 265,305" fill="#F59E0B" opacity="0.32"/>
+      <polygon points="0,420 95,350 130,420" fill="#EC4899" opacity="0.55"/>
+      <polygon points="355,420 410,335 520,420" fill="#0284C7" opacity="0.3"/>
+      <polygon points="0,210 0,80 95,120" fill="#312E81" opacity="0.26"/>
+      <polygon points="95,120 180,60 215,175" fill="#38BDF8" opacity="0.24"/>
+      <polygon points="340,210 435,245 410,335" fill="#6366F1" opacity="0.22"/>
+      <polygon points="0,330 70,280 95,350" fill="#FB7185" opacity="0.5"/>
+    </svg>
 
-  <!-- Jendela Utama: Koneksi Database (Gaya iPOS 5) -->
-  <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-    <!-- Header Bar -->
-    <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="text-red-500 text-lg">&#128274;</span>
-        <h1 class="text-base font-bold text-sky-700">Koneksi Database — EraPOS</h1>
-      </div>
-      <div class="flex items-center gap-2 text-xs text-slate-500">
-        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-semibold">Multi-Database</span>
-      </div>
-    </div>
-
-    <!-- Isi Utama: 2 Kolom (1. Pilih Komputer | 2. Pilih Database) -->
-    <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
-      
-      <!-- 1. Pilih Komputer -->
-      <div class="md:col-span-4 flex flex-col">
-        <div class="text-sm font-bold text-slate-800 mb-2">
-          <span class="text-sky-700">1.</span> Pilih Komputer
+    <!-- Teks Besar di Tengah Desktop -->
+    <div class="bg-brand" aria-hidden="true">
+      <div class="bg-brand-inner">
+        <div class="bg-brand-stack">
+          <span class="bg-brand-title">EraPos</span>
+          <span class="bg-brand-sub">PROFESIONAL</span>
         </div>
-        <div id="server-list" class="border border-slate-300 rounded-xl bg-slate-50 p-2 space-y-2 flex-1 min-h-[210px] max-h-[260px] overflow-y-auto">
-          <!-- Daftar server dimuat oleh JS -->
-        </div>
-        <div class="mt-2.5 flex items-center gap-2">
-          <button type="button" onclick="openServerModal()"
-            class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 transition">
-            &#128421; Kelola Server
-          </button>
-          <button type="button" onclick="loadDatabases()"
-            class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-semibold text-sky-700 transition">
-            &#8635; Refresh
-          </button>
-        </div>
-      </div>
-
-      <!-- 2. Pilih Database -->
-      <div class="md:col-span-8 flex flex-col">
-        <div class="flex items-center justify-between mb-2">
-          <div class="text-sm font-bold text-slate-800">
-            <span class="text-sky-700">2.</span> Pilih Database
-          </div>
-          <span id="db-count" class="text-xs text-slate-500">Memuat...</span>
-        </div>
-
-        <!-- Area Grid Ikon Database -->
-        <div class="border border-slate-300 rounded-xl bg-white p-3 flex-1 min-h-[210px] max-h-[260px] overflow-y-auto">
-          <div id="db-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            <!-- Kartu database dimuat oleh JS -->
-          </div>
-          <div id="empty-state" class="hidden h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
-            <div class="text-3xl mb-1">&#128451;</div>
-            <p class="text-xs">Belum ada database tersimpan.</p>
-          </div>
-        </div>
-
-        <!-- Tombol Aksi Bawah (Seperti iPOS 5) -->
-        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="openCreateDbModal()"
-              class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
-              + Buat Database
-            </button>
-            <button type="button" onclick="showPetunjuk()"
-              class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 transition">
-              ? Petunjuk
-            </button>
-          </div>
-          <button type="button" onclick="closePage()"
-            class="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-semibold text-red-700 transition">
-            &times; Tutup
-          </button>
-        </div>
+        <span class="bg-brand-num">5</span>
       </div>
     </div>
 
-    <!-- Status Bar Bawah -->
-    <div class="bg-slate-50 border-t border-slate-200 px-5 py-2.5 text-xs flex items-center gap-2">
-      <span class="font-bold text-slate-700">Status :</span>
-      <span id="status-text" class="text-emerald-700 font-medium">Komputer database sudah siap, silakan pilih Database atau Buat Database.</span>
+    <!-- Jendela Dialog Utama: Koneksi Database -->
+    <main id="db-dialog" class="dialog-window" role="dialog" aria-modal="true" aria-labelledby="dialog-heading">
+      <!-- Ornamen Segitiga Warna-Warni Sudut Kiri Bawah Dialog -->
+      <svg class="dialog-poly-art" viewBox="0 0 120 120" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+        <polygon points="0,120 0,68 42,90" fill="#7F1D1D" opacity="0.28"/>
+        <polygon points="0,120 42,90 66,120" fill="#EA580C" opacity="0.26"/>
+        <polygon points="0,68 28,44 42,90" fill="#B91C1C" opacity="0.18"/>
+        <polygon points="42,90 64,66 86,100" fill="#FACC15" opacity="0.28"/>
+        <polygon points="42,90 86,100 66,120" fill="#0284C7" opacity="0.22"/>
+        <polygon points="66,120 86,100 118,120" fill="#1D4ED8" opacity="0.16"/>
+        <polygon points="28,44 58,56 42,90" fill="#F97316" opacity="0.14"/>
+      </svg>
+
+      <!-- Header Dialog -->
+      <header class="dialog-header">
+        <div class="dialog-title-wrap">
+          <!-- Ikon Gembok Merah Kecil -->
+          <svg class="dialog-title-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3" stroke="#9CA3AF" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="4.5" y="10" width="15" height="11" rx="2" fill="#E11D48"/>
+            <rect x="4.5" y="10" width="15" height="3.2" rx="1" fill="#FB7185" opacity="0.5"/>
+            <circle cx="12" cy="15.2" r="1.4" fill="#FFFFFF"/>
+            <path d="M12 16.4V18.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <h1 id="dialog-heading" class="dialog-title">Koneksi Database</h1>
+        </div>
+        <button type="button" class="dialog-close-btn" title="Tutup" aria-label="Tutup" onclick="handleClose()">&times;</button>
+      </header>
+
+      <!-- Isi Utama 2 Kolom -->
+      <div class="dialog-body">
+        <!-- KOLOM KIRI: 1. Pilih Komputer -->
+        <section class="col-server" aria-label="Pilih Komputer Server">
+          <div class="section-label"><strong>1.</strong> Pilih Komputer</div>
+
+          <div class="server-combobox-wrap" id="server-combobox-wrap">
+            <button
+              type="button"
+              id="server-combobox-btn"
+              class="server-combobox"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              onclick="toggleServerDropdown()"
+            >
+              <!-- Ikon Server Tower (Merah jika offline, Hijau/Biru jika terhubung) -->
+              <svg id="server-main-icon" class="server-tower-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <!-- Diisi dinamis oleh JS -->
+              </svg>
+              <span id="server-selected-label" class="server-label-text">LOCALHOST (127.0.0.1)</span>
+              <svg class="server-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+
+            <div id="server-dropdown" class="server-dropdown" role="listbox" aria-label="Daftar Komputer Server">
+              <!-- Daftar komputer server dirender JS -->
+            </div>
+          </div>
+
+          <!-- Tombol Tambah/Kelola Komputer Server & Refresh LAN -->
+          <div class="server-actions">
+            <button
+              type="button"
+              class="icon-square-btn"
+              title="Tambah / Edit Komputer Server LAN"
+              aria-label="Kelola Komputer Server"
+              onclick="openServerModal()"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="6" y="2.5" width="12" height="19" rx="1.8" fill="#475569" stroke="#1E293B" stroke-width="1.4"/>
+                <rect x="8.2" y="5" width="7.6" height="2" rx="0.5" fill="#E2E8F0"/>
+                <rect x="8.2" y="8.5" width="7.6" height="1.8" rx="0.5" fill="#CBD5E1"/>
+                <circle cx="9.6" cy="14" r="1" fill="#38BDF8"/>
+                <circle cx="12" cy="14" r="1" fill="#22C55E"/>
+                <line x1="8.5" y1="17.5" x2="15.5" y2="17.5" stroke="#94A3B8" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="btn-refresh-net"
+              class="icon-square-btn secondary"
+              title="Muat Ulang / Uji Koneksi Server"
+              aria-label="Muat Ulang Koneksi Server"
+              onclick="connectAndLoadDatabases()"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="8" y="3" width="8" height="6" rx="1" fill="#16A085" stroke="#0F766E" stroke-width="1.2"/>
+                <path d="M12 9v5M5 14h14" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M6 14v3M12 14v3M18 14v3" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+                <rect x="3.5" y="17" width="5" height="4" rx="0.8" fill="#0EA5E9"/>
+                <rect x="9.5" y="17" width="5" height="4" rx="0.8" fill="#16A085"/>
+                <rect x="15.5" y="17" width="5" height="4" rx="0.8" fill="#0EA5E9"/>
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- KOLOM KANAN: 2. Pilih database -->
+        <section class="col-db" aria-label="Pilih Database">
+          <div class="section-label"><strong>2.</strong> Pilih database</div>
+
+          <div class="db-panel" id="db-panel" tabindex="-1">
+            <div id="db-grid" class="db-grid" role="list">
+              <!-- Kartu database dirender JS -->
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Baris 3 Tombol Klasik Desktop -->
+      <div class="dialog-actions-row">
+        <button type="button" id="btn-create-db" class="classic-btn" onclick="goCreateDatabase()" disabled>
+          <!-- Ikon Tabung Database Ungu + Tanda + -->
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <ellipse cx="10.5" cy="5.5" rx="6.5" ry="2.7" fill="#A855F7"/>
+            <path d="M4 5.5v4c0 1.5 2.9 2.7 6.5 2.7 3.6 0 6.5-1.2 6.5-2.7v-4c0 1.5-2.9 2.7-6.5 2.7C6.9 8.2 4 7 4 5.5z" fill="#7E22CE"/>
+            <path d="M4 10.2v4c0 1.5 2.9 2.7 6.5 2.7 1.3 0 2.5-.15 3.6-.42V14.4c0-1.6 1.1-3 2.9-3.6v-.6c0 1.5-2.9 2.7-6.5 2.7-3.6 0-6.5-1.2-6.5-2.7z" fill="#6B21A8"/>
+            <path d="M4 14.9v3.6c0 1.5 2.9 2.7 6.5 2.7 1.2 0 2.3-.13 3.3-.36a4.8 4.8 0 0 1-.8-2.64c0-.32.03-.63.09-.93-.8.19-1.68.33-2.59.33-3.6 0-6.5-1.2-6.5-2.7z" fill="#581C87"/>
+            <circle cx="17.5" cy="17.5" r="4.8" fill="#0099E5" stroke="#FFFFFF" stroke-width="1.2"/>
+            <path d="M17.5 15.1v4.8M15.1 17.5h4.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span>Buat Database</span>
+        </button>
+
+        <button type="button" class="classic-btn" onclick="openGuideModal()">
+          <!-- Ikon Tanda Tanya Biru Bulat -->
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="#1E88E5"/>
+            <path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.7" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.25" fill="#FFFFFF"/>
+          </svg>
+          <span>Petunjuk</span>
+        </button>
+
+        <button type="button" class="classic-btn" onclick="handleClose()">
+          <!-- Ikon Silang Merah Bulat -->
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="#DC4437"/>
+            <path d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+          <span>Tutup</span>
+        </button>
+      </div>
+
+      <!-- Status Koneksi Bawah Dialog -->
+      <footer class="dialog-status">
+        <span class="status-label">Status :</span>
+        <span id="status-message" class="status-message">Memeriksa koneksi ke komputer database server...</span>
+      </footer>
+      <div class="dialog-grip" aria-hidden="true"></div>
+    </main>
+
+    <!-- Jendela Dialog Login Klasik iPOS 5 (~450px × 230px) -->
+    <section id="login-dialog" class="login-window" role="dialog" aria-modal="true" aria-labelledby="login-heading">
+      <header class="login-header">
+        <div class="login-title-wrap">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="4" fill="#F2B84B"/>
+            <path d="M9.2 6.8c.2-2.2 1.7-3.4 3.4-3.4 1.8 0 3.2 1.2 3.4 3.1-1-.9-2.2-1.2-3.5-1.2-1.2 0-2.4.4-3.3 1.5z" fill="#6B7280"/>
+            <path d="M4.5 20c0-3.8 3.2-6.5 7.5-6.5s7.5 2.7 7.5 6.5v1h-15v-1z" fill="#0072B5"/>
+            <path d="M9.8 13.7L12 17.5l2.2-3.8" fill="#FFFFFF"/>
+          </svg>
+          <h2 id="login-heading" class="login-title">Login</h2>
+        </div>
+        <button type="button" class="login-close-btn" title="Tutup" aria-label="Tutup Login" onclick="closeLoginDialog()">&times;</button>
+      </header>
+
+      <div class="login-body">
+        <div class="login-illustration">
+          <!-- Ikon User & Kunci Emas Klasik iPOS 5 -->
+          <svg class="login-user-key-svg" viewBox="0 0 140 124" fill="none" aria-hidden="true">
+            <!-- Bahu / Kemeja Biru -->
+            <path d="M10 100c2-22 18-36 42-36h10c24 0 40 14 42 36-13 9-29 14-47 14s-34-5-47-14z" fill="#0077B6"/>
+            <path d="M10 100c2-20 15-33 35-35.5-8 10-12 24-12 39.5-9-1-17-2.5-23-4z" fill="#00669E" opacity="0.55"/>
+            <!-- Kerah Putih -->
+            <path d="M41 64l16 14 16-14 6 6-14 21-8-9-8 9-14-21 6-6z" fill="#FFFFFF"/>
+            <!-- Leher & Wajah -->
+            <rect x="48" y="54" width="18" height="16" rx="4" fill="#EBA949"/>
+            <path d="M36 33c0-15 9-23 21-23s21 8 21 23c0 17-9 29-21 29S36 50 36 33z" fill="#F2BA5A"/>
+            <!-- Rambut Abu-abu -->
+            <path d="M35 34c-1-18 8-28 22-28 14 0 24 10 23 28l-4 3c0-11-3-18-8-21-5 2-12 3-19 2-6 1-10 8-10 19l-4-3z" fill="#7D7D7D"/>
+            <path d="M34 32c2-3 4-2 5 2v8c-2 1-4 0-5-3v-7zM80 32c-2-3-4-2-5 2v8c2 1 4 0 5-3v-7z" fill="#EBA949"/>
+            <!-- Kunci Oranye/Emas -->
+            <g transform="translate(56,48)">
+              <path d="M44 4c-10 0-18 8-18 18 0 2.7.6 5.3 1.7 7.6L4 53.3V66h14v-6h6v-6h6v-6l7.5-7.5c2 1 4.2 1.5 6.5 1.5 10 0 18-8 18-18S54 4 44 4z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M44 4c-10 0-18 8-18 18 0 2.7.6 5.3 1.7 7.6L4 53.3V66h14v-6h6v-6h6v-6l7.5-7.5c2 1 4.2 1.5 6.5 1.5 10 0 18-8 18-18S54 4 44 4z" fill="#F39C12"/>
+              <circle cx="49" cy="18" r="5.8" fill="#FFFFFF"/>
+            </g>
+          </svg>
+          <div class="login-default-hint">User : admin, Password : admin</div>
+        </div>
+
+        <form id="login-form" class="login-form" onsubmit="submitLogin(event)" autocomplete="off">
+          <div class="login-row">
+            <label for="login-user">User :</label>
+            <input id="login-user" name="username" type="text" value="admin" required />
+          </div>
+          <div class="login-row">
+            <label for="login-pass">Password :</label>
+            <input id="login-pass" name="password" type="password" required />
+          </div>
+          <div id="login-error" class="login-error" role="alert"></div>
+          <div class="login-actions">
+            <button type="submit" id="btn-login-submit" class="login-btn">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 12.8l5 5 10-10.5" stroke="#22B573" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="miter"/>
+              </svg>
+              <span>Masuk</span>
+            </button>
+            <button type="button" class="login-btn" onclick="closeLoginDialog()">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M10 6L4 11l6 5" fill="#C9372C"/>
+                <path d="M9 11h6.5a4 4 0 0 1 0 8H11" stroke="#C9372C" stroke-width="3.2" stroke-linecap="butt"/>
+              </svg>
+              <span>Tutup</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Status Bar Paling Bawah Layar -->
+    <div class="desktop-statusbar">
+      Selamat Datang di EraPos Profesional
     </div>
   </div>
 
-  <!-- MODAL 1: Data Catatan Server -->
-  <div id="modal-server" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
-    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-800">&#128421; Data Catatan Server</h2>
-        <button type="button" onclick="closeServerModal()" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
-      </div>
-      <div class="p-4 space-y-3">
-        <div class="grid grid-cols-2 gap-2">
-          <input id="new-server-ip" type="text" placeholder="IP / URL (mis. 192.168.100.49)"
-            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
-          <input id="new-server-name" type="text" placeholder="Nama (mis. SERVER)"
-            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+  <!-- MODAL 1: Kelola Komputer Server LAN -->
+  <div id="modal-server" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-server-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div id="modal-server-title" class="modal-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="6" y="2.5" width="12" height="19" rx="1.8" fill="#475569"/>
+            <circle cx="12" cy="14" r="1.2" fill="#38BDF8"/>
+          </svg>
+          <span>Kelola Komputer Server</span>
         </div>
-        <button type="button" onclick="addServer()"
-          class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
-          + Tambah Server
-        </button>
-        <div class="border border-slate-200 rounded-lg overflow-hidden">
-          <table class="w-full text-xs text-left">
-            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+        <button type="button" class="dialog-close-btn" onclick="closeServerModal()" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div id="server-form-error" class="form-error"></div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="srv-ip-input">Alamat IP / Host Server</label>
+            <input id="srv-ip-input" type="text" class="mono" placeholder="Contoh: 192.168.100.49:3010" />
+          </div>
+          <div class="form-field">
+            <label for="srv-name-input">Nama Komputer</label>
+            <input id="srv-name-input" type="text" placeholder="Contoh: SERVER" />
+          </div>
+        </div>
+        <div class="form-hint">
+          Untuk PC Server utama gunakan <b>127.0.0.1</b> (LOCALHOST). Untuk PC Kasir Klien dalam satu Wi-Fi/LAN, masukkan IP PC Server beserta port, misal <b>192.168.100.49:3010</b>.
+        </div>
+        <div class="form-actions">
+          <button type="button" id="btn-save-server" class="classic-btn" onclick="saveServerEntry()">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" fill="#16A085"/>
+              <path d="M12 7.5v9M7.5 12h9" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span id="btn-save-server-label">Tambah Server</span>
+          </button>
+          <button type="button" id="btn-cancel-edit" class="classic-btn" style="display:none;" onclick="resetServerForm()">
+            Batal Edit
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="server-table">
+            <thead>
               <tr>
-                <th class="px-3 py-1.5">IP / HOST</th>
-                <th class="px-3 py-1.5">HOSTNAME</th>
-                <th class="px-3 py-1.5 text-right">AKSI</th>
+                <th>NAMA</th>
+                <th>ALAMAT IP / HOST</th>
+                <th style="text-align:right;">AKSI</th>
               </tr>
             </thead>
-            <tbody id="server-table-body" class="divide-y divide-slate-100"></tbody>
+            <tbody id="server-table-body"></tbody>
           </table>
         </div>
       </div>
-      <div class="bg-slate-50 border-t border-slate-200 px-4 py-2 text-right">
-        <button type="button" onclick="closeServerModal()" class="px-4 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-700">Tutup</button>
+      <div class="modal-footer">
+        <button type="button" class="classic-btn" onclick="closeServerModal()">Tutup</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 2: Login Database (Seperti iPOS 5) -->
-  <div id="modal-login" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
-    <div class="w-full max-w-sm bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-sky-700">&#128100; Login — <span id="login-db-name" class="font-mono"></span></h2>
-        <button type="button" onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+  <!-- MODAL 2: Petunjuk -->
+  <div id="modal-guide" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div id="modal-guide-title" class="modal-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="#1E88E5"/>
+            <path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.7" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.25" fill="#FFFFFF"/>
+          </svg>
+          <span>Petunjuk Koneksi Database</span>
+        </div>
+        <button type="button" class="dialog-close-btn" onclick="closeGuideModal()" aria-label="Tutup">&times;</button>
       </div>
-      <form onsubmit="submitLogin(event)" class="p-5 space-y-3">
-        <div class="flex items-center gap-3 pb-2 border-b border-slate-100">
-          <div class="w-12 h-12 rounded-full bg-sky-100 flex items-center justify-center text-2xl">&#128273;</div>
-          <div class="text-xs text-slate-500 leading-relaxed">
-            Masukkan akun untuk membuka database ini.<br/>
-            Default: <b class="text-slate-700">User: admin</b>, <b class="text-slate-700">Password: admin</b>
+      <div class="modal-content">
+        <div class="guide-list">
+          <div class="guide-item">
+            <strong>1. Memilih Komputer Server (Localhost vs LAN)</strong>
+            Pilih <span class="guide-code">LOCALHOST (127.0.0.1)</span> jika aplikasi dibuka langsung di komputer Server utama. Untuk PC Kasir Klien dalam satu jaringan Wi-Fi/LAN, klik tombol ikon komputer server di bawah daftar komputer lalu masukkan IP Server utama (contoh: <span class="guide-code">192.168.100.49:3010</span>).
+          </div>
+          <div class="guide-item">
+            <strong>2. Indikator Warna Komputer Server</strong>
+            Ikon server berwarna <b>hijau/biru aktif</b> menandakan koneksi ke server database berhasil. Jika berwarna <b>merah</b>, server tidak terjangkau, belum menyala, atau alamat IP belum benar.
+          </div>
+          <div class="guide-item">
+            <strong>3. Memilih &amp; Membuka Database</strong>
+            Klik <b>1x</b> pada kartu database untuk memilih/menyorot. Klik <b>2x (Double Click)</b> atau tekan tombol <b>Enter</b> untuk langsung masuk ke aplikasi kasir menggunakan database tersebut. Gunakan tombol panah kiri/kanan pada keyboard atau scrollbar horizontal jika database lebih dari 4.
+          </div>
+          <div class="guide-item">
+            <strong>4. Membuat Database Baru</strong>
+            Pastikan komputer server sudah terhubung, lalu klik tombol <b>Buat Database</b> untuk membuka halaman Wizard pembuatan database baru.
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">User</label>
-          <input id="login-user" type="text" value="admin" required
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <input id="login-pass" type="password" value="admin" required
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
-        </div>
-        <div id="login-error" class="hidden px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
-        <div class="pt-2 flex items-center justify-end gap-2">
-          <button type="button" onclick="closeLoginModal()"
-            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            Tutup
-          </button>
-          <button type="submit"
-            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
-            &#10003; Masuk
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL 3: Buat Database Baru (Langsung di halaman ini, seperti iPOS 5) -->
-  <div id="modal-create-db" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
-    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-emerald-600 px-4 py-3 flex items-center justify-between text-white">
-        <h2 class="text-sm font-bold">+ Buat Database Baru</h2>
-        <button type="button" onclick="closeCreateDbModal()" class="text-emerald-100 hover:text-white font-bold text-lg leading-none">&times;</button>
       </div>
-      <form onsubmit="submitCreateDb(event)" class="p-5 space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Database</label>
-          <input id="new-db-name" type="text" required placeholder="Contoh: CABANG_DEPOK"
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p class="text-[11px] text-slate-500 mt-1">Spasi otomatis diubah menjadi garis bawah (<code>_</code>) menjadi file <code>.db</code>.</p>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Perusahaan / Toko</label>
-          <input id="new-company-name" type="text" required placeholder="Contoh: DONET CELL"
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Kantor</label>
-            <input id="new-office-code" type="text" value="UTM" maxlength="10"
-              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Opsi Kantor</label>
-            <select id="new-office-type"
-              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="pusat">Pusat</option>
-              <option value="cabang">Cabang</option>
-            </select>
-          </div>
-        </div>
-        <div id="create-db-error" class="hidden px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
-        <div class="pt-2 flex items-center justify-end gap-2">
-          <button type="button" onclick="closeCreateDbModal()"
-            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            Batal
-          </button>
-          <button id="btn-submit-create-db" type="submit"
-            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
-            &#10003; Simpan Database
-          </button>
-        </div>
-      </form>
+      <div class="modal-footer">
+        <button type="button" class="classic-btn" onclick="closeGuideModal()">Mengerti</button>
+      </div>
     </div>
   </div>
 
   <script>
-    let servers = JSON.parse(localStorage.getItem('erapos_servers') || 'null') || [
-      { ip: '127.0.0.1', name: 'LOCALHOST' },
-      { ip: '192.168.100.49', name: 'SERVER' }
+    const SERVERS_STORAGE_KEY = 'erapos_servers';
+    const SELECTED_SERVER_KEY = 'erapos_selected_server_ip';
+    const ACTIVE_DB_KEY = 'erapos_active_db';
+    const INDEX_ACTIVE_DB_KEY = 'donet_cell_ipos5_active_db';
+    const ACTIVE_USER_KEY = 'erapos_active_user';
+
+    const DEFAULT_SERVERS = [
+      { ip: '127.0.0.1', name: 'LOCALHOST', isDefault: true },
+      { ip: '192.168.100.49:3010', name: 'SERVER', isDefault: false }
     ];
-    let selectedServer = servers[0];
-    let selectedDb = null;
 
-    // Jika dibuka dari file:// di dalam .exe, arahkan API ke localhost:3010
-    const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3010' : '';
+    let servers = loadSavedServers();
+    let selectedServer = resolveInitialServer();
+    let serverStatusMap = {}; // ip -> 'online' | 'offline' | 'checking'
+    let isConnected = false;
+    let databases = [];
+    let selectedDbIndex = -1;
+    let pendingDbName = null;
+    let editingServerIndex = -1;
+    let activeRequestToken = 0;
 
-    function setStatus(msg, isError = false) {
-      const el = document.getElementById('status-text');
-      el.textContent = msg;
-      el.className = isError ? 'text-red-600 font-semibold' : 'text-emerald-700 font-medium';
+    function loadSavedServers() {
+      try {
+        const raw = localStorage.getItem(SERVERS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed
+              .filter((s) => s && s.ip)
+              .map((s, idx) => ({
+                ip: String(s.ip).trim(),
+                name: String(s.name || 'SERVER').trim().toUpperCase(),
+                isDefault: idx === 0 && isLocalhostValue(s.ip)
+              }));
+          }
+        }
+      } catch (_) {}
+      return DEFAULT_SERVERS.map((s) => ({ ...s }));
     }
 
-    function renderServers() {
-      const list = document.getElementById('server-list');
-      list.innerHTML = '';
-      servers.forEach((srv, idx) => {
-        const isActive = selectedServer && selectedServer.ip === srv.ip;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.onclick = () => {
-          selectedServer = srv;
-          renderServers();
-          setStatus(`Terhubung ke ${srv.name} (${srv.ip}). Memuat database...`);
-          loadDatabases();
-        };
-        btn.className = `w-full p-3 rounded-lg border text-center transition flex flex-col items-center justify-center ${
-          isActive
-            ? 'bg-sky-50 border-sky-500 ring-1 ring-sky-400 shadow-sm'
-            : 'bg-white border-slate-200 hover:border-sky-300'
-        }`;
-        btn.innerHTML = `
-          <div class="text-3xl mb-1">${isActive ? '&#128187;' : '&#128421;'}</div>
-          <div class="text-xs font-bold text-slate-800">${srv.name}</div>
-          <div class="text-[11px] text-slate-500 font-mono">(${srv.ip})</div>
-        `;
-        list.appendChild(btn);
+    function persistServers() {
+      try {
+        localStorage.setItem(SERVERS_STORAGE_KEY, JSON.stringify(servers));
+      } catch (_) {}
+    }
+
+    function isLocalhostValue(rawIp) {
+      const clean = String(rawIp || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const hostOnly = clean.split(':')[0];
+      return hostOnly === '127.0.0.1' || hostOnly === 'localhost' || hostOnly === '0.0.0.0';
+    }
+
+    function resolveInitialServer() {
+      try {
+        const lastIp = localStorage.getItem(SELECTED_SERVER_KEY);
+        if (lastIp) {
+          const found = servers.find((s) => s.ip === lastIp);
+          if (found) return found;
+        }
+      } catch (_) {}
+      return servers[0];
+    }
+
+    function displayIpLabel(ip) {
+      const clean = String(ip || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      return clean;
+    }
+
+    function buildServerBaseUrl(rawIp) {
+      const clean = String(rawIp || '').trim().replace(/\/+$/, '');
+      // Jika dibuka lewat Electron file://
+      if (window.location.protocol === 'file:') {
+        if (isLocalhostValue(clean)) return 'http://127.0.0.1:3010';
+        if (/^https?:\/\//i.test(clean)) return clean;
+        return clean.includes(':') ? `http://${clean}` : `http://${clean}:3010`;
+      }
+      // Jika memilih LOCALHOST saat halaman dibuka lewat http/https (localhost:3010, IP LAN client, atau cloud preview),
+      // gunakan origin halaman saat ini agar tetap kompatibel 100% tanpa CORS/mixed-content.
+      if (isLocalhostValue(clean)) {
+        return '';
+      }
+      const noProto = clean.replace(/^https?:\/\//i, '');
+      const currentHost = window.location.host.toLowerCase();
+      const currentHostname = window.location.hostname.toLowerCase();
+      if (noProto.toLowerCase() === currentHost || noProto.toLowerCase() === currentHostname) {
+        return '';
+      }
+      if (/^https?:\/\//i.test(clean)) return clean;
+      return clean.includes(':') ? `http://${clean}` : `http://${clean}:3010`;
+    }
+
+    function serverTowerSvg(state) {
+      // Merah saat mati/offline, hijau/biru aktif saat berhasil terhubung
+      let main = '#E53935';
+      let side = '#B71C1C';
+      let accent = '#FFCDD2';
+      let led1 = '#FFFFFF';
+      let led2 = '#FFEB3B';
+
+      if (state === 'online') {
+        main = '#16A085';
+        side = '#0E735F';
+        accent = '#A7F3D0';
+        led1 = '#4ADE80';
+        led2 = '#38BDF8';
+      } else if (state === 'checking') {
+        main = '#0099E5';
+        side = '#0072AC';
+        accent = '#BAE6FD';
+        led1 = '#FFFFFF';
+        led2 = '#7DD3FC';
+      }
+
+      return `
+        <polygon points="15,12 31,4 50,11 34,20" fill="${accent}" stroke="${side}" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="34,20 50,11 50,49 34,59" fill="${side}" stroke="${side}" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="15,12 34,20 34,59 15,50" fill="${main}" stroke="${side}" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="19,19 30,24 30,28 19,23" fill="#FFFFFF" opacity="0.92"/>
+        <polygon points="19,26.5 30,31.5 30,34.5 19,29.5" fill="#FFFFFF" opacity="0.88"/>
+        <line x1="19" y1="36" x2="30" y2="41" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
+        <line x1="19" y1="39.5" x2="30" y2="44.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
+        <circle cx="21" cy="46.5" r="2.1" fill="${led1}"/>
+        <circle cx="26.5" cy="49" r="1.5" fill="${led2}"/>
+      `;
+    }
+
+    function databaseCylinderSvg() {
+      return `
+        <svg class="db-cylinder-svg" viewBox="0 0 64 66" fill="none" aria-hidden="true">
+          <!-- Tingkat 3 (Bawah) -->
+          <path d="M9 43v11c0 4.6 10.3 8.4 23 8.4s23-3.8 23-8.4V43c0 4.6-10.3 8.4-23 8.4S9 47.6 9 43z" fill="#138A72"/>
+          <path d="M9 43v11c0 4.6 10.3 8.4 23 8.4v-11C19.3 51.4 9 47.6 9 43z" fill="#16A085"/>
+          <!-- Tingkat 2 (Tengah) -->
+          <path d="M9 28v11c0 4.6 10.3 8.4 23 8.4s23-3.8 23-8.4V28c0 4.6-10.3 8.4-23 8.4S9 32.6 9 28z" fill="#138A72"/>
+          <path d="M9 28v11c0 4.6 10.3 8.4 23 8.4v-11C19.3 36.4 9 32.6 9 28z" fill="#16A085"/>
+          <!-- Tingkat 1 (Atas) -->
+          <path d="M9 13v11c0 4.6 10.3 8.4 23 8.4s23-3.8 23-8.4V13c0 4.6-10.3 8.4-23 8.4S9 17.6 9 13z" fill="#138A72"/>
+          <path d="M9 13v11c0 4.6 10.3 8.4 23 8.4v-11C19.3 21.4 9 17.6 9 13z" fill="#16A085"/>
+          <!-- Tutup Atas -->
+          <ellipse cx="32" cy="13" rx="23" ry="8.4" fill="#1ABC9C"/>
+          <ellipse cx="29" cy="12" rx="16" ry="4.5" fill="#48C9B0" opacity="0.45"/>
+        </svg>
+      `;
+    }
+
+    function setStatus(message, isError = false) {
+      const el = document.getElementById('status-message');
+      el.textContent = message;
+      el.className = isError ? 'status-message error' : 'status-message';
+    }
+
+    function updateCreateButtonState() {
+      const btn = document.getElementById('btn-create-db');
+      btn.disabled = !isConnected;
+    }
+
+    function renderSelectedServerHeader() {
+      const iconEl = document.getElementById('server-main-icon');
+      const labelEl = document.getElementById('server-selected-label');
+      const state = serverStatusMap[selectedServer.ip] || 'offline';
+      iconEl.innerHTML = serverTowerSvg(state);
+      labelEl.textContent = `${selectedServer.name} (${displayIpLabel(selectedServer.ip)})`;
+      labelEl.title = `${selectedServer.name} (${displayIpLabel(selectedServer.ip)})`;
+    }
+
+    function renderServerDropdown() {
+      const dd = document.getElementById('server-dropdown');
+      dd.innerHTML = '';
+      servers.forEach((srv) => {
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'server-option' + (selectedServer && selectedServer.ip === srv.ip ? ' active' : '');
+        opt.setAttribute('role', 'option');
+        opt.setAttribute('aria-selected', selectedServer && selectedServer.ip === srv.ip ? 'true' : 'false');
+
+        const dot = document.createElement('span');
+        dot.className = 'server-option-dot';
+        const st = serverStatusMap[srv.ip];
+        if (st === 'online') dot.classList.add('online');
+        if (st === 'offline') dot.classList.add('offline');
+
+        const meta = document.createElement('div');
+        meta.className = 'server-option-meta';
+
+        const nm = document.createElement('div');
+        nm.className = 'server-option-name';
+        nm.textContent = srv.name;
+
+        const ipEl = document.createElement('div');
+        ipEl.className = 'server-option-ip';
+        ipEl.textContent = displayIpLabel(srv.ip);
+
+        meta.appendChild(nm);
+        meta.appendChild(ipEl);
+        opt.appendChild(dot);
+        opt.appendChild(meta);
+
+        opt.addEventListener('click', () => {
+          closeServerDropdown();
+          selectServer(srv);
+        });
+
+        dd.appendChild(opt);
       });
-
-      const tbody = document.getElementById('server-table-body');
-      if (tbody) {
-        tbody.innerHTML = servers.map((s, i) => `
-          <tr>
-            <td class="px-3 py-1.5 font-mono">${s.ip}</td>
-            <td class="px-3 py-1.5 font-semibold">${s.name}</td>
-            <td class="px-3 py-1.5 text-right">
-              ${i > 0 ? `<button type="button" onclick="removeServer(${i})" class="text-red-600 hover:underline font-semibold">Hapus</button>` : '<span class="text-slate-400">Default</span>'}
-            </td>
-          </tr>
-        `).join('');
-      }
     }
 
-    function openServerModal() {
-      document.getElementById('modal-server').classList.remove('hidden');
-      renderServers();
-    }
-    function closeServerModal() {
-      document.getElementById('modal-server').classList.add('hidden');
-    }
-    function addServer() {
-      const ip = document.getElementById('new-server-ip').value.trim();
-      const name = document.getElementById('new-server-name').value.trim().toUpperCase() || 'SERVER';
-      if (!ip) return;
-      servers.push({ ip, name });
-      localStorage.setItem('erapos_servers', JSON.stringify(servers));
-      document.getElementById('new-server-ip').value = '';
-      document.getElementById('new-server-name').value = '';
-      renderServers();
-    }
-    function removeServer(idx) {
-      servers.splice(idx, 1);
-      localStorage.setItem('erapos_servers', JSON.stringify(servers));
-      if (!servers.includes(selectedServer)) selectedServer = servers[0];
-      renderServers();
+    function toggleServerDropdown() {
+      const dd = document.getElementById('server-dropdown');
+      const btn = document.getElementById('server-combobox-btn');
+      const isOpen = dd.classList.toggle('open');
+      btn.classList.toggle('open', isOpen);
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (isOpen) renderServerDropdown();
     }
 
-    async function loadDatabases() {
-      const listEl = document.getElementById('db-list');
-      const countEl = document.getElementById('db-count');
-      const emptyEl = document.getElementById('empty-state');
-      listEl.innerHTML = '';
-      emptyEl.classList.add('hidden');
+    function closeServerDropdown() {
+      const dd = document.getElementById('server-dropdown');
+      const btn = document.getElementById('server-combobox-btn');
+      dd.classList.remove('open');
+      btn.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
 
+    function selectServer(srv) {
+      selectedServer = srv;
       try {
-        const res = await fetch(`${API_BASE}/api/wizard/databases`);
-        if (!res.ok) throw new Error('Gagal koneksi ke server database.');
-        const data = await res.json();
-        const databases = Array.isArray(data.databases) ? data.databases : [];
-
-        countEl.textContent = `${databases.length} database`;
-        if (databases.length === 0) {
-          emptyEl.classList.remove('hidden');
-          setStatus('Belum ada database. Silakan klik tombol "+ Buat Database".');
-          return;
-        }
-
-        databases.forEach((db) => {
-          const name = typeof db === 'string' ? db.replace(/\.db$/i, '') : (db.name || db.dbName || 'DATABASE');
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.onclick = () => openLoginModal(name);
-          card.className = 'group p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-sky-50 hover:border-sky-400 transition flex flex-col items-center text-center shadow-sm hover:shadow';
-          card.innerHTML = `
-            <div class="w-12 h-12 flex items-center justify-center transition-transform group-hover:scale-105">
-              <svg viewBox="0 0 100 100" class="w-11 h-11 drop-shadow-sm" fill="#3BA4E0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <!-- Tutup Atas Database -->
-                <ellipse cx="50" cy="21" rx="38" ry="15" />
-                <!-- Lapisan 2 -->
-                <path d="M12 29 C12 40 30 46 50 46 C70 46 88 40 88 29 L88 40 C88 51 70 57 50 57 C30 57 12 51 12 40 Z" />
-                <!-- Lapisan 3 -->
-                <path d="M12 47 C12 58 30 64 50 64 C70 64 88 58 88 47 L88 58 C88 69 70 75 50 75 C30 75 12 69 12 58 Z" />
-                <!-- Lapisan 4 (Bawah) -->
-                <path d="M12 65 C12 76 30 82 50 82 C70 82 88 76 88 65 L88 77 C88 88 70 94 50 94 C30 94 12 88 12 77 Z" />
-              </svg>
-            </div>
-            <div class="mt-2 text-xs font-bold text-slate-800 font-mono truncate w-full" title="${name}">${name}</div>
-            <div class="text-[10px] text-slate-500 mt-0.5">Klik untuk Login</div>
-          `;
-          listEl.appendChild(card);
-        });
-      } catch (err) {
-        countEl.textContent = '0 database';
-        setStatus(`Gagal koneksi ke database server: ${err.message}`, true);
-      }
+        localStorage.setItem(SELECTED_SERVER_KEY, srv.ip);
+      } catch (_) {}
+      selectedDbIndex = -1;
+      connectAndLoadDatabases();
     }
 
-    function openLoginModal(dbName) {
-      selectedDb = dbName;
-      document.getElementById('login-db-name').textContent = dbName;
-      document.getElementById('login-error').classList.add('hidden');
-      document.getElementById('modal-login').classList.remove('hidden');
-      document.getElementById('login-user').focus();
-    }
-    function closeLoginModal() {
-      document.getElementById('modal-login').classList.add('hidden');
-    }
-    async function submitLogin(e) {
-      e.preventDefault();
-      if (!selectedDb) return;
+    function renderDatabases() {
+      const grid = document.getElementById('db-grid');
+      grid.innerHTML = '';
 
-      const username = document.getElementById('login-user').value.trim();
-      const password = document.getElementById('login-pass').value;
-      const errBox = document.getElementById('login-error');
-      errBox.classList.add('hidden');
-
-      try {
-        const res = await fetch(`${API_BASE}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dbName: selectedDb, username, password })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          errBox.textContent = data.error || 'Login gagal.';
-          errBox.classList.remove('hidden');
-          return;
-        }
-        // Simpan sesi aktif & buka database di jendela yang sama (1 layar, persis iPOS 5)
-        sessionStorage.setItem('erapos_active_db', selectedDb);
-        closeLoginModal();
-        window.location.href = `${API_BASE}/?db=${encodeURIComponent(selectedDb)}`;
-      } catch (err) {
-        errBox.textContent = `Gagal terhubung ke server: ${err.message}`;
-        errBox.classList.remove('hidden');
-      }
-    }
-
-    function showPetunjuk() {
-      setStatus('Petunjuk: Klik ikon Database biru untuk Login & membuka di jendela ini, atau klik "+ Buat Database" untuk membuat file .db baru.');
-    }
-
-    function openCreateDbModal() {
-      document.getElementById('create-db-error').classList.add('hidden');
-      document.getElementById('new-db-name').value = '';
-      document.getElementById('modal-create-db').classList.remove('hidden');
-      document.getElementById('new-db-name').focus();
-    }
-
-    function closeCreateDbModal() {
-      document.getElementById('modal-create-db').classList.add('hidden');
-    }
-
-    async function submitCreateDb(e) {
-      e.preventDefault();
-      const errBox = document.getElementById('create-db-error');
-      const btn = document.getElementById('btn-submit-create-db');
-      errBox.classList.add('hidden');
-
-      const dbName = document.getElementById('new-db-name').value.trim();
-      const companyName = document.getElementById('new-company-name').value.trim();
-      const officeCode = document.getElementById('new-office-code').value.trim() || 'UTM';
-      const officeType = document.getElementById('new-office-type').value;
-
-      if (!dbName || !companyName) {
-        errBox.textContent = 'Nama Database dan Nama Toko wajib diisi.';
-        errBox.classList.remove('hidden');
+      if (!isConnected) {
+        const msg = document.createElement('div');
+        msg.className = 'db-state-msg error';
+        msg.textContent = `Tidak dapat terhubung ke ${selectedServer.name} (${displayIpLabel(selectedServer.ip)}).`;
+        grid.appendChild(msg);
         return;
       }
 
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
+      if (databases.length === 0) {
+        const msg = document.createElement('div');
+        msg.className = 'db-state-msg';
+        msg.textContent = 'Belum ada database tersedia. Klik "Buat Database" untuk membuat baru.';
+        grid.appendChild(msg);
+        return;
+      }
 
-      try {
-        const res = await fetch(`${API_BASE}/api/wizard/save`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            db_mode: 'local',
-            db_name: dbName,
-            office_type: officeType,
-            office_code: officeCode,
-            office_name: companyName,
-            company_name: companyName,
-            period_start_month: 1,
-            period_start_year: new Date().getFullYear(),
-            period_end_month: 12
-          })
+      databases.forEach((dbName, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'db-card' + (idx === selectedDbIndex ? ' selected' : '');
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('data-db', dbName);
+        card.setAttribute('title', `${dbName} — Klik 2x atau tekan Enter untuk membuka`);
+
+        card.innerHTML = databaseCylinderSvg();
+
+        const label = document.createElement('div');
+        label.className = 'db-card-name';
+        label.textContent = dbName;
+        card.appendChild(label);
+
+        card.addEventListener('click', () => {
+          highlightDatabase(idx);
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'Gagal membuat database.');
+
+        card.addEventListener('dblclick', () => {
+          highlightDatabase(idx);
+          openLoginDialog(dbName);
+        });
+
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            openLoginDialog(dbName);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = Math.min(databases.length - 1, idx + 1);
+            highlightDatabase(next, true);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = Math.max(0, idx - 1);
+            highlightDatabase(prev, true);
+          }
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function highlightDatabase(idx, focusCard = false) {
+      if (idx < 0 || idx >= databases.length) return;
+      selectedDbIndex = idx;
+      const cards = document.querySelectorAll('#db-grid .db-card');
+      cards.forEach((card, i) => {
+        const active = i === idx;
+        card.classList.toggle('selected', active);
+        if (active) {
+          card.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+          if (focusCard) card.focus();
         }
-        closeCreateDbModal();
-        setStatus(`Database "${data.dbName || dbName}" berhasil dibuat!`);
-        loadDatabases();
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.classList.remove('hidden');
+      });
+      setStatus(`Database "${databases[idx]}" dipilih. Klik 2x atau tekan Enter untuk membuka.`);
+    }
+
+    async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 3500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        if (!contentType.includes('application/json')) {
+          throw new Error('Respon server bukan JSON');
+        }
+        return await res.json();
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = '&#10003; Simpan Database';
+        clearTimeout(timer);
       }
     }
 
-    function closePage() {
+    function normalizeDbList(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      const seen = new Set();
+      const out = [];
+      for (const item of rawList) {
+        let name = '';
+        if (typeof item === 'string') {
+          name = item.replace(/\.db$/i, '');
+        } else if (item && typeof item === 'object') {
+          name = String(item.name || item.dbName || item.database || '').replace(/\.db$/i, '');
+        }
+        name = name.trim().toUpperCase();
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        out.push(name);
+      }
+      return out;
+    }
+
+    async function connectAndLoadDatabases() {
+      const token = ++activeRequestToken;
+      const refreshBtn = document.getElementById('btn-refresh-net');
+      const baseUrl = buildServerBaseUrl(selectedServer.ip);
+      const displayHost = displayIpLabel(selectedServer.ip);
+
+      serverStatusMap[selectedServer.ip] = 'checking';
+      isConnected = false;
+      updateCreateButtonState();
+      renderSelectedServerHeader();
+      renderServerDropdown();
+      refreshBtn.classList.add('spinning');
+      setStatus(`Menghubungkan ke ${selectedServer.name} (${displayHost})...`);
+
+      try {
+        let data = null;
+        try {
+          data = await fetchJsonWithTimeout(`${baseUrl}/api/databases`);
+        } catch (primaryErr) {
+          // Fallback kompatibilitas ke endpoint lama /api/wizard/databases
+          data = await fetchJsonWithTimeout(`${baseUrl}/api/wizard/databases`);
+        }
+
+        if (token !== activeRequestToken) return;
+
+        databases = normalizeDbList(data.databases);
+        isConnected = true;
+        serverStatusMap[selectedServer.ip] = 'online';
+
+        // Tandai database aktif dari server jika ada
+        const activeFromServer = String(data.activeDatabase || '').trim().toUpperCase();
+        if (activeFromServer) {
+          const foundIdx = databases.indexOf(activeFromServer);
+          selectedDbIndex = foundIdx >= 0 ? foundIdx : (databases.length > 0 ? 0 : -1);
+        } else {
+          selectedDbIndex = databases.length > 0 ? 0 : -1;
+        }
+
+        renderSelectedServerHeader();
+        renderServerDropdown();
+        renderDatabases();
+        updateCreateButtonState();
+        setStatus('Komputer database sudah siap, Silahkan pilih Database atau Buat Database.', false);
+      } catch (err) {
+        if (token !== activeRequestToken) return;
+        databases = [];
+        selectedDbIndex = -1;
+        isConnected = false;
+        serverStatusMap[selectedServer.ip] = 'offline';
+        renderSelectedServerHeader();
+        renderServerDropdown();
+        renderDatabases();
+        updateCreateButtonState();
+        setStatus(
+          `Gagal Koneksi ke Database Server, Pastikan Komputer Database Server anda sudah benar. Pesan Error: Failed to establish a connection to '${displayHost}'.`,
+          true
+        );
+      } finally {
+        if (token === activeRequestToken) {
+          refreshBtn.classList.remove('spinning');
+        }
+      }
+    }
+
+    function openLoginDialog(dbName) {
+      const cleanDb = String(dbName || '').trim().toUpperCase();
+      if (!cleanDb || !isConnected) return;
+      closeServerDropdown();
+      pendingDbName = cleanDb;
+      document.getElementById('db-dialog').style.display = 'none';
+      const loginEl = document.getElementById('login-dialog');
+      loginEl.classList.add('open');
+
+      const userInput = document.getElementById('login-user');
+      const passInput = document.getElementById('login-pass');
+      const errEl = document.getElementById('login-error');
+      userInput.value = 'admin';
+      passInput.value = '';
+      errEl.textContent = '';
+      errEl.classList.remove('show');
+      setTimeout(() => passInput.focus(), 30);
+    }
+
+    function closeLoginDialog() {
+      const loginEl = document.getElementById('login-dialog');
+      loginEl.classList.remove('open');
+      document.getElementById('db-dialog').style.display = 'flex';
+      pendingDbName = null;
+      if (selectedDbIndex >= 0) {
+        const cards = document.querySelectorAll('#db-grid .db-card');
+        if (cards[selectedDbIndex]) cards[selectedDbIndex].focus();
+      }
+    }
+
+    async function submitLogin(e) {
+      e.preventDefault();
+      if (!pendingDbName) return;
+
+      const username = document.getElementById('login-user').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const errEl = document.getElementById('login-error');
+      const submitBtn = document.getElementById('btn-login-submit');
+      errEl.classList.remove('show');
+
+      if (!username || !password) {
+        errEl.textContent = 'User dan Password wajib diisi.';
+        errEl.classList.add('show');
+        return;
+      }
+
+      const baseUrl = buildServerBaseUrl(selectedServer.ip);
+      submitBtn.disabled = true;
+
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        let res;
+        try {
+          res = await fetch(`${baseUrl}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dbName: pendingDbName, username, password }),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          errEl.textContent = data.error || 'User atau Password salah!';
+          errEl.classList.add('show');
+          const passInput = document.getElementById('login-pass');
+          passInput.select();
+          passInput.focus();
+          return;
+        }
+
+        const activeUser = data.user || { username, role: 'Administrator' };
+        try {
+          sessionStorage.setItem(ACTIVE_DB_KEY, pendingDbName);
+          sessionStorage.setItem(INDEX_ACTIVE_DB_KEY, pendingDbName);
+          sessionStorage.setItem(ACTIVE_USER_KEY, JSON.stringify(activeUser));
+        } catch (_) {}
+
+        await openSelectedDatabase(pendingDbName);
+      } catch (err) {
+        errEl.textContent = `Gagal terhubung ke server: ${err.message || 'Koneksi terputus'}`;
+        errEl.classList.add('show');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function openSelectedDatabase(dbName) {
+      const cleanDb = String(dbName || '').trim().toUpperCase();
+      if (!cleanDb || !isConnected) return;
+
+      const baseUrl = buildServerBaseUrl(selectedServer.ip);
+      setStatus(`Membuka database "${cleanDb}"...`, false);
+
+      try {
+        sessionStorage.setItem(ACTIVE_DB_KEY, cleanDb);
+        sessionStorage.setItem(INDEX_ACTIVE_DB_KEY, cleanDb);
+      } catch (_) {}
+
+      // Beri tahu backend database aktif (kompatibel /api/databases/select & fallback /api/tenants/active)
+      try {
+        await fetchJsonWithTimeout(
+          `${baseUrl}/api/databases/select`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: cleanDb, dbName: cleanDb, database: cleanDb })
+          },
+          3000
+        );
+      } catch (_) {
+        try {
+          await fetchJsonWithTimeout(
+            `${baseUrl}/api/tenants/active`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ database: cleanDb })
+            },
+            2500
+          );
+        } catch (__) {}
+      }
+
+      const target = baseUrl
+        ? `${baseUrl}/index.html?db=${encodeURIComponent(cleanDb)}`
+        : `index.html?db=${encodeURIComponent(cleanDb)}`;
+      window.location.href = target;
+    }
+
+    function goCreateDatabase() {
+      if (!isConnected) return;
+      const baseUrl = buildServerBaseUrl(selectedServer.ip);
+      window.location.href = baseUrl ? `${baseUrl}/wizard-db.html` : 'wizard-db.html';
+    }
+
+    function handleClose() {
       window.close();
       setTimeout(() => {
         if (!window.closed) {
-          setStatus('Tab ini dibuka manual sehingga browser memblokir penutupan otomatis. Silakan tutup tab dengan Ctrl+W atau klik tanda × di tab browser.');
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            setStatus('Silakan tutup jendela atau tab browser secara manual (Ctrl+W).', false);
+          }
         }
-      }, 150);
+      }, 160);
     }
 
+    /* ========== MODAL KELOLA KOMPUTER SERVER ========== */
+    function openServerModal() {
+      closeServerDropdown();
+      resetServerForm();
+      renderServerTable();
+      document.getElementById('modal-server').classList.add('open');
+      document.getElementById('srv-ip-input').focus();
+    }
+
+    function closeServerModal() {
+      document.getElementById('modal-server').classList.remove('open');
+      resetServerForm();
+    }
+
+    function showServerFormError(msg) {
+      const el = document.getElementById('server-form-error');
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+
+    function hideServerFormError() {
+      document.getElementById('server-form-error').classList.remove('show');
+    }
+
+    function resetServerForm() {
+      editingServerIndex = -1;
+      document.getElementById('srv-ip-input').value = '';
+      document.getElementById('srv-name-input').value = '';
+      document.getElementById('btn-save-server-label').textContent = 'Tambah Server';
+      document.getElementById('btn-cancel-edit').style.display = 'none';
+      hideServerFormError();
+    }
+
+    function renderServerTable() {
+      const tbody = document.getElementById('server-table-body');
+      tbody.innerHTML = '';
+
+      servers.forEach((srv, idx) => {
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.style.fontWeight = '700';
+        tdName.textContent = srv.name;
+
+        const tdIp = document.createElement('td');
+        tdIp.style.fontFamily = 'Consolas, "Courier New", monospace';
+        tdIp.textContent = displayIpLabel(srv.ip);
+
+        const tdAct = document.createElement('td');
+        tdAct.style.textAlign = 'right';
+        tdAct.style.whiteSpace = 'nowrap';
+
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.className = 'link-btn use';
+        useBtn.textContent = 'Pilih';
+        useBtn.addEventListener('click', () => {
+          closeServerModal();
+          selectServer(srv);
+        });
+        tdAct.appendChild(useBtn);
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'link-btn edit';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => {
+          editingServerIndex = idx;
+          document.getElementById('srv-ip-input').value = srv.ip;
+          document.getElementById('srv-name-input').value = srv.name;
+          document.getElementById('btn-save-server-label').textContent = 'Simpan Perubahan';
+          document.getElementById('btn-cancel-edit').style.display = 'inline-flex';
+          hideServerFormError();
+          document.getElementById('srv-ip-input').focus();
+        });
+        tdAct.appendChild(editBtn);
+
+        if (!srv.isDefault && idx > 0) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'link-btn del';
+          delBtn.textContent = 'Hapus';
+          delBtn.addEventListener('click', () => {
+            const removed = servers.splice(idx, 1)[0];
+            persistServers();
+            if (selectedServer && selectedServer.ip === removed.ip) {
+              selectedServer = servers[0];
+              connectAndLoadDatabases();
+            } else {
+              renderServerDropdown();
+            }
+            if (editingServerIndex === idx) resetServerForm();
+            renderServerTable();
+          });
+          tdAct.appendChild(delBtn);
+        }
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdIp);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function saveServerEntry() {
+      hideServerFormError();
+      const rawIp = document.getElementById('srv-ip-input').value.trim();
+      const rawName = document.getElementById('srv-name-input').value.trim().toUpperCase() || 'SERVER';
+
+      if (!rawIp) {
+        showServerFormError('Alamat IP / Host Server wajib diisi.');
+        return;
+      }
+
+      const duplicateIdx = servers.findIndex((s, i) => s.ip.toLowerCase() === rawIp.toLowerCase() && i !== editingServerIndex);
+      if (duplicateIdx >= 0) {
+        showServerFormError('Alamat IP server tersebut sudah ada dalam daftar.');
+        return;
+      }
+
+      if (editingServerIndex >= 0 && servers[editingServerIndex]) {
+        const wasSelected = selectedServer && selectedServer.ip === servers[editingServerIndex].ip;
+        servers[editingServerIndex] = {
+          ...servers[editingServerIndex],
+          ip: rawIp,
+          name: rawName
+        };
+        persistServers();
+        if (wasSelected) {
+          selectedServer = servers[editingServerIndex];
+          connectAndLoadDatabases();
+        }
+      } else {
+        const entry = { ip: rawIp, name: rawName, isDefault: false };
+        servers.push(entry);
+        persistServers();
+      }
+
+      resetServerForm();
+      renderServerTable();
+      renderServerDropdown();
+      renderSelectedServerHeader();
+    }
+
+    /* ========== MODAL PETUNJUK ========== */
+    function openGuideModal() {
+      closeServerDropdown();
+      document.getElementById('modal-guide').classList.add('open');
+    }
+
+    function closeGuideModal() {
+      document.getElementById('modal-guide').classList.remove('open');
+    }
+
+    /* ========== EVENT GLOBAL ========== */
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('server-combobox-wrap');
+      if (wrap && !wrap.contains(e.target)) {
+        closeServerDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const serverModalOpen = document.getElementById('modal-server').classList.contains('open');
+      const guideModalOpen = document.getElementById('modal-guide').classList.contains('open');
+      const loginDialogOpen = document.getElementById('login-dialog').classList.contains('open');
+
+      if (e.key === 'Escape') {
+        closeServerDropdown();
+        if (serverModalOpen) { closeServerModal(); return; }
+        if (guideModalOpen) { closeGuideModal(); return; }
+        if (loginDialogOpen) { closeLoginDialog(); return; }
+        return;
+      }
+
+      if (serverModalOpen || guideModalOpen || loginDialogOpen) return;
+
+      if (e.key === 'Enter' && selectedDbIndex >= 0 && databases[selectedDbIndex]) {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag !== 'BUTTON' || document.activeElement.classList.contains('db-card')) {
+          e.preventDefault();
+          openLoginDialog(databases[selectedDbIndex]);
+        }
+      }
+    });
+
+    document.getElementById('modal-server').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-server') closeServerModal();
+    });
+
+    document.getElementById('modal-guide').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-guide') closeGuideModal();
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
-      renderServers();
-      loadDatabases();
+      renderSelectedServerHeader();
+      renderServerDropdown();
+      connectAndLoadDatabases();
     });
   </script>
 </body>
