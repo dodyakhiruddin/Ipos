@@ -75,9 +75,9 @@
                 font-family: 'JetBrains Mono', Consolas, monospace;
             }
             .ipos5-ribbon-bar {
-                background: #1B5E20;
-                border: 1px solid #144718;
-                border-bottom: 1px solid #103A14;
+                background: #E6F2E6;
+                border: 1px solid #C2D6C2;
+                border-bottom: 1px solid #C2D6C2;
                 border-radius: 2px;
                 margin-bottom: 8px;
                 overflow: hidden;
@@ -98,12 +98,12 @@
                 box-sizing: border-box;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.14) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.14) calc(100% - 18px),
-                    #144718 calc(100% - 18px),
-                    #144718 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 );
             }
             .ipos5-ribbon-group {
@@ -115,8 +115,8 @@
             }
             .ipos5-ribbon-sep {
                 width: 0;
-                border-right: 1px solid rgba(255, 255, 255, 0.2);
-                margin: 0;
+                border-right: 1px solid #C2D6C2;
+                margin: 4px 0;
                 align-self: stretch;
                 flex-shrink: 0;
             }
@@ -140,7 +140,7 @@
                 border: 1px solid transparent;
                 border-radius: 3px;
                 background: transparent;
-                color: #FFFFFF;
+                color: #1F2937;
                 cursor: pointer;
                 transition: background-color 0.12s ease, border-color 0.12s ease;
                 text-align: center;
@@ -150,22 +150,23 @@
             }
             .ipos5-rib-btn:hover,
             .ipos5-rib-btn-sm:hover {
-                background: rgba(255, 255, 255, 0.12);
-                border-color: rgba(255, 255, 255, 0.18);
-                color: #ffffff;
+                background: rgba(27, 94, 32, 0.10);
+                border: 1px solid #A7C7A7;
+                border-radius: 3px;
+                color: #0B4828;
             }
             .ipos5-rib-btn.active,
             .ipos5-rib-btn-sm.active {
-                background: #2E7D32;
-                border-color: #81C784;
-                box-shadow: inset 0 -2px 0 #81C784;
-                color: #ffffff;
+                background: rgba(27, 94, 32, 0.14);
+                border: 1px solid #86B386;
+                box-shadow: inset 0 -2px 0 #1B5E20;
+                color: #0B4828;
                 font-weight: 600;
             }
             .ipos5-rib-ico {
                 width: 36px;
                 height: 36px;
-                color: #fbbf24;
+                color: #1B5E20;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -181,7 +182,7 @@
                 font-size: 11px;
                 line-height: 1.15;
                 white-space: nowrap;
-                color: #FFFFFF;
+                color: #1F2937;
                 overflow: visible;
                 text-align: center;
             }
@@ -204,7 +205,7 @@
                 border: 1px solid transparent;
                 border-radius: 3px;
                 background: transparent;
-                color: #FFFFFF;
+                color: #1F2937;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 11px;
                 line-height: 1.15;
@@ -216,7 +217,7 @@
             .ipos5-rib-ico-sm {
                 width: 16px;
                 height: 16px;
-                color: #fbbf24;
+                color: #1B5E20;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -231,13 +232,13 @@
                 align-items: center;
                 justify-content: center;
                 height: 18px;
-                background: #144718;
-                border-top: 1px solid rgba(255, 255, 255, 0.14);
+                background: #E6F2E6;
+                border-top: 1px solid #C2D6C2;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                 font-size: 10px;
                 font-weight: 500;
                 line-height: 1.1;
-                color: rgba(255, 255, 255, 0.65);
+                color: #4B5563;
                 text-align: center;
                 padding: 0 8px;
                 white-space: nowrap;

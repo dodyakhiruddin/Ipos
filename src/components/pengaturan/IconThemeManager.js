@@ -13,13 +13,13 @@
     const THEMES = [
         {
             id: 'ipos5-hijau',
-            name: 'IPOS 5 Hijau Tua',
+            name: 'IPOS 5 Soft Green',
             subtitle: 'Default — Klasik Desktop IPOS 5',
-            description: 'Gaya desktop Windows IPOS 5 dengan top bar hijau tua (#144718), pita ribbon #1B5E20, garis aksen oranye 3px, dan ikon flat berwarna solid.',
+            description: 'Gaya desktop Windows IPOS 5 dengan tab bar hijau muda lembut (#DCECDC), pita ribbon & footer grup Soft Green (#E6F2E6), border #C2D6C2, garis aksen atas #1B5E20, dan ikon flat berwarna solid.',
             strokeWidth: 1.75,
-            navBg: '#144718',
-            ribbonBg: '#1B5E20',
-            previewAccent: '#66BB6A'
+            navBg: '#DCECDC',
+            ribbonBg: '#E6F2E6',
+            previewAccent: '#1B5E20'
         },
         {
             id: 'klasik-warna',
@@ -681,15 +681,15 @@
             }
 
             /* -----------------------------------------------------------------------
-             * TEMA 0: IPOS 5 HIJAU TUA (Default — Gaya Desktop Windows IPOS 5)
-             * Garis aksen oranye 3px, Top Bar #144718 (32px), Ribbon #1B5E20 (86px)
+             * TEMA 0: IPOS 5 SOFT GREEN (Default — Gaya Desktop Windows IPOS 5)
+             * Garis aksen hijau 2px (#1B5E20), Tab Bar #DCECDC, Ribbon & Footer #E6F2E6
              * ----------------------------------------------------------------------- */
             body[data-icon-theme="ipos5-hijau"] #db-identity-top-strip {
                 display: block !important;
-                height: 3px !important;
-                min-height: 3px !important;
-                max-height: 3px !important;
-                background: #E65100 !important;
+                height: 2px !important;
+                min-height: 2px !important;
+                max-height: 2px !important;
+                background: #1B5E20 !important;
                 box-shadow: none !important;
                 flex-shrink: 0 !important;
             }
@@ -700,7 +700,7 @@
             }
             @media (min-width: 640px) {
                 body[data-icon-theme="ipos5-hijau"] .ipos-sidebar {
-                    background: #144718 !important;
+                    background: linear-gradient(to top, #C2D6C2 0, #C2D6C2 1px, #DCECDC 1px, #DCECDC 100%) !important;
                     border-bottom: none !important;
                     height: 32px !important;
                     min-height: 32px !important;
@@ -709,7 +709,7 @@
                     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 }
                 body[data-icon-theme="ipos5-hijau"] #navbar-menu-scroll {
-                    background: #144718 !important;
+                    background: transparent !important;
                     height: 32px !important;
                     min-height: 32px !important;
                     max-height: 32px !important;
@@ -726,7 +726,7 @@
                 body[data-icon-theme="ipos5-hijau"] #navbar-logout-wrap {
                     height: 32px !important;
                     padding: 0 8px 0 4px !important;
-                    background: #144718 !important;
+                    background: transparent !important;
                 }
                 body[data-icon-theme="ipos5-hijau"] .ipos-sidebar-item {
                     height: auto !important;
@@ -737,7 +737,7 @@
                     font-size: 12px !important;
                     font-weight: 500 !important;
                     line-height: 1.2 !important;
-                    color: #FFFFFF !important;
+                    color: #1B5E20 !important;
                     white-space: nowrap !important;
                     border: 1px solid transparent !important;
                     border-bottom: none !important;
@@ -749,18 +749,18 @@
                     display: none !important;
                 }
                 body[data-icon-theme="ipos5-hijau"] .ipos-sidebar-item:hover {
-                    background: rgba(255, 255, 255, 0.12) !important;
-                    color: #FFFFFF !important;
+                    background: rgba(27, 94, 32, 0.08) !important;
+                    color: #0B4828 !important;
                 }
                 body[data-icon-theme="ipos5-hijau"] .ipos-sidebar-item.active {
-                    background: #2E7D32 !important;
-                    color: #FFFFFF !important;
+                    background: #E6F2E6 !important;
+                    color: #0B4828 !important;
                     font-weight: 700 !important;
-                    border: 1px solid #66BB6A !important;
-                    border-bottom: 1px solid #2E7D32 !important;
+                    border: 1px solid #C2D6C2 !important;
+                    border-bottom: none !important;
                     border-radius: 4px 4px 0 0 !important;
                     box-shadow: none !important;
-                    padding: 6px 14px !important;
+                    padding: 6px 14px 7px 14px !important;
                     margin-bottom: 0 !important;
                 }
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon,
@@ -782,14 +782,14 @@
                 }
             }
             body[data-icon-theme="ipos5-hijau"] #topbar-logout-btn {
-                background: rgba(255, 255, 255, 0.12) !important;
-                border: 1px solid rgba(254, 205, 211, 0.45) !important;
-                color: #FFFFFF !important;
+                background: #FFF1F2 !important;
+                border: 1px solid #FECDD3 !important;
+                color: #BE123C !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
             }
             body[data-icon-theme="ipos5-hijau"] #topbar-logout-btn:hover {
                 background: #DC2626 !important;
-                border-color: #FCA5A5 !important;
+                border-color: #B91C1C !important;
                 color: #FFFFFF !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon,
@@ -798,15 +798,15 @@
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar {
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
-                border-bottom: 1px solid #144718 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-group {
@@ -833,13 +833,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 6px !important;
                 white-space: nowrap !important;
@@ -851,7 +851,7 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 4px 0 !important;
                 align-self: stretch !important;
             }
@@ -871,7 +871,7 @@
                 border: 1px solid transparent !important;
                 border-radius: 3px !important;
                 background: transparent !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 line-height: 1.15 !important;
@@ -880,17 +880,18 @@
                 box-shadow: none !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn:hover {
-                background: rgba(255, 255, 255, 0.12) !important;
-                border-color: rgba(255, 255, 255, 0.18) !important;
-                color: #FFFFFF !important;
+                background: rgba(27, 94, 32, 0.10) !important;
+                border: 1px solid #A7C7A7 !important;
+                border-radius: 3px !important;
+                color: #0B4828 !important;
                 box-shadow: none !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn.active,
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn.open {
-                background: #2E7D32 !important;
-                border: 1px solid #81C784 !important;
-                border-bottom: 2px solid #81C784 !important;
-                color: #FFFFFF !important;
+                background: rgba(27, 94, 32, 0.14) !important;
+                border: 1px solid #86B386 !important;
+                border-bottom: 2px solid #1B5E20 !important;
+                color: #0B4828 !important;
                 box-shadow: none !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico {
@@ -898,7 +899,7 @@
                 height: 36px !important;
                 background: transparent !important;
                 border: none !important;
-                color: #FEF08A !important;
+                color: #1B5E20 !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
@@ -923,7 +924,7 @@
                 font-size: 11px !important;
                 font-weight: 400 !important;
                 line-height: 1.15 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
                 overflow: visible !important;
@@ -932,7 +933,7 @@
                 -webkit-box-orient: initial !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-grid-3,
@@ -958,7 +959,7 @@
                 border: 1px solid transparent !important;
                 border-radius: 3px !important;
                 background: transparent !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
@@ -966,16 +967,17 @@
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn-sm:hover {
-                background: rgba(255, 255, 255, 0.12) !important;
-                border-color: rgba(255, 255, 255, 0.15) !important;
+                background: rgba(27, 94, 32, 0.10) !important;
+                border: 1px solid #A7C7A7 !important;
                 border-radius: 3px !important;
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn-sm.active,
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-btn-sm.open {
-                background: #2E7D32 !important;
-                border: 1px solid #81C784 !important;
-                color: #FFFFFF !important;
+                background: rgba(27, 94, 32, 0.14) !important;
+                border: 1px solid #86B386 !important;
+                border-bottom: 2px solid #1B5E20 !important;
+                color: #0B4828 !important;
                 box-shadow: none !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-ico-sm {
@@ -983,7 +985,7 @@
                 height: 16px !important;
                 background: transparent !important;
                 border: none !important;
-                color: #FEF08A !important;
+                color: #1B5E20 !important;
                 display: inline-flex !important;
                 align-items: center !important;
                 justify-content: center !important;
@@ -1001,25 +1003,27 @@
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon .ipos-rib-dd-caret {
                 font-size: 8px !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 opacity: 0.9 !important;
                 line-height: 1 !important;
                 margin-left: 2px !important;
             }
-            /* Pembelian Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah */
+            /* Pembelian Ribbon: Soft Green (#E6F2E6) + pemisah #C2D6C2 + footer grup (#4B5563) */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1049,13 +1053,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1065,8 +1069,8 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid #497E4D !important;
-                margin: 0 0 19px 0 !important;
+                border-right: 1px solid #C2D6C2 !important;
+                margin: 4px 0 !important;
                 align-self: stretch !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian .ipos-rib-btn {
@@ -1088,25 +1092,27 @@
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian .ipos-rib-lbl {
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
-                color: #FFFFFF !important;
-                line-height: 1.12 !important;
+                color: #1F2937 !important;
+                line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
-            /* Penjualan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah + ikon 36x36 */
+            /* Penjualan Ribbon: Soft Green (#E6F2E6) + pemisah #C2D6C2 + footer grup (#4B5563) + ikon 36x36 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1136,13 +1142,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1152,8 +1158,8 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid #497E4D !important;
-                margin: 0 0 19px 0 !important;
+                border-right: 1px solid #C2D6C2 !important;
+                margin: 4px 0 !important;
                 align-self: stretch !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-btn {
@@ -1175,27 +1181,27 @@
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan .ipos-rib-lbl {
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
-            /* Persediaan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 & 16x16 */
+            /* Persediaan Ribbon: Soft Green (#E6F2E6) + label grup (#4B5563) + ikon 36x36 & 16x16 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.35) !important;
-                border-bottom: 1px solid #103A14 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1225,13 +1231,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1241,15 +1247,15 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
-                margin: 0 !important;
+                border-right: 1px solid #C2D6C2 !important;
+                margin: 4px 0 !important;
                 align-self: stretch !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan .ipos-rib-subsep {
                 display: block !important;
                 width: 0 !important;
                 height: 54px !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.18) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 0 3px !important;
                 align-self: center !important;
                 flex-shrink: 0 !important;
@@ -1274,7 +1280,7 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
@@ -1294,8 +1300,8 @@
                 padding: 0 5px !important;
                 gap: 6px !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
-                font-size: 11.5px !important;
-                color: #FFFFFF !important;
+                font-size: 11px !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan .ipos-rib-ico-sm,
@@ -1304,22 +1310,22 @@
                 width: 16px !important;
                 height: 16px !important;
             }
-            /* Akuntansi Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 & 16x16 */
+            /* Akuntansi Ribbon: Soft Green (#E6F2E6) + label grup (#4B5563) + ikon 36x36 & 16x16 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.35) !important;
-                border-bottom: 1px solid #103A14 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1349,13 +1355,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1365,8 +1371,8 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
-                margin: 0 !important;
+                border-right: 1px solid #C2D6C2 !important;
+                margin: 4px 0 !important;
                 align-self: stretch !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn {
@@ -1389,13 +1395,13 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi .ipos-rib-grid-3 {
@@ -1414,7 +1420,7 @@
                 gap: 6px !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 justify-content: flex-start !important;
             }
@@ -1424,22 +1430,22 @@
                 width: 16px !important;
                 height: 16px !important;
             }
-            /* PPOB & Service Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 */
+            /* PPOB & Service Ribbon: Soft Green (#E6F2E6) + label grup (#4B5563) + ikon 36x36 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.35) !important;
-                border-bottom: 1px solid #103A14 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1469,15 +1475,15 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 border-radius: 0 !important;
                 margin: 0 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1487,7 +1493,7 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 4px 0 !important;
                 align-self: stretch !important;
             }
@@ -1511,31 +1517,31 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
-            /* Perakitan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + Custom SVG Berwarna 34x34 + label grup footer */
+            /* Perakitan Ribbon: Soft Green (#E6F2E6) + Custom SVG Berwarna 34x34 + label grup footer (#4B5563) */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
-                border-bottom: 1px solid #144718 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1565,13 +1571,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 8px !important;
                 white-space: nowrap !important;
@@ -1581,7 +1587,7 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 4px 0 !important;
                 align-self: stretch !important;
             }
@@ -1606,31 +1612,31 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
-            /* Laporan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon dokumen 32x32 dirapatkan + label grup footer */
+            /* Laporan Ribbon: Soft Green (#E6F2E6) + ikon dokumen 32x32 dirapatkan + label grup footer (#4B5563) */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
-                border-bottom: 1px solid #144718 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1660,13 +1666,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 4px !important;
                 white-space: nowrap !important;
@@ -1676,7 +1682,7 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 4px 0 !important;
                 align-self: stretch !important;
             }
@@ -1701,13 +1707,13 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
-                line-height: 1.12 !important;
+                color: #1F2937 !important;
+                line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan .ipos-rib-dd-caret-below {
@@ -1716,24 +1722,24 @@
                 margin-top: 1px !important;
                 font-size: 8px !important;
                 line-height: 1 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
             }
-            /* Pengaturan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon solid 32x32 & 16x16 + label grup footer */
+            /* Pengaturan Ribbon: Soft Green (#E6F2E6) + ikon solid 32x32 & 16x16 + label grup footer (#4B5563) */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
                 height: 88px !important;
                 min-height: 84px !important;
                 max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
-                    #1B5E20 0%,
-                    #1B5E20 calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
-                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
-                    #17521C calc(100% - 18px),
-                    #17521C 100%
+                    #E6F2E6 0%,
+                    #E6F2E6 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 19px),
+                    #C2D6C2 calc(100% - 18px),
+                    #E6F2E6 calc(100% - 18px),
+                    #E6F2E6 100%
                 ) !important;
-                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
-                border-bottom: 1px solid #144718 !important;
+                border-top: none !important;
+                border-bottom: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 display: flex !important;
                 align-items: stretch !important;
@@ -1763,13 +1769,13 @@
                 justify-content: center !important;
                 box-sizing: border-box !important;
                 height: 18px !important;
-                background: #17521C !important;
-                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 10px !important;
                 font-weight: 500 !important;
                 line-height: 1.1 !important;
-                color: rgba(255, 255, 255, 0.75) !important;
+                color: #4B5563 !important;
                 text-align: center !important;
                 padding: 0 6px !important;
                 white-space: nowrap !important;
@@ -1779,7 +1785,7 @@
                 display: block !important;
                 width: 0 !important;
                 border-left: none !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-right: 1px solid #C2D6C2 !important;
                 margin: 4px 0 !important;
                 align-self: stretch !important;
             }
@@ -1804,20 +1810,20 @@
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
                 font-size: 11px !important;
                 font-weight: 400 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 line-height: 1.15 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-btn.active .ipos-rib-lbl {
-                color: #FFFFFF !important;
+                color: #0B4828 !important;
                 font-weight: 600 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret,
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret-below {
                 font-size: 8px !important;
                 line-height: 1 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 opacity: 0.95 !important;
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-dd-caret-below {
@@ -1847,7 +1853,7 @@
                 font-size: 11px !important;
                 font-weight: 400 !important;
                 line-height: 1.15 !important;
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
                 white-space: nowrap !important;
             }
             html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan .ipos-rib-ico-sm,
@@ -1869,24 +1875,34 @@
                 }
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-ribbon-sep {
-                border-left-color: rgba(255, 255, 255, 0.2) !important;
+                border-left-color: #C2D6C2 !important;
+                border-right-color: #C2D6C2 !important;
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-lbl,
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-btn-sm {
-                color: #FFFFFF !important;
+                color: #1F2937 !important;
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-ribbon-grp-label {
-                color: rgba(255, 255, 255, 0.8) !important;
+                background: #E6F2E6 !important;
+                border-top: 1px solid #C2D6C2 !important;
+                color: #4B5563 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-btn:hover,
+            body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-btn-sm:hover {
+                background: rgba(27, 94, 32, 0.10) !important;
+                border: 1px solid #A7C7A7 !important;
+                color: #0B4828 !important;
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-btn.active,
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-btn-sm.active {
-                background: #2E7D32 !important;
-                border-color: #81C784 !important;
-                color: #FFFFFF !important;
+                background: rgba(27, 94, 32, 0.14) !important;
+                border: 1px solid #86B386 !important;
+                border-bottom: 2px solid #1B5E20 !important;
+                color: #0B4828 !important;
             }
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-ico,
             body[data-icon-theme="ipos5-hijau"] .ipos5-ribbon-bar .ipos5-rib-ico-sm {
-                color: #FEF08A !important;
+                color: #1B5E20 !important;
             }
 
             /* -----------------------------------------------------------------------
