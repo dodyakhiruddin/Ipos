@@ -15437,56 +15437,8 @@
                             <!-- SUB DATASHEET EDIT MASSAL (FULL WIDTH DESKTOP iPos 5.0) -->
                             <div id="mpane-datasheet" class="hidden ipos5-ds-pane"></div>
 
-                            <!-- SUB 4: STOK OPNAME -->
-                            <div id="mpane-opname" class="hidden flex-1 min-h-0 flex flex-col h-full bg-slate-50 overflow-y-auto">
-                                <div class="flex-1 min-h-0 flex flex-col gap-2.5 p-3 sm:p-4">
-                                    <div class="shrink-0 space-y-2">
-                                        <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Hitung stok fisik di rak, isi kolom <b>Stok Fisik</b>, lalu simpan. Stok sistem otomatis disesuaikan, tercatat di Kartu Stok, dan selisihnya masuk Laba Rugi (kurang = kerugian, lebih = keuntungan). Kolom yang dikosongkan tidak diubah.</div>
-                                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs bg-white border border-slate-300 rounded p-2">
-                                            <div class="sm:col-span-3">
-                                                <input type="text" id="opname-search" oninput="renderStockOpname()" placeholder="Scan Kode / Ketik Nama + Enter..." autocomplete="off" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                                            </div>
-                                            <div class="sm:col-span-3">
-                                                <select id="opname-wh" onchange="renderStockOpname()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-semibold"></select>
-                                            </div>
-                                            <div class="sm:col-span-3">
-                                                <select id="opname-cat" onchange="renderStockOpname()" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold"></select>
-                                            </div>
-                                            <div class="sm:col-span-3">
-                                                <input type="text" id="opname-note" placeholder="Catatan (mis. opname akhir bulan)" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5">
-                                            </div>
-                                        </div>
-                                        <details class="border border-slate-300 rounded bg-white">
-                                            <summary class="px-2.5 py-1.5 font-bold text-xs text-slate-700 cursor-pointer select-none"><i class="fas fa-history mr-1 text-sky-700"></i> Riwayat Stok Opname</summary>
-                                            <div id="opname-history" class="p-2 pt-1 space-y-1 text-xs max-h-40 overflow-y-auto border-t border-slate-200"></div>
-                                        </details>
-                                    </div>
-                                    <div class="flex-1 min-h-[200px] overflow-auto border border-slate-300 rounded bg-white">
-                                        <table class="w-full table-grid border-collapse text-xs">
-                                            <thead>
-                                                <tr>
-                                                    <th class="text-left">Kode</th>
-                                                    <th class="text-left">Nama Barang</th>
-                                                    <th class="text-left">Satuan</th>
-                                                    <th class="text-right">Stok Sistem</th>
-                                                    <th class="text-right">Stok Fisik</th>
-                                                    <th class="text-right">Selisih</th>
-                                                    <th class="text-right">Nilai Selisih</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="opname-tbody"></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                                <div class="sticky bottom-0 z-20 ipos-sticky-action-bar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 mt-auto">
-                                    <div id="opname-summary" class="text-xs font-bold text-slate-800"></div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <button type="button" onclick="opnameFillSystem()" class="ipos-btn px-3 py-1.5 rounded font-bold">Isi = Stok Sistem</button>
-                                        <button type="button" onclick="opnameClear()" class="ipos-btn px-3 py-1.5 rounded font-bold">Kosongkan</button>
-                                        <button type="button" onclick="saveStockOpname()" class="ipos-btn-primary px-4 py-1.5 rounded font-bold shadow"><i class="fas fa-save mr-1"></i> Simpan Opname</button>
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- SUB 4: STOK OPNAME (OPNAME ITEM : MODE SCAN 1 PER 1 — REPLIKA DESKTOP iPos 5.0) -->
+                            <div id="mpane-opname" class="hidden ipos5-opname-pane"></div>
                             <div id="mpane-opnamecetak" class="hidden space-y-2.5">
                                 <div class="text-[11px] text-slate-600 bg-sky-50 border border-sky-200 rounded p-2">Lembar hitung stok khusus <b>kategori voucher (awalan V)</b>. Seluruh item terpilih otomatis disusun agar muat dalam <b>1 lembar A4</b> (tidak pernah terpecah menjadi 2 lembar). Kolom: <b>Kode Voucher</b>, <b>Stok Sistem</b> (otomatis), <b>Stok Fisik</b> dan <b>Selisih</b> (dikosongkan untuk ditulis tangan). Pilih posisi <b>Atas</b>/<b>Bawah</b> (1/2 A4) atau <b>Penuh</b> (1 halaman A4).</div>
                                 <div class="flex flex-wrap gap-2 items-end text-xs">
@@ -32426,6 +32378,9 @@ END $$;</div>
                     PpobTransferModule.onOpnameTabClosed();
                 }
             }
+            if (tab.viewId === 'masterdata' && tab.subOpt === 'opname' && typeof OpnameModule !== 'undefined' && typeof OpnameModule.stopClock === 'function') {
+                OpnameModule.stopClock();
+            }
             cleanupFormTabPane(tab);
             globalTabs.splice(idx, 1);
             tabHistory = tabHistory.filter(x => x !== tabId);
@@ -32669,6 +32624,10 @@ END $$;</div>
             else if (warehouses[0]) whSel.value = warehouses[0].code;
         }
         function renderStockOpname() {
+            if (typeof OpnameModule !== 'undefined' && typeof OpnameModule.renderPane === 'function') {
+                OpnameModule.renderPane();
+                return;
+            }
             const tb = document.getElementById('opname-tbody');
             if (!tb) return;
             populateOpnameWarehouseSelect();
@@ -33482,7 +33441,7 @@ END $$;</div>
                 if (cur.kind !== 'view') return false;
                 if (cur.viewId === 'pembelian' || cur.viewId === 'cetakvoucher' || cur.viewId === 'servicehp' || cur.viewId === 'persediaan') return true;
                 if (cur.viewId === 'kasir' && (cur.subOpt || activeSubState.kasir) !== 'kasir') return true;
-                if (cur.viewId === 'masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(cur.subOpt || activeSubState.masterdata || 'items')) return true;
+                if (cur.viewId === 'masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'opname', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(cur.subOpt || activeSubState.masterdata || 'items')) return true;
                 if (cur.viewId === 'akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(cur.subOpt || activeSubState.akuntansi || 'daftar_perkiraan')) return true;
                 if (cur.viewId === 'laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(cur.subOpt || activeReportTab)) return true;
                 return false;
@@ -33492,7 +33451,7 @@ END $$;</div>
             if (!sec) return false;
             if (sec.id === 'view-pembelian' || sec.id === 'view-cetakvoucher' || sec.id === 'view-servicehp' || sec.id === 'view-persediaan') return true;
             if (sec.id === 'view-kasir' && activeSubState.kasir !== 'kasir') return true;
-            if (sec.id === 'view-masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(activeSubState.masterdata)) return true;
+            if (sec.id === 'view-masterdata' && ['items', 'saldoawalitem', 'kartustok', 'datasheet', 'opname', 'suppliers', 'customers', 'jenis', 'merek', 'satuan'].includes(activeSubState.masterdata)) return true;
             if (sec.id === 'view-akuntansi' && ['daftar_perkiraan', 'saldo_awal_perkiraan', 'saldo_awal_hutang', 'saldo_awal_piutang', 'kas_masuk', 'tambah_kas_masuk', 'kas_keluar', 'tambah_kas_keluar', 'kas_transfer', 'tambah_kas_transfer'].includes(activeSubState.akuntansi || 'daftar_perkiraan')) return true;
             if (sec.id === 'view-laporan' && ['master_items', 'beli_po', 'beli_faktur', 'beli_retur', 'beli_per_item', 'jual_so', 'rakit_voucher', 'rakit_perdana', 'hutang_beredar', 'hutang_total', 'piutang_beredar', 'piutang_total', 'lr_rugi_laba', 'lr_jual', 'lr_analisa_detail'].includes(activeReportTab)) return true;
             return false;
@@ -35493,11 +35452,11 @@ END $$;</div>
                 const isKartuStok = sub === 'kartustok';
                 const isFullPane = isItems || isMdIpos || isDatasheet || isOpname || isSaldoAwalItem || isKartuStok;
                 const isMobileListGrid = ['items', 'suppliers', 'customers'].includes(sub);
-                const extraFullCls = isItems ? ' ipos5-items-fullview' : (isKartuStok ? ' ipos5-ks-fullview' : (isDatasheet ? ' ipos5-ds-fullview' : (isMdIpos ? ' ipos5-md-fullview' : '')));
+                const extraFullCls = isItems ? ' ipos5-items-fullview' : (isKartuStok ? ' ipos5-ks-fullview' : (isDatasheet ? ' ipos5-ds-fullview' : (isOpname ? ' ipos5-opname-fullview' : (isMdIpos ? ' ipos5-md-fullview' : ''))));
                 sec.className = isFullPane
                     ? (sec.classList.contains('hidden')
                         ? `hidden${extraFullCls}`
-                        : `w-full h-full flex flex-col overflow-hidden ${(isSaldoAwalItem || isItems || isMdIpos || isDatasheet) ? 'bg-white' : (isKartuStok ? 'bg-[#F0F0F0]' : 'bg-slate-50')}${isSaldoAwalItem ? ' sai-view-flat' : extraFullCls}`)
+                        : `w-full h-full flex flex-col overflow-hidden ${(isSaldoAwalItem || isItems || isMdIpos || isDatasheet || isOpname) ? 'bg-white' : (isKartuStok ? 'bg-[#F0F0F0]' : 'bg-slate-50')}${isSaldoAwalItem ? ' sai-view-flat' : extraFullCls}`)
                     : (sec.classList.contains('hidden')
                         ? `hidden p-3 sm:p-4 max-w-7xl mx-auto w-full${isMobileListGrid ? ' mobile-grid-host' : ''}`
                         : `p-3 sm:p-4 max-w-7xl mx-auto w-full${isMobileListGrid ? ' mobile-grid-host' : ''}`);
@@ -35506,14 +35465,14 @@ END $$;</div>
                     viewsShell.classList.toggle('mobile-master-fullheight', isMobileListGrid);
                 }
                 panel.className = isFullPane
-                    ? `ipos-panel ipos-fulltab-panel w-full h-full flex flex-col ${(isSaldoAwalItem || isItems || isMdIpos || isDatasheet) ? 'bg-white sai-panel-flat' : (isKartuStok ? 'bg-[#F0F0F0]' : 'bg-slate-50')}`
+                    ? `ipos-panel ipos-fulltab-panel w-full h-full flex flex-col ${(isSaldoAwalItem || isItems || isMdIpos || isDatasheet || isOpname) ? 'bg-white sai-panel-flat' : (isKartuStok ? 'bg-[#F0F0F0]' : 'bg-slate-50')}`
                     : 'ipos-panel rounded-lg overflow-hidden';
-                hdr.className = (isItems || isKartuStok || isDatasheet)
+                hdr.className = (isItems || isKartuStok || isDatasheet || isOpname)
                     ? 'hidden'
                     : (isFullPane
                         ? `ipos-panel-header ipos-fulltab-header ${(isSaldoAwalItem || isMdIpos) ? 'sai-title-bar px-3 py-1.5' : 'px-4 py-2'} flex flex-wrap items-center justify-between gap-2 shrink-0`
                         : 'ipos-panel-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2');
-                body.className = (isItems || isDatasheet)
+                body.className = (isItems || isDatasheet || isOpname)
                     ? 'flex-1 min-h-0 flex flex-col text-xs overflow-hidden bg-white p-0 m-0'
                     : (isKartuStok
                         ? 'flex-1 min-h-0 flex flex-col text-xs overflow-hidden bg-[#F0F0F0] p-0 m-0'
@@ -43582,11 +43541,8 @@ END $$;</div>
             const opn = (appState.stockOpnames || []).find(o => o.id === refId);
             if (opn) {
                 switchTab('masterdata', 'opname');
-                const det = document.querySelector(`#opname-history details[data-opn-id="${CSS.escape(refId)}"]`);
-                if (det) {
-                    det.open = true;
-                    det.classList.add('ring-2', 'ring-sky-500');
-                    det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (typeof OpnameModule !== 'undefined' && typeof OpnameModule.openListModal === 'function') {
+                    OpnameModule.openListModal(refId);
                 }
                 return;
             }
@@ -79725,6 +79681,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
     <script src="src/components/persediaan/PersediaanStore.js?v=31"></script>
     <script src="src/components/persediaan/PersediaanRibbon.js?v=31"></script>
     <script src="src/components/persediaan/PersediaanModule.js?v=31"></script>
+    <script src="src/components/persediaan/OpnameModule.js?v=2"></script>
     <script src="src/components/pengaturan/PengaturanStore.js"></script>
     <script src="src/components/pengaturan/PengaturanRibbon.js"></script>
     <script src="src/components/pengaturan/PengaturanCoreModules.js"></script>
