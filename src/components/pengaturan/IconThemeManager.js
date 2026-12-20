@@ -256,6 +256,11 @@
             terima_service: 'Smartphone',
             nota_service: 'Receipt'
         },
+        pkt: {
+            daftar_perakitan: 'ClipboardCheck',
+            voucher_baru: 'Ticket',
+            perdana_baru: 'Cpu'
+        },
         rpt: {
             report_doc: 'FileText',
             master: 'FileText',
@@ -411,6 +416,10 @@
         }
         if (typeof ic === 'string' && ic.startsWith('ps:') && global.PpobServiceIcons && typeof global.PpobServiceIcons.getIconSvg === 'function') {
             const flatSvg = global.PpobServiceIcons.getIconSvg(ic.slice(3));
+            if (flatSvg) return flatSvg;
+        }
+        if (typeof ic === 'string' && ic.startsWith('pkt:') && global.PerakitanIcons && typeof global.PerakitanIcons.getIconSvg === 'function') {
+            const flatSvg = global.PerakitanIcons.getIconSvg(ic.slice(4));
             if (flatSvg) return flatSvg;
         }
         if (typeof ic === 'string' && ic.startsWith('rpt:') && global.LaporanIcons && typeof global.LaporanIcons.getIconSvg === 'function') {
@@ -629,6 +638,18 @@
                 width: 36px !important;
                 height: 36px !important;
             }
+            html body #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico {
+                width: 34px !important;
+                height: 34px !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            html body #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico svg.ipos5-flat-perakitan {
+                width: 34px !important;
+                height: 34px !important;
+            }
             html body #desktop-ipos-ribbon.ipos-ribbon-laporan .ipos-rib-ico {
                 width: 32px !important;
                 height: 32px !important;
@@ -664,11 +685,18 @@
              * Garis aksen oranye 3px, Top Bar #144718 (32px), Ribbon #1B5E20 (86px)
              * ----------------------------------------------------------------------- */
             body[data-icon-theme="ipos5-hijau"] #db-identity-top-strip {
+                display: block !important;
                 height: 3px !important;
                 min-height: 3px !important;
                 max-height: 3px !important;
                 background: #E65100 !important;
                 box-shadow: none !important;
+                flex-shrink: 0 !important;
+            }
+            @media print {
+                body[data-icon-theme="ipos5-hijau"] #db-identity-top-strip {
+                    display: none !important;
+                }
             }
             @media (min-width: 640px) {
                 body[data-icon-theme="ipos5-hijau"] .ipos-sidebar {
@@ -738,9 +766,9 @@
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
-                    height: 94px !important;
-                    min-height: 92px !important;
-                    max-height: 96px !important;
+                    height: 88px !important;
+                    min-height: 84px !important;
+                    max-height: 88px !important;
                     padding: 0 4px !important;
                     gap: 0 !important;
                     display: flex !important;
@@ -980,9 +1008,9 @@
             }
             /* Pembelian Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pembelian {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1067,9 +1095,9 @@
             }
             /* Penjualan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + garis lurus pembatas & label grup disamarkan di bawah + ikon 36x36 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-penjualan {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1154,9 +1182,9 @@
             }
             /* Persediaan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 & 16x16 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1278,9 +1306,9 @@
             }
             /* Akuntansi Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 & 16x16 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1398,9 +1426,9 @@
             }
             /* PPOB & Service Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + label grup (#144718) + ikon 36x36 */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1492,11 +1520,106 @@
                 color: #FFFFFF !important;
                 font-weight: 600 !important;
             }
-            /* Laporan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon dokumen 32x32 + label grup footer */
+            /* Perakitan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + Custom SVG Berwarna 34x34 + label grup footer */
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan {
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
+                background: linear-gradient(
+                    to bottom,
+                    #1B5E20 0%,
+                    #1B5E20 calc(100% - 19px),
+                    rgba(255, 255, 255, 0.12) calc(100% - 19px),
+                    rgba(255, 255, 255, 0.12) calc(100% - 18px),
+                    #17521C calc(100% - 18px),
+                    #17521C 100%
+                ) !important;
+                border-top: 1px solid rgba(102, 187, 106, 0.28) !important;
+                border-bottom: 1px solid #144718 !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                display: flex !important;
+                align-items: stretch !important;
+                padding: 0 4px !important;
+                gap: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-group {
+                padding: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                align-items: stretch !important;
+                height: 100% !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-group-items {
+                display: flex !important;
+                align-items: stretch !important;
+                gap: 4px !important;
+                padding: 2px 6px 1px 6px !important;
+                height: auto !important;
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-group-label {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-sizing: border-box !important;
+                height: 18px !important;
+                background: #17521C !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 10px !important;
+                font-weight: 500 !important;
+                line-height: 1.1 !important;
+                color: rgba(255, 255, 255, 0.75) !important;
+                text-align: center !important;
+                padding: 0 8px !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-sep {
+                display: block !important;
+                width: 0 !important;
+                border-left: none !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+                margin: 4px 0 !important;
+                align-self: stretch !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-btn {
+                width: auto !important;
+                min-width: 82px !important;
+                max-width: none !important;
+                height: 100% !important;
+                min-height: 0 !important;
+                padding: 4px 8px 2px 8px !important;
+                gap: 2px !important;
+                justify-content: flex-start !important;
+                align-items: center !important;
+            }
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico svg.ipos5-flat-svg,
+            html body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-ico svg.ipos5-flat-perakitan {
+                width: 34px !important;
+                height: 34px !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-lbl {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+                font-size: 11px !important;
+                font-weight: 400 !important;
+                color: #FFFFFF !important;
+                line-height: 1.15 !important;
+                text-align: center !important;
+                white-space: nowrap !important;
+            }
+            body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan .ipos-rib-btn.active .ipos-rib-lbl {
+                color: #FFFFFF !important;
+                font-weight: 600 !important;
+            }
+            /* Laporan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon dokumen 32x32 dirapatkan + label grup footer */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1526,7 +1649,7 @@
                 display: flex !important;
                 align-items: stretch !important;
                 gap: 2px !important;
-                padding: 2px 6px 1px 6px !important;
+                padding: 2px 4px 1px 4px !important;
                 height: auto !important;
                 flex: 1 1 auto !important;
                 min-height: 0 !important;
@@ -1545,7 +1668,7 @@
                 line-height: 1.1 !important;
                 color: rgba(255, 255, 255, 0.75) !important;
                 text-align: center !important;
-                padding: 0 6px !important;
+                padding: 0 4px !important;
                 white-space: nowrap !important;
                 flex-shrink: 0 !important;
             }
@@ -1559,11 +1682,11 @@
             }
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan .ipos-rib-btn {
                 width: auto !important;
-                min-width: 72px !important;
+                min-width: 58px !important;
                 max-width: none !important;
                 height: 100% !important;
                 min-height: 0 !important;
-                padding: 6px 8px !important;
+                padding: 4px 4px !important;
                 gap: 2px !important;
                 justify-content: flex-start !important;
                 align-items: center !important;
@@ -1579,7 +1702,7 @@
                 font-size: 11px !important;
                 font-weight: 400 !important;
                 color: #FFFFFF !important;
-                line-height: 1.15 !important;
+                line-height: 1.12 !important;
                 text-align: center !important;
                 white-space: nowrap !important;
             }
@@ -1597,9 +1720,9 @@
             }
             /* Pengaturan Ribbon: gaya desktop IPOS 5 hijau tua (#1B5E20) + ikon solid 32x32 & 16x16 + label grup footer */
             body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
-                height: 94px !important;
-                min-height: 92px !important;
-                max-height: 96px !important;
+                height: 88px !important;
+                min-height: 84px !important;
+                max-height: 88px !important;
                 background: linear-gradient(
                     to bottom,
                     #1B5E20 0%,
@@ -1739,6 +1862,7 @@
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-persediaan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-classic-akuntansi,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-ppob-service,
+                body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-perakitan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-laporan,
                 body[data-icon-theme="ipos5-hijau"] #desktop-ipos-ribbon.ipos-ribbon-pengaturan {
                     display: none !important;
