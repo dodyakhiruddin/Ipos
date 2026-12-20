@@ -1520,11 +1520,192 @@
         return res;
     }
 
+    /**
+     * Alur atomik Simpan / Edit Faktur Penjualan:
+     * 1) Membuat snapshot appState + FIFO server.
+     * 2) Pada mode Edit (old != null), melepas alokasi FIFO faktur lama terlebih dahulu (reverseFifoDoc OUT).
+     * 3) Memvalidasi stok baru terhadap stok aktual pasca-pelepasan alokasi lama.
+     * 4) Menjalankan consumeFifo ulang memakai docNo asli (preserving WIB & hppMethod).
+     * 5) Mengembalikan fifoSnapToken agar pemanggil bisa rollback bila persistensi remote gagal.
+     */
+    async function runSaleSaveCascade(params = {}) {
+        const app = global.appState;
+        const Fifo = global.FifoEngine;
+        const {
+            old = null,
+            docNo,
+            saleWh,
+            dateIso,
+            draftItems = [],
+            calcLineSubtotalFn = null,
+            fallbackStockFn = null
+        } = params;
+
+        const cleanDocNo = String((old && (old.id || old.invoice_no)) || docNo || '').trim();
+        const oldDocId = old ? String(old.id || '').trim() : '';
+        const oldInvNo = old && old.invoice_no ? String(old.invoice_no).trim() : '';
+        const wh = normWh(saleWh);
+        const appSnapshot = JSON.parse(JSON.stringify({
+            items: app?.items || [],
+            wallets: app?.wallets || {},
+            stockLedger: app?.stockLedger || [],
+            transactions: app?.transactions || [],
+            debtsReceivables: app?.debtsReceivables || [],
+            salesOrders: app?.salesOrders || [],
+            fifo: app?.fifo || null
+        }));
+
+        const restoreAll = async (snapToken) => {
+            if (app) {
+                app.items = JSON.parse(JSON.stringify(appSnapshot.items));
+                app.wallets = JSON.parse(JSON.stringify(appSnapshot.wallets));
+                app.stockLedger = JSON.parse(JSON.stringify(appSnapshot.stockLedger));
+                app.transactions = JSON.parse(JSON.stringify(appSnapshot.transactions));
+                app.debtsReceivables = JSON.parse(JSON.stringify(appSnapshot.debtsReceivables));
+                app.salesOrders = JSON.parse(JSON.stringify(appSnapshot.salesOrders));
+                app.fifo = appSnapshot.fifo ? JSON.parse(JSON.stringify(appSnapshot.fifo)) : appSnapshot.fifo;
+            }
+            if (Fifo && snapToken && typeof Fifo.restoreFifoSnapshot === 'function') {
+                await Fifo.restoreFifoSnapshot(snapToken);
+            }
+        };
+
+        let fifoSnapToken = null;
+        try {
+            if (Fifo && typeof Fifo.createFifoSnapshot === 'function') {
+                fifoSnapToken = await Fifo.createFifoSnapshot();
+            }
+
+            // 1. Lepaskan / kembalikan terlebih dahulu alokasi FIFO milik faktur lama
+            if (old && Fifo && typeof Fifo.reverseFifoDoc === 'function') {
+                if (oldDocId) await Fifo.reverseFifoDoc(oldDocId, 'OUT');
+                if (oldInvNo && oldInvNo !== oldDocId) await Fifo.reverseFifoDoc(oldInvNo, 'OUT');
+            }
+
+            // 2. Validasi stok baru setelah alokasi lama dikembalikan (dalam satuan dasar)
+            const totalBaseByCode = new Map();
+            for (const di of draftItems) {
+                const ck = normCode(di?.code);
+                if (!ck) continue;
+                const it = (app?.items || []).find(x => normCode(x.code) === ck);
+                const qty = Math.max(0, Number(di?.qty) || 0);
+                if (qty <= 0 || !it || (Fifo && typeof Fifo.isExemptItem === 'function' && Fifo.isExemptItem(it))) continue;
+                const unitCode = di?.unit || it.unit || 'PCS';
+                const baseQty = (Fifo && typeof Fifo.toBaseQty === 'function')
+                    ? Fifo.toBaseQty(qty, unitCode, it)
+                    : qty;
+                totalBaseByCode.set(ck, roundQty((totalBaseByCode.get(ck) || 0) + baseQty));
+            }
+
+            for (const [ck, reqBase] of totalBaseByCode.entries()) {
+                if (reqBase <= 0) continue;
+                const it = (app?.items || []).find(x => normCode(x.code) === ck);
+                if (!it) continue;
+                const avail = (Fifo && typeof Fifo.getAvailableLayerStock === 'function')
+                    ? Fifo.getAvailableLayerStock(it.code, wh, dateIso)
+                    : (typeof fallbackStockFn === 'function' ? Number(fallbackStockFn(it.code, wh)) || 0 : (Number(it.stock) || 0));
+                if (avail <= 0 || reqBase > avail) {
+                    const msg = (Fifo && typeof Fifo.formatInsufficientStockMessage === 'function')
+                        ? Fifo.formatInsufficientStockMessage(it.code, it.name, wh, avail, reqBase)
+                        : `Stok Tidak Cukup — Kode: ${it.code}, Nama: ${it.name || ''}, Gudang: ${wh}. Sisa stok tersedia: ${avail}, diminta: ${reqBase}.`;
+                    const err = new Error(msg);
+                    err.code = 'P0001';
+                    err.isStockError = true;
+                    throw err;
+                }
+            }
+
+            // 3. Potong FIFO ulang dengan docNo asli (mempertahankan hppMethod & timestamp WIB)
+            let totalModal = 0;
+            const newQtyMap = new Map();
+            const soldItems = [];
+            for (let sIdx = 0; sIdx < draftItems.length; sIdx++) {
+                const di = draftItems[sIdx];
+                const ck = normCode(di?.code);
+                const it = (app?.items || []).find(x => normCode(x.code) === ck);
+                const qty = Math.max(0, Number(di?.qty) || 0);
+                const price = Math.max(0, Number(di?.price) || 0);
+                let unitCost = (di?.cost !== undefined && di?.cost !== null) ? Number(di.cost) || 0 : (Number(it && it.cost) || 0);
+                let lineModal = unitCost * qty;
+                let fifoAllocations = [];
+
+                const isExemptSale = Boolean(it && Fifo && typeof Fifo.isExemptItem === 'function' && Fifo.isExemptItem(it));
+                if (qty > 0 && it && Fifo && !isExemptSale) {
+                    const fifoRes = await Fifo.consumeFifo({
+                        itemCode: it.code,
+                        warehouseCode: wh,
+                        outType: 'PENJUALAN',
+                        outDocNo: cleanDocNo,
+                        outDetailId: `${cleanDocNo}#${sIdx + 1}`,
+                        trxTimestamp: dateIso,
+                        qty,
+                        unit: di?.unit || it.unit || 'PCS',
+                        allowNegative: false,
+                        fallbackUnitCost: unitCost
+                    });
+                    if (fifoRes) {
+                        lineModal = Number(fifoRes.total_hpp) || 0;
+                        unitCost = Number(fifoRes.avg_unit_cost) || unitCost;
+                        fifoAllocations = Array.isArray(fifoRes.allocations) ? fifoRes.allocations : [];
+                    }
+                } else if (isExemptSale) {
+                    lineModal = 0;
+                    unitCost = 0;
+                }
+
+                totalModal += lineModal;
+                if (ck) newQtyMap.set(ck, (newQtyMap.get(ck) || 0) + qty);
+                const subtotal = typeof calcLineSubtotalFn === 'function'
+                    ? calcLineSubtotalFn(di)
+                    : (qty * price);
+                soldItems.push({
+                    code: di.code,
+                    name: di.name,
+                    unit: di.unit || (it && it.unit) || 'PCS',
+                    qty,
+                    price,
+                    potPct: Math.max(0, Math.min(100, Number(di.potPct) || 0)),
+                    taxPct: Math.max(0, Math.min(100, Number(di.taxPct) || 0)),
+                    cost: unitCost,
+                    totalHpp: lineModal,
+                    fifoAllocations,
+                    subtotal,
+                    fromOrder: Boolean(di.fromOrder)
+                });
+            }
+
+            return {
+                ok: true,
+                docNo: cleanDocNo,
+                totalModal,
+                newQtyMap,
+                soldItems,
+                fifoSnapToken,
+                rollback: () => restoreAll(fifoSnapToken),
+                commit: async () => {
+                    if (Fifo && fifoSnapToken && typeof Fifo.discardFifoSnapshot === 'function') {
+                        await Fifo.discardFifoSnapshot(fifoSnapToken);
+                    }
+                    fifoSnapToken = null;
+                }
+            };
+        } catch (err) {
+            await restoreAll(fifoSnapToken).catch(rbErr => console.error('Sale FIFO rollback error:', rbErr));
+            return {
+                ok: false,
+                code: err?.code || '',
+                isStockError: Boolean(err?.isStockError || err?.code === 'P0001'),
+                error: err?.message || 'Gagal memproses alokasi FIFO penjualan.'
+            };
+        }
+    }
+
     global.CascadeEngine = {
         runPurchaseSaveCascade,
         runPurchaseDeleteCascade,
         runVoucherAssemblySaveCascade,
         runVoucherAssemblyDeleteCascade,
+        runSaleSaveCascade,
         isRunning: () => _cascadeRunning
     };
 })(window);

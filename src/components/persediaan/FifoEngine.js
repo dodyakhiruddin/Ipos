@@ -863,14 +863,16 @@
 
     /**
      * Cek stok layer tersedia pada gudang aktif untuk validasi cepat sebelum transaksi keluar.
+     * Parameter opsional excludeDocNo memperhitungkan kembali alokasi milik dokumen lama (mode Edit).
      */
-    function getAvailableLayerStock(itemCode, warehouseCode, upToIso = null) {
+    function getAvailableLayerStock(itemCode, warehouseCode, upToIso = null, excludeDocNo = null) {
         const fifo = ensureFifoState();
         const ck = normCode(itemCode);
         const wh = normWh(warehouseCode);
         const tid = getTenantId();
         const master = getMasterItem(ck);
         const masterStock = master ? (Number(master.stock) || 0) : 0;
+        const cleanExclude = excludeDocNo ? String(excludeDocNo).trim() : '';
 
         if (!fifo || !ck) return masterStock;
 
@@ -891,19 +893,42 @@
             if (hasLayersInOtherWh) return 0;
             return wh === DEFAULT_WH ? masterStock : 0;
         }
+        const restoredByLayerId = new Map();
+        if (cleanExclude && Array.isArray(fifo.stockLayerAllocations)) {
+            for (const alloc of fifo.stockLayerAllocations) {
+                if (
+                    (!alloc.tenant_id || alloc.tenant_id === tid) &&
+                    String(alloc.out_doc_no || '').trim() === cleanExclude &&
+                    normCode(alloc.item_code) === ck &&
+                    normWh(alloc.warehouse_code) === wh &&
+                    alloc.layer_id !== null &&
+                    alloc.layer_id !== undefined
+                ) {
+                    restoredByLayerId.set(
+                        alloc.layer_id,
+                        roundQty((restoredByLayerId.get(alloc.layer_id) || 0) + roundQty(alloc.qty_taken))
+                    );
+                }
+            }
+        }
         const limitMs = upToIso ? getTimestampSecondMs(upToIso) : Infinity;
         return roundQty(allItemLayers.reduce((s, sl) => {
             const slMs = getTimestampSecondMs(sl.trx_timestamp);
             if (Number.isFinite(limitMs) && slMs > limitMs) return s;
-            return s + Math.max(0, Number(sl.qty_remaining) || 0);
+            const restored = restoredByLayerId.get(sl.id) || 0;
+            const effRem = restored > 0
+                ? Math.min(roundQty(sl.qty_in), roundQty(sl.qty_remaining) + restored)
+                : Math.max(0, Number(sl.qty_remaining) || 0);
+            return s + Math.max(0, effRem);
         }, 0));
     }
 
     /**
      * Estimasi HPP satuan riil berdasarkan metode item (FIFO/LIFO/AVG) dan batch aktif
      * untuk menampilkan peringatan opsional jika harga jual di bawah HPP.
+     * Parameter opsional excludeDocNo memperhitungkan kembali alokasi milik dokumen lama (mode Edit).
      */
-    function estimateBatchCostForSale(itemCode, warehouseCode, qtyRequested, unitCode = null, upToIso = null) {
+    function estimateBatchCostForSale(itemCode, warehouseCode, qtyRequested, unitCode = null, upToIso = null, excludeDocNo = null) {
         const master = getMasterItem(itemCode);
         if (!master || isExemptItem(master)) return { avgUnitCost: 0, totalHpp: 0, method: 'EXEMPT', available: Infinity };
         const fifo = ensureFifoState();
@@ -914,10 +939,30 @@
         const baseQty = toBaseQty(qtyRequested, unitCode || master.unit || 'PCS', master);
         const factor = Math.max(1, getUnitConversionFactor(master, unitCode || master.unit || 'PCS'));
         const limitMs = upToIso ? getTimestampSecondMs(upToIso) : Infinity;
+        const cleanExclude = excludeDocNo ? String(excludeDocNo).trim() : '';
 
         if (!fifo) {
             const c = roundCost(master.cost || 0) * factor;
             return { avgUnitCost: c, totalHpp: c * Math.max(0, Number(qtyRequested) || 0), method, available: Number(master.stock) || 0 };
+        }
+
+        const restoredByLayerId = new Map();
+        if (cleanExclude && Array.isArray(fifo.stockLayerAllocations)) {
+            for (const alloc of fifo.stockLayerAllocations) {
+                if (
+                    (!alloc.tenant_id || alloc.tenant_id === tid) &&
+                    String(alloc.out_doc_no || '').trim() === cleanExclude &&
+                    normCode(alloc.item_code) === ck &&
+                    normWh(alloc.warehouse_code) === wh &&
+                    alloc.layer_id !== null &&
+                    alloc.layer_id !== undefined
+                ) {
+                    restoredByLayerId.set(
+                        alloc.layer_id,
+                        roundQty((restoredByLayerId.get(alloc.layer_id) || 0) + roundQty(alloc.qty_taken))
+                    );
+                }
+            }
         }
 
         const candidates = fifo.stockLayers
@@ -925,9 +970,16 @@
                 (!sl.tenant_id || sl.tenant_id === tid) &&
                 normCode(sl.item_code) === ck &&
                 normWh(sl.warehouse_code) === wh &&
-                roundQty(sl.qty_remaining) > 0 &&
                 (!Number.isFinite(limitMs) || getTimestampSecondMs(sl.trx_timestamp) <= limitMs)
-            );
+            )
+            .map(sl => {
+                const restored = restoredByLayerId.get(sl.id) || 0;
+                const effRem = restored > 0
+                    ? Math.min(roundQty(sl.qty_in), roundQty(sl.qty_remaining) + restored)
+                    : roundQty(sl.qty_remaining);
+                return restored > 0 ? { ...sl, qty_remaining: effRem } : sl;
+            })
+            .filter(sl => roundQty(sl.qty_remaining) > 0);
         if (method === 'LIFO') {
             candidates.sort(sortLayersLifo);
         } else {
