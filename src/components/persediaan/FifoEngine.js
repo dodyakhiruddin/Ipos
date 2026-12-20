@@ -140,10 +140,58 @@
         return roundCost(net / baseQ);
     }
 
+    const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+    function formatWibIso(dateInput) {
+        const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+        const ms = d.getTime();
+        const safe = Number.isFinite(ms) ? ms : Date.now();
+        const wib = new Date(safe + WIB_OFFSET_MS);
+        const yyyy = wib.getUTCFullYear();
+        const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(wib.getUTCDate()).padStart(2, '0');
+        const hh = String(wib.getUTCHours()).padStart(2, '0');
+        const mi = String(wib.getUTCMinutes()).padStart(2, '0');
+        const ss = String(wib.getUTCSeconds()).padStart(2, '0');
+        const mmm = String(wib.getUTCMilliseconds()).padStart(3, '0');
+        return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${mmm}+07:00`;
+    }
+
+    function nowWibIso() {
+        return formatWibIso(Date.now());
+    }
+
+    function generateIdempotencyKey(tid, op, uniqPart = '') {
+        const cleanPart = String(uniqPart || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`).trim();
+        return `${tid}:${op}:${cleanPart}`;
+    }
+
+    function buildHppMethodsMap() {
+        const map = {};
+        (global.appState?.items || []).forEach(m => {
+            if (m && m.code) map[normCode(m.code)] = getItemHppMethod(m);
+        });
+        return map;
+    }
+
     function parseTsIso(raw) {
-        if (!raw) return new Date().toISOString();
-        const d = new Date(raw);
-        return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+        if (!raw) return nowWibIso();
+        if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? nowWibIso() : formatWibIso(raw);
+        const str = String(raw).trim();
+        if (!str) return nowWibIso();
+        const dateOnly = /^(\d{4}-\d{2}-\d{2})$/.exec(str);
+        if (dateOnly) {
+            const d = new Date(`${dateOnly[1]}T00:00:00.000+07:00`);
+            return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
+        }
+        const naiveDt = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(str);
+        if (naiveDt) {
+            const timePart = naiveDt[2].length === 5 ? `${naiveDt[2]}:00` : naiveDt[2];
+            const d = new Date(`${naiveDt[1]}T${timePart}+07:00`);
+            return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
+        }
+        const d = new Date(str);
+        return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
     }
 
     function getJakartaYearMonth(iso) {
@@ -368,7 +416,8 @@
             qty_in: qtyIn,
             qty_remaining: qtyIn,
             unit_cost: unitCost,
-            created_at: new Date().toISOString()
+            hpp_method: normHppMethod(params.hpp_method || getItemHppMethod(item)),
+            created_at: nowWibIso()
         };
         fifo.stockLayers.push(layer);
 
@@ -381,7 +430,8 @@
         );
         let recalcRes = null;
         if (needRecalc) {
-            recalcRes = recalculateMirror(item, wh, Boolean(params.allow_negative), unitCost);
+            const method = normHppMethod(params.hpp_method || getItemHppMethod(item));
+            recalcRes = recalculateMirror(item, wh, Boolean(params.allow_negative), unitCost, method);
         }
         return {
             ok: true,
@@ -474,7 +524,7 @@
                 subtotal_hpp: sub,
                 hpp_method: method,
                 is_deficit: false,
-                created_at: new Date().toISOString()
+                created_at: nowWibIso()
             };
             fifo.stockLayerAllocations.push(alloc);
             allocations.push({
@@ -498,8 +548,42 @@
             normWh(a.warehouse_code) === wh &&
             getTimestampSecondMs(a.trx_timestamp) > tsMs
         );
+        let deficitQty = 0;
+        let recalcRes = null;
         if (hasNewerOut) {
-            recalculateMirror(item, wh, false, fallbackCost, method);
+            recalcRes = recalculateMirror(item, wh, false, fallbackCost, method);
+            // Refresh returned allocations & HPP from recalculated mirror state to prevent stale results
+            const layerMap = new Map((fifo.stockLayers || []).filter(sl => !sl.tenant_id || sl.tenant_id === tid).map(sl => [sl.id, sl]));
+            const refreshedAllocs = (fifo.stockLayerAllocations || []).filter(a =>
+                (!a.tenant_id || a.tenant_id === tid) &&
+                normCode(a.item_code) === item &&
+                normWh(a.warehouse_code) === wh &&
+                a.out_type === outType &&
+                a.out_doc_no === outDocNo &&
+                a.out_detail_id === outDetailId
+            );
+            if (refreshedAllocs.length > 0) {
+                totalHpp = 0;
+                deficitQty = 0;
+                allocations.length = 0;
+                for (const ra of refreshedAllocs) {
+                    const srcLayer = ra.layer_id !== null && ra.layer_id !== undefined ? layerMap.get(ra.layer_id) : null;
+                    const sub = roundCost(ra.subtotal_hpp);
+                    totalHpp += sub;
+                    if (ra.is_deficit) deficitQty = roundQty(deficitQty + roundQty(ra.qty_taken));
+                    allocations.push({
+                        allocation_id: ra.id,
+                        batch_id: ra.layer_id,
+                        layer_id: ra.layer_id,
+                        source_doc_no: srcLayer?.source_doc_no || null,
+                        qty_taken: roundQty(ra.qty_taken),
+                        unit_cost: roundCost(ra.unit_cost),
+                        subtotal_hpp: sub,
+                        hpp_method: normHppMethod(ra.hpp_method || method),
+                        is_deficit: Boolean(ra.is_deficit)
+                    });
+                }
+            }
         }
 
         return {
@@ -513,7 +597,9 @@
             total_qty: qtyReq,
             total_hpp: roundCurrency(totalHpp),
             avg_unit_cost: qtyReq > 0 ? roundCost(totalHpp / qtyReq) : 0,
-            deficit_qty: 0,
+            deficit_qty: deficitQty,
+            recalculated: hasNewerOut,
+            recalculate_result: recalcRes,
             allocations
         };
     }
@@ -623,7 +709,7 @@
                     subtotal_hpp: sub,
                     hpp_method: method,
                     is_deficit: false,
-                    created_at: new Date().toISOString()
+                    created_at: nowWibIso()
                 });
                 need = roundQty(need - take);
                 evHpp += sub;
@@ -653,7 +739,7 @@
                     subtotal_hpp: sub,
                     hpp_method: method,
                     is_deficit: true,
-                    created_at: new Date().toISOString()
+                    created_at: nowWibIso()
                 });
                 deficitEvents++;
                 totalDeficitQty = roundQty(totalDeficitQty + need);
@@ -953,7 +1039,15 @@
                 if (info.isRule) throw e;
                 if (!info.isMissingRpc) {
                     const fifo = ensureFifoState();
-                    if (fifo) fifo.pendingSyncOps.push({ op: 'create_layer', payload, at: new Date().toISOString() });
+                    if (fifo) {
+                        fifo.pendingSyncOps.push({
+                            idempotency_key: generateIdempotencyKey(tid, 'create_layer', `${payload.source_doc_no}#${payload.source_detail_id}#${payload.trx_timestamp}#${payload.qty_in}`),
+                            op: 'create_layer',
+                            hpp_method: payload.hpp_method,
+                            payload,
+                            at: nowWibIso()
+                        });
+                    }
                 }
             }
         }
@@ -1037,7 +1131,15 @@
                 if (info.isRule) throw e;
                 if (!info.isMissingRpc) {
                     const fifo = ensureFifoState();
-                    if (fifo) fifo.pendingSyncOps.push({ op: 'consume', payload, at: new Date().toISOString() });
+                    if (fifo) {
+                        fifo.pendingSyncOps.push({
+                            idempotency_key: generateIdempotencyKey(tid, 'consume', `${payload.out_type}#${payload.out_doc_no}#${payload.out_detail_id}#${payload.trx_timestamp}#${payload.qty_out}`),
+                            op: 'consume',
+                            hpp_method: hppMethod,
+                            payload,
+                            at: nowWibIso()
+                        });
+                    }
                 }
             }
         }
@@ -1074,7 +1176,14 @@
                 if (info.isRule) throw e;
                 if (!info.isMissingRpc) {
                     const fifo = ensureFifoState();
-                    if (fifo) fifo.pendingSyncOps.push({ op: 'reverse_doc', payload: { doc_no: cleanDoc, doc_direction: dir }, at: new Date().toISOString() });
+                    if (fifo) {
+                        fifo.pendingSyncOps.push({
+                            idempotency_key: generateIdempotencyKey(tid, 'reverse_doc', `${cleanDoc}#${dir}#${Date.now().toString(36)}`),
+                            op: 'reverse_doc',
+                            payload: { doc_no: cleanDoc, doc_direction: dir },
+                            at: nowWibIso()
+                        });
+                    }
                 }
             }
         }
@@ -1363,7 +1472,7 @@
                     qty_in: qty,
                     qty_remaining: qty,
                     unit_cost: unitCost,
-                    created_at: new Date().toISOString()
+                    created_at: nowWibIso()
                 });
             }
             preserved++;
@@ -1392,7 +1501,7 @@
             }
 
             const tid = getTenantId();
-            const defaultTs = parseTsIso(opts.defaultTimestamp || app.settings?.tanggal_saldo_awal || new Date().toISOString());
+            const defaultTs = parseTsIso(opts.defaultTimestamp || app.settings?.tanggal_saldo_awal || nowWibIso());
             const existingSet = new Set(
                 (fifo.stockLayers || [])
                     .filter(sl => !sl.tenant_id || sl.tenant_id === tid)
@@ -1490,7 +1599,7 @@
             }
 
             if (candidates.length === 0) {
-                if (!fifo.migratedAt) fifo.migratedAt = new Date().toISOString();
+                if (!fifo.migratedAt) fifo.migratedAt = nowWibIso();
                 return {
                     ok: true,
                     migrated_count: createdFromSaiCount,
@@ -1539,7 +1648,7 @@
                         qty_in: c.qty,
                         qty_remaining: c.qty,
                         unit_cost: c.unit_cost,
-                        created_at: new Date().toISOString()
+                        created_at: nowWibIso()
                     });
                     existingSet.add(`${c.item_code}::${c.warehouse_code}`);
                     migratedCount++;
@@ -1547,7 +1656,7 @@
                 localRes = { ok: true, migrated_count: migratedCount, skipped_count: app.items.length - migratedCount };
             }
 
-            fifo.migratedAt = new Date().toISOString();
+            fifo.migratedAt = nowWibIso();
             const res = remoteRes || localRes || { ok: true, migrated_count: candidates.length };
             if (createdFromSaiCount > 0) {
                 res.migrated_count = (Number(res.migrated_count) || 0) + createdFromSaiCount;
@@ -1586,13 +1695,13 @@
                     period_month: m,
                     period_year: y,
                     is_closed: closed,
-                    closed_at: closed ? new Date().toISOString() : null,
+                    closed_at: closed ? nowWibIso() : null,
                     closed_by: closed ? closedBy : null
                 };
                 fifo.accountingPeriods.push(rec);
             } else {
                 rec.is_closed = closed;
-                rec.closed_at = closed ? new Date().toISOString() : null;
+                rec.closed_at = closed ? nowWibIso() : null;
                 rec.closed_by = closed ? closedBy : null;
             }
         }
@@ -1604,7 +1713,7 @@
                     period_year: y,
                     period_month: m,
                     is_closed: closed,
-                    closed_at: closed ? new Date().toISOString() : null,
+                    closed_at: closed ? nowWibIso() : null,
                     closed_by: closed ? closedBy : null
                 }, { onConflict: 'tenant_id,period_year,period_month' });
             } catch (_) {}
@@ -1688,7 +1797,13 @@
         if (!fifo) return { ok: true, flushed: 0, recalculated: 0 };
 
         let flushed = 0;
+        let skippedDuplicates = 0;
         const recalcPairs = new Set();
+        const pairHppMap = new Map();
+        const hppMethodsMap = buildHppMethodsMap();
+
+        if (!Array.isArray(fifo.syncedIdempotencyKeys)) fifo.syncedIdempotencyKeys = [];
+        const syncedKeysSet = new Set(fifo.syncedIdempotencyKeys);
 
         if (isSupabaseOnlineMode() && Array.isArray(fifo.pendingSyncOps) && fifo.pendingSyncOps.length > 0) {
             const tid = getTenantId();
@@ -1696,8 +1811,22 @@
             for (let i = 0; i < fifo.pendingSyncOps.length; i++) {
                 const entry = fifo.pendingSyncOps[i];
                 if (!entry || !entry.op) continue;
+                const p = entry.payload || {};
+                const idemKey = String(
+                    entry.idempotency_key ||
+                    `${tid}:${entry.op}:${p.item_code || ''}:${p.warehouse_code || ''}:${p.source_doc_no || p.out_doc_no || p.doc_no || ''}:${p.source_detail_id || p.out_detail_id || p.doc_direction || ''}:${p.trx_timestamp || ''}:${p.qty_in ?? p.qty_out ?? ''}:${entry.at || ''}`
+                ).trim();
+                entry.idempotency_key = idemKey;
+                if (syncedKeysSet.has(idemKey)) {
+                    skippedDuplicates++;
+                    continue;
+                }
+
+                const entryMethod = normHppMethod(entry.hpp_method || p.hpp_method || hppMethodsMap[normCode(p.item_code)] || getItemHppMethod(p.item_code));
+                const pairKey = `${normCode(p.item_code)}::${normWh(p.warehouse_code)}`;
+                if (p.item_code) pairHppMap.set(pairKey, entryMethod);
+
                 try {
-                    const p = entry.payload || {};
                     if (entry.op === 'create_layer') {
                         await callSupabaseRpc('rpc_create_stock_layer', {
                             p_tenant_id: p.tenant_id || tid,
@@ -1706,12 +1835,12 @@
                             p_source_type: p.source_type,
                             p_source_doc_no: p.source_doc_no,
                             p_source_detail_id: p.source_detail_id,
-                            p_trx_timestamp: p.trx_timestamp,
+                            p_trx_timestamp: parseTsIso(p.trx_timestamp),
                             p_qty_in: p.qty_in,
                             p_unit_cost: p.unit_cost,
                             p_allow_negative: p.allow_negative
                         });
-                        recalcPairs.add(`${normCode(p.item_code)}::${normWh(p.warehouse_code)}`);
+                        recalcPairs.add(pairKey);
                     } else if (entry.op === 'consume') {
                         await callSupabaseRpc('rpc_consume_fifo', {
                             p_tenant_id: p.tenant_id || tid,
@@ -1720,12 +1849,13 @@
                             p_out_type: p.out_type,
                             p_out_doc_no: p.out_doc_no,
                             p_out_detail_id: p.out_detail_id,
-                            p_trx_timestamp: p.trx_timestamp,
+                            p_trx_timestamp: parseTsIso(p.trx_timestamp),
                             p_qty_out: p.qty_out,
                             p_allow_negative: p.allow_negative,
-                            p_fallback_unit_cost: p.fallback_unit_cost
+                            p_fallback_unit_cost: p.fallback_unit_cost,
+                            p_hpp_method: entryMethod
                         });
-                        recalcPairs.add(`${normCode(p.item_code)}::${normWh(p.warehouse_code)}`);
+                        recalcPairs.add(pairKey);
                     } else if (entry.op === 'reverse_doc') {
                         await callSupabaseRpc('rpc_reverse_fifo_doc', {
                             p_tenant_id: tid,
@@ -1733,6 +1863,8 @@
                             p_doc_direction: p.doc_direction || 'BOTH'
                         });
                     }
+                    syncedKeysSet.add(idemKey);
+                    fifo.syncedIdempotencyKeys.push(idemKey);
                     flushed++;
                 } catch (e) {
                     const info = classifyError(e);
@@ -1743,6 +1875,9 @@
                 }
             }
             fifo.pendingSyncOps = remaining;
+            if (fifo.syncedIdempotencyKeys.length > 5000) {
+                fifo.syncedIdempotencyKeys = fifo.syncedIdempotencyKeys.slice(-5000);
+            }
         }
 
         try {
@@ -1751,10 +1886,14 @@
             const serverRes = await callLocalServerFifo('sync-supabase', {
                 supabaseUrl: url || undefined,
                 supabaseKey: key || undefined,
-                allowNegative: getAllowNegativeStock()
+                allowNegative: getAllowNegativeStock(),
+                hppMethods: hppMethodsMap
             });
             if (serverRes && serverRes.flushed_count) {
                 flushed += Number(serverRes.flushed_count) || 0;
+            }
+            if (serverRes && serverRes.skipped_duplicates) {
+                skippedDuplicates += Number(serverRes.skipped_duplicates) || 0;
             }
         } catch (_) {}
 
@@ -1763,12 +1902,13 @@
             const [item, wh] = pair.split('::');
             if (!item) continue;
             try {
-                await recalculateItemFifo(item, wh);
+                const method = pairHppMap.get(pair) || hppMethodsMap[item] || getItemHppMethod(item);
+                await recalculateItemFifo(item, wh, { hppMethod: method });
                 recalculated++;
             } catch (_) {}
         }
 
-        return { ok: true, flushed, recalculated };
+        return { ok: true, flushed, skipped_duplicates: skippedDuplicates, recalculated };
     }
 
     function buildDocTimestampMapFromAppState() {
@@ -1783,13 +1923,17 @@
                 const m = t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
                 if (m) {
                     const pad = n => String(n).padStart(2, '0');
-                    const ts = `${s}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}`;
+                    const ts = `${s}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}+07:00`;
                     const d = new Date(ts);
-                    if (!Number.isNaN(d.getTime())) return d.toISOString();
+                    if (!Number.isNaN(d.getTime())) return formatWibIso(d);
                 }
             }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const d = new Date(`${s}T00:00:00.000+07:00`);
+                return Number.isNaN(d.getTime()) ? null : formatWibIso(d);
+            }
             const d = new Date(s);
-            return Number.isNaN(d.getTime()) ? null : d.toISOString();
+            return Number.isNaN(d.getTime()) ? null : formatWibIso(d);
         };
         (app.purchaseRecords || []).forEach(p => {
             if (!p || !p.id) return;
@@ -2100,6 +2244,7 @@
         }
 
         let localRes = null;
+        const hppMethodsMap = buildHppMethodsMap();
         try {
             localRes = await callLocalServerFifo('reconcile-in', {
                 doc_no: docNo,
@@ -2107,15 +2252,29 @@
                 source_type: sourceType,
                 trx_timestamp: trxTs,
                 allow_negative: allowNegative,
+                hpp_methods: hppMethodsMap,
                 items
             });
             await refreshMirrorFromLocalServer();
         } catch (e) {
             const info = classifyError(e);
             if (info.isRule) throw e;
-            // Fallback mirror update
+            // Fallback mirror update (prevent qty duplication across multiple consumed layers)
             const recalcPairs = new Set();
             const kept = [];
+            const consumedCountByCode = new Map();
+            const processedConsByCode = new Map();
+            const remainingQtyByCode = new Map();
+            for (const sl of (fifo.stockLayers || [])) {
+                if ((sl.tenant_id && sl.tenant_id !== tid) || sl.source_doc_no !== docNo) continue;
+                const ck = normCode(sl.item_code);
+                const cons = roundQty(Math.max(0, roundQty(sl.qty_in) - roundQty(sl.qty_remaining)));
+                if (cons > 0) consumedCountByCode.set(ck, (consumedCountByCode.get(ck) || 0) + 1);
+            }
+            for (const [ck, d] of desiredMap.entries()) {
+                remainingQtyByCode.set(ck, roundQty(d.qty_in));
+                processedConsByCode.set(ck, 0);
+            }
             for (const sl of (fifo.stockLayers || [])) {
                 if ((sl.tenant_id && sl.tenant_id !== tid) || sl.source_doc_no !== docNo) {
                     kept.push(sl);
@@ -2125,19 +2284,26 @@
                 const cons = roundQty(Math.max(0, roundQty(sl.qty_in) - roundQty(sl.qty_remaining)));
                 if (cons > 0) {
                     const d = desiredMap.get(ck);
+                    const totalConsLayers = consumedCountByCode.get(ck) || 1;
+                    const idx = processedConsByCode.get(ck) || 0;
+                    processedConsByCode.set(ck, idx + 1);
+                    const isLastConsLayer = (idx + 1) >= totalConsLayers;
                     if (d) {
                         const prevTsMs = Date.parse(sl.trx_timestamp) || 0;
                         const nextTsMs = Date.parse(trxTs) || 0;
                         const prevCost = roundCost(sl.unit_cost);
                         const nextCost = roundCost(d.unit_cost);
-                        if (d.qty_in !== roundQty(sl.qty_in) || prevTsMs !== nextTsMs || prevCost !== nextCost) {
-                            sl.qty_in = d.qty_in;
-                            sl.qty_remaining = roundQty(Math.max(0, d.qty_in - cons));
+                        const remQty = remainingQtyByCode.get(ck) ?? cons;
+                        const nextLayerQty = isLastConsLayer ? roundQty(Math.max(cons, remQty)) : cons;
+                        remainingQtyByCode.set(ck, roundQty(Math.max(0, remQty - nextLayerQty)));
+                        if (nextLayerQty !== roundQty(sl.qty_in) || prevTsMs !== nextTsMs || prevCost !== nextCost) {
+                            sl.qty_in = nextLayerQty;
+                            sl.qty_remaining = roundQty(Math.max(0, nextLayerQty - cons));
                             sl.trx_timestamp = trxTs;
                             sl.unit_cost = nextCost;
                             recalcPairs.add(`${ck}::${normWh(sl.warehouse_code)}`);
                         }
-                        desiredMap.delete(ck);
+                        if (isLastConsLayer) desiredMap.delete(ck);
                     }
                     kept.push(sl);
                 } else {
@@ -2158,14 +2324,15 @@
                     qty_in: d.qty_in,
                     qty_remaining: d.qty_in,
                     unit_cost: d.unit_cost,
-                    created_at: new Date().toISOString()
+                    hpp_method: hppMethodsMap[ck] || getItemHppMethod(ck),
+                    created_at: nowWibIso()
                 });
                 recalcPairs.add(`${ck}::${wh}`);
             }
             const docHppMap = {};
             for (const pair of recalcPairs) {
                 const [item, w] = pair.split('::');
-                const r = recalculateMirror(item, w, allowNegative, 0);
+                const r = recalculateMirror(item, w, allowNegative, 0, hppMethodsMap[item] || getItemHppMethod(item));
                 if (r && r.doc_hpp_map) {
                     for (const [dNo, v] of Object.entries(r.doc_hpp_map)) {
                         docHppMap[dNo] = roundCurrency((docHppMap[dNo] || 0) + (Number(v) || 0));
@@ -2244,7 +2411,7 @@
     async function reconcileSaldoAwalLayers(opts = {}) {
         const fifo = ensureFifoState();
         const tid = getTenantId();
-        const defaultTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp || global.appState?.settings?.tanggal_saldo_awal || new Date().toISOString());
+        const defaultTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp || global.appState?.settings?.tanggal_saldo_awal || nowWibIso());
         const allowNegative = opts.allowNegative !== undefined ? Boolean(opts.allowNegative) : getAllowNegativeStock();
 
         assertPeriodOpenMirror(defaultTs);
@@ -2276,12 +2443,14 @@
         })).filter(r => r.item_code);
 
         let localRes = null;
+        const hppMethodsMap = buildHppMethodsMap();
         try {
             localRes = await callLocalServerFifo('reconcile-opening', {
                 entries: normalizedEntries,
                 removed_pairs: normRemoved,
                 trx_timestamp: defaultTs,
-                allow_negative: allowNegative
+                allow_negative: allowNegative,
+                hpp_methods: hppMethodsMap
             });
             await refreshMirrorFromLocalServer();
         } catch (e) {
@@ -2379,7 +2548,7 @@
                         qty_in: d.qty,
                         qty_remaining: d.qty,
                         unit_cost: d.unit_cost,
-                        created_at: new Date().toISOString()
+                        created_at: nowWibIso()
                     });
                     recalcPairs.add(pk);
                 } else {
@@ -2414,7 +2583,7 @@
             for (const pk of recalcPairs) {
                 const [item, wh] = pk.split('::');
                 const d = desiredByPair.get(pk);
-                const r = recalculateMirror(item, wh, allowNegative, d?.unit_cost || 0);
+                const r = recalculateMirror(item, wh, allowNegative, d?.unit_cost || 0, hppMethodsMap[item] || getItemHppMethod(item));
                 if (r && r.doc_hpp_map) {
                     for (const [docNo, hppVal] of Object.entries(r.doc_hpp_map)) {
                         docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
@@ -2440,7 +2609,8 @@
                         p_item_code: d.item_code,
                         p_warehouse_code: d.warehouse_code,
                         p_allow_negative: allowNegative,
-                        p_fallback_unit_cost: d.unit_cost || 0
+                        p_fallback_unit_cost: d.unit_cost || 0,
+                        p_hpp_method: hppMethodsMap[d.item_code] || getItemHppMethod(d.item_code)
                     });
                 } catch (_) {}
             }
@@ -2459,18 +2629,20 @@
         const defaultTs = opts.defaultTimestamp || global.appState?.settings?.tanggal_saldo_awal || null;
 
         let localRes = null;
+        const hppMethodsMap = buildHppMethodsMap();
         try {
             localRes = await callLocalServerFifo('deduplicate-opening', {
                 saldo_awal_items: saiList,
                 allow_negative: allowNegative,
-                default_timestamp: defaultTs
+                default_timestamp: defaultTs,
+                hpp_methods: hppMethodsMap
             });
             await refreshMirrorFromLocalServer();
         } catch (e) {
             const info = classifyError(e);
             if (info.isRule) throw e;
 
-            if (!fifo) return { ok: true, deduped_count: 0, fixed_items: [], doc_hpp_map: {} };
+            if (!fifo) return { ok: true, deduped_count: 0, removed_count: 0, fixed_items: [], doc_hpp_map: {} };
             const saiMap = new Map();
             for (const r of saiList) {
                 const code = normCode(r?.code || r?.item_code);
@@ -2501,6 +2673,7 @@
             const recalcPairs = new Set();
             const fixedItems = [];
             let dedupedCount = 0;
+            let removedCount = 0;
 
             for (const [pk, layers] of openingByPair.entries()) {
                 const hasMigrasi = layers.some(l => String(l.source_doc_no || '').trim().toUpperCase() === 'MIGRASI-SALDO-AWAL');
@@ -2524,7 +2697,11 @@
                 const targetTs = defaultTs ? parseTsIso(defaultTs) : (saLayer.trx_timestamp || primary.trx_timestamp);
 
                 if (targetQty <= 0 && totalConsumed === 0) {
-                    for (const l of sorted) removeLayerIds.add(l.id);
+                    for (const l of sorted) {
+                        removeLayerIds.add(l.id);
+                        removedCount++;
+                    }
+                    recalcPairs.add(pk);
                 } else {
                     primary.source_type = 'SALDO_AWAL';
                     primary.source_doc_no = 'SALDO-AWAL';
@@ -2533,21 +2710,24 @@
                     primary.qty_in = targetQty;
                     primary.qty_remaining = targetQty;
                     primary.unit_cost = targetCost;
-                    for (let i = 1; i < sorted.length; i++) removeLayerIds.add(sorted[i].id);
+                    for (let i = 1; i < sorted.length; i++) {
+                        removeLayerIds.add(sorted[i].id);
+                        removedCount++;
+                    }
+                    dedupedCount++;
+                    recalcPairs.add(pk);
+                    fixedItems.push({
+                        item_code: normCode(primary.item_code),
+                        warehouse_code: normWh(primary.warehouse_code),
+                        qty_in: targetQty,
+                        had_both: hasMigrasi && hasSa,
+                        layer_count_before: layers.length,
+                        layer_count_after: 1
+                    });
                 }
-
-                dedupedCount++;
-                recalcPairs.add(pk);
-                fixedItems.push({
-                    item_code: normCode(primary.item_code),
-                    warehouse_code: normWh(primary.warehouse_code),
-                    qty_in: targetQty,
-                    had_both: hasMigrasi && hasSa,
-                    layer_count_before: layers.length
-                });
             }
 
-            if (dedupedCount > 0) {
+            if (dedupedCount > 0 || removeLayerIds.size > 0) {
                 if (removeLayerIds.size > 0) {
                     fifo.stockLayers = (fifo.stockLayers || []).filter(sl => !removeLayerIds.has(sl.id));
                 }
@@ -2555,16 +2735,16 @@
                 for (const pk of recalcPairs) {
                     const [item, wh] = pk.split('::');
                     const sai = saiMap.get(pk);
-                    const r = recalculateMirror(item, wh, allowNegative, sai?.cost || 0);
+                    const r = recalculateMirror(item, wh, allowNegative, sai?.cost || 0, hppMethodsMap[item] || getItemHppMethod(item));
                     if (r && r.doc_hpp_map) {
                         for (const [docNo, hppVal] of Object.entries(r.doc_hpp_map)) {
                             docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
                         }
                     }
                 }
-                localRes = { ok: true, deduped_count: dedupedCount, fixed_items: fixedItems, doc_hpp_map: docHppMap };
+                localRes = { ok: true, deduped_count: dedupedCount, removed_count: removedCount, fixed_items: fixedItems, doc_hpp_map: docHppMap };
             } else {
-                localRes = { ok: true, deduped_count: 0, fixed_items: [], doc_hpp_map: {} };
+                localRes = { ok: true, deduped_count: 0, removed_count: 0, fixed_items: [], doc_hpp_map: {} };
             }
         }
 
@@ -2572,7 +2752,7 @@
             applyRecalcDocHppToTransactions(localRes, null);
         }
 
-        return localRes || { ok: true, deduped_count: 0, fixed_items: [], doc_hpp_map: {} };
+        return localRes || { ok: true, deduped_count: 0, removed_count: 0, fixed_items: [], doc_hpp_map: {} };
     }
 
     function parseDocTimestampForReconcile(dateVal, timeVal, createdAtVal, existingIso) {
@@ -2590,38 +2770,39 @@
         if (existingIso) {
             const exDate = new Date(existingIso);
             if (!Number.isNaN(exDate.getTime())) {
-                const exYmd = parseDateOnlyYmd(exDate.toISOString());
-                if (!rawYmd || exYmd === rawYmd) return exDate.toISOString();
+                const exWib = formatWibIso(exDate);
+                const exYmd = parseDateOnlyYmd(exWib);
+                if (!rawYmd || exYmd === rawYmd) return exWib;
             }
         }
         if (rawStr && (/[T ]\d{1,2}[:.]\d{2}/.test(rawStr))) {
             const dmyTime = rawStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/);
             if (dmyTime) {
                 const pad = n => String(n).padStart(2, '0');
-                const dt = new Date(`${dmyTime[3]}-${pad(dmyTime[2])}-${pad(dmyTime[1])}T${pad(dmyTime[4])}:${pad(dmyTime[5])}:${pad(dmyTime[6] || 0)}`);
-                if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+                const dt = new Date(`${dmyTime[3]}-${pad(dmyTime[2])}-${pad(dmyTime[1])}T${pad(dmyTime[4])}:${pad(dmyTime[5])}:${pad(dmyTime[6] || 0)}+07:00`);
+                if (!Number.isNaN(dt.getTime())) return formatWibIso(dt);
             }
-            const dt = new Date(rawStr);
-            if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+            return parseTsIso(rawStr);
         }
         if (rawYmd && timeVal) {
             const m = String(timeVal).trim().replace(/\./g, ':').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
             if (m) {
                 const pad = n => String(n).padStart(2, '0');
-                const dt = new Date(`${rawYmd}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}`);
-                if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+                const dt = new Date(`${rawYmd}T${pad(Math.min(23, Number(m[1]) || 0))}:${pad(Math.min(59, Number(m[2]) || 0))}:${pad(Math.min(59, Number(m[3]) || 0))}+07:00`);
+                if (!Number.isNaN(dt.getTime())) return formatWibIso(dt);
             }
         }
         if (createdAtVal) {
             const cDt = new Date(createdAtVal);
             if (!Number.isNaN(cDt.getTime())) {
-                const cYmd = parseDateOnlyYmd(cDt.toISOString());
-                if (!rawYmd || cYmd === rawYmd) return cDt.toISOString();
+                const cWib = formatWibIso(cDt);
+                const cYmd = parseDateOnlyYmd(cWib);
+                if (!rawYmd || cYmd === rawYmd) return cWib;
             }
         }
         if (rawYmd) {
-            const dt = new Date(`${rawYmd}T00:00:00`);
-            if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+            const dt = new Date(`${rawYmd}T00:00:00.000+07:00`);
+            if (!Number.isNaN(dt.getTime())) return formatWibIso(dt);
         }
         return parseTsIso(rawStr);
     }
@@ -3279,7 +3460,7 @@
                             qty_in: roundQty(ev.qty_in),
                             qty_remaining: roundQty(ev.qty_in),
                             unit_cost: roundCost(ev.unit_cost),
-                            created_at: new Date().toISOString()
+                            created_at: nowWibIso()
                         });
                     }
 
@@ -3302,7 +3483,7 @@
                             unit_cost: roundCost(ev.fallback_unit_cost ?? pair.fallback_unit_cost),
                             subtotal_hpp: roundCost(roundQty(ev.qty_out) * roundCost(ev.fallback_unit_cost ?? pair.fallback_unit_cost)),
                             is_deficit: true,
-                            created_at: new Date().toISOString()
+                            created_at: nowWibIso()
                         });
                     }
 
@@ -3341,10 +3522,12 @@
         });
 
         let localRes = null;
+        const hppMethodsMap = buildHppMethodsMap();
         try {
             localRes = await callLocalServerFifo('repair-inconsistent', {
                 allow_negative: allowNegative,
-                fallback_costs: fallbackCosts
+                fallback_costs: fallbackCosts,
+                hpp_methods: hppMethodsMap
             });
             await refreshMirrorFromLocalServer();
         } catch (e) {
@@ -3394,7 +3577,7 @@
                 const backupLayers = JSON.parse(JSON.stringify(fifo.stockLayers));
                 const backupAllocs = JSON.parse(JSON.stringify(fifo.stockLayerAllocations));
                 try {
-                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0);
+                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0, hppMethodsMap[item] || getItemHppMethod(item));
                     repairedCount++;
                     repairedItems.add(item);
                     for (const [dNo, hppVal] of Object.entries(r?.doc_hpp_map || {})) {
@@ -3438,7 +3621,7 @@
         const fifo = ensureFifoState();
         const tid = getTenantId();
         _hydratedTenants.delete(tid);
-        const defaultTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp || global.appState?.settings?.tanggal_saldo_awal || new Date().toISOString());
+        const defaultTs = parseTsIso(opts.trxTimestamp || opts.trx_timestamp || global.appState?.settings?.tanggal_saldo_awal || nowWibIso());
         const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
 
         const normalizedEntries = rawEntries.map(e => {
@@ -3498,7 +3681,7 @@
                         qty_in: d.qty,
                         qty_remaining: d.qty,
                         unit_cost: d.unit_cost,
-                        created_at: new Date().toISOString()
+                        created_at: nowWibIso()
                     });
                     createdCount++;
                 }

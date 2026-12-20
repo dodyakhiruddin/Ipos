@@ -680,10 +680,15 @@
             record[f.key] = val;
         }
 
-        if (schema.stateKey === 'warehouses') {
-            const dup = list.findIndex((w, i) => i !== _editIdx && String(w.code || '').toUpperCase() === String(record.code || '').toUpperCase());
+        const hasCodeField = schema.fields.some(f => f.key === 'code');
+        if (hasCodeField && record.code !== undefined && String(record.code).trim() !== '') {
+            const normCodeVal = String(record.code).trim().toUpperCase();
+            const dup = list.findIndex((row, i) =>
+                i !== _editIdx && String(row?.code || '').trim().toUpperCase() === normCodeVal
+            );
             if (dup >= 0) {
-                toastFn(`Kode gudang "${record.code}" sudah terdaftar.`, 'warning');
+                toastFn(`Kode "${record.code}" sudah terdaftar pada ${schema.title}.`, 'warning');
+                document.getElementById('mdm-field-code')?.focus();
                 return;
             }
         }
@@ -724,8 +729,15 @@
             toastFn('Gudang Utama (default) tidak dapat dihapus.', 'warning');
             return;
         }
+        const label = target.name || target.code || `Baris #${idx + 1}`;
+        const confirmMsg = `Hapus data "${label}" dari ${schema.title}?`;
+        const confirmed = typeof global.showIposConfirmDialog === 'function'
+            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: confirmMsg })) === 'yes'
+            : false;
+        if (!confirmed) return;
         list.splice(idx, 1);
         if (_editIdx === idx) _editIdx = -1;
+        else if (_editIdx > idx) _editIdx--;
         if (typeof global.saveAppState === 'function') await global.saveAppState();
         toastFn('Data berhasil dihapus.', 'info');
         render();

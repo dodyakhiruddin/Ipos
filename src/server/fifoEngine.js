@@ -4,8 +4,8 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const BASE_DATA_DIR = process.env.USER_DATA_PATH || path.resolve(__dirname, '..', '..', '.data');
-   const FIFO_DATA_DIR = path.join(BASE_DATA_DIR, 'fifo');
+const BASE_DATA_DIR = process.env.ERAPOS_DATA_DIR || process.env.USER_DATA_PATH || path.resolve(__dirname, '..', '..', '.data');
+const FIFO_DATA_DIR = path.join(BASE_DATA_DIR, 'fifo');
 
 fs.mkdirSync(FIFO_DATA_DIR, { recursive: true });
 
@@ -44,10 +44,46 @@ function roundCurrency(n) {
   return Math.round(v * 100) / 100;
 }
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function formatWibIso(dateInput) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  const ms = d.getTime();
+  const safe = Number.isFinite(ms) ? ms : Date.now();
+  const wib = new Date(safe + WIB_OFFSET_MS);
+  const yyyy = wib.getUTCFullYear();
+  const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(wib.getUTCDate()).padStart(2, '0');
+  const hh = String(wib.getUTCHours()).padStart(2, '0');
+  const mi = String(wib.getUTCMinutes()).padStart(2, '0');
+  const ss = String(wib.getUTCSeconds()).padStart(2, '0');
+  const mmm = String(wib.getUTCMilliseconds()).padStart(3, '0');
+  return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${mmm}+07:00`;
+}
+
+function nowWibIso() {
+  return formatWibIso(Date.now());
+}
+
 function parseTimestampIso(raw) {
-  if (!raw) return new Date().toISOString();
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  if (!raw) return nowWibIso();
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? nowWibIso() : formatWibIso(raw);
+  const str = String(raw).trim();
+  if (!str) return nowWibIso();
+  // Interpret naive date/datetime strings consistently as WIB (+07:00)
+  const dateOnly = /^(\d{4}-\d{2}-\d{2})$/.exec(str);
+  if (dateOnly) {
+    const d = new Date(`${dateOnly[1]}T00:00:00.000+07:00`);
+    return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
+  }
+  const naiveDt = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/.exec(str);
+  if (naiveDt) {
+    const timePart = naiveDt[2].length === 5 ? `${naiveDt[2]}:00` : naiveDt[2];
+    const d = new Date(`${naiveDt[1]}T${timePart}+07:00`);
+    return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
+  }
+  const d = new Date(str);
+  return Number.isNaN(d.getTime()) ? nowWibIso() : formatWibIso(d);
 }
 
 function getJakartaYearMonth(iso) {
@@ -79,8 +115,14 @@ function createEmptyStore(tid) {
     stock_layer_allocations: [],
     accounting_periods: [],
     pending_supabase_ops: [],
-    updatedAt: new Date().toISOString()
+    synced_idempotency_keys: [],
+    updatedAt: nowWibIso()
   };
+}
+
+function generateIdempotencyKey(tid, op, uniqPart = '') {
+  const cleanPart = String(uniqPart || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`).trim();
+  return `${tid}:${op}:${cleanPart}`;
 }
 
 function readFifoStore(rawTid) {
@@ -95,7 +137,11 @@ function readFifoStore(rawTid) {
     return empty;
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const rawContent = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(rawContent);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Struktur JSON FIFO tidak valid (harus berupa objek).');
+    }
     const store = {
       tenantId: tid,
       nextLayerId: Number(parsed?.nextLayerId) || 1,
@@ -105,15 +151,15 @@ function readFifoStore(rawTid) {
       stock_layer_allocations: Array.isArray(parsed?.stock_layer_allocations) ? parsed.stock_layer_allocations : [],
       accounting_periods: Array.isArray(parsed?.accounting_periods) ? parsed.accounting_periods : [],
       pending_supabase_ops: Array.isArray(parsed?.pending_supabase_ops) ? parsed.pending_supabase_ops : [],
-      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString()
+      synced_idempotency_keys: Array.isArray(parsed?.synced_idempotency_keys) ? parsed.synced_idempotency_keys : [],
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parseTimestampIso(parsed.updatedAt) : nowWibIso()
     };
     tenantFifoCache.set(tid, store);
     return store;
   } catch (e) {
-    console.warn(`Failed reading FIFO store for ${tid}:`, e);
-    const empty = createEmptyStore(tid);
-    tenantFifoCache.set(tid, empty);
-    return empty;
+    console.error(`[FIFO] Gagal membaca/mem-parse store FIFO korup untuk tenant ${tid} (${filePath}):`, e);
+    tenantFifoCache.delete(tid);
+    throw makeFifoError(`File data FIFO untuk tenant ${tid} rusak/tidak dapat dibaca. Proses dihentikan agar data tidak tertimpa.`, 'FIFO_CORRUPT_STORE');
   }
 }
 
@@ -122,7 +168,7 @@ function writeFifoStore(rawTid, store) {
   if (!tid) throw new Error('Tenant ID tidak valid');
   const filePath = getFifoFilePath(tid);
   if (!filePath) throw new Error('Invalid FIFO tenant path');
-  store.updatedAt = new Date().toISOString();
+  store.updatedAt = nowWibIso();
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(store), 'utf8');
   fs.renameSync(tmpPath, filePath);
@@ -168,6 +214,25 @@ function assertPeriodOpen(store, tid, trxTimestamp) {
 function normHppMethod(raw) {
   const m = String(raw || 'FIFO').trim().toUpperCase();
   if (m === 'LIFO' || m === 'AVG' || m === 'AVERAGE') return m === 'AVERAGE' ? 'AVG' : m;
+  return 'FIFO';
+}
+
+function resolvePairHppMethod(store, tid, itemCode, warehouseCode, hppMethodsMap = null, explicitFallback = null) {
+  const item = normCode(itemCode);
+  const wh = normWarehouse(warehouseCode);
+  if (hppMethodsMap && typeof hppMethodsMap === 'object') {
+    const fromMap = hppMethodsMap[item] ?? hppMethodsMap[itemCode];
+    if (fromMap) return normHppMethod(fromMap);
+  }
+  if (explicitFallback) return normHppMethod(explicitFallback);
+  const existingAlloc = (store?.stock_layer_allocations || []).find(a =>
+    a && a.tenant_id === tid && normCode(a.item_code) === item && normWarehouse(a.warehouse_code) === wh && a.hpp_method
+  );
+  if (existingAlloc?.hpp_method) return normHppMethod(existingAlloc.hpp_method);
+  const existingLayer = (store?.stock_layers || []).find(l =>
+    l && l.tenant_id === tid && normCode(l.item_code) === item && normWarehouse(l.warehouse_code) === wh && l.hpp_method
+  );
+  if (existingLayer?.hpp_method) return normHppMethod(existingLayer.hpp_method);
   return 'FIFO';
 }
 
@@ -303,7 +368,7 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
         subtotal_hpp: sub,
         hpp_method: method,
         is_deficit: false,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       };
       newAllocs.push(alloc);
       if (!docAllocMap[ev.out_doc_no]) docAllocMap[ev.out_doc_no] = [];
@@ -347,7 +412,7 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
         subtotal_hpp: sub,
         hpp_method: method,
         is_deficit: true,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       });
       deficitEvents++;
       totalDeficitQty = roundQty(totalDeficitQty + need);
@@ -423,7 +488,8 @@ export async function createStockLayer(rawTid, params = {}) {
       qty_in: qtyIn,
       qty_remaining: qtyIn,
       unit_cost: unitCost,
-      created_at: new Date().toISOString()
+      hpp_method: hppMethod,
+      created_at: nowWibIso()
     };
     clone.stock_layers.push(newLayer);
 
@@ -442,9 +508,11 @@ export async function createStockLayer(rawTid, params = {}) {
 
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
     clone.pending_supabase_ops.push({
+      idempotency_key: generateIdempotencyKey(tid, 'create_layer', `${sourceDocNo}#${sourceDetailId}#${ts}#${qtyIn}#${unitCost}`),
       op: 'create_layer',
       item_code: item,
       warehouse_code: wh,
+      hpp_method: hppMethod,
       need_recalc: needRecalc,
       payload: {
         p_tenant_id: tid,
@@ -458,7 +526,7 @@ export async function createStockLayer(rawTid, params = {}) {
         p_unit_cost: unitCost,
         p_allow_negative: false
       },
-      at: new Date().toISOString()
+      at: nowWibIso()
     });
     if (clone.pending_supabase_ops.length > 5000) {
       clone.pending_supabase_ops = clone.pending_supabase_ops.slice(-5000);
@@ -564,7 +632,7 @@ export async function consumeFifo(rawTid, params = {}) {
         subtotal_hpp: sub,
         hpp_method: hppMethod,
         is_deficit: false,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       };
       clone.stock_layer_allocations.push(alloc);
       allocations.push({
@@ -589,15 +657,50 @@ export async function consumeFifo(rawTid, params = {}) {
       normWarehouse(a.warehouse_code) === wh &&
       getTimestampSecondMs(a.trx_timestamp) > tsMs
     );
+    let recalcResult = null;
     if (hasNewerOut) {
-      recalculateItemFifoInStore(clone, tid, item, wh, false, fallbackCost, hppMethod);
+      recalcResult = recalculateItemFifoInStore(clone, tid, item, wh, false, fallbackCost, hppMethod);
+      // Refresh returned allocations & HPP from recalculated state to prevent stale results
+      const layerMap = new Map((clone.stock_layers || []).filter(sl => sl.tenant_id === tid).map(sl => [sl.id, sl]));
+      const refreshedAllocs = (clone.stock_layer_allocations || []).filter(a =>
+        a.tenant_id === tid &&
+        normCode(a.item_code) === item &&
+        normWarehouse(a.warehouse_code) === wh &&
+        a.out_type === outType &&
+        a.out_doc_no === outDocNo &&
+        a.out_detail_id === outDetailId
+      );
+      if (refreshedAllocs.length > 0) {
+        totalHpp = 0;
+        deficitQty = 0;
+        allocations.length = 0;
+        for (const ra of refreshedAllocs) {
+          const srcLayer = ra.layer_id !== null && ra.layer_id !== undefined ? layerMap.get(ra.layer_id) : null;
+          const sub = roundCost(ra.subtotal_hpp);
+          totalHpp += sub;
+          if (ra.is_deficit) deficitQty = roundQty(deficitQty + roundQty(ra.qty_taken));
+          allocations.push({
+            allocation_id: ra.id,
+            batch_id: ra.layer_id,
+            layer_id: ra.layer_id,
+            source_doc_no: srcLayer?.source_doc_no || null,
+            qty_taken: roundQty(ra.qty_taken),
+            unit_cost: roundCost(ra.unit_cost),
+            subtotal_hpp: sub,
+            hpp_method: normHppMethod(ra.hpp_method || hppMethod),
+            is_deficit: Boolean(ra.is_deficit)
+          });
+        }
+      }
     }
 
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
     clone.pending_supabase_ops.push({
+      idempotency_key: generateIdempotencyKey(tid, 'consume', `${outType}#${outDocNo}#${outDetailId}#${ts}#${qtyReq}`),
       op: 'consume',
       item_code: item,
       warehouse_code: wh,
+      hpp_method: hppMethod,
       need_recalc: hasNewerOut,
       payload: {
         p_tenant_id: tid,
@@ -612,7 +715,7 @@ export async function consumeFifo(rawTid, params = {}) {
         p_fallback_unit_cost: fallbackCost,
         p_hpp_method: hppMethod
       },
-      at: new Date().toISOString()
+      at: nowWibIso()
     });
     if (clone.pending_supabase_ops.length > 5000) {
       clone.pending_supabase_ops = clone.pending_supabase_ops.slice(-5000);
@@ -631,6 +734,8 @@ export async function consumeFifo(rawTid, params = {}) {
       total_hpp: roundCurrency(totalHpp),
       avg_unit_cost: qtyReq > 0 ? roundCost(totalHpp / qtyReq) : 0,
       deficit_qty: deficitQty,
+      recalculated: hasNewerOut,
+      recalculate_result: recalcResult,
       allocations
     };
   });
@@ -709,9 +814,10 @@ export async function reverseFifoDoc(rawTid, params = {}) {
 
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
     clone.pending_supabase_ops.push({
+      idempotency_key: generateIdempotencyKey(tid, 'reverse_doc', `${docNo}#${dir}#${Date.now().toString(36)}`),
       op: 'reverse_doc',
       payload: { p_tenant_id: tid, p_doc_no: docNo, p_doc_direction: dir },
-      at: new Date().toISOString()
+      at: nowWibIso()
     });
 
     writeFifoStore(tid, clone);
@@ -732,6 +838,8 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
   const wh = normWarehouse(params.warehouse_code || params.warehouseCode || 'UTM');
   const sourceType = normCode(params.source_type || params.sourceType || 'PEMBELIAN');
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
+  const hppMethodsMap = (params.hpp_methods || params.hppMethods || null);
+  const hppMethodFallback = params.hpp_method || params.hppMethod || null;
   const newLines = Array.isArray(params.items) ? params.items : [];
 
   return withFifoLock(`${tid}::DOC::${docNo}`, async () => {
@@ -762,10 +870,15 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
     });
 
     const consumedByCode = new Map();
+    const consumedLayersByCode = new Map();
     existingLayers.forEach(l => {
       const ck = normCode(l.item_code);
       const cons = roundQty(Math.max(0, roundQty(l.qty_in) - roundQty(l.qty_remaining)));
       consumedByCode.set(ck, roundQty((consumedByCode.get(ck) || 0) + cons));
+      if (cons > 0) {
+        if (!consumedLayersByCode.has(ck)) consumedLayersByCode.set(ck, []);
+        consumedLayersByCode.get(ck).push(l.id);
+      }
     });
 
     for (const [ck, cons] of consumedByCode.entries()) {
@@ -787,6 +900,13 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
 
     const recalcPairs = new Set();
     const keptLayers = [];
+    // Track remaining desired qty across multiple consumed layers for the same item_code
+    const remainingDesiredQty = new Map();
+    const processedConsumedCount = new Map();
+    for (const [ck, d] of desiredByCode.entries()) {
+      remainingDesiredQty.set(ck, roundQty(d.qty));
+      processedConsumedCount.set(ck, 0);
+    }
 
     for (const sl of (clone.stock_layers || [])) {
       if (sl.tenant_id !== tid || sl.source_doc_no !== docNo) {
@@ -797,20 +917,32 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
       const cons = roundQty(Math.max(0, roundQty(sl.qty_in) - roundQty(sl.qty_remaining)));
       if (cons > 0) {
         const d = desiredByCode.get(ck);
+        const totalConsLayers = (consumedLayersByCode.get(ck) || []).length;
+        const idx = processedConsumedCount.get(ck) || 0;
+        processedConsumedCount.set(ck, idx + 1);
+        const isLastConsLayer = (idx + 1) >= totalConsLayers;
+
         if (d) {
           const prevQty = roundQty(sl.qty_in);
           const prevTsMs = Date.parse(sl.trx_timestamp) || 0;
           const nextTsMs = Date.parse(trxTs) || 0;
           const prevCost = roundCost(sl.unit_cost);
           const nextCost = roundCost(d.cost);
-          if (d.qty !== prevQty || prevTsMs !== nextTsMs || prevCost !== nextCost) {
-            sl.qty_in = d.qty;
-            sl.qty_remaining = roundQty(Math.max(0, d.qty - cons));
+          const remQty = remainingDesiredQty.get(ck) ?? cons;
+          // Non-last consumed layers keep only their consumed portion; last consumed layer absorbs remaining qty
+          const nextLayerQty = isLastConsLayer ? roundQty(Math.max(cons, remQty)) : cons;
+          remainingDesiredQty.set(ck, roundQty(Math.max(0, remQty - nextLayerQty)));
+
+          if (nextLayerQty !== prevQty || prevTsMs !== nextTsMs || prevCost !== nextCost) {
+            sl.qty_in = nextLayerQty;
+            sl.qty_remaining = roundQty(Math.max(0, nextLayerQty - cons));
             sl.trx_timestamp = trxTs;
             sl.unit_cost = nextCost;
             recalcPairs.add(`${ck}::${normWarehouse(sl.warehouse_code)}`);
           }
-          desiredByCode.delete(ck);
+          if (isLastConsLayer) {
+            desiredByCode.delete(ck);
+          }
         }
         keptLayers.push(sl);
       } else {
@@ -821,6 +953,7 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
     clone.stock_layers = keptLayers;
 
     for (const [ck, d] of desiredByCode.entries()) {
+      const layerMethod = resolvePairHppMethod(clone, tid, ck, wh, hppMethodsMap, hppMethodFallback);
       clone.stock_layers.push({
         id: clone.nextLayerId++,
         tenant_id: tid,
@@ -833,7 +966,8 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
         qty_in: d.qty,
         qty_remaining: d.qty,
         unit_cost: d.cost,
-        created_at: new Date().toISOString()
+        hpp_method: layerMethod,
+        created_at: nowWibIso()
       });
       recalcPairs.add(`${ck}::${wh}`);
     }
@@ -841,7 +975,8 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
     const docHppMap = {};
     for (const pair of recalcPairs) {
       const [item, w] = pair.split('::');
-      const r = recalculateItemFifoInStore(clone, tid, item, w, allowNegative, 0);
+      const pairMethod = resolvePairHppMethod(clone, tid, item, w, hppMethodsMap, hppMethodFallback);
+      const r = recalculateItemFifoInStore(clone, tid, item, w, allowNegative, 0, pairMethod);
       if (r && r.doc_hpp_map) {
         for (const [dNo, hppVal] of Object.entries(r.doc_hpp_map)) {
           docHppMap[dNo] = roundCurrency((docHppMap[dNo] || 0) + (Number(hppVal) || 0));
@@ -903,7 +1038,7 @@ export async function migrateExistingStockToFifo(rawTid, params = {}) {
         qty_in: qty,
         qty_remaining: qty,
         unit_cost: unitCost,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       };
       clone.stock_layers.push(layer);
       createdLayers.push(layer);
@@ -1062,7 +1197,7 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
           qty_in: d.qty,
           qty_remaining: d.qty,
           unit_cost: d.cost,
-          created_at: new Date().toISOString()
+          created_at: nowWibIso()
         };
         clone.stock_layers.push(primaryLayer);
         recalcPairs.add(pairKey);
@@ -1096,10 +1231,13 @@ export async function reconcileOpeningLayers(rawTid, params = {}) {
     }
 
     const docHppMap = {};
+    const openHppMap = (params.hpp_methods || params.hppMethods || null);
+    const openHppFallback = params.hpp_method || params.hppMethod || null;
     for (const pairKey of recalcPairs) {
       const [item, wh] = pairKey.split('::');
       const d = desiredByPair.get(pairKey);
-      const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, d?.cost || 0);
+      const pairMethod = resolvePairHppMethod(clone, tid, item, wh, openHppMap, openHppFallback);
+      const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, d?.cost || 0, pairMethod);
       if (r && r.doc_hpp_map) {
         for (const [docNo, hppVal] of Object.entries(r.doc_hpp_map)) {
           docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
@@ -1127,6 +1265,8 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
     : [];
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
   const defaultTs = params.default_timestamp || params.defaultTimestamp || null;
+  const hppMethodsMap = (params.hpp_methods || params.hppMethods || null);
+  const hppMethodFallback = params.hpp_method || params.hppMethod || null;
 
   return withFifoLock(`${tid}::DEDUP_OPENING`, async () => {
     const store = readFifoStore(tid);
@@ -1160,6 +1300,7 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
     const recalcPairs = new Set();
     const fixedItems = [];
     let dedupedCount = 0;
+    let removedCount = 0;
 
     for (const [pk, layers] of openingByPair.entries()) {
       const hasMigrasi = layers.some(l => String(l.source_doc_no || '').trim().toUpperCase() === 'MIGRASI-SALDO-AWAL');
@@ -1188,7 +1329,12 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
       const targetTs = defaultTs ? parseTimestampIso(defaultTs) : (saLayer.trx_timestamp || primary.trx_timestamp);
 
       if (targetQty <= 0 && totalConsumed === 0) {
-        for (const l of sorted) removeLayerIds.add(l.id);
+        for (const l of sorted) {
+          removeLayerIds.add(l.id);
+          removedCount++;
+        }
+        // Do not count fully deleted layers in dedupedCount/fixedItems
+        recalcPairs.add(pk);
       } else {
         primary.source_type = 'SALDO_AWAL';
         primary.source_doc_no = 'SALDO-AWAL';
@@ -1199,22 +1345,23 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
         primary.unit_cost = targetCost;
         for (let i = 1; i < sorted.length; i++) {
           removeLayerIds.add(sorted[i].id);
+          removedCount++;
         }
+        dedupedCount++;
+        recalcPairs.add(pk);
+        fixedItems.push({
+          item_code: normCode(primary.item_code),
+          warehouse_code: normWarehouse(primary.warehouse_code),
+          qty_in: targetQty,
+          had_both: hasMigrasi && hasSa,
+          layer_count_before: layers.length,
+          layer_count_after: 1
+        });
       }
-
-      dedupedCount++;
-      recalcPairs.add(pk);
-      fixedItems.push({
-        item_code: normCode(primary.item_code),
-        warehouse_code: normWarehouse(primary.warehouse_code),
-        qty_in: targetQty,
-        had_both: hasMigrasi && hasSa,
-        layer_count_before: layers.length
-      });
     }
 
-    if (dedupedCount === 0) {
-      return { ok: true, tenant_id: tid, deduped_count: 0, fixed_items: [], doc_hpp_map: {} };
+    if (dedupedCount === 0 && removeLayerIds.size === 0) {
+      return { ok: true, tenant_id: tid, deduped_count: 0, removed_count: 0, fixed_items: [], doc_hpp_map: {} };
     }
 
     if (removeLayerIds.size > 0) {
@@ -1225,7 +1372,8 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
     for (const pk of recalcPairs) {
       const [item, wh] = pk.split('::');
       const sai = saiMap.get(pk);
-      const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, sai?.cost || 0);
+      const pairMethod = resolvePairHppMethod(clone, tid, item, wh, hppMethodsMap, hppMethodFallback);
+      const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, sai?.cost || 0, pairMethod);
       if (r && r.doc_hpp_map) {
         for (const [docNo, hppVal] of Object.entries(r.doc_hpp_map)) {
           docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
@@ -1238,6 +1386,7 @@ export async function deduplicateOpeningLayers(rawTid, params = {}) {
       ok: true,
       tenant_id: tid,
       deduped_count: dedupedCount,
+      removed_count: removedCount,
       fixed_items: fixedItems,
       doc_hpp_map: docHppMap
     };
@@ -1272,18 +1421,19 @@ export async function setAccountingPeriodStatus(rawTid, params = {}) {
         period_month: month,
         period_year: year,
         is_closed: isClosed,
-        closed_at: isClosed ? new Date().toISOString() : null,
+        closed_at: isClosed ? nowWibIso() : null,
         closed_by: isClosed ? closedBy : null,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       };
       clone.accounting_periods.push(rec);
     } else {
       rec.is_closed = isClosed;
-      rec.closed_at = isClosed ? new Date().toISOString() : null;
+      rec.closed_at = isClosed ? nowWibIso() : null;
       rec.closed_by = isClosed ? closedBy : null;
     }
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
     clone.pending_supabase_ops.push({
+      idempotency_key: generateIdempotencyKey(tid, 'period', `${year}-${month}#${isClosed ? 'C' : 'O'}#${rec.closed_at || 'open'}`),
       op: 'period',
       payload: {
         tenant_id: tid,
@@ -1293,7 +1443,7 @@ export async function setAccountingPeriodStatus(rawTid, params = {}) {
         closed_at: rec.closed_at,
         closed_by: rec.closed_by
       },
-      at: new Date().toISOString()
+      at: nowWibIso()
     });
     writeFifoStore(tid, clone);
     return { ok: true, period: rec };
@@ -1395,7 +1545,7 @@ export async function recalculateAllFifo(rawTid, params = {}) {
           qty_in: qty,
           qty_remaining: qty,
           unit_cost: unitCost,
-          created_at: new Date().toISOString()
+          created_at: nowWibIso()
         });
       }
       pairSet.add(`${item}::${wh}`);
@@ -1477,14 +1627,18 @@ function validateSafeSupabaseBaseUrl(rawUrl) {
   return `${parsed.protocol}//${parsed.host}`;
 }
 
-async function callSupabaseRestRpc(baseUrl, apiKey, fnName, body) {
+async function callSupabaseRestRpc(baseUrl, apiKey, fnName, body, idempotencyKey = '') {
+  const headers = {
+    'Content-Type': 'application/json',
+    apikey: apiKey,
+    Authorization: `Bearer ${apiKey}`
+  };
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = String(idempotencyKey);
+  }
   const res = await fetch(`${baseUrl}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: apiKey,
-      Authorization: `Bearer ${apiKey}`
-    },
+    headers,
     body: JSON.stringify(body || {})
   });
   const text = await res.text();
@@ -1498,21 +1652,41 @@ async function callSupabaseRestRpc(baseUrl, apiKey, fnName, body) {
   return json;
 }
 
-async function upsertSupabasePeriod(baseUrl, apiKey, periodRow) {
+async function upsertSupabasePeriod(baseUrl, apiKey, periodRow, idempotencyKey = '') {
+  const headers = {
+    'Content-Type': 'application/json',
+    Prefer: 'resolution=merge-duplicates',
+    apikey: apiKey,
+    Authorization: `Bearer ${apiKey}`
+  };
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = String(idempotencyKey);
+  }
   const res = await fetch(`${baseUrl}/rest/v1/accounting_periods?on_conflict=tenant_id,period_year,period_month`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates',
-      apikey: apiKey,
-      Authorization: `Bearer ${apiKey}`
-    },
+    headers,
     body: JSON.stringify(periodRow)
   });
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Supabase period upsert HTTP ${res.status}: ${text}`);
   }
+}
+
+function buildFallbackOpIdempotencyKey(tid, entry) {
+  const p = entry?.payload || {};
+  const parts = [
+    tid,
+    entry?.op || 'op',
+    p.p_item_code || entry?.item_code || '',
+    p.p_warehouse_code || entry?.warehouse_code || '',
+    p.p_source_doc_no || p.p_out_doc_no || p.p_doc_no || '',
+    p.p_source_detail_id || p.p_out_detail_id || p.p_doc_direction || '',
+    p.p_trx_timestamp || `${p.period_year || ''}-${p.period_month || ''}`,
+    p.p_qty_in ?? p.p_qty_out ?? (p.is_closed !== undefined ? String(Boolean(p.is_closed)) : ''),
+    entry?.at || ''
+  ];
+  return parts.join(':');
 }
 
 export async function syncFifoToSupabase(rawTid, config = {}) {
@@ -1529,35 +1703,63 @@ export async function syncFifoToSupabase(rawTid, config = {}) {
     const store = readFifoStore(tid);
     const clone = JSON.parse(JSON.stringify(store));
     const queue = Array.isArray(clone.pending_supabase_ops) ? clone.pending_supabase_ops : [];
+    const syncedKeysList = Array.isArray(clone.synced_idempotency_keys) ? clone.synced_idempotency_keys : [];
+    const syncedKeysSet = new Set(syncedKeysList);
+    const hppMethodsMap = (config.hppMethods && typeof config.hppMethods === 'object') ? config.hppMethods : {};
+    const defaultHppMethod = config.hppMethod || null;
+    const pairHppMap = new Map();
     const remainingOps = [];
     const recalcPairs = new Set();
     let flushedCount = 0;
+    let skippedDuplicates = 0;
 
     for (let i = 0; i < queue.length; i++) {
       const entry = queue[i];
       if (!entry || !entry.op) continue;
+      const idemKey = String(entry.idempotency_key || buildFallbackOpIdempotencyKey(tid, entry)).trim();
+      entry.idempotency_key = idemKey;
+      if (syncedKeysSet.has(idemKey)) {
+        skippedDuplicates++;
+        continue;
+      }
+
+      const entryPairKey = `${normCode(entry.item_code || entry.payload?.p_item_code)}::${normWarehouse(entry.warehouse_code || entry.payload?.p_warehouse_code)}`;
+      const entryMethod = entry.hpp_method || entry.payload?.p_hpp_method || null;
+      if (entryMethod && entryPairKey !== '::UTM') {
+        pairHppMap.set(entryPairKey, normHppMethod(entryMethod));
+      }
+
       try {
         if (entry.op === 'create_layer') {
-          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_create_stock_layer', entry.payload);
-          recalcPairs.add(`${normCode(entry.item_code)}::${normWarehouse(entry.warehouse_code)}`);
+          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_create_stock_layer', entry.payload, idemKey);
+          recalcPairs.add(entryPairKey);
         } else if (entry.op === 'consume') {
-          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_consume_fifo', entry.payload);
+          const resolvedConsumeMethod = resolvePairHppMethod(clone, tid, entry.item_code || entry.payload?.p_item_code, entry.warehouse_code || entry.payload?.p_warehouse_code, hppMethodsMap, entryMethod || defaultHppMethod);
+          const consumePayload = {
+            ...(entry.payload || {}),
+            p_hpp_method: resolvedConsumeMethod
+          };
+          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_consume_fifo', consumePayload, idemKey);
           if (entry.need_recalc) {
-            recalcPairs.add(`${normCode(entry.item_code)}::${normWarehouse(entry.warehouse_code)}`);
+            recalcPairs.add(entryPairKey);
           }
         } else if (entry.op === 'reverse_doc') {
-          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_reverse_fifo_doc', entry.payload);
+          await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_reverse_fifo_doc', entry.payload, idemKey);
         } else if (entry.op === 'period') {
-          await upsertSupabasePeriod(safeBaseUrl, apiKey, entry.payload);
+          await upsertSupabasePeriod(safeBaseUrl, apiKey, entry.payload, idemKey);
         }
+        syncedKeysSet.add(idemKey);
+        syncedKeysList.push(idemKey);
         flushedCount++;
       } catch (err) {
         remainingOps.push(...queue.slice(i));
         clone.pending_supabase_ops = remainingOps;
+        clone.synced_idempotency_keys = syncedKeysList.slice(-5000);
         writeFifoStore(tid, clone);
         return {
           ok: false,
           flushed_count: flushedCount,
+          skipped_duplicates: skippedDuplicates,
           pending_count: remainingOps.length,
           error: err?.message || 'Gagal sinkronisasi FIFO ke Supabase'
         };
@@ -1576,23 +1778,28 @@ export async function syncFifoToSupabase(rawTid, config = {}) {
     for (const pair of recalcPairs) {
       const [item, wh] = pair.split('::');
       if (!item) continue;
-      recalculateItemFifoInStore(clone, tid, item, wh, Boolean(config.allowNegative), 0);
+      const pairMethod = resolvePairHppMethod(clone, tid, item, wh, hppMethodsMap, pairHppMap.get(pair) || defaultHppMethod);
+      recalculateItemFifoInStore(clone, tid, item, wh, Boolean(config.allowNegative), 0, pairMethod);
+      const recalcIdemKey = generateIdempotencyKey(tid, 'recalc', `${item}#${wh}#${pairMethod}#${Date.now().toString(36)}`);
       await callSupabaseRestRpc(safeBaseUrl, apiKey, 'rpc_recalculate_item_fifo', {
         p_tenant_id: tid,
         p_item_code: item,
         p_warehouse_code: wh,
         p_allow_negative: Boolean(config.allowNegative),
-        p_fallback_unit_cost: 0
-      });
+        p_fallback_unit_cost: 0,
+        p_hpp_method: pairMethod
+      }, recalcIdemKey);
       recalculatedCount++;
     }
 
     clone.pending_supabase_ops = [];
+    clone.synced_idempotency_keys = syncedKeysList.slice(-5000);
     writeFifoStore(tid, clone);
     return {
       ok: true,
       tenant_id: tid,
       flushed_count: flushedCount,
+      skipped_duplicates: skippedDuplicates,
       recalculated_count: recalculatedCount,
       pending_count: 0
     };
@@ -1668,6 +1875,8 @@ export async function repairInconsistentFifoLayers(rawTid, params = {}) {
   if (!tid) throw makeFifoError('Tenant ID tidak valid', '400');
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
   const fallbackMap = (params.fallback_costs && typeof params.fallback_costs === 'object') ? params.fallback_costs : {};
+  const hppMethodsMap = (params.hpp_methods || params.hppMethods || null);
+  const hppMethodFallback = params.hpp_method || params.hppMethod || null;
 
   return withFifoLock(`${tid}::REPAIR_INCONSISTENT`, async () => {
     const store = readFifoStore(tid);
@@ -1721,7 +1930,8 @@ export async function repairInconsistentFifoLayers(rawTid, params = {}) {
       const pairBackupLayers = JSON.parse(JSON.stringify(clone.stock_layers));
       const pairBackupAllocs = JSON.parse(JSON.stringify(clone.stock_layer_allocations));
       try {
-        const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, roundCost(fallbackMap[item] ?? 0));
+        const pairMethod = resolvePairHppMethod(clone, tid, item, wh, hppMethodsMap, hppMethodFallback);
+        const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, roundCost(fallbackMap[item] ?? 0), pairMethod);
         repairedCount++;
         repairedItems.add(item);
         for (const [docNo, hppVal] of Object.entries(res?.doc_hpp_map || {})) {
@@ -1794,7 +2004,7 @@ export async function resetOpeningLayers(rawTid, params = {}) {
         qty_in: d.qty,
         qty_remaining: d.qty,
         unit_cost: d.cost,
-        created_at: new Date().toISOString()
+        created_at: nowWibIso()
       });
       createdCount++;
     }
@@ -1851,7 +2061,8 @@ export async function hydrateFifoStore(rawTid, params = {}) {
         qty_in: roundQty(raw.qty_in),
         qty_remaining: roundQty(raw.qty_remaining),
         unit_cost: roundCost(raw.unit_cost),
-        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : new Date().toISOString()
+        hpp_method: raw.hpp_method ? normHppMethod(raw.hpp_method) : undefined,
+        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : nowWibIso()
       });
     }
     let maxAllocId = 0;
@@ -1875,8 +2086,9 @@ export async function hydrateFifoStore(rawTid, params = {}) {
         qty_taken: roundQty(raw.qty_taken),
         unit_cost: roundCost(raw.unit_cost),
         subtotal_hpp: roundCost(raw.subtotal_hpp),
+        hpp_method: normHppMethod(raw.hpp_method || 'FIFO'),
         is_deficit: isDeficit,
-        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : new Date().toISOString()
+        created_at: raw.created_at ? parseTimestampIso(raw.created_at) : nowWibIso()
       });
     }
     let maxPeriodId = 0;
@@ -2005,7 +2217,7 @@ export async function rebuildPairsFromDocuments(rawTid, params = {}) {
             qty_in: ev.qty_in,
             qty_remaining: ev.qty_in,
             unit_cost: ev.unit_cost,
-            created_at: new Date().toISOString()
+            created_at: nowWibIso()
           });
         }
 
@@ -2027,6 +2239,7 @@ export async function rebuildPairsFromDocuments(rawTid, params = {}) {
             return a.idx - b.idx;
           });
 
+        const pairMethod = normHppMethod(pair.hpp_method || pair.hppMethod || 'FIFO');
         for (const ev of sortedOuts) {
           clone.stock_layer_allocations.push({
             id: clone.nextAllocId++,
@@ -2041,12 +2254,12 @@ export async function rebuildPairsFromDocuments(rawTid, params = {}) {
             qty_taken: ev.qty_out,
             unit_cost: ev.fallback_unit_cost,
             subtotal_hpp: roundCost(ev.qty_out * ev.fallback_unit_cost),
+            hpp_method: pairMethod,
             is_deficit: true,
-            created_at: new Date().toISOString()
+            created_at: nowWibIso()
           });
         }
 
-        const pairMethod = normHppMethod(pair.hpp_method || pair.hppMethod || 'FIFO');
         const r = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost, pairMethod);
         rebuiltCount++;
         rebuiltItems.add(item);

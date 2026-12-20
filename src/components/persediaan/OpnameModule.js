@@ -1483,7 +1483,7 @@
                 if (!it) return;
                 const buku = Number(it.system) || 0;
                 const fisik = Number(it.physical) || 0;
-                const selisih = Number(it.diff) !== undefined && !isNaN(Number(it.diff))
+                const selisih = (it.diff !== undefined && it.diff !== null && it.diff !== '' && Number.isFinite(Number(it.diff)))
                     ? Number(it.diff)
                     : (fisik - buku);
                 rows.push({
@@ -1725,7 +1725,10 @@
         const confirmMsg = isSingleLine
             ? `Hapus data opname ${target.code} (${target.name})?\n\nPer Tanggal: ${target.perTanggal}\nSelisih: ${fmtNum(target.selisih)}`
             : `Baris ${target.code} tergabung dalam dokumen batch ${target.docId}.\nHapus baris ini dari dokumen opname?`;
-        if (!confirm(confirmMsg)) return;
+        const ok = typeof global.showIposConfirmDialog === 'function'
+            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: confirmMsg })) === 'yes'
+            : false;
+        if (!ok) return;
 
         // Check closed period
         if (global.FifoEngine && typeof global.FifoEngine.assertPeriodOpen === 'function') {
@@ -2053,12 +2056,12 @@
             const idx = headerRow.findIndex(preds);
             return idx >= 0 ? idx : fallback;
         };
-        const colCode = findCol(h => h.includes('kode'), 0);
-        const colWh = findCol(h => h.includes('gudang') || h === 'wh' || h.includes('lokasi'), 3);
-        const colFisik = findCol(h => h.includes('fisik') || h.includes('stok akhir') || h === 'qty', 5);
-        const colNote = findCol(h => h.includes('ket') || h.includes('catatan') || h.includes('note'), 6);
+        const colCode = _importHeader ? findCol(h => h.includes('kode'), 0) : 0;
+        const colWh = _importHeader ? findCol(h => h.includes('gudang') || h === 'wh' || h.includes('lokasi'), 3) : 3;
+        const colFisik = _importHeader ? findCol(h => h.includes('fisik') || h.includes('stok akhir') || h === 'qty', 5) : 5;
+        const colNote = _importHeader ? findCol(h => h.includes('ket') || h.includes('catatan') || h.includes('note'), 6) : 6;
 
-        const dataRows = _importHeader ? aoa : aoa.slice(1);
+        const dataRows = _importHeader ? aoa.slice(1) : aoa;
         if (!dataRows.length) {
             toast('Tidak ada baris data untuk diimport.', 'warning');
             return;
@@ -2094,6 +2097,19 @@
         let skippedCount = 0;
         let errorCount = 0;
         const touchedCodes = [];
+
+        const app = getState();
+        const backupItems = JSON.stringify(app.items || []);
+        const backupLedger = JSON.stringify(app.stockLedger || []);
+        const backupOpnames = JSON.stringify(app.stockOpnames || []);
+        let fifoSnap = null;
+        if (global.FifoEngine && typeof global.FifoEngine.createFifoSnapshot === 'function') {
+            try {
+                fifoSnap = await global.FifoEngine.createFifoSnapshot();
+            } catch (_) {
+                fifoSnap = null;
+            }
+        }
 
         try {
             for (let i = 0; i < dataRows.length; i++) {
@@ -2155,7 +2171,6 @@
             }
 
             if (opnameItems.length) {
-                const app = getState();
                 if (!Array.isArray(app.stockOpnames)) app.stockOpnames = [];
                 app.stockOpnames.unshift({
                     id,
@@ -2176,12 +2191,28 @@
                 }
             }
 
+            if (fifoSnap && global.FifoEngine && typeof global.FifoEngine.discardFifoSnapshot === 'function') {
+                try { await global.FifoEngine.discardFifoSnapshot(fifoSnap); } catch (_) {}
+            }
+
             if (barEl) barEl.style.width = '100%';
             toast(`Import Opname selesai: ${opnameItems.length} item disesuaikan, ${skippedCount} dilewati, ${errorCount} gagal.`, opnameItems.length ? 'success' : 'info');
             if (_selectedItemCode) {
                 const cur = findItemByCodeOrBarcode(_selectedItemCode);
                 if (cur) applySelectedItem(cur);
             }
+        } catch (err) {
+            console.error('[OpnameModule] Import Excel gagal, melakukan rollback:', err);
+            try {
+                app.items = JSON.parse(backupItems);
+                app.stockLedger = JSON.parse(backupLedger);
+                app.stockOpnames = JSON.parse(backupOpnames);
+            } catch (_) {}
+            if (fifoSnap && global.FifoEngine && typeof global.FifoEngine.restoreFifoSnapshot === 'function') {
+                try { await global.FifoEngine.restoreFifoSnapshot(fifoSnap); } catch (_) {}
+            }
+            if (barEl) barEl.style.width = '0%';
+            toast(`Import Opname dibatalkan (rollback): ${err?.message || 'Terjadi kesalahan saat memproses file.'}`, 'error');
         } finally {
             _importBusy = false;
             if (prosesBtn) prosesBtn.disabled = false;

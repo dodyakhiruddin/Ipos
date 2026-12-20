@@ -1033,11 +1033,14 @@
                 // Reverse old financial/PO/ledger effects of this purchase
                 if (oldRecord) {
                     const oldItems = typeof global.normalizeOrderItems === 'function' ? global.normalizeOrderItems(oldRecord) : (oldRecord.items || []);
-                    let oldTotal = 0;
+                    let oldItemsFallbackSum = 0;
                     oldItems.forEach(oi => {
-                        oldTotal += Number(oi.subtotal) || ((Number(oi.qty) || 0) * (Number(oi.cost) || 0));
+                        oldItemsFallbackSum += Number(oi.subtotal) || ((Number(oi.qty) || 0) * (Number(oi.cost) || 0));
                         trackTouchedPair(touchedPairs, oi.code, oldRecord.warehouse || oldRecord.location || buyWh);
                     });
+                    const oldTotal = (oldRecord.total !== undefined && oldRecord.total !== null && Number.isFinite(Number(oldRecord.total)))
+                        ? Number(oldRecord.total)
+                        : oldItemsFallbackSum;
                     if (!oldRecord.isTempo && oldRecord.sourceWallet && app.wallets[oldRecord.sourceWallet] !== undefined) {
                         app.wallets[oldRecord.sourceWallet] += oldTotal;
                     }
@@ -1081,12 +1084,27 @@
                 }
 
                 // Update Utang / Kas
-                const debtId = docNo.replace('BLI', 'UTG');
+                const toDebtId = (rawId) => {
+                    const s = String(rawId || '').trim();
+                    if (!s) return '';
+                    if (/^BLI(?=-|_|$)/i.test(s)) return s.replace(/^BLI(?=-|_|$)/i, 'UTG');
+                    if (/BLI/i.test(s)) return s.replace(/BLI/gi, 'UTG');
+                    return `UTG-${s}`;
+                };
+                const debtId = toDebtId(docNo);
+                const oldDebtId = toDebtId(oldDocId);
                 const debtDesc = `Kulakan Faktur ${docNo} (${savedItems.map(x => `${x.name} x${x.qty}`).join(', ')})`;
-                const existingDebt = (app.debtsReceivables || []).find(d => d.id === oldDocId.replace('BLI', 'UTG') && d.type === 'UTANG');
+                const existingDebt = (app.debtsReceivables || []).find(d =>
+                    d.type === 'UTANG' && (
+                        (d.sourceDocId && d.sourceDocId === oldDocId) ||
+                        d.id === oldDebtId ||
+                        d.id === debtId
+                    )
+                );
                 if (isTempo) {
                     if (existingDebt) {
                         existingDebt.id = debtId;
+                        existingDebt.sourceDocId = docNo;
                         existingDebt.date = buyTrxIso;
                         existingDebt.party = supplier;
                         existingDebt.dueDate = dueDate || existingDebt.dueDate;
@@ -1101,6 +1119,7 @@
                     } else {
                         app.debtsReceivables.unshift({
                             id: debtId,
+                            sourceDocId: docNo,
                             type: 'UTANG',
                             date: buyTrxIso,
                             dueDate: dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
@@ -1196,16 +1215,24 @@
             applyEditedDocFn: async (touchedPairs) => {
                 const old = app.purchaseRecords.splice(purchaseIndex, 1)[0];
                 const items = typeof global.normalizeOrderItems === 'function' ? global.normalizeOrderItems(old) : (old.items || []);
-                let oldTotal = 0;
+                let oldItemsFallbackSum = 0;
                 items.forEach(oi => {
-                    oldTotal += Number(oi.subtotal) || ((Number(oi.qty) || 0) * (Number(oi.cost) || 0));
+                    oldItemsFallbackSum += Number(oi.subtotal) || ((Number(oi.qty) || 0) * (Number(oi.cost) || 0));
                     trackTouchedPair(touchedPairs, oi.code, buyWh);
                 });
+                const oldTotal = (old.total !== undefined && old.total !== null && Number.isFinite(Number(old.total)))
+                    ? Number(old.total)
+                    : oldItemsFallbackSum;
                 if (!old.isTempo && old.sourceWallet && app.wallets[old.sourceWallet] !== undefined) {
                     app.wallets[old.sourceWallet] += oldTotal;
                 }
                 if (old.isTempo && typeof global.removeLinkedDebt === 'function') {
-                    const r = global.removeLinkedDebt(String(old.id).replace('BLI', 'UTG'));
+                    const oldRawId = String(old.id || '').trim();
+                    const mappedDebtId = /^BLI(?=-|_|$)/i.test(oldRawId)
+                        ? oldRawId.replace(/^BLI(?=-|_|$)/i, 'UTG')
+                        : (/BLI/i.test(oldRawId) ? oldRawId.replace(/BLI/gi, 'UTG') : `UTG-${oldRawId}`);
+                    const matchedDebt = (app.debtsReceivables || []).find(d => d.type === 'UTANG' && ((d.sourceDocId && d.sourceDocId === oldRawId) || d.id === mappedDebtId));
+                    const r = global.removeLinkedDebt(matchedDebt ? matchedDebt.id : mappedDebtId);
                     if (r.found && r.unknownPaid > 0) {
                         debtNote = ` Catatan: cicilan lama Rp ${global.formatRp ? global.formatRp(r.unknownPaid) : r.unknownPaid} tidak tercatat dompetnya.`;
                     }

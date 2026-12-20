@@ -977,8 +977,15 @@
 
         const errors = [];
         const baseCodes = new Map();
+        const barcodeOwners = new Map();
+        const normBc = (v) => {
+            const raw = (typeof global.normalizeBarcodeValue === 'function')
+                ? (global.normalizeBarcodeValue(v) || '')
+                : String(v || '');
+            return String(raw || '').trim().toUpperCase();
+        };
 
-        // Validate base rows for empty or duplicate codes
+        // Validate base rows for empty/duplicate codes and duplicate barcodes
         for (let i = 0; i < _rows.length; i++) {
             const r = _rows[i];
             if (!r.isBase) continue;
@@ -992,6 +999,66 @@
                 continue;
             }
             baseCodes.set(code, r);
+            const bc = normBc(r.barcode);
+            if (bc) {
+                if (barcodeOwners.has(bc)) {
+                    const prev = barcodeOwners.get(bc);
+                    errors.push(`Baris ${i + 1}: Barcode "${bc}" duplikat dengan ${prev.label} (Kode: ${prev.code}).`);
+                } else {
+                    barcodeOwners.set(bc, { code, label: `Baris ${i + 1}` });
+                }
+            }
+        }
+
+        // Validate conversion (Satuan) rows for duplicate barcodes and valid conversion factor
+        for (let i = 0; i < _rows.length; i++) {
+            const r = _rows[i];
+            if (r.isBase) continue;
+            const code = String(r.code || '').trim().toUpperCase();
+            const convNum = Number(r.conv);
+            if (!Number.isFinite(convNum) || convNum <= 0) {
+                errors.push(`Baris ${i + 1}: Nilai konversi satuan "${r.unit || '-'}" untuk Kode "${code}" harus lebih besar dari 0.`);
+            }
+            const bc = normBc(r.barcode);
+            if (bc) {
+                if (barcodeOwners.has(bc)) {
+                    const prev = barcodeOwners.get(bc);
+                    errors.push(`Baris ${i + 1}: Barcode satuan "${bc}" duplikat dengan ${prev.label} (Kode: ${prev.code}).`);
+                } else {
+                    barcodeOwners.set(bc, { code, label: `Baris ${i + 1} (${r.unit || 'Satuan'})` });
+                }
+            }
+        }
+
+        if (errors.length === 0) {
+            const st = getState();
+            if (!Array.isArray(st.items)) st.items = [];
+
+            // Also guard barcode uniqueness against untouched existing master items not currently loaded in _rows
+            const loadedOrigCodes = new Set(_rows.filter(r => r.isBase && !_newIds.has(r.uid)).map(r => String(r.origCode || r.code || '').trim().toUpperCase()));
+            for (const existing of st.items) {
+                if (!existing) continue;
+                const exCode = String(existing.code || '').trim().toUpperCase();
+                if (loadedOrigCodes.has(exCode)) continue;
+                const exBc = normBc(existing.barcode);
+                if (exBc && barcodeOwners.has(exBc)) {
+                    const owner = barcodeOwners.get(exBc);
+                    if (owner.code !== exCode) {
+                        errors.push(`Barcode "${exBc}" (${owner.label}) sudah digunakan oleh item "${exCode}".`);
+                    }
+                }
+                if (Array.isArray(existing.unitConversions)) {
+                    for (const uc of existing.unitConversions) {
+                        const uBc = normBc(uc?.barcode);
+                        if (uBc && barcodeOwners.has(uBc)) {
+                            const owner = barcodeOwners.get(uBc);
+                            if (owner.code !== exCode) {
+                                errors.push(`Barcode "${uBc}" (${owner.label}) sudah digunakan oleh satuan ${uc?.satuan || ''} pada item "${exCode}".`);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (errors.length === 0) {
@@ -1016,6 +1083,15 @@
                 }
 
                 if (target) {
+                    const oldCode = String(target.code || '').trim().toUpperCase();
+                    const oldCost = Math.round(Number(target.cost) || 0);
+                    const nextCost = Math.round(Number(r.cost) || 0);
+                    const hasFifoHistory = Boolean(
+                        global.FifoEngine &&
+                        typeof global.FifoEngine.hasItemHistoryInFifo === 'function' &&
+                        global.FifoEngine.hasItemHistoryInFifo(oldCode || cleanCode)
+                    );
+
                     target.code = cleanCode;
                     target.barcode = String(r.barcode || '').trim() || null;
                     target.name = String(r.name || '').trim() || cleanCode;
@@ -1025,16 +1101,21 @@
                     target.rack = String(r.rack || '').trim();
                     target.itemType = normalizeItemType(r.itemType);
                     target.unit = String(r.unit || 'PCS').trim().toUpperCase();
-                    target.cost = Math.round(Number(r.cost) || 0);
+                    if (hasFifoHistory && nextCost !== oldCost) {
+                        // Prevent silent overwrite of HPP when FIFO layers/history exist
+                        target.cost = oldCost;
+                        errors.push(`Kode "${cleanCode}": Harga Pokok (HPP) tidak diubah (${oldCost} -> ${nextCost}) karena item memiliki riwayat/layer FIFO. Gunakan menu Pembelian, Saldo Awal, atau Penyesuaian Stok agar FIFO tetap sinkron.`);
+                    } else {
+                        target.cost = nextCost;
+                    }
                     target.price = Math.round(Number(r.price1) || 0);
                     target.wholesalePrice = Math.round(Number(r.lvl2) || 0);
                     target.price2 = Math.round(Number(r.lvl2) || 0);
                     target.price3 = Math.round(Number(r.lvl3) || 0);
                     target.price4 = Math.round(Number(r.lvl4) || 0);
                     target.levelPrices = buildLevelPrices(target.levelPrices, r);
-                    if (r.q1 || r.h1 || r.q2 || r.h2 || r.q3 || r.h3 || r.q4 || r.h4) {
-                        target.priceTiers = buildPriceTiers(r);
-                    }
+                    // Always assign buildPriceTiers so clearing all tiers removes them (sets [])
+                    target.priceTiers = buildPriceTiers(r);
                     target.notes = String(r.notes || '').trim();
                     target.basePoint = Math.round(Number(r.poin) || 0);
                     target.baseCommission = Math.round(Number(r.komisi) || 0);
@@ -1086,12 +1167,12 @@
                 if (!Array.isArray(target.unitConversions)) target.unitConversions = [];
                 const convObj = {
                     satuan: String(r.unit || '').trim().toUpperCase(),
-                    poin: String(Math.round(Number(r.poin) || 0)),
-                    konversi: fmtIposNum(Number(r.conv) || 1),
+                    poin: Math.round(Number(r.poin) || 0),
+                    konversi: Number(r.conv) || 1,
                     barcode: String(r.barcode || '').trim(),
-                    hpp: fmtIposNum(Number(r.cost) || 0),
-                    harga: fmtIposNum(Number(r.price1) || 0),
-                    komisi: fmtIposNum(Number(r.komisi) || 0),
+                    hpp: Math.round(Number(r.cost) || 0),
+                    harga: Math.round(Number(r.price1) || 0),
+                    komisi: Math.round(Number(r.komisi) || 0),
                     notes: String(r.notes || '').trim()
                 };
                 if (typeof r.convIndex === 'number' && r.convIndex >= 0 && target.unitConversions[r.convIndex]) {
