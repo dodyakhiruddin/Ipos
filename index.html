@@ -38647,7 +38647,17 @@ END $$;</div>
                 return String(v.targetCode || '').trim().toUpperCase() === codeUp || (name && v.targetName === name);
             }).length;
             if (vp) hits.push(`Perakitan Voucher (${vp})`);
-            const led = (appState.stockLedger || []).filter(r => r && String(r.code || '').trim().toUpperCase() === codeUp).length;
+            const isZeroOpeningLedger = (r) => {
+                const ref = String(r?.ref || '').trim().toUpperCase();
+                const typ = String(r?.type || '').trim().toUpperCase();
+                const inQ = Number(r?.inQty) || 0;
+                const outQ = Number(r?.outQty) || 0;
+                const bal = Number(r?.balance) || 0;
+                return (ref === 'SALDO-AWAL' || typ === 'STOK AWAL') && inQ === 0 && outQ === 0 && bal === 0;
+            };
+            const led = (appState.stockLedger || []).filter(r =>
+                r && String(r.code || '').trim().toUpperCase() === codeUp && !isZeroOpeningLedger(r)
+            ).length;
             if (led) hits.push(`Kartu Stok (${led})`);
             if (window.FifoEngine && typeof window.FifoEngine.hasItemHistoryInFifo === 'function' && window.FifoEngine.hasItemHistoryInFifo(code)) {
                 hits.push('Layer FIFO (stock_layers)');
@@ -38888,8 +38898,12 @@ END $$;</div>
                 message: `Hapus barang ${item.name} (${item.code})?` + (sisa ? `\n\nSisa stok ${sisa} ${item.unit || 'PCS'} ikut terhapus.` : '') + '\n\nBarang ini tidak memiliki transaksi.'
             });
             if (ans !== 'yes') return false;
+            const delCodeUp = String(item.code || '').trim().toUpperCase();
             appState.items.splice(idx, 1);
-            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && r.code === item.code)); // sisa STOK AWAL / catatan pembatalan
+            appState.stockLedger = (appState.stockLedger || []).filter(r => !(r && String(r.code || '').trim().toUpperCase() === delCodeUp)); // sisa STOK AWAL 0 / catatan pembatalan
+            if (Array.isArray(appState.saldoAwalItems)) {
+                appState.saldoAwalItems = appState.saldoAwalItems.filter(r => !(r && String(r.code || '').trim().toUpperCase() === delCodeUp));
+            }
             await saveAppState();
             showToast('Barang dihapus dari Master Data.', 'info');
             return true;
@@ -77159,33 +77173,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         });
                     }
                 });
-                if (!hasAnyPositiveWh) {
-                    const wh = String(prevEntry?.warehouse || defWhClose || 'UTM').trim().toUpperCase() || 'UTM';
-                    nextLedger.push({
-                        date: nowIso,
-                        ref: 'SALDO-AWAL',
-                        warehouse: wh,
-                        location: wh,
-                        code: it.code,
-                        name: it.name,
-                        type: 'STOK AWAL',
-                        inQty: 0,
-                        outQty: 0,
-                        balance: 0
-                    });
-                    if (prevEntry) {
-                        nextSaldoAwal.push({
-                            code: ck,
-                            name: it?.name || prevEntry?.name || '',
-                            warehouse: wh,
-                            qty: 0,
-                            unit: it?.unit || prevEntry?.unit || 'PCS',
-                            cost: Number(it?.cost) || 0,
-                            price: Number(it?.price) || 0,
-                            updatedAt: nowIso
-                        });
-                    }
-                }
+                // Barang bersaldo 0 tidak dibuatkan baris STOK AWAL dummy di Kartu Stok / Saldo Awal
+                // agar barang dapat dihapus dari Master Data setelah Tutup Buku / Pindah Saldo.
             });
             appState.stockLedger = nextLedger;
             appState.saldoAwalItems = nextSaldoAwal;
@@ -77299,19 +77288,19 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     Object.entries(locObj).forEach(([whRaw, rawQty]) => {
                         const wh = String(whRaw || 'UTM').trim().toUpperCase() || 'UTM';
                         const q = Math.round((Number(rawQty) || 0) * 10000) / 10000;
-                        keptLedger.push({
-                            date: nowIso,
-                            ref: 'SALDO-AWAL',
-                            warehouse: wh,
-                            location: wh,
-                            code: it.code,
-                            name: it.name,
-                            type: 'STOK AWAL',
-                            inQty: q,
-                            outQty: 0,
-                            balance: q
-                        });
                         if (q > 0) {
+                            keptLedger.push({
+                                date: nowIso,
+                                ref: 'SALDO-AWAL',
+                                warehouse: wh,
+                                location: wh,
+                                code: it.code,
+                                name: it.name,
+                                type: 'STOK AWAL',
+                                inQty: q,
+                                outQty: 0,
+                                balance: q
+                            });
                             keptSaldoAwal.push({
                                 code: ck,
                                 name: it.name || '',
