@@ -7239,6 +7239,57 @@
             background: #E5F1FB;
             border: 1.5px solid #0078D4;
         }
+        /* Non-blocking Toast Bar ala iPOS 5 Desktop (sukses / info tanpa pop-up OK) */
+        .ipos-toast-host {
+            position: fixed;
+            bottom: 34px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9998;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+            max-width: min(92vw, 560px);
+        }
+        .ipos-toast {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            border-radius: 3px;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.3;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 180ms ease, transform 180ms ease;
+            border: 1px solid transparent;
+            white-space: normal;
+            text-align: left;
+        }
+        .ipos-toast.ipos-toast-show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .ipos-toast-success {
+            background: #ECFDF5;
+            border-color: #10B981;
+            color: #065F46;
+        }
+        .ipos-toast-info {
+            background: #EFF6FF;
+            border-color: #60A5FA;
+            color: #1E3A8A;
+        }
+        .ipos-toast-ico {
+            font-size: 12px;
+            flex-shrink: 0;
+        }
         /* Footer Action Bar (40px, #F3F4F6) */
         .ipos5-m-footer {
             height: 40px;
@@ -26696,7 +26747,7 @@ END $$;</div>
     <div id="ipos-close-confirm-modal" class="fixed inset-0 ipos-cc-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ipos-cc-title" aria-describedby="ipos-cc-message">
         <div class="ipos-cc-dialog">
             <div class="ipos-cc-titlebar">
-                <span id="ipos-cc-title" class="ipos-cc-title">iPos Profesional 5.0.1.4</span>
+                <span id="ipos-cc-title" class="ipos-cc-title">EraPos Profesional</span>
                 <button type="button" id="ipos-cc-x-btn" class="ipos-cc-closebtn" onclick="resolveIposCloseConfirmDialog('cancel')" title="Cancel" aria-label="Close">&times;</button>
             </div>
             <div class="ipos-cc-body">
@@ -26748,6 +26799,7 @@ END $$;</div>
             </div>
         </div>
     </div>
+    <div id="ipos-toast-host" class="ipos-toast-host" aria-live="polite" aria-atomic="true"></div>
 
     <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
     <script>
@@ -30310,6 +30362,7 @@ END $$;</div>
         let _iposDialogResolver = null;
         let _iposDialogQueue = [];
         let _suppressNextSuccessToast = false;
+        let _iposDialogCancelResult = 'cancel';
 
         function _renderIposDialogPayload(payload = {}) {
             const modal = document.getElementById('ipos-alert-modal');
@@ -30321,6 +30374,7 @@ END $$;</div>
             const type = payload.type || (mode === 'confirm' ? 'confirm' : 'info');
             const message = String(payload.message || '');
             const code = String(payload.code || '').trim();
+            const showCancel = mode === 'confirm' ? (payload.buttons === 'yesnocancel') : false;
 
             const hdrIcon = document.getElementById('ipos-alert-hdr-icon');
             const titleEl = document.getElementById('ipos-alert-title');
@@ -30332,8 +30386,15 @@ END $$;</div>
             const confirmActions = document.getElementById('ipos-alert-confirm-actions');
             const okBtn = document.getElementById('ipos-alert-ok-btn');
             const yesBtn = document.getElementById('ipos-alert-yes-btn');
+            const cancelBtn = document.getElementById('ipos-alert-cancel-btn');
 
-            if (titleEl) titleEl.textContent = typeof getAppWindowTitle === 'function' ? getAppWindowTitle() : 'EraPOS - Sistem Kasir, Stok FIFO & Akuntansi';
+            if (titleEl) {
+                titleEl.textContent = payload.title
+                    ? String(payload.title)
+                    : (typeof getAppWindowTitle === 'function' ? getAppWindowTitle() : 'EraPos Profesional');
+            }
+            if (cancelBtn) cancelBtn.classList.toggle('hidden', !showCancel);
+            _iposDialogCancelResult = showCancel ? 'cancel' : 'no';
 
             const badgeStyles = {
                 success: {
@@ -30400,9 +30461,9 @@ END $$;</div>
             setTimeout(() => { try { primaryBtn?.focus(); } catch (_) {} }, 15);
         }
 
-        function showIposDialog({ mode = 'info', type = 'warning', title = '', message = '', code = '', focusAfter = null } = {}) {
+        function showIposDialog({ mode = 'info', type = 'warning', title = '', message = '', code = '', focusAfter = null, buttons = 'yesno' } = {}) {
             return new Promise((resolve) => {
-                const payload = { mode, type, title, message, code, focusAfter, resolve };
+                const payload = { mode, type, title, message, code, focusAfter, buttons, resolve };
                 if (_iposDialogOpen) {
                     _iposDialogQueue.push(payload);
                     return;
@@ -30411,8 +30472,8 @@ END $$;</div>
             });
         }
 
-        function showIposConfirmDialog({ message = '', type = 'confirm', focusAfter = null } = {}) {
-            return showIposDialog({ mode: 'confirm', type, message, focusAfter });
+        function showIposConfirmDialog({ message = '', type = 'confirm', title = '', focusAfter = null, buttons = 'yesno' } = {}) {
+            return showIposDialog({ mode: 'confirm', type, title, message, focusAfter, buttons });
         }
 
         function resolveIposDialog(result = 'ok') {
@@ -30442,11 +30503,11 @@ END $$;</div>
         }
 
         function handleIposDialogXClose() {
-            resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+            resolveIposDialog(_iposDialogMode === 'confirm' ? _iposDialogCancelResult : 'ok');
         }
 
         function closeIposDialog() {
-            resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+            resolveIposDialog(_iposDialogMode === 'confirm' ? _iposDialogCancelResult : 'ok');
         }
 
         document.addEventListener('keydown', (ev) => {
@@ -30460,7 +30521,7 @@ END $$;</div>
             if (ev.key === 'Escape') {
                 ev.preventDefault();
                 ev.stopPropagation();
-                resolveIposDialog(_iposDialogMode === 'confirm' ? 'cancel' : 'ok');
+                resolveIposDialog(_iposDialogMode === 'confirm' ? _iposDialogCancelResult : 'ok');
                 return;
             }
             if (ev.key === 'Enter' || ev.key === ' ') {
@@ -30489,15 +30550,53 @@ END $$;</div>
             }
         }, true);
 
-        function showToast(msg, type = 'info') {
+        function showNonBlockingToast(msg, type = 'info', durationMs = 2600) {
+            const text = String(msg || '').trim();
+            if (!text) return;
+            const host = document.getElementById('ipos-toast-host');
+            if (!host) return;
+            const isSuccess = type === 'success';
+            const el = document.createElement('div');
+            el.className = `ipos-toast ${isSuccess ? 'ipos-toast-success' : 'ipos-toast-info'}`;
+            const ico = document.createElement('span');
+            ico.className = 'ipos-toast-ico';
+            ico.textContent = isSuccess ? '✔' : 'ℹ';
+            const body = document.createElement('span');
+            body.textContent = text;
+            el.appendChild(ico);
+            el.appendChild(body);
+            // Batasi maksimal 2 toast simultan agar area kerja tetap bersih & tenang
+            while (host.children.length >= 2) {
+                host.firstElementChild?.remove();
+            }
+            host.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('ipos-toast-show'));
+            setTimeout(() => {
+                el.classList.remove('ipos-toast-show');
+                setTimeout(() => { try { el.remove(); } catch (_) {} }, 220);
+            }, Math.max(1800, Number(durationMs) || 2600));
+        }
+
+        function showToast(msg, type = 'info', opts = {}) {
             if (_suppressNextSuccessToast && type === 'success') {
                 _suppressNextSuccessToast = false;
                 return;
             }
-            const mappedType = type === 'success'
-                ? 'success'
-                : (type === 'error' ? 'error' : (type === 'warning' ? 'warning' : 'info'));
-            showIposDialog({ mode: 'info', type: mappedType, message: String(msg || '') });
+            const t = String(type || 'info').toLowerCase();
+            // Standar iPOS 5: sukses & info tampil sebagai notifikasi bar non-blocking (hilang otomatis, tanpa pop-up OK)
+            if (t === 'success' || t === 'info') {
+                showNonBlockingToast(msg, t, opts?.durationMs || 2600);
+                return;
+            }
+            // Error / warning validasi tetap tampil sebagai 1 dialog peringatan ikon (!) dan mengembalikan fokus ke kolom bermasalah
+            const mappedType = t === 'error' ? 'error' : 'warning';
+            showIposDialog({
+                mode: 'info',
+                type: mappedType,
+                title: opts?.title || '',
+                message: String(msg || ''),
+                focusAfter: opts?.focusAfter || null
+            });
         }
 
         function sanitizeTabId(raw) {
@@ -31256,7 +31355,12 @@ END $$;</div>
                     }
                 });
                 restoreTabIds(target.paneEl);
-                restoreFormTabDraftState(target);
+                _formDirtyLoadingDepth++;
+                try {
+                    restoreFormTabDraftState(target);
+                } finally {
+                    _formDirtyLoadingDepth = Math.max(0, _formDirtyLoadingDepth - 1);
+                }
                 const rawFormRib = target.ribbonTab || activeRibbonTab;
                 activeRibbonTab = (rawFormRib === 'ppob' || rawFormRib === 'servicehp') ? 'ppob_service' : rawFormRib;
                 if (target.modalId === 'service-intake-modal') activeSubState.servicehp = 'terima';
@@ -31620,7 +31724,63 @@ END $$;</div>
                     note: String(r.note || '').trim()
                 }));
         }
+        function _readPaneInputsSnapshot(tab, excludeIds = []) {
+            if (!tab || !tab.paneEl) return '';
+            const skip = new Set((excludeIds || []).map(x => String(x || '')));
+            const els = tab.paneEl.querySelectorAll('input, select, textarea');
+            const out = {};
+            els.forEach((el, idx) => {
+                if (!el || el.type === 'file' || el.type === 'button' || el.type === 'submit' || el.type === 'reset') return;
+                const key = el.id || el.dataset?.origId || el.name || `f_${idx}`;
+                if (skip.has(key)) return;
+                if (el.dataset && el.dataset.searchInput === '1') return;
+                if (el.classList && (el.classList.contains('ipos-select-search') || el.classList.contains('icls-search'))) return;
+                if (el.type === 'checkbox' || el.type === 'radio') out[key] = el.checked ? '1' : '0';
+                else if (el.dataset && el.dataset.moneyRaw !== undefined) out[key] = String(el.dataset.moneyRaw || '0').trim();
+                else out[key] = String(el.value ?? '').trim();
+            });
+            return JSON.stringify(out);
+        }
         const FORM_TX_CONFIGS = {
+            'item-modal': {
+                noId: 'item-code',
+                fallbackNo: 'Item Baru',
+                fields: [],
+                getExtra: (tab) => ({ pane: _readPaneInputsSnapshot(tab, ['item-m-img-file', 'item-excel-file']) }),
+                saveFn: (e) => saveMasterItem(e)
+            },
+            'supplier-modal': {
+                noId: 'sup-code',
+                fallbackNo: 'Supplier Baru',
+                fields: [],
+                getExtra: (tab) => ({ pane: _readPaneInputsSnapshot(tab) }),
+                saveFn: (e) => saveMasterSupplier(e)
+            },
+            'customer-modal': {
+                noId: 'cust-code',
+                fallbackNo: 'Pelanggan Baru',
+                fields: [],
+                getExtra: (tab) => ({ pane: _readPaneInputsSnapshot(tab) }),
+                saveFn: (e) => saveMasterCustomer(e)
+            },
+            'wallet-modal': {
+                noId: 'wallet-code-input',
+                fallbackNo: 'Sumber Dana Baru',
+                fields: ['edit-wallet-id', 'wallet-code-input', 'wallet-type-input', 'wallet-name-input', 'wallet-balance-input', 'wallet-color-input', 'wallet-desc-input'],
+                saveFn: (e) => saveWalletAccount(e)
+            },
+            'deposit-form-modal': {
+                noId: 'dep-form-no',
+                fallbackNo: 'Deposit Baru',
+                fields: ['dep-saved-id', 'dep-form-date', 'dep-supplier', 'dep-target-wallet', 'dep-pay-mode', 'dep-source-type', 'dep-amount', 'dep-due-date', 'dep-note'],
+                saveFn: (e) => submitDepositWallet(e)
+            },
+            'debt-modal': {
+                noId: 'debt-edit-id',
+                fallbackNo: 'Catatan Utang/Piutang',
+                fields: ['debt-edit-id', 'debt-type-input', 'debt-due-input', 'debt-wallet-effect', 'debt-party-input', 'debt-amount-input', 'debt-desc-input'],
+                saveFn: (e) => saveManualDebtRecord(e)
+            },
             'po-form-modal': {
                 noId: 'po-form-no',
                 fallbackNo: 'PO Baru',
@@ -31856,19 +32016,38 @@ END $$;</div>
                 }
             }
         };
+        let _formDirtyLoadingDepth = 0;
         let _formDirtySyncListenerBound = false;
         function ensureFormDirtySyncListeners() {
             if (_formDirtySyncListenerBound) return;
             const host = document.getElementById('mdi-form-tabs-host');
             if (!host) return;
             _formDirtySyncListenerBound = true;
-            const scheduleSync = () => {
+            const scheduleSync = (ev) => {
+                // Abaikan event sintetis / programmatic saat loading data faktur lama ke form
+                if (ev && ev.isTrusted && _formDirtyLoadingDepth === 0) {
+                    const target = getActiveGlobalTab();
+                    if (target && target.kind === 'form' && target._dirtyLocked !== true) {
+                        const isSearch = ev.target?.dataset?.searchInput === '1'
+                            || ev.target?.classList?.contains('ipos-select-search');
+                        if (!isSearch && ev.target?.type !== 'file') {
+                            target.isDirty = isFormTabDirty(target);
+                        }
+                    }
+                }
                 queueMicrotask(() => {
                     if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
                 });
             };
             host.addEventListener('input', scheduleSync, true);
             host.addEventListener('change', scheduleSync, true);
+        }
+        function markActiveFormTabDirty() {
+            if (_formDirtyLoadingDepth > 0) return;
+            const target = getActiveGlobalTab();
+            if (!target || target.kind !== 'form' || target._dirtyLocked === true) return;
+            target.isDirty = true;
+            if (typeof syncActiveFormActionButtons === 'function') syncActiveFormActionButtons();
         }
         function syncFormActionButtonsForTab(tab) {
             ensureFormDirtySyncListeners();
@@ -31919,19 +32098,87 @@ END $$;</div>
             const target = tab || getActiveGlobalTab();
             if (!target || target.kind !== 'form' || !FORM_TX_CONFIGS[target.modalId]) return;
             target.cleanFingerprint = computeFormTabFingerprint(target);
+            target.isDirty = false;
         }
         function markActiveFormTabClean() {
             const target = getActiveGlobalTab();
-            if (target) {
-                captureFormTabBaseline(target);
-                syncFormActionButtonsForTab(target);
-            }
+            if (!target) return;
+            target._dirtyLocked = true;
+            captureFormTabBaseline(target);
+            syncFormActionButtonsForTab(target);
+            // Kunci sesaat agar event async (format angka / sinkron dropdown) saat loading faktur lama tidak memicu isDirty = true
+            setTimeout(() => {
+                if (target) {
+                    if (target.id === activeTabId && target.kind === 'form' && FORM_TX_CONFIGS[target.modalId]) {
+                        target.cleanFingerprint = computeFormTabFingerprint(target);
+                    }
+                    target.isDirty = false;
+                    target._dirtyLocked = false;
+                    if (target.id === activeTabId && typeof syncActiveFormActionButtons === 'function') {
+                        syncActiveFormActionButtons();
+                    }
+                }
+            }, 0);
         }
         function isFormTabDirty(tab) {
             if (!tab || tab.kind !== 'form' || !FORM_TX_CONFIGS[tab.modalId]) return false;
+            if (tab._dirtyLocked === true) return false;
             if (tab.cleanFingerprint === undefined || tab.cleanFingerprint === null) return false;
             return computeFormTabFingerprint(tab) !== tab.cleanFingerprint;
         }
+        function isTabUnsavedDirty(tab) {
+            if (!tab) return false;
+            if (tab.kind === 'form') return isFormTabDirty(tab);
+            if (tab.id === 'saldo-awal-item') {
+                return typeof isSaldoAwalDirty === 'function' ? isSaldoAwalDirty() : false;
+            }
+            if (tab.viewId === 'masterdata' && (tab.subOpt === 'datasheet' || tab.id === 'datasheet-item')) {
+                return typeof DatasheetModule !== 'undefined' && typeof DatasheetModule.isDirty === 'function'
+                    ? Boolean(DatasheetModule.isDirty())
+                    : false;
+            }
+            return false;
+        }
+        function getUnsavedTabsSummary() {
+            if (!Array.isArray(globalTabs)) return [];
+            return globalTabs
+                .filter(t => t && t.closable !== false && isTabUnsavedDirty(t))
+                .map(t => String(t.title || t.id || 'Tab'));
+        }
+        let _exitConfirmInFlight = false;
+        async function requestExitApplication() {
+            if (_exitConfirmInFlight) return false;
+            _exitConfirmInFlight = true;
+            try {
+                const dirtyTitles = getUnsavedTabsSummary();
+                const msg = dirtyTitles.length > 0
+                    ? `Masih ada perubahan yang belum disimpan (${dirtyTitles.slice(0, 3).join(', ')}${dirtyTitles.length > 3 ? `, +${dirtyTitles.length - 3} tab lain` : ''}).\n\nApakah Anda yakin akan keluar dari program EraPos Profesional?`
+                    : 'Apakah Anda yakin akan keluar dari program EraPos Profesional?';
+                const ans = await showIposConfirmDialog({
+                    type: 'confirm',
+                    buttons: 'yesno',
+                    title: 'EraPos Profesional',
+                    message: msg
+                });
+                if (ans === 'yes') {
+                    window._allowWindowClose = true;
+                    try { window.close(); } catch (_) {}
+                    return true;
+                }
+                return false;
+            } finally {
+                _exitConfirmInFlight = false;
+            }
+        }
+        window.getUnsavedTabsSummary = getUnsavedTabsSummary;
+        window.requestExitApplication = requestExitApplication;
+        window.addEventListener('beforeunload', (e) => {
+            if (window._allowWindowClose || !isLoggedIn) return;
+            if (getUnsavedTabsSummary().length > 0) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
         function getFormTabDocNo(tab) {
             const cfg = FORM_TX_CONFIGS[tab?.modalId];
             if (!cfg) return tab?.title || '-';
@@ -31947,9 +32194,30 @@ END $$;</div>
             'debt-modal': (e) => saveManualDebtRecord(e)
         };
         function isConfirmCloseFormTab(tab) {
-            return Boolean(tab && tab.kind === 'form' && tab.modalId && !String(tab.modalId).startsWith('setting-'));
+            if (!tab) return false;
+            if (tab.id === 'saldo-awal-item') return true;
+            if (tab.viewId === 'masterdata' && (tab.subOpt === 'datasheet' || tab.id === 'datasheet-item')) return true;
+            return Boolean(tab.kind === 'form' && tab.modalId && !String(tab.modalId).startsWith('setting-'));
         }
         async function saveFormTabBeforeClose(tab) {
+            if (tab?.id === 'saldo-awal-item') {
+                if (typeof saveSaldoAwalItems === 'function') {
+                    _suppressNextSuccessToast = true;
+                    try {
+                        await saveSaldoAwalItems();
+                        return !isSaldoAwalDirty();
+                    } finally {
+                        _suppressNextSuccessToast = false;
+                    }
+                }
+                return true;
+            }
+            if (tab?.viewId === 'masterdata' && (tab?.subOpt === 'datasheet' || tab?.id === 'datasheet-item')) {
+                if (typeof DatasheetModule !== 'undefined' && typeof DatasheetModule.save === 'function') {
+                    return Boolean(await DatasheetModule.save());
+                }
+                return true;
+            }
             const cfg = FORM_TX_CONFIGS[tab?.modalId];
             const saveFn = (cfg && typeof cfg.saveFn === 'function')
                 ? cfg.saveFn
@@ -32109,7 +32377,8 @@ END $$;</div>
             if (tabId === 'dashboard') return true;
             const tab = globalTabs.find(t => t.id === tabId);
             if (!tab || tab.closable === false) return true;
-            if (!opts.force && isConfirmCloseFormTab(tab)) {
+            // Standar iPOS 5: hanya tampilkan konfirmasi jika user benar-benar mengubah data (isDirty === true)
+            if (!opts.force && isConfirmCloseFormTab(tab) && isTabUnsavedDirty(tab)) {
                 if (tab.id !== activeTabId) {
                     setActiveGlobalTab(tab.id);
                 }
@@ -32120,6 +32389,13 @@ END $$;</div>
                 if (choice === 'yes') {
                     const savedOk = await saveFormTabBeforeClose(tab);
                     if (!savedOk) return false;
+                } else if (choice === 'no') {
+                    if (tab.id === 'saldo-awal-item' && typeof syncSaldoAwalDraftFromState === 'function') {
+                        syncSaldoAwalDraftFromState(true);
+                    }
+                    if (tab.viewId === 'masterdata' && (tab.subOpt === 'datasheet' || tab.id === 'datasheet-item') && typeof DatasheetModule !== 'undefined' && typeof DatasheetModule.cancel === 'function') {
+                        DatasheetModule.cancel();
+                    }
                 }
             }
             performCloseGlobalTabImmediate(tabId);
@@ -34895,6 +35171,7 @@ END $$;</div>
                 document.getElementById('wallet-color-input').value = 'teal';
                 document.getElementById('wallet-desc-input').value = '';
             }
+            markActiveFormTabClean();
         }
 
         async function saveWalletAccount(e) {
@@ -34986,6 +35263,7 @@ END $$;</div>
             }
             updateActiveFormTabTitle(`Edit Dompet: ${name}`);
             await saveAppState();
+            markActiveFormTabClean();
             showToast('Akun Kas & Bank berhasil disimpan ke Daftar Perkiraan!', 'success');
             return true;
         }
@@ -35010,6 +35288,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Sumber Dana Baru');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
         }
 
         // Sumber dana dianggap "sudah dipakai" bila ada transaksi apa pun yang menyentuhnya, atau masih ada saldo (modal awal).
@@ -35047,7 +35326,7 @@ END $$;</div>
                 audit = { id: 'WDEL-' + Date.now(), date: new Date().toISOString(), walletId: w.id, walletName: w.name, type: w.type,
                     balance: Number(appState.wallets[id]) || 0, usage, reason, approvedBy: currentUser.username };
                 await takeSnapshot('sebelum-hapus-sumber-dana');
-            } else if (!confirm(`Hapus sumber dana ${w.name}?`)) return;
+            } else if ((await showIposConfirmDialog({ type: 'warning', buttons: 'yesno', message: `Hapus sumber dana ${w.name}?` })) !== 'yes') return;
             if (audit) {
                 if (!Array.isArray(appState.walletDeletions)) appState.walletDeletions = [];
                 appState.walletDeletions.unshift(audit);
@@ -37414,6 +37693,7 @@ END $$;</div>
             ipos5MahirSyncHeaderTitle();
             if (typeof enhanceMoneyAll === 'function') enhanceMoneyAll(document.querySelector('#mdi-form-tabs-host > div:not(.hidden) .ipos5-mahir-window') || document.querySelector('#mdi-form-tabs-host .ipos5-mahir-window'));
             syncItemModalDeleteButton();
+            markActiveFormTabClean();
         }
 
         function syncItemModalDeleteButton() {
@@ -37707,11 +37987,8 @@ END $$;</div>
                 catEl.value = itemObj.category;
             }
             if (typeof renderMasterItemsTable === 'function') renderMasterItemsTable();
-            const suppressPopup = Boolean(_suppressNextSuccessToast);
+            markActiveFormTabClean();
             showToast(`Data Item ${itemObj.code} berhasil disimpan!`, 'success');
-            if (!suppressPopup) {
-                ipos5MahirShowInfo('Konfirmasi Simpan', `Data Item ${itemObj.code} berhasil disimpan!`);
-            }
             return true;
         }
 
@@ -37743,6 +38020,7 @@ END $$;</div>
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
             syncItemModalDeleteButton();
+            markActiveFormTabClean();
         }
 
                 // ---------- EXPORT / IMPORT DATA BARANG (Excel & CSV) ----------
@@ -39176,6 +39454,7 @@ END $$;</div>
             const titleEl = document.getElementById('supplier-modal-title');
             if (titleEl) titleEl.textContent = s ? `Edit Supplier — ${s.code}` : 'Tambah Supplier';
             setSupplierFormFields(s);
+            markActiveFormTabClean();
             setTimeout(() => document.getElementById('sup-name')?.focus(), 40);
         }
 
@@ -39235,6 +39514,7 @@ END $$;</div>
             await saveAppState();
             if (typeof renderMasterSuppliersTable === 'function') renderMasterSuppliersTable();
             applyPendingTxPartySelection('supplier', obj.name);
+            markActiveFormTabClean();
             showToast(`Supplier ${obj.code} berhasil disimpan!`, 'success');
             return true;
         }
@@ -39243,6 +39523,7 @@ END $$;</div>
             const idx = Number(document.getElementById('edit-supplier-index')?.value ?? -1);
             if (idx >= 0 && appState.suppliers?.[idx]) {
                 setSupplierFormFields(appState.suppliers[idx]);
+                markActiveFormTabClean();
                 showToast('Perubahan dibatalkan.', 'info');
             } else {
                 resetSupplierFormForNew();
@@ -39257,6 +39538,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Supplier');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             document.getElementById('sup-name')?.focus();
         }
 
@@ -39888,6 +40170,7 @@ END $$;</div>
             const titleEl = document.getElementById('customer-modal-title');
             if (titleEl) titleEl.textContent = c ? `Edit Pelanggan — ${c.code}` : 'Tambah Pelanggan';
             setCustomerFormFields(c);
+            markActiveFormTabClean();
             setTimeout(() => document.getElementById('cust-name')?.focus(), 40);
         }
 
@@ -39955,6 +40238,7 @@ END $$;</div>
             await saveAppState();
             if (typeof renderMasterCustomersTable === 'function') renderMasterCustomersTable();
             applyPendingTxPartySelection('customer', obj.name);
+            markActiveFormTabClean();
             showToast(`Pelanggan ${obj.code} berhasil disimpan!`, 'success');
             return true;
         }
@@ -39963,6 +40247,7 @@ END $$;</div>
             const idx = Number(document.getElementById('edit-customer-index')?.value ?? -1);
             if (idx >= 0 && appState.customers?.[idx]) {
                 setCustomerFormFields(appState.customers[idx]);
+                markActiveFormTabClean();
                 showToast('Perubahan dibatalkan.', 'info');
             } else {
                 resetCustomerFormForNew();
@@ -39977,6 +40262,7 @@ END $$;</div>
             updateActiveFormTabTitle('Tambah Pelanggan');
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             document.getElementById('cust-name')?.focus();
         }
 
@@ -40337,6 +40623,25 @@ END $$;</div>
         let saldoAwalDraftRows = [];
         let selectedSaldoAwalIdx = -1;
         let saldoAwalDraftInitialized = false;
+        let saldoAwalCleanSnapshot = null;
+        function computeSaldoAwalSnapshot(rows = saldoAwalDraftRows) {
+            return JSON.stringify((Array.isArray(rows) ? rows : [])
+                .filter(r => r && String(r.code || '').trim())
+                .map(r => ({
+                    code: String(r.code || '').trim().toUpperCase(),
+                    warehouse: String(r.warehouse || 'UTM').trim().toUpperCase() || 'UTM',
+                    qty: Number(r.qty) || 0,
+                    cost: Number(r.cost) || 0
+                }))
+                .sort((a, b) => `${a.code}::${a.warehouse}`.localeCompare(`${b.code}::${b.warehouse}`)));
+        }
+        function markSaldoAwalClean() {
+            saldoAwalCleanSnapshot = computeSaldoAwalSnapshot(saldoAwalDraftRows);
+        }
+        function isSaldoAwalDirty() {
+            if (!saldoAwalDraftInitialized || saldoAwalCleanSnapshot === null) return false;
+            return computeSaldoAwalSnapshot(saldoAwalDraftRows) !== saldoAwalCleanSnapshot;
+        }
         let saiGridRefs = [];
         let saiFilterQuery = '';
         const SAI_GRID_COLS = ['code', 'warehouse', 'qty', 'cost'];
@@ -40415,6 +40720,7 @@ END $$;</div>
                 saldoAwalDraftRows = appState.saldoAwalItems.map(r => normalizeSaldoAwalRow(r));
                 selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? 0 : -1;
                 saldoAwalDraftInitialized = true;
+                markSaldoAwalClean();
             } else {
                 saldoAwalDraftRows = saldoAwalDraftRows.map(r => normalizeSaldoAwalRow(r));
             }
@@ -41304,7 +41610,11 @@ END $$;</div>
                 return;
             }
 
-            if (!confirm(`Hapus detail Saldo Awal untuk item: ${targetRow.code} (${targetRow.name || '-'})?\nStok pada master item terkait akan di-nol-kan.`)) return;
+            if ((await showIposConfirmDialog({
+                type: 'warning',
+                buttons: 'yesno',
+                message: `Hapus detail Saldo Awal untuk item: ${targetRow.code} (${targetRow.name || '-'})?\nStok pada master item terkait akan di-nol-kan.`
+            })) !== 'yes') return;
 
             const deletedCode = targetRow.code;
             const targetWh = String(targetRow.warehouse || 'UTM').trim().toUpperCase() || 'UTM';
@@ -41328,6 +41638,7 @@ END $$;</div>
 
             applyDeletedSaldoAwalMasterEffects([deletedCode]);
             await saveAppState();
+            markSaldoAwalClean();
             if (window.AkuntansiModule && typeof window.AkuntansiModule.render === 'function') window.AkuntansiModule.render();
             renderSaldoAwalItemView();
             showToast(`Detail Saldo Awal (${deletedCode}) berhasil dihapus.`, 'success');
@@ -41363,7 +41674,11 @@ END $$;</div>
                 return;
             }
 
-            if (!confirm(`Hapus SELURUH data Saldo Awal Item (${allCodes.length} item)?\nStok pada master item terkait akan di-nol-kan.`)) return;
+            if ((await showIposConfirmDialog({
+                type: 'warning',
+                buttons: 'yesno',
+                message: `Hapus SELURUH data Saldo Awal Item (${allCodes.length} item)?\nStok pada master item terkait akan di-nol-kan.`
+            })) !== 'yes') return;
 
             if (window.FifoEngine && typeof window.FifoEngine.reconcileSaldoAwalLayers === 'function') {
                 const pairMap = new Map();
@@ -41396,6 +41711,7 @@ END $$;</div>
             selectedSaldoAwalIdx = -1;
             applyDeletedSaldoAwalMasterEffects(allCodes);
             await saveAppState();
+            markSaldoAwalClean();
             if (window.AkuntansiModule && typeof window.AkuntansiModule.render === 'function') window.AkuntansiModule.render();
             renderSaldoAwalItemView();
             showToast(`Seluruh Saldo Awal Item (${allCodes.length} item) berhasil dihapus.`, 'success');
@@ -41561,6 +41877,7 @@ END $$;</div>
             selectedSaldoAwalIdx = saldoAwalDraftRows.length > 0 ? Math.min(Math.max(0, selectedSaldoAwalIdx), saldoAwalDraftRows.length - 1) : -1;
 
             await saveAppState();
+            markSaldoAwalClean();
             if (window.AkuntansiModule && typeof window.AkuntansiModule.render === 'function') window.AkuntansiModule.render();
             renderSaldoAwalItemView();
             showToast(`Saldo Awal Item tersimpan (${nextList.length} item) dan stok/HPP master disinkronkan dengan FIFO!`, 'success');
@@ -50526,6 +50843,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const noteEl = document.getElementById('dep-note');
             if (noteEl) noteEl.value = '';
             applyDepositPayMode();
+            markActiveFormTabClean();
         }
 
         function applyDepositPayMode(preserveSrc = false) {
@@ -50759,6 +51077,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             const noteEl = document.getElementById('dep-note');
             if (noteEl) noteEl.value = '';
             applyDepositPayMode(false);
+            markActiveFormTabClean();
             updateActiveFormTabTitle('Deposit Saldo Agen');
             document.getElementById('dep-amount')?.focus();
         }
@@ -63669,7 +63988,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!rec.manual) {
                 msg += `\n\nCatatan: bila ini berasal dari faktur penjualan/pembelian tempo, fakturnya TIDAK ikut terhapus. Untuk membatalkan seluruh transaksi, hapus dari menu fakturnya.`;
             }
-            if (!confirm(msg)) return;
+            if ((await showIposConfirmDialog({ type: 'warning', buttons: 'yesno', message: msg })) !== 'yes') return;
             const r = removeLinkedDebt(id);
             if (rec.manual && rec.initWallet && rec.initWallet !== 'NONE' && walletExists(rec.initWallet)) {
                 const amt = Number(rec.totalAmount) || 0;
@@ -63780,6 +64099,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             updateActiveFormTabTitle(`Catat ${type === 'UTANG' ? 'Utang' : 'Piutang'} Baru`);
             const tab = typeof getActiveGlobalTab === 'function' ? getActiveGlobalTab() : null;
             if (tab && tab.kind === 'form') tab.isEdit = false;
+            markActiveFormTabClean();
             document.getElementById('debt-amount-input')?.focus();
         }
 
@@ -77670,6 +77990,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
         }
 
         document.addEventListener('keydown', (e) => {
+            if (e.altKey && e.key === 'F4') {
+                e.preventDefault();
+                if (typeof requestExitApplication === 'function') requestExitApplication();
+                return;
+            }
             if (!isLoggedIn) return; // kunci pintas dinonaktifkan sebelum login
             const activeTabObj = typeof globalTabs !== 'undefined' ? globalTabs.find(t => t.id === activeTabId) : null;
             if (activeTabObj && activeTabObj.kind === 'form' && activeTabObj.modalId === 'po-form-modal') {

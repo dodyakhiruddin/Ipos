@@ -1129,7 +1129,11 @@
         _lastReport = { mode: 'save', errors };
         const infoBtn = document.getElementById('ds-btn-info-proses');
         if (infoBtn) infoBtn.style.display = 'inline-flex';
-        openReportModal('save', errors);
+        if (errors.length === 0) {
+            toast('Data berhasil disimpan.', 'success');
+        } else {
+            openReportModal('save', errors);
+        }
         return errors.length === 0;
     }
 
@@ -1897,6 +1901,7 @@
         save,
         cancel,
         close,
+        isDirty: () => _dirtyIds.size > 0,
         exportExcel,
         openImportModal,
         closeImportModal,

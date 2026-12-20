@@ -386,7 +386,11 @@
             return;
         }
         const cur = st.salesTradeIns[selectedTradeInIdx];
-        if (!confirm(`Hapus catatan Tukar Tambah ${cur.id}?`)) return;
+        const msgTi = `Hapus catatan Tukar Tambah ${cur.id}?`;
+        const okTi = typeof global.showIposConfirmDialog === 'function'
+            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgTi })) === 'yes'
+            : confirm(msgTi);
+        if (!okTi) return;
         st.salesTradeIns.splice(selectedTradeInIdx, 1);
         selectedTradeInIdx = -1;
         if (typeof global.saveAppState === 'function') await global.saveAppState();
@@ -608,7 +612,11 @@
             return;
         }
         const cur = st.salesCommissionPayments[selectedKomisiIdx];
-        if (!confirm(`Hapus pembayaran komisi ${cur.id}?`)) return;
+        const msgKm = `Hapus pembayaran komisi ${cur.id}?`;
+        const okKm = typeof global.showIposConfirmDialog === 'function'
+            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgKm })) === 'yes'
+            : confirm(msgKm);
+        if (!okKm) return;
         st.salesCommissionPayments.splice(selectedKomisiIdx, 1);
         selectedKomisiIdx = -1;
         if (typeof global.saveAppState === 'function') await global.saveAppState();
@@ -860,7 +868,11 @@
             return;
         }
         const cur = st.salesDeliveries[selectedDeliveryIdx];
-        if (!confirm(`Hapus data pengiriman ${cur.id}?`)) return;
+        const msgDl = `Hapus data pengiriman ${cur.id}?`;
+        const okDl = typeof global.showIposConfirmDialog === 'function'
+            ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgDl })) === 'yes'
+            : confirm(msgDl);
+        if (!okDl) return;
         st.salesDeliveries.splice(selectedDeliveryIdx, 1);
         selectedDeliveryIdx = -1;
         if (typeof global.saveAppState === 'function') await global.saveAppState();

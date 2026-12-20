@@ -169,6 +169,42 @@ function createCashierWindow() {
     }
   });
 
+  let exitConfirmActive = false;
+  mainWindow.on('close', async (e) => {
+    if (isQuitting) return;
+    e.preventDefault();
+    if (exitConfirmActive) return;
+    exitConfirmActive = true;
+    try {
+      let dirtyTitles = [];
+      try {
+        dirtyTitles = await mainWindow.webContents.executeJavaScript(
+          'typeof window.getUnsavedTabsSummary === "function" ? window.getUnsavedTabsSummary() : []',
+          true
+        );
+      } catch (_) {}
+      const hasDirty = Array.isArray(dirtyTitles) && dirtyTitles.length > 0;
+      const msg = hasDirty
+        ? `Masih ada perubahan yang belum disimpan (${dirtyTitles.slice(0, 3).join(', ')}${dirtyTitles.length > 3 ? `, +${dirtyTitles.length - 3} tab lain` : ''}).\n\nApakah Anda yakin akan keluar dari program EraPos Profesional?`
+        : 'Apakah Anda yakin akan keluar dari program EraPos Profesional?';
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        buttons: ['Yes', 'No'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+        title: 'EraPos Profesional',
+        message: msg
+      });
+      if (response === 0) {
+        isQuitting = true;
+        mainWindow.destroy();
+      }
+    } finally {
+      exitConfirmActive = false;
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -395,8 +431,12 @@ app.whenReady().then(() => {
           label: 'Keluar',
           accelerator: 'Alt+F4',
           click: () => {
-            isQuitting = true;
-            app.quit();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.close();
+            } else {
+              isQuitting = true;
+              app.quit();
+            }
           }
         }
       ]

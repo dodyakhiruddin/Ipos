@@ -1025,7 +1025,11 @@
                     const col = getCollectionKey(sub);
                     const doc = global.appState?.[col]?.[uiState.selectedRowIdx];
                     if (!doc) return;
-                    if (!confirm(`Hapus transaksi ${doc.id}?\nStok barang akan disesuaikan kembali.`)) return;
+                    const msgDel = `Hapus transaksi ${doc.id}?\nStok barang akan disesuaikan kembali.`;
+                    const okDel = typeof global.showIposConfirmDialog === 'function'
+                        ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgDel })) === 'yes'
+                        : confirm(msgDel);
+                    if (!okDel) return;
                     let res = { ok: false };
                     if (sub === 'item_masuk') res = await global.PersediaanStore.deleteStockIn(uiState.selectedRowIdx);
                     else if (sub === 'item_keluar') res = await global.PersediaanStore.deleteStockOut(uiState.selectedRowIdx);
@@ -1161,7 +1165,11 @@
                 }
                 if (act === 'del-wh') {
                     const code = el.dataset.code || '';
-                    if (!confirm(`Hapus gudang ${code}?`)) return;
+                    const msgWh = `Hapus gudang ${code}?`;
+                    const okWh = typeof global.showIposConfirmDialog === 'function'
+                        ? (await global.showIposConfirmDialog({ type: 'confirm', buttons: 'yesno', message: msgWh })) === 'yes'
+                        : confirm(msgWh);
+                    if (!okWh) return;
                     const res = await global.PersediaanStore.deleteWarehouse(code);
                     if (res.ok) {
                         toast(`Gudang ${code} dihapus.`, 'success');
