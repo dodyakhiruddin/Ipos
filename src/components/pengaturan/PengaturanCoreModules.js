@@ -500,9 +500,9 @@
                 </div>
             </div>
 
-            <div class="bg-rose-50 border border-rose-300 text-rose-800 rounded px-3 py-2 text-[11px] leading-relaxed">
-                <i class="fas fa-exclamation-triangle mr-1"></i>
-                <b>Perhatian :</b> Tabel Analisa Kesalahan Sistem (AKS) digunakan untuk mendeteksi secara dini kesalahan input satuan, stok tidak cukup, atau nilai minus pada kartu stok. Klik salah satu baris item pada tabel atas untuk memeriksa riwayat transaksinya pada tabel bawah (mode baca-saja, tidak mengubah perhitungan FIFO).
+            <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded px-3 py-2 text-[11px] leading-relaxed">
+                <i class="fas fa-tools mr-1"></i>
+                <b>Perhatian :</b> Analisa Kesalahan Sistem (AKS) menyusun ulang seluruh mutasi masuk &amp; keluar per <b>(Item, Gudang)</b> secara kronologis hingga presisi detik (<b>YYYY-MM-DD HH:mm:ss</b>), memetakan ulang ikatan batch sesuai metode HPP item (<b>FIFO / LIFO / AVG</b>), menghitung ulang HPP penjualan, serta menyinkronkan <b>Jml Terima</b> pada Pesanan (SO/PO).
             </div>
 
             <div class="bg-white border border-slate-300 rounded overflow-hidden">
@@ -552,15 +552,17 @@
             </div>
         `;
 
-        const footerLeft = `<i class="fas fa-shield-alt mr-1 text-[#144524]"></i> Pemeriksaan Read-Only (Integritas FIFO Terjaga)`;
+        const footerLeft = `<i class="fas fa-shield-alt mr-1 text-[#144524]"></i> Mesin FIFO/LIFO/AVG Ketat (Anti-Minus Mutlak Aktif)`;
         const footerRight = `
             <button type="button" onclick="PengaturanCoreModules.openKartuStokFromAks()" class="ipos-btn px-3 py-1.5 rounded font-semibold"><i class="fas fa-clipboard-list mr-1 text-[#144524]"></i> Kartu Stok</button>
-            <button type="button" onclick="PengaturanCoreModules.runAksAnalisa()" class="bg-[#144524] hover:bg-[#0d3018] text-white px-3 py-1.5 rounded font-bold"><i class="fas fa-sync mr-1 text-[#FACC15]"></i> Proses Analisa</button>
+            <button type="button" id="pgt-aks-run-btn" onclick="PengaturanCoreModules.runAksAnalisa()" ${_aksRunning ? 'disabled' : ''} class="bg-[#144524] hover:bg-[#0d3018] disabled:opacity-60 text-white px-3 py-1.5 rounded font-bold"><i class="fas ${_aksRunning ? 'fa-spinner fa-spin' : 'fa-sync'} mr-1 text-[#FACC15]"></i> ${_aksRunning ? 'Memproses...' : 'Proses Analisa'}</button>
             <button type="button" onclick="PengaturanModule.open('modul_terbuka')" class="ipos-btn px-3 py-1.5 rounded font-semibold"><i class="fas fa-window-restore mr-1 text-[#144524]"></i> Daftar Modul Terbuka</button>
             <button type="button" onclick="PengaturanModule.close('analisa_sistem')" class="ipos-btn px-3 py-1.5 rounded font-semibold inline-flex items-center gap-1.5"><i class="ipos-close-icon"></i><span>Tutup</span></button>
         `;
-        return shellWrap('analisa_sistem', 'fa-exclamation-triangle', 'Analisa Kesalahan Sistem (Analisa Perhitungan Sistem)', 'Deteksi dini selisih stok daftar item, satuan, dan kartu stok', body, footerLeft, footerRight);
+        return shellWrap('analisa_sistem', 'fa-exclamation-triangle', 'Analisa Kesalahan Sistem (AKS)', 'Rekalkulasi kronologis batch FIFO/LIFO/AVG, HPP riil, dan saldo Jml Terima pesanan (SO/PO)', body, footerLeft, footerRight);
     }
+
+    let _aksRunning = false;
 
     function searchAks() {
         _aksState.search = document.getElementById('pgt-aks-search')?.value || '';
@@ -573,11 +575,223 @@
         global.PengaturanModule.renderPane('analisa_sistem');
     }
 
-    function runAksAnalisa() {
+    function recalcOrdersReceivedQtyForAks() {
+        const app = global.appState;
+        if (!app) return 0;
+        let updatedCount = 0;
+
+        const normKey = (v) => String(v || '').trim().toUpperCase();
+        const getLineQty = (ln) => Math.max(0, Number(ln?.qty) || 0);
+
+        const poList = Array.isArray(app.purchaseOrders) ? app.purchaseOrders : [];
+        const buyList = Array.isArray(app.purchaseRecords) ? app.purchaseRecords : [];
+        poList.forEach(po => {
+            if (!po || !po.id || normKey(po.status) === 'BATAL') return;
+            const poIdUp = normKey(po.id);
+            const receivedMap = new Map();
+            buyList.forEach(b => {
+                if (!b || normKey(b.poRef) !== poIdUp) return;
+                (Array.isArray(b.items) ? b.items : []).forEach(ln => {
+                    const ck = normKey(ln?.code);
+                    if (!ck) return;
+                    receivedMap.set(ck, (receivedMap.get(ck) || 0) + getLineQty(ln));
+                });
+            });
+            const lines = Array.isArray(po.items) ? po.items : [];
+            let allDone = lines.length > 0;
+            let anyDone = false;
+            let changed = false;
+            lines.forEach(ln => {
+                const ck = normKey(ln?.code);
+                const ordered = getLineQty(ln);
+                const rec = Math.min(ordered || Infinity, receivedMap.get(ck) || 0);
+                if (Number(ln.receivedQty) !== rec || Number(ln.qtyTerproses) !== rec) changed = true;
+                ln.receivedQty = rec;
+                ln.qtyTerproses = rec;
+                if (rec > 0) anyDone = true;
+                if (ordered > 0 && rec < ordered) allDone = false;
+            });
+            const nextStatus = allDone ? 'SELESAI' : (anyDone ? 'TERPROSES SEBAGIAN' : 'TERBUKA');
+            if (normKey(po.status) !== nextStatus) {
+                po.status = nextStatus;
+                changed = true;
+            }
+            if (changed) updatedCount++;
+        });
+
+        const soList = Array.isArray(app.salesOrders) ? app.salesOrders : [];
+        const trxList = Array.isArray(app.transactions) ? app.transactions : [];
+        soList.forEach(so => {
+            if (!so || !so.id || normKey(so.status) === 'BATAL') return;
+            const soIdUp = normKey(so.id);
+            const sentMap = new Map();
+            trxList.forEach(t => {
+                if (!t || t.module !== 'POS' || normKey(t.soRef) !== soIdUp) return;
+                (Array.isArray(t.items) ? t.items : []).forEach(ln => {
+                    const ck = normKey(ln?.code);
+                    if (!ck) return;
+                    sentMap.set(ck, (sentMap.get(ck) || 0) + getLineQty(ln));
+                });
+            });
+            const lines = Array.isArray(so.items) ? so.items : [];
+            let allDone = lines.length > 0;
+            let anyDone = false;
+            let changed = false;
+            lines.forEach(ln => {
+                const ck = normKey(ln?.code);
+                const ordered = getLineQty(ln);
+                const rec = Math.min(ordered || Infinity, sentMap.get(ck) || 0);
+                if (Number(ln.receivedQty) !== rec || Number(ln.qtyTerproses) !== rec) changed = true;
+                ln.receivedQty = rec;
+                ln.qtyTerproses = rec;
+                if (rec > 0) anyDone = true;
+                if (ordered > 0 && rec < ordered) allDone = false;
+            });
+            const nextStatus = allDone ? 'SELESAI' : (anyDone ? 'TERPROSES SEBAGIAN' : 'TERBUKA');
+            if (normKey(so.status) !== nextStatus) {
+                so.status = nextStatus;
+                changed = true;
+            }
+            if (changed) updatedCount++;
+        });
+
+        return updatedCount;
+    }
+
+    function showAksReportModal(summary) {
+        const existing = document.getElementById('pgt-aks-report-modal');
+        if (existing) existing.remove();
+
+        const deficits = Array.isArray(summary.deficitItems) ? summary.deficitItems : [];
+        const deficitTableHtml = deficits.length > 0
+            ? `
+                <div class="border border-rose-300 rounded overflow-hidden mt-3">
+                    <div class="bg-rose-50 px-3 py-1.5 font-bold text-rose-800 border-b border-rose-200 text-xs">
+                        Daftar Item yang Masih Minus (${deficits.length})
+                    </div>
+                    <div class="max-h-52 overflow-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead class="bg-slate-100 sticky top-0">
+                                <tr>
+                                    <th class="text-left px-2.5 py-1.5 border-b border-slate-200">Kode</th>
+                                    <th class="text-left px-2.5 py-1.5 border-b border-slate-200">Nama Item</th>
+                                    <th class="text-center px-2.5 py-1.5 border-b border-slate-200">Gudang</th>
+                                    <th class="text-center px-2.5 py-1.5 border-b border-slate-200">Metode</th>
+                                    <th class="text-right px-2.5 py-1.5 border-b border-slate-200">Qty Minus</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${deficits.map(d => {
+                                    const master = (global.appState?.items || []).find(it => String(it?.code || '').trim().toUpperCase() === String(d.item_code || '').trim().toUpperCase());
+                                    return `
+                                        <tr class="border-b border-slate-100 hover:bg-rose-50/40">
+                                            <td class="px-2.5 py-1.5 font-mono font-bold text-[#144524]">${esc(d.item_code)}</td>
+                                            <td class="px-2.5 py-1.5">${esc(master?.name || '-')}</td>
+                                            <td class="px-2.5 py-1.5 text-center font-mono">${esc(d.warehouse_code)}</td>
+                                            <td class="px-2.5 py-1.5 text-center font-mono">${esc(d.hpp_method || 'FIFO')}</td>
+                                            <td class="px-2.5 py-1.5 text-right font-mono font-bold text-rose-700">-${fmtNum(d.deficit_qty || 0)}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `
+            : `
+                <div class="mt-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded px-3 py-2 text-xs">
+                    <i class="fas fa-check-circle mr-1"></i> Tidak ada item bersaldo minus. Seluruh rantai batch FIFO/LIFO/AVG dalam keadaan sehat.
+                </div>
+            `;
+
+        const overlay = document.createElement('div');
+        overlay.id = 'pgt-aks-report-modal';
+        overlay.className = 'fixed inset-0 z-[9999] bg-black/45 flex items-center justify-center p-4';
+        overlay.innerHTML = `
+            <div class="bg-white border border-slate-300 rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden">
+                <div class="bg-[#144524] text-white px-4 py-2.5 flex items-center justify-between">
+                    <div class="font-bold text-sm flex items-center gap-2">
+                        <i class="fas fa-clipboard-check text-[#FACC15]"></i>
+                        <span>Laporan Proses — Analisa Kesalahan Sistem (AKS)</span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('pgt-aks-report-modal')?.remove()" class="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+                </div>
+                <div class="p-4 text-xs text-slate-800">
+                    <div class="bg-[#EBF3EE] border border-[#144524]/30 rounded px-3 py-2 font-bold text-[#144524] mb-3">
+                        <i class="fas fa-check-circle mr-1"></i> Analisa Kesalahan Sistem dan rekalkulasi FIFO selesai.
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div class="border border-slate-200 rounded p-2 bg-slate-50">
+                            <div class="text-[11px] text-slate-500">Item Diperiksa</div>
+                            <div class="text-base font-mono font-bold text-[#144524]">${fmtNum(summary.itemCount || 0)}</div>
+                        </div>
+                        <div class="border border-slate-200 rounded p-2 bg-slate-50">
+                            <div class="text-[11px] text-slate-500">Pasangan (Item, Gudang)</div>
+                            <div class="text-base font-mono font-bold text-[#144524]">${fmtNum(summary.recalculatedPairs || 0)}</div>
+                        </div>
+                        <div class="border border-slate-200 rounded p-2 bg-slate-50">
+                            <div class="text-[11px] text-slate-500">Pesanan SO/PO Diperbarui</div>
+                            <div class="text-base font-mono font-bold text-[#144524]">${fmtNum(summary.ordersUpdated || 0)}</div>
+                        </div>
+                        <div class="border border-slate-200 rounded p-2 ${deficits.length > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}">
+                            <div class="text-[11px] text-slate-500">Item Masih Minus</div>
+                            <div class="text-base font-mono font-bold ${deficits.length > 0 ? 'text-rose-700' : 'text-emerald-700'}">${fmtNum(deficits.length)}</div>
+                        </div>
+                    </div>
+                    ${deficitTableHtml}
+                </div>
+                <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex justify-end gap-2">
+                    <button type="button" onclick="document.getElementById('pgt-aks-report-modal')?.remove()" class="bg-[#144524] hover:bg-[#0d3018] text-white px-4 py-1.5 rounded font-bold text-xs">
+                        OK / Tutup
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    }
+
+    async function runAksAnalisa() {
+        if (_aksRunning) return;
+        _aksRunning = true;
         _aksState.selectedCode = '';
-        global.PengaturanStore.addActivityLog('Analisa Kesalahan Sistem', 'Edit', 'Menjalankan pemindaian ulang analisa perhitungan sistem (read-only).');
         global.PengaturanModule.renderPane('analisa_sistem');
-        toast(`Proses Analisa selesai. Ditemukan ${_aksState.rows.length} item untuk ditinjau.`, 'info');
+        try {
+            let recalcRes = { ok: true, itemCount: 0, recalculatedPairs: 0, deficitEvents: 0, deficitItems: [] };
+            if (global.FifoEngine && typeof global.FifoEngine.recalculateAllItemsFifo === 'function') {
+                recalcRes = await global.FifoEngine.recalculateAllItemsFifo('ALL', { allowDeficitScan: true });
+            }
+            if (typeof global.syncMasterItemsFromFifoMirror === 'function') {
+                global.syncMasterItemsFromFifoMirror();
+            }
+            const ordersUpdated = recalcOrdersReceivedQtyForAks();
+            if (typeof global.saveAppState === 'function') {
+                await global.saveAppState();
+            }
+            const totalItemsChecked = Math.max(
+                Number(recalcRes?.itemCount) || 0,
+                (global.appState?.items || []).filter(it => !global.FifoEngine?.isExemptItem?.(it)).length
+            );
+            const summary = {
+                itemCount: totalItemsChecked,
+                recalculatedPairs: Number(recalcRes?.recalculatedPairs) || 0,
+                deficitEvents: Number(recalcRes?.deficitEvents) || 0,
+                deficitItems: Array.isArray(recalcRes?.deficitItems) ? recalcRes.deficitItems : [],
+                ordersUpdated
+            };
+            global.PengaturanStore.addActivityLog(
+                'Analisa Kesalahan Sistem',
+                'Edit',
+                `AKS & rekalkulasi FIFO/LIFO/AVG selesai (${summary.itemCount} item, ${summary.recalculatedPairs} pasangan item-gudang, ${summary.deficitItems.length} minus, ${summary.ordersUpdated} SO/PO diperbarui).`
+            );
+            _aksRunning = false;
+            global.PengaturanModule.renderPane('analisa_sistem');
+            showAksReportModal(summary);
+            toast('Analisa Kesalahan Sistem dan rekalkulasi FIFO selesai.', 'success');
+        } catch (err) {
+            _aksRunning = false;
+            global.PengaturanModule.renderPane('analisa_sistem');
+            toast(`Gagal menjalankan AKS: ${err?.message || err}`, 'error');
+        }
     }
 
     function openKartuStokFromAks() {
@@ -721,6 +935,15 @@
                     <button type="button" onclick="PengaturanCoreModules.testCashierBeep()" class="ipos-btn px-3 py-1 rounded font-semibold">
                         <i class="fas fa-volume-up mr-1 text-[#144524]"></i> Tes Suara
                     </button>
+                </div>
+                <div class="border-t border-slate-200 pt-3">
+                    <div class="bg-[#EBF3EE] border border-[#144524]/30 rounded px-3 py-2 flex items-start gap-2.5">
+                        <input type="checkbox" disabled class="mt-0.5 cursor-not-allowed">
+                        <div class="text-[11px] leading-relaxed">
+                            <div class="font-bold text-[#144524]">Izinkan Stok Minus (Nonaktif &amp; Dikunci Permanen)</div>
+                            <div class="text-slate-600">Sesuai standar FIFO ketat iPOS 5.0, validasi anti-minus selalu aktif untuk semua transaksi keluar (kecuali item bertipe Jasa / SRV &amp; NON-INV).</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         `;

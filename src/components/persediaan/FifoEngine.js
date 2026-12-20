@@ -47,13 +47,55 @@
     }
 
     function getAllowNegativeStock() {
-        return Boolean(global.appState?.settings?.allowNegativeStock);
+        // Standar ketat iPOS 5.0: Anti-Minus dikunci permanen (Zero Tolerance).
+        return false;
     }
 
     function getMasterItem(code) {
         const ck = normCode(code);
         if (!ck) return null;
         return (global.appState?.items || []).find(i => normCode(i?.code) === ck) || null;
+    }
+
+    function normItemType(raw) {
+        const s = String(raw || 'INV').trim().toUpperCase();
+        if (s === 'SRV' || s === 'JASA' || s === 'SERVICE') return 'SRV';
+        if (s === 'NON-INV' || s === 'NONINV' || s === 'NON INVENTORY' || s === 'NON-INVENTORY' || s === 'NON-STOK') return 'NON-INV';
+        return 'INV';
+    }
+
+    function isExemptItem(itemOrCode) {
+        const item = (itemOrCode && typeof itemOrCode === 'object') ? itemOrCode : getMasterItem(itemOrCode);
+        if (!item) return false;
+        const t = normItemType(item.type || item.itemType || item.jenis);
+        return t === 'SRV' || t === 'NON-INV';
+    }
+
+    function normHppMethod(raw) {
+        const m = String(raw || 'FIFO').trim().toUpperCase();
+        if (m === 'LIFO') return 'LIFO';
+        if (m === 'AVG' || m === 'AVERAGE') return 'AVG';
+        return 'FIFO';
+    }
+
+    function getItemHppMethod(itemOrCode) {
+        const item = (itemOrCode && typeof itemOrCode === 'object') ? itemOrCode : getMasterItem(itemOrCode);
+        return normHppMethod(item?.hppSystem || item?.hppMethod || 'FIFO');
+    }
+
+    function getTimestampSecondMs(raw) {
+        const ms = Date.parse(raw);
+        if (!Number.isFinite(ms)) return 0;
+        return Math.floor(ms / 1000) * 1000;
+    }
+
+    function formatInsufficientStockMessage(itemCode, itemName, warehouseCode, available, requested) {
+        const code = normCode(itemCode);
+        const name = String(itemName || getMasterItem(code)?.name || '').trim();
+        const wh = normWh(warehouseCode);
+        const avail = roundQty(available);
+        const req = roundQty(requested);
+        return `Stok Tidak Cukup — Kode: ${code}${name ? ', Nama: ' + name : ''}, Gudang: ${wh}. Sisa stok tersedia: ${avail}, diminta: ${req}.`;
     }
 
     /**
@@ -186,10 +228,17 @@
     }
 
     function sortLayersChronologically(a, b) {
-        const ta = Date.parse(a.trx_timestamp) || 0;
-        const tb = Date.parse(b.trx_timestamp) || 0;
+        const ta = getTimestampSecondMs(a.trx_timestamp);
+        const tb = getTimestampSecondMs(b.trx_timestamp);
         if (ta !== tb) return ta - tb;
         return (Number(a.id) || 0) - (Number(b.id) || 0);
+    }
+
+    function sortLayersLifo(a, b) {
+        const ta = getTimestampSecondMs(a.trx_timestamp);
+        const tb = getTimestampSecondMs(b.trx_timestamp);
+        if (ta !== tb) return tb - ta;
+        return (Number(b.id) || 0) - (Number(a.id) || 0);
     }
 
     function isSupabaseOnlineMode() {
@@ -353,10 +402,11 @@
         const tid = getTenantId();
         const item = normCode(params.item_code);
         const wh = normWh(params.warehouse_code);
+        const master = getMasterItem(item);
         const ts = parseTsIso(params.trx_timestamp);
-        const tsMs = Date.parse(ts) || 0;
+        const tsMs = getTimestampSecondMs(ts);
         const qtyReq = roundQty(params.qty_out);
-        const allowNegative = Boolean(params.allow_negative);
+        const method = normHppMethod(params.hpp_method || getItemHppMethod(master));
         const fallbackCost = roundCost(params.fallback_unit_cost);
         const outType = normCode(params.out_type || 'PENJUALAN');
         const outDocNo = String(params.out_doc_no || '').trim();
@@ -370,27 +420,43 @@
                 normCode(sl.item_code) === item &&
                 normWh(sl.warehouse_code) === wh &&
                 roundQty(sl.qty_remaining) > 0 &&
-                (Date.parse(sl.trx_timestamp) || 0) <= tsMs
-            )
-            .sort(sortLayersChronologically);
+                getTimestampSecondMs(sl.trx_timestamp) <= tsMs
+            );
+        if (method === 'LIFO') {
+            candidates.sort(sortLayersLifo);
+        } else {
+            candidates.sort(sortLayersChronologically);
+        }
 
         const totalAvail = roundQty(candidates.reduce((s, l) => s + roundQty(l.qty_remaining), 0));
-        if (totalAvail < qtyReq && !allowNegative) {
-            const err = new Error(`Stok Item ${item} di gudang ${wh} tidak mencukupi! Tersedia: ${totalAvail}, Diminta: ${qtyReq}.`);
+        if (totalAvail < qtyReq) {
+            const err = new Error(formatInsufficientStockMessage(item, params.item_name || master?.name, wh, totalAvail, qtyReq));
             err.code = 'P0001';
             err.isFifoRuleError = true;
             throw err;
         }
 
+        let avgUnitCost = 0;
+        if (method === 'AVG' && candidates.length > 0) {
+            let sumQ = 0;
+            let sumV = 0;
+            for (const l of candidates) {
+                const rq = roundQty(l.qty_remaining);
+                sumQ += rq;
+                sumV += rq * roundCost(l.unit_cost);
+            }
+            avgUnitCost = sumQ > 0 ? roundCost(sumV / sumQ) : 0;
+        }
+
         let need = qtyReq;
         let totalHpp = 0;
-        let deficitQty = 0;
         const allocations = [];
 
         for (const layer of candidates) {
             if (need <= 0) break;
             const take = roundQty(Math.min(need, layer.qty_remaining));
-            const sub = roundCost(take * layer.unit_cost);
+            const appliedCost = method === 'AVG' ? avgUnitCost : roundCost(layer.unit_cost);
+            const sub = roundCost(take * appliedCost);
             layer.qty_remaining = roundQty(layer.qty_remaining - take);
 
             const alloc = {
@@ -404,65 +470,36 @@
                 out_detail_id: outDetailId,
                 trx_timestamp: ts,
                 qty_taken: take,
-                unit_cost: roundCost(layer.unit_cost),
+                unit_cost: appliedCost,
                 subtotal_hpp: sub,
+                hpp_method: method,
                 is_deficit: false,
                 created_at: new Date().toISOString()
             };
             fifo.stockLayerAllocations.push(alloc);
             allocations.push({
                 allocation_id: alloc.id,
+                batch_id: layer.id,
                 layer_id: layer.id,
                 source_doc_no: layer.source_doc_no,
                 qty_taken: take,
-                unit_cost: roundCost(layer.unit_cost),
+                unit_cost: appliedCost,
                 subtotal_hpp: sub,
+                hpp_method: method,
                 is_deficit: false
             });
             totalHpp += sub;
             need = roundQty(need - take);
         }
 
-        if (need > 0) {
-            deficitQty = need;
-            const sub = roundCost(deficitQty * fallbackCost);
-            const alloc = {
-                id: fifo.nextAllocId++,
-                tenant_id: tid,
-                layer_id: null,
-                item_code: item,
-                warehouse_code: wh,
-                out_type: outType,
-                out_doc_no: outDocNo,
-                out_detail_id: outDetailId,
-                trx_timestamp: ts,
-                qty_taken: deficitQty,
-                unit_cost: fallbackCost,
-                subtotal_hpp: sub,
-                is_deficit: true,
-                created_at: new Date().toISOString()
-            };
-            fifo.stockLayerAllocations.push(alloc);
-            allocations.push({
-                allocation_id: alloc.id,
-                layer_id: null,
-                source_doc_no: null,
-                qty_taken: deficitQty,
-                unit_cost: fallbackCost,
-                subtotal_hpp: sub,
-                is_deficit: true
-            });
-            totalHpp += sub;
-        }
-
         const hasNewerOut = fifo.stockLayerAllocations.some(a =>
             (!a.tenant_id || a.tenant_id === tid) &&
             normCode(a.item_code) === item &&
             normWh(a.warehouse_code) === wh &&
-            (Date.parse(a.trx_timestamp) || 0) > tsMs
+            getTimestampSecondMs(a.trx_timestamp) > tsMs
         );
         if (hasNewerOut) {
-            recalculateMirror(item, wh, allowNegative, fallbackCost);
+            recalculateMirror(item, wh, false, fallbackCost, method);
         }
 
         return {
@@ -472,21 +509,23 @@
             warehouse_code: wh,
             out_doc_no: outDocNo,
             out_detail_id: outDetailId,
+            hpp_method: method,
             total_qty: qtyReq,
             total_hpp: roundCurrency(totalHpp),
             avg_unit_cost: qtyReq > 0 ? roundCost(totalHpp / qtyReq) : 0,
-            deficit_qty: deficitQty,
+            deficit_qty: 0,
             allocations
         };
     }
 
-    function recalculateMirror(itemCode, warehouseCode, allowNegative = false, fallbackUnitCost = 0) {
+    function recalculateMirror(itemCode, warehouseCode, allowNegative = false, fallbackUnitCost = 0, hppMethod = null) {
         const fifo = ensureFifoState();
         if (!fifo) return null;
         const tid = getTenantId();
         const item = normCode(itemCode);
         const wh = normWh(warehouseCode);
         const fallbackCost = roundCost(fallbackUnitCost);
+        const method = normHppMethod(hppMethod || getItemHppMethod(item));
 
         const eventMap = new Map();
         const keptAllocs = [];
@@ -505,7 +544,7 @@
                     });
                 } else {
                     ex.qty_needed = roundQty(ex.qty_needed + Number(a.qty_taken));
-                    if (Date.parse(a.trx_timestamp) < Date.parse(ex.trx_timestamp)) ex.trx_timestamp = a.trx_timestamp;
+                    if (getTimestampSecondMs(a.trx_timestamp) < getTimestampSecondMs(ex.trx_timestamp)) ex.trx_timestamp = a.trx_timestamp;
                     if (Number(a.unit_cost) > 0 && !ex.fallback_cost) ex.fallback_cost = roundCost(a.unit_cost);
                 }
             } else {
@@ -523,8 +562,8 @@
         itemLayers.sort(sortLayersChronologically);
 
         const outEvents = Array.from(eventMap.values()).sort((a, b) => {
-            const ta = Date.parse(a.trx_timestamp) || 0;
-            const tb = Date.parse(b.trx_timestamp) || 0;
+            const ta = getTimestampSecondMs(a.trx_timestamp);
+            const tb = getTimestampSecondMs(b.trx_timestamp);
             if (ta !== tb) return ta - tb;
             const dCmp = String(a.out_doc_no || '').localeCompare(String(b.out_doc_no || ''));
             return dCmp !== 0 ? dCmp : String(a.out_detail_id || '').localeCompare(String(b.out_detail_id || ''));
@@ -533,20 +572,41 @@
         const newAllocs = [];
         const docHppMap = {};
         let deficitEvents = 0;
+        let totalDeficitQty = 0;
 
         for (const ev of outEvents) {
             let need = roundQty(ev.qty_needed);
             let evHpp = 0;
-            const evTsMs = Date.parse(ev.trx_timestamp) || 0;
+            const evTsMs = getTimestampSecondMs(ev.trx_timestamp);
 
-            for (const layer of itemLayers) {
+            const eligible = itemLayers.filter(l => roundQty(l.qty_remaining) > 0 && getTimestampSecondMs(l.trx_timestamp) <= evTsMs);
+            if (method === 'LIFO') {
+                eligible.sort(sortLayersLifo);
+            } else {
+                eligible.sort(sortLayersChronologically);
+            }
+
+            let avgCost = 0;
+            if (method === 'AVG' && eligible.length > 0) {
+                let sumQ = 0;
+                let sumV = 0;
+                for (const l of eligible) {
+                    const rq = roundQty(l.qty_remaining);
+                    sumQ += rq;
+                    sumV += rq * roundCost(l.unit_cost);
+                }
+                avgCost = sumQ > 0 ? roundCost(sumV / sumQ) : 0;
+            }
+
+            for (const layer of eligible) {
                 if (need <= 0) break;
-                if (roundQty(layer.qty_remaining) <= 0) continue;
-                if ((Date.parse(layer.trx_timestamp) || 0) > evTsMs) continue;
+                const avail = roundQty(layer.qty_remaining);
+                if (avail <= 0) continue;
 
-                const take = roundQty(Math.min(need, layer.qty_remaining));
-                const sub = roundCost(take * layer.unit_cost);
-                layer.qty_remaining = roundQty(layer.qty_remaining - take);
+                const take = roundQty(Math.min(need, avail));
+                const appliedCost = method === 'AVG' ? avgCost : roundCost(layer.unit_cost);
+                const sub = roundCost(take * appliedCost);
+                layer.qty_remaining = roundQty(avail - take);
 
                 newAllocs.push({
                     id: fifo.nextAllocId++,
@@ -559,8 +619,9 @@
                     out_detail_id: ev.out_detail_id,
                     trx_timestamp: ev.trx_timestamp,
                     qty_taken: take,
-                    unit_cost: roundCost(layer.unit_cost),
+                    unit_cost: appliedCost,
                     subtotal_hpp: sub,
+                    hpp_method: method,
                     is_deficit: false,
                     created_at: new Date().toISOString()
                 });
@@ -570,12 +631,12 @@
 
             if (need > 0) {
                 if (!allowNegative) {
-                    const err = new Error(`Rekalkulasi FIFO gagal untuk item ${item} gudang ${wh} dokumen ${ev.out_doc_no}: stok tidak mencukupi (kurang ${need}).`);
+                    const err = new Error(formatInsufficientStockMessage(item, getMasterItem(item)?.name, wh, 0, need));
                     err.code = 'P0001';
                     err.isFifoRuleError = true;
                     throw err;
                 }
-                const effCost = roundCost(fallbackCost || ev.fallback_cost || 0);
+                const effCost = roundCost(fallbackCost || ev.fallback_cost || avgCost || 0);
                 const sub = roundCost(need * effCost);
                 newAllocs.push({
                     id: fifo.nextAllocId++,
@@ -590,10 +651,12 @@
                     qty_taken: need,
                     unit_cost: effCost,
                     subtotal_hpp: sub,
+                    hpp_method: method,
                     is_deficit: true,
                     created_at: new Date().toISOString()
                 });
                 deficitEvents++;
+                totalDeficitQty = roundQty(totalDeficitQty + need);
                 evHpp += sub;
             }
 
@@ -606,8 +669,10 @@
             tenant_id: tid,
             item_code: item,
             warehouse_code: wh,
+            hpp_method: method,
             replayed_events: outEvents.length,
             deficit_events: deficitEvents,
+            deficit_qty: totalDeficitQty,
             qty_remaining: roundQty(itemLayers.reduce((s, l) => s + roundQty(l.qty_remaining), 0)),
             doc_hpp_map: docHppMap
         };
@@ -692,10 +757,12 @@
                     line.totalHpp = roundCurrency(sumHpp);
                     line.cost = sumQty > 0 ? roundCost(sumHpp / sumQty) : (Number(line.cost) || 0);
                     line.fifoAllocations = lineAllocs.map(a => ({
+                        batch_id: a.layer_id,
                         layer_id: a.layer_id,
                         qty_taken: a.qty_taken,
                         unit_cost: a.unit_cost,
                         subtotal_hpp: a.subtotal_hpp,
+                        hpp_method: a.hpp_method || getItemHppMethod(lineCode),
                         is_deficit: Boolean(a.is_deficit)
                     }));
                 }
@@ -738,12 +805,78 @@
             if (hasLayersInOtherWh) return 0;
             return wh === DEFAULT_WH ? masterStock : 0;
         }
-        const limitMs = upToIso ? Date.parse(upToIso) : Infinity;
+        const limitMs = upToIso ? getTimestampSecondMs(upToIso) : Infinity;
         return roundQty(allItemLayers.reduce((s, sl) => {
-            const slMs = Date.parse(sl.trx_timestamp) || 0;
+            const slMs = getTimestampSecondMs(sl.trx_timestamp);
             if (Number.isFinite(limitMs) && slMs > limitMs) return s;
             return s + Math.max(0, Number(sl.qty_remaining) || 0);
         }, 0));
+    }
+
+    /**
+     * Estimasi HPP satuan riil berdasarkan metode item (FIFO/LIFO/AVG) dan batch aktif
+     * untuk menampilkan peringatan opsional jika harga jual di bawah HPP.
+     */
+    function estimateBatchCostForSale(itemCode, warehouseCode, qtyRequested, unitCode = null, upToIso = null) {
+        const master = getMasterItem(itemCode);
+        if (!master || isExemptItem(master)) return { avgUnitCost: 0, totalHpp: 0, method: 'EXEMPT', available: Infinity };
+        const fifo = ensureFifoState();
+        const tid = getTenantId();
+        const ck = normCode(itemCode);
+        const wh = normWh(warehouseCode);
+        const method = getItemHppMethod(master);
+        const baseQty = toBaseQty(qtyRequested, unitCode || master.unit || 'PCS', master);
+        const factor = Math.max(1, getUnitConversionFactor(master, unitCode || master.unit || 'PCS'));
+        const limitMs = upToIso ? getTimestampSecondMs(upToIso) : Infinity;
+
+        if (!fifo) {
+            const c = roundCost(master.cost || 0) * factor;
+            return { avgUnitCost: c, totalHpp: c * Math.max(0, Number(qtyRequested) || 0), method, available: Number(master.stock) || 0 };
+        }
+
+        const candidates = fifo.stockLayers
+            .filter(sl =>
+                (!sl.tenant_id || sl.tenant_id === tid) &&
+                normCode(sl.item_code) === ck &&
+                normWh(sl.warehouse_code) === wh &&
+                roundQty(sl.qty_remaining) > 0 &&
+                (!Number.isFinite(limitMs) || getTimestampSecondMs(sl.trx_timestamp) <= limitMs)
+            );
+        if (method === 'LIFO') {
+            candidates.sort(sortLayersLifo);
+        } else {
+            candidates.sort(sortLayersChronologically);
+        }
+        const avail = roundQty(candidates.reduce((s, l) => s + roundQty(l.qty_remaining), 0));
+        if (candidates.length === 0 || baseQty <= 0) {
+            const c = roundCost(master.cost || 0) * factor;
+            return { avgUnitCost: c, totalHpp: 0, method, available: avail };
+        }
+
+        if (method === 'AVG') {
+            let sumQ = 0;
+            let sumV = 0;
+            for (const l of candidates) {
+                const rq = roundQty(l.qty_remaining);
+                sumQ += rq;
+                sumV += rq * roundCost(l.unit_cost);
+            }
+            const avgBase = sumQ > 0 ? roundCost(sumV / sumQ) : roundCost(master.cost || 0);
+            return { avgUnitCost: roundCost(avgBase * factor), totalHpp: roundCurrency(avgBase * baseQty), method, available: avail };
+        }
+
+        let need = baseQty;
+        let tot = 0;
+        let taken = 0;
+        for (const l of candidates) {
+            if (need <= 0) break;
+            const take = roundQty(Math.min(need, l.qty_remaining));
+            tot += take * roundCost(l.unit_cost);
+            taken += take;
+            need = roundQty(need - take);
+        }
+        const avgBase = taken > 0 ? roundCost(tot / taken) : roundCost(master.cost || 0);
+        return { avgUnitCost: roundCost(avgBase * factor), totalHpp: roundCurrency(tot), method, available: avail };
     }
 
     async function assertPeriodOpen(trxTimestamp) {
@@ -781,6 +914,9 @@
                 ? roundCost(opts.unitCost / Math.max(1, getUnitConversionFactor(master, unitCode)))
                 : roundCost(master?.cost || 0));
 
+        if (isExemptItem(master)) {
+            return { ok: true, skipped: true, exempt: true };
+        }
         const payload = {
             tenant_id: tid,
             item_code: item,
@@ -791,7 +927,8 @@
             trx_timestamp: parseTsIso(opts.trxTimestamp || opts.trx_timestamp),
             qty_in: qtyIn,
             unit_cost: unitCost,
-            allow_negative: opts.allowNegative !== undefined ? Boolean(opts.allowNegative) : getAllowNegativeStock()
+            hpp_method: getItemHppMethod(master),
+            allow_negative: false
         };
 
         assertPeriodOpenMirror(payload.trx_timestamp);
@@ -855,18 +992,24 @@
             return { ok: true, total_qty: 0, total_hpp: 0, avg_unit_cost: 0, deficit_qty: 0, allocations: [] };
         }
 
-        const allowNegative = opts.allowNegative !== undefined ? Boolean(opts.allowNegative) : getAllowNegativeStock();
+        if (isExemptItem(master)) {
+            return { ok: true, exempt: true, total_qty: 0, total_hpp: 0, avg_unit_cost: 0, deficit_qty: 0, allocations: [] };
+        }
+        const hppMethod = getItemHppMethod(master);
+        const allowNegative = false;
         const fallbackCost = roundCost(opts.fallbackUnitCost ?? opts.fallback_unit_cost ?? master?.cost ?? 0);
 
         const payload = {
             tenant_id: tid,
             item_code: item,
+            item_name: master?.name || opts.itemName || '',
             warehouse_code: wh,
             out_type: normCode(opts.outType || opts.out_type || 'PENJUALAN'),
             out_doc_no: String(opts.outDocNo || opts.out_doc_no || '').trim(),
             out_detail_id: String(opts.outDetailId || opts.out_detail_id || `${opts.outDocNo || ''}#${item}`).trim(),
             trx_timestamp: parseTsIso(opts.trxTimestamp || opts.trx_timestamp),
             qty_out: qtyOut,
+            hpp_method: hppMethod,
             allow_negative: allowNegative,
             fallback_unit_cost: fallbackCost
         };
@@ -885,8 +1028,9 @@
                     p_out_detail_id: payload.out_detail_id,
                     p_trx_timestamp: payload.trx_timestamp,
                     p_qty_out: payload.qty_out,
-                    p_allow_negative: payload.allow_negative,
-                    p_fallback_unit_cost: payload.fallback_unit_cost
+                    p_allow_negative: false,
+                    p_fallback_unit_cost: payload.fallback_unit_cost,
+                    p_hpp_method: hppMethod
                 });
             } catch (e) {
                 const info = classifyError(e);
@@ -953,7 +1097,8 @@
         const item = normCode(itemCode);
         const wh = normWh(warehouseCode);
         const master = getMasterItem(item);
-        const allowNegative = getAllowNegativeStock();
+        const hppMethod = getItemHppMethod(master);
+        const allowNegative = false;
         const fallbackCost = roundCost(fallbackUnitCost ?? master?.cost ?? 0);
 
         let remoteRes = null;
@@ -964,7 +1109,8 @@
                     p_item_code: item,
                     p_warehouse_code: wh,
                     p_allow_negative: allowNegative,
-                    p_fallback_unit_cost: fallbackCost
+                    p_fallback_unit_cost: fallbackCost,
+                    p_hpp_method: hppMethod
                 });
             } catch (e) {
                 const info = classifyError(e);
@@ -978,13 +1124,14 @@
                 item_code: item,
                 warehouse_code: wh,
                 allow_negative: allowNegative,
-                fallback_unit_cost: fallbackCost
+                fallback_unit_cost: fallbackCost,
+                hpp_method: hppMethod
             });
             await refreshMirrorFromLocalServer();
         } catch (e) {
             const info = classifyError(e);
             if (info.isRule) throw e;
-            localRes = recalculateMirror(item, wh, allowNegative, fallbackCost);
+            localRes = recalculateMirror(item, wh, allowNegative, fallbackCost, hppMethod);
         }
 
         const effective = remoteRes || localRes;
@@ -1430,19 +1577,21 @@
         return map;
     }
 
-    async function recalculateAllItemsFifo(warehouseCode = 'ALL') {
+    async function recalculateAllItemsFifo(warehouseCode = 'ALL', opts = {}) {
         const fifo = ensureFifoState();
         if (!fifo) return { ok: false, error: 'State FIFO tidak tersedia.' };
         const tid = getTenantId();
         const whFilterRaw = String(warehouseCode || 'ALL').trim().toUpperCase();
         const isAll = !whFilterRaw || whFilterRaw === 'ALL' || whFilterRaw === 'SEMUA';
-        const allowNegative = getAllowNegativeStock();
+        // Untuk AKS (scan defisit menyeluruh), allowDeficitScan boleh true agar seluruh item selesai diproses & dilaporkan.
+        const allowNegative = Boolean(opts && opts.allowDeficitScan);
 
         try { await flushPendingSyncOps(); } catch (_) {}
 
         const docTimestamps = buildDocTimestampMapFromAppState();
         const pairSet = new Set();
         const fallbackCosts = {};
+        const hppMethods = {};
         (fifo.stockLayers || []).forEach(sl => {
             if (sl.tenant_id && sl.tenant_id !== tid) return;
             const dk = String(sl.source_doc_no || '').trim();
@@ -1450,11 +1599,11 @@
             const item = normCode(sl.item_code);
             const wh = normWh(sl.warehouse_code);
             if (!item || (!isAll && wh !== whFilterRaw)) return;
+            const m = getMasterItem(item);
+            if (isExemptItem(m)) return;
             pairSet.add(`${item}::${wh}`);
-            if (fallbackCosts[item] === undefined) {
-                const m = getMasterItem(item);
-                fallbackCosts[item] = roundCost(m?.cost || 0);
-            }
+            if (fallbackCosts[item] === undefined) fallbackCosts[item] = roundCost(m?.cost || 0);
+            if (!hppMethods[item]) hppMethods[item] = getItemHppMethod(m);
         });
         (fifo.stockLayerAllocations || []).forEach(al => {
             if (al.tenant_id && al.tenant_id !== tid) return;
@@ -1463,11 +1612,11 @@
             const item = normCode(al.item_code);
             const wh = normWh(al.warehouse_code);
             if (!item || (!isAll && wh !== whFilterRaw)) return;
+            const m = getMasterItem(item);
+            if (isExemptItem(m)) return;
             pairSet.add(`${item}::${wh}`);
-            if (fallbackCosts[item] === undefined) {
-                const m = getMasterItem(item);
-                fallbackCosts[item] = roundCost(m?.cost || 0);
-            }
+            if (fallbackCosts[item] === undefined) fallbackCosts[item] = roundCost(m?.cost || 0);
+            if (!hppMethods[item]) hppMethods[item] = getItemHppMethod(m);
         });
 
         let localRes = null;
@@ -1476,20 +1625,32 @@
                 warehouse_code: isAll ? 'ALL' : whFilterRaw,
                 allow_negative: allowNegative,
                 fallback_costs: fallbackCosts,
+                hpp_methods: hppMethods,
                 doc_timestamps: docTimestamps
             });
             await refreshMirrorFromLocalServer();
         } catch (_) {
             const combinedHpp = {};
+            const deficitItems = [];
             let deficitEvents = 0;
             let recalculatedPairs = 0;
             for (const pair of pairSet) {
                 const [item, wh] = pair.split('::');
                 try {
-                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0);
+                    const r = recalculateMirror(item, wh, allowNegative, fallbackCosts[item] || 0, hppMethods[item] || 'FIFO');
                     if (r) {
                         recalculatedPairs++;
                         deficitEvents += Number(r.deficit_events) || 0;
+                        if (r.deficit_events > 0 || r.deficit_qty > 0) {
+                            deficitItems.push({
+                                item_code: item,
+                                warehouse_code: wh,
+                                hpp_method: r.hpp_method || hppMethods[item] || 'FIFO',
+                                deficit_events: r.deficit_events,
+                                deficit_qty: r.deficit_qty || 0,
+                                qty_remaining: r.qty_remaining
+                            });
+                        }
                         for (const [docNo, v] of Object.entries(r.doc_hpp_map || {})) {
                             combinedHpp[docNo] = roundCurrency((combinedHpp[docNo] || 0) + (Number(v) || 0));
                         }
@@ -1500,6 +1661,7 @@
                 ok: true,
                 recalculated_pairs: recalculatedPairs,
                 deficit_events: deficitEvents,
+                deficit_items: deficitItems,
                 doc_hpp_map: combinedHpp
             };
         }
@@ -1513,7 +1675,8 @@
                         p_item_code: item,
                         p_warehouse_code: wh,
                         p_allow_negative: allowNegative,
-                        p_fallback_unit_cost: fallbackCosts[item] || 0
+                        p_fallback_unit_cost: fallbackCosts[item] || 0,
+                        p_hpp_method: hppMethods[item] || 'FIFO'
                     });
                 } catch (_) {}
             }
@@ -1526,8 +1689,9 @@
         return {
             ok: true,
             recalculatedPairs: Number(localRes?.recalculated_pairs) || pairSet.size,
-            itemCount: pairSet.size,
+            itemCount: new Set(Array.from(pairSet).map(p => p.split('::')[0])).size,
             deficitEvents: Number(localRes?.deficit_events) || 0,
+            deficitItems: Array.isArray(localRes?.deficit_items) ? localRes.deficit_items : [],
             docHppMap: localRes?.doc_hpp_map || {}
         };
     }
@@ -3070,6 +3234,12 @@
         getTenantId,
         getWarehouseCode: normWh,
         getAllowNegativeStock,
+        isExemptItem,
+        normItemType,
+        getItemHppMethod,
+        normHppMethod,
+        formatInsufficientStockMessage,
+        estimateBatchCostForSale,
         getUnitConversionFactor,
         toBaseQty,
         calcBaseUnitCost,

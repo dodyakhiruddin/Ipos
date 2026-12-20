@@ -51,8 +51,12 @@ CREATE TABLE IF NOT EXISTS stock_layer_allocations (
     unit_cost NUMERIC(18, 4) NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
     subtotal_hpp NUMERIC(18, 4) NOT NULL DEFAULT 0 CHECK (subtotal_hpp >= 0),
     is_deficit BOOLEAN NOT NULL DEFAULT FALSE,
+    hpp_method VARCHAR(10) NOT NULL DEFAULT 'FIFO',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE stock_layer_allocations
+    ADD COLUMN IF NOT EXISTS hpp_method VARCHAR(10) NOT NULL DEFAULT 'FIFO';
 
 CREATE INDEX IF NOT EXISTS idx_stock_layer_alloc_out_doc
     ON stock_layer_allocations (tenant_id, out_doc_no, out_detail_id);
@@ -156,7 +160,8 @@ CREATE OR REPLACE FUNCTION rpc_recalculate_item_fifo(
     p_item_code TEXT,
     p_warehouse_code TEXT DEFAULT 'UTM',
     p_allow_negative BOOLEAN DEFAULT FALSE,
-    p_fallback_unit_cost NUMERIC DEFAULT 0
+    p_fallback_unit_cost NUMERIC DEFAULT 0,
+    p_hpp_method TEXT DEFAULT 'FIFO'
 ) RETURNS JSONB
 LANGUAGE plpgsql
 AS $$
@@ -165,15 +170,19 @@ DECLARE
     v_item TEXT := UPPER(BTRIM(COALESCE(p_item_code, '')));
     v_wh TEXT := COALESCE(NULLIF(UPPER(BTRIM(p_warehouse_code)), ''), 'UTM');
     v_fallback_cost NUMERIC(18, 4) := GREATEST(0, COALESCE(p_fallback_unit_cost, 0));
+    v_method TEXT := UPPER(BTRIM(COALESCE(NULLIF(p_hpp_method, ''), 'FIFO')));
 
     v_out_event RECORD;
     v_layer RECORD;
     v_need NUMERIC(18, 4);
     v_take NUMERIC(18, 4);
     v_sub NUMERIC(18, 4);
+    v_avg_cost NUMERIC(18, 4) := 0;
+    v_applied_cost NUMERIC(18, 4) := 0;
     v_replayed_events INT := 0;
     v_total_remaining NUMERIC(18, 4) := 0;
     v_deficit_events INT := 0;
+    v_total_deficit_qty NUMERIC(18, 4) := 0;
     v_doc_hpp_map JSONB := '{}'::jsonb;
     v_prev_doc_hpp NUMERIC(18, 4);
     v_event_hpp NUMERIC(18, 4);
@@ -181,6 +190,8 @@ BEGIN
     IF v_item = '' THEN
         RAISE EXCEPTION 'Kode barang wajib diisi untuk rekalkulasi FIFO.' USING ERRCODE = 'P0001';
     END IF;
+    IF v_method = 'AVERAGE' THEN v_method := 'AVG'; END IF;
+    IF v_method NOT IN ('FIFO', 'LIFO', 'AVG') THEN v_method := 'FIFO'; END IF;
 
     -- Kunci seluruh layer & alokasi barang+gudang ini secara atomik
     PERFORM 1 FROM stock_layers sl
@@ -226,14 +237,28 @@ BEGIN
        AND UPPER(sl.item_code) = v_item
        AND UPPER(sl.warehouse_code) = v_wh;
 
-    -- Replay seluruh transaksi keluar urut kronologis
+    -- Replay seluruh transaksi keluar urut kronologis (presisi detik)
     FOR v_out_event IN
         SELECT * FROM _tmp_fifo_out_events
-         ORDER BY trx_timestamp ASC, out_doc_no ASC, out_detail_id ASC
+         ORDER BY date_trunc('second', trx_timestamp) ASC, out_doc_no ASC, out_detail_id ASC
     LOOP
         v_need := v_out_event.qty_needed;
         v_event_hpp := 0;
+        v_avg_cost := 0;
         v_replayed_events := v_replayed_events + 1;
+
+        IF v_method = 'AVG' THEN
+            SELECT CASE WHEN COALESCE(SUM(sl.qty_remaining), 0) > 0
+                        THEN ROUND(SUM(sl.qty_remaining * sl.unit_cost) / SUM(sl.qty_remaining), 4)
+                        ELSE 0 END
+              INTO v_avg_cost
+              FROM stock_layers sl
+             WHERE sl.tenant_id = v_tenant
+               AND UPPER(sl.item_code) = v_item
+               AND UPPER(sl.warehouse_code) = v_wh
+               AND sl.qty_remaining > 0
+               AND date_trunc('second', sl.trx_timestamp) <= date_trunc('second', v_out_event.trx_timestamp);
+        END IF;
 
         FOR v_layer IN
             SELECT sl.id, sl.qty_remaining, sl.unit_cost
@@ -242,13 +267,18 @@ BEGIN
                AND UPPER(sl.item_code) = v_item
                AND UPPER(sl.warehouse_code) = v_wh
                AND sl.qty_remaining > 0
-               AND sl.trx_timestamp <= v_out_event.trx_timestamp
-             ORDER BY sl.trx_timestamp ASC, sl.id ASC
+               AND date_trunc('second', sl.trx_timestamp) <= date_trunc('second', v_out_event.trx_timestamp)
+             ORDER BY
+               CASE WHEN v_method = 'LIFO' THEN date_trunc('second', sl.trx_timestamp) END DESC,
+               CASE WHEN v_method = 'LIFO' THEN sl.id END DESC,
+               CASE WHEN v_method <> 'LIFO' THEN date_trunc('second', sl.trx_timestamp) END ASC,
+               CASE WHEN v_method <> 'LIFO' THEN sl.id END ASC
              FOR UPDATE
         LOOP
             EXIT WHEN v_need <= 0;
             v_take := LEAST(v_need, v_layer.qty_remaining);
-            v_sub := ROUND(v_take * v_layer.unit_cost, 4);
+            v_applied_cost := CASE WHEN v_method = 'AVG' THEN v_avg_cost ELSE v_layer.unit_cost END;
+            v_sub := ROUND(v_take * v_applied_cost, 4);
 
             UPDATE stock_layers
                SET qty_remaining = qty_remaining - v_take
@@ -257,11 +287,11 @@ BEGIN
             INSERT INTO stock_layer_allocations (
                 tenant_id, layer_id, item_code, warehouse_code,
                 out_type, out_doc_no, out_detail_id, trx_timestamp,
-                qty_taken, unit_cost, subtotal_hpp, is_deficit
+                qty_taken, unit_cost, subtotal_hpp, is_deficit, hpp_method
             ) VALUES (
                 v_tenant, v_layer.id, v_item, v_wh,
                 v_out_event.out_type, v_out_event.out_doc_no, v_out_event.out_detail_id, v_out_event.trx_timestamp,
-                v_take, v_layer.unit_cost, v_sub, FALSE
+                v_take, v_applied_cost, v_sub, FALSE, v_method
             );
 
             v_need := v_need - v_take;
@@ -271,22 +301,24 @@ BEGIN
         -- Jika stok masih kurang setelah layer <= trx_timestamp habis
         IF v_need > 0 THEN
             IF NOT COALESCE(p_allow_negative, FALSE) THEN
-                RAISE EXCEPTION 'Rekalkulasi FIFO gagal untuk item % gudang % pada dokumen %: stok tidak mencukupi (kurang %).',
-                    v_item, v_wh, v_out_event.out_doc_no, v_need
+                RAISE EXCEPTION 'Stok Tidak Cukup — Rekalkulasi % gagal untuk item % gudang % pada dokumen % (kurang %).',
+                    v_method, v_item, v_wh, v_out_event.out_doc_no, v_need
                     USING ERRCODE = 'P0001';
             END IF;
 
-            v_sub := ROUND(v_need * COALESCE(NULLIF(v_fallback_cost, 0), v_out_event.fallback_cost, 0), 4);
+            v_applied_cost := COALESCE(NULLIF(v_fallback_cost, 0), NULLIF(v_out_event.fallback_cost, 0), v_avg_cost, 0);
+            v_sub := ROUND(v_need * v_applied_cost, 4);
             INSERT INTO stock_layer_allocations (
                 tenant_id, layer_id, item_code, warehouse_code,
                 out_type, out_doc_no, out_detail_id, trx_timestamp,
-                qty_taken, unit_cost, subtotal_hpp, is_deficit
+                qty_taken, unit_cost, subtotal_hpp, is_deficit, hpp_method
             ) VALUES (
                 v_tenant, NULL, v_item, v_wh,
                 v_out_event.out_type, v_out_event.out_doc_no, v_out_event.out_detail_id, v_out_event.trx_timestamp,
-                v_need, COALESCE(NULLIF(v_fallback_cost, 0), v_out_event.fallback_cost, 0), v_sub, TRUE
+                v_need, v_applied_cost, v_sub, TRUE, v_method
             );
             v_deficit_events := v_deficit_events + 1;
+            v_total_deficit_qty := v_total_deficit_qty + v_need;
             v_event_hpp := v_event_hpp + v_sub;
         END IF;
 
@@ -311,8 +343,10 @@ BEGIN
         'tenant_id', v_tenant,
         'item_code', v_item,
         'warehouse_code', v_wh,
+        'hpp_method', v_method,
         'replayed_events', v_replayed_events,
         'deficit_events', v_deficit_events,
+        'deficit_qty', v_total_deficit_qty,
         'qty_remaining', v_total_remaining,
         'doc_hpp_map', v_doc_hpp_map
     );
@@ -414,7 +448,8 @@ CREATE OR REPLACE FUNCTION rpc_consume_fifo(
     p_trx_timestamp TIMESTAMPTZ DEFAULT NOW(),
     p_qty_out NUMERIC DEFAULT 0,
     p_allow_negative BOOLEAN DEFAULT FALSE,
-    p_fallback_unit_cost NUMERIC DEFAULT 0
+    p_fallback_unit_cost NUMERIC DEFAULT 0,
+    p_hpp_method TEXT DEFAULT 'FIFO'
 ) RETURNS JSONB
 LANGUAGE plpgsql
 AS $$
@@ -428,11 +463,14 @@ DECLARE
     v_ts TIMESTAMPTZ := COALESCE(p_trx_timestamp, NOW());
     v_qty_req NUMERIC(18, 4) := COALESCE(p_qty_out, 0);
     v_fallback_cost NUMERIC(18, 4) := GREATEST(0, COALESCE(p_fallback_unit_cost, 0));
+    v_method TEXT := UPPER(BTRIM(COALESCE(NULLIF(p_hpp_method, ''), 'FIFO')));
 
     v_total_avail NUMERIC(18, 4) := 0;
     v_need NUMERIC(18, 4);
     v_take NUMERIC(18, 4);
     v_sub NUMERIC(18, 4);
+    v_avg_cost NUMERIC(18, 4) := 0;
+    v_applied_cost NUMERIC(18, 4) := 0;
     v_total_hpp NUMERIC(18, 4) := 0;
     v_deficit_qty NUMERIC(18, 4) := 0;
     v_alloc_id BIGINT;
@@ -446,26 +484,31 @@ BEGIN
     IF v_qty_req <= 0 THEN
         RAISE EXCEPTION 'Kuantitas keluar FIFO harus lebih besar dari 0.' USING ERRCODE = 'P0001';
     END IF;
+    IF v_method = 'AVERAGE' THEN v_method := 'AVG'; END IF;
+    IF v_method NOT IN ('FIFO', 'LIFO', 'AVG') THEN v_method := 'FIFO'; END IF;
 
     PERFORM rpc_assert_period_open(v_tenant, v_ts);
 
-    -- Kunci seluruh layer aktif milik barang & gudang ini terlebih dahulu
-    SELECT COALESCE(SUM(sl.qty_remaining), 0)
-      INTO v_total_avail
+    -- Kunci seluruh layer aktif milik barang & gudang ini terlebih dahulu (presisi detik)
+    SELECT COALESCE(SUM(sl.qty_remaining), 0),
+           CASE WHEN COALESCE(SUM(sl.qty_remaining), 0) > 0
+                THEN ROUND(SUM(sl.qty_remaining * sl.unit_cost) / SUM(sl.qty_remaining), 4)
+                ELSE 0 END
+      INTO v_total_avail, v_avg_cost
       FROM (
-          SELECT qty_remaining
+          SELECT qty_remaining, unit_cost
             FROM stock_layers
            WHERE tenant_id = v_tenant
              AND UPPER(item_code) = v_item
              AND UPPER(warehouse_code) = v_wh
              AND qty_remaining > 0
-             AND trx_timestamp <= v_ts
-           ORDER BY trx_timestamp ASC, id ASC
+             AND date_trunc('second', trx_timestamp) <= date_trunc('second', v_ts)
+           ORDER BY date_trunc('second', trx_timestamp) ASC, id ASC
            FOR UPDATE
       ) sl;
 
-    IF v_total_avail < v_qty_req AND NOT COALESCE(p_allow_negative, FALSE) THEN
-        RAISE EXCEPTION 'Stok Item % di gudang % tidak mencukupi! Tersedia: %, Diminta: %.',
+    IF v_total_avail < v_qty_req THEN
+        RAISE EXCEPTION 'Stok Tidak Cukup — Kode: %, Gudang: %. Sisa stok tersedia: %, diminta: %.',
             v_item, v_wh, v_total_avail, v_qty_req
             USING ERRCODE = 'P0001';
     END IF;
@@ -479,12 +522,17 @@ BEGIN
            AND UPPER(item_code) = v_item
            AND UPPER(warehouse_code) = v_wh
            AND qty_remaining > 0
-           AND trx_timestamp <= v_ts
-         ORDER BY trx_timestamp ASC, id ASC
+           AND date_trunc('second', trx_timestamp) <= date_trunc('second', v_ts)
+         ORDER BY
+           CASE WHEN v_method = 'LIFO' THEN date_trunc('second', trx_timestamp) END DESC,
+           CASE WHEN v_method = 'LIFO' THEN id END DESC,
+           CASE WHEN v_method <> 'LIFO' THEN date_trunc('second', trx_timestamp) END ASC,
+           CASE WHEN v_method <> 'LIFO' THEN id END ASC
     LOOP
         EXIT WHEN v_need <= 0;
         v_take := LEAST(v_need, v_layer.qty_remaining);
-        v_sub := ROUND(v_take * v_layer.unit_cost, 4);
+        v_applied_cost := CASE WHEN v_method = 'AVG' THEN v_avg_cost ELSE v_layer.unit_cost END;
+        v_sub := ROUND(v_take * v_applied_cost, 4);
 
         UPDATE stock_layers
            SET qty_remaining = qty_remaining - v_take
@@ -493,56 +541,29 @@ BEGIN
         INSERT INTO stock_layer_allocations (
             tenant_id, layer_id, item_code, warehouse_code,
             out_type, out_doc_no, out_detail_id, trx_timestamp,
-            qty_taken, unit_cost, subtotal_hpp, is_deficit
+            qty_taken, unit_cost, subtotal_hpp, is_deficit, hpp_method
         ) VALUES (
             v_tenant, v_layer.id, v_item, v_wh,
             v_out_type, v_doc_no, v_detail_id, v_ts,
-            v_take, v_layer.unit_cost, v_sub, FALSE
+            v_take, v_applied_cost, v_sub, FALSE, v_method
         )
         RETURNING id INTO v_alloc_id;
 
         v_allocs := v_allocs || jsonb_build_array(jsonb_build_object(
             'allocation_id', v_alloc_id,
+            'batch_id', v_layer.id,
             'layer_id', v_layer.id,
             'source_doc_no', v_layer.source_doc_no,
             'qty_taken', v_take,
-            'unit_cost', v_layer.unit_cost,
+            'unit_cost', v_applied_cost,
             'subtotal_hpp', v_sub,
+            'hpp_method', v_method,
             'is_deficit', FALSE
         ));
 
         v_total_hpp := v_total_hpp + v_sub;
         v_need := v_need - v_take;
     END LOOP;
-
-    -- Tangani porsi minus bila pengaturan Izinkan Stok Minus aktif
-    IF v_need > 0 THEN
-        v_deficit_qty := v_need;
-        v_sub := ROUND(v_deficit_qty * v_fallback_cost, 4);
-
-        INSERT INTO stock_layer_allocations (
-            tenant_id, layer_id, item_code, warehouse_code,
-            out_type, out_doc_no, out_detail_id, trx_timestamp,
-            qty_taken, unit_cost, subtotal_hpp, is_deficit
-        ) VALUES (
-            v_tenant, NULL, v_item, v_wh,
-            v_out_type, v_doc_no, v_detail_id, v_ts,
-            v_deficit_qty, v_fallback_cost, v_sub, TRUE
-        )
-        RETURNING id INTO v_alloc_id;
-
-        v_allocs := v_allocs || jsonb_build_array(jsonb_build_object(
-            'allocation_id', v_alloc_id,
-            'layer_id', NULL,
-            'source_doc_no', NULL,
-            'qty_taken', v_deficit_qty,
-            'unit_cost', v_fallback_cost,
-            'subtotal_hpp', v_sub,
-            'is_deficit', TRUE
-        ));
-
-        v_total_hpp := v_total_hpp + v_sub;
-    END IF;
 
     -- Jika transaksi keluar ini disisipkan dengan tanggal mundur sebelum transaksi keluar lain
     SELECT EXISTS (
@@ -551,11 +572,11 @@ BEGIN
          WHERE a.tenant_id = v_tenant
            AND UPPER(a.item_code) = v_item
            AND UPPER(a.warehouse_code) = v_wh
-           AND a.trx_timestamp > v_ts
+           AND date_trunc('second', a.trx_timestamp) > date_trunc('second', v_ts)
     ) INTO v_has_newer_out;
 
     IF v_has_newer_out THEN
-        PERFORM rpc_recalculate_item_fifo(v_tenant, v_item, v_wh, p_allow_negative, v_fallback_cost);
+        PERFORM rpc_recalculate_item_fifo(v_tenant, v_item, v_wh, FALSE, v_fallback_cost, v_method);
     END IF;
 
     RETURN jsonb_build_object(
@@ -565,6 +586,7 @@ BEGIN
         'warehouse_code', v_wh,
         'out_doc_no', v_doc_no,
         'out_detail_id', v_detail_id,
+        'hpp_method', v_method,
         'total_qty', v_qty_req,
         'total_hpp', ROUND(v_total_hpp, 2),
         'avg_unit_cost', CASE WHEN v_qty_req > 0 THEN ROUND(v_total_hpp / v_qty_req, 4) ELSE 0 END,

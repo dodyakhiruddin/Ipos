@@ -165,17 +165,37 @@ function assertPeriodOpen(store, tid, trxTimestamp) {
   }
 }
 
+function normHppMethod(raw) {
+  const m = String(raw || 'FIFO').trim().toUpperCase();
+  if (m === 'LIFO' || m === 'AVG' || m === 'AVERAGE') return m === 'AVERAGE' ? 'AVG' : m;
+  return 'FIFO';
+}
+
+function getTimestampSecondMs(raw) {
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return 0;
+  return Math.floor(ms / 1000) * 1000;
+}
+
 function sortLayersChronologically(a, b) {
-  const ta = Date.parse(a.trx_timestamp) || 0;
-  const tb = Date.parse(b.trx_timestamp) || 0;
+  const ta = getTimestampSecondMs(a.trx_timestamp);
+  const tb = getTimestampSecondMs(b.trx_timestamp);
   if (ta !== tb) return ta - tb;
   return (Number(a.id) || 0) - (Number(b.id) || 0);
 }
 
-function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNegative = false, fallbackUnitCost = 0) {
+function sortLayersLifo(a, b) {
+  const ta = getTimestampSecondMs(a.trx_timestamp);
+  const tb = getTimestampSecondMs(b.trx_timestamp);
+  if (ta !== tb) return tb - ta;
+  return (Number(b.id) || 0) - (Number(a.id) || 0);
+}
+
+function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNegative = false, fallbackUnitCost = 0, hppMethod = 'FIFO') {
   const item = normCode(itemCode);
   const wh = normWarehouse(warehouseCode);
   const fallbackCost = roundCost(fallbackUnitCost);
+  const method = normHppMethod(hppMethod);
 
   // Kumpulkan event keluar unik untuk (tenant, item, wh)
   const eventMap = new Map();
@@ -195,7 +215,7 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
         });
       } else {
         existing.qty_needed = roundQty(existing.qty_needed + Number(a.qty_taken));
-        if (Date.parse(a.trx_timestamp) < Date.parse(existing.trx_timestamp)) {
+        if (getTimestampSecondMs(a.trx_timestamp) < getTimestampSecondMs(existing.trx_timestamp)) {
           existing.trx_timestamp = a.trx_timestamp;
         }
         if (Number(a.unit_cost) > 0 && !existing.fallback_cost) {
@@ -218,8 +238,8 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
   itemLayers.sort(sortLayersChronologically);
 
   const outEvents = Array.from(eventMap.values()).sort((a, b) => {
-    const ta = Date.parse(a.trx_timestamp) || 0;
-    const tb = Date.parse(b.trx_timestamp) || 0;
+    const ta = getTimestampSecondMs(a.trx_timestamp);
+    const tb = getTimestampSecondMs(b.trx_timestamp);
     if (ta !== tb) return ta - tb;
     const dCmp = String(a.out_doc_no || '').localeCompare(String(b.out_doc_no || ''));
     if (dCmp !== 0) return dCmp;
@@ -228,23 +248,47 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
 
   const newAllocs = [];
   const docHppMap = {};
+  const docAllocMap = {};
   let deficitEvents = 0;
+  let totalDeficitQty = 0;
 
   for (const ev of outEvents) {
     let need = roundQty(ev.qty_needed);
     let evHpp = 0;
-    const evTsMs = Date.parse(ev.trx_timestamp) || 0;
+    const evTsMs = getTimestampSecondMs(ev.trx_timestamp);
 
-    for (const layer of itemLayers) {
+    const eligibleLayers = itemLayers
+      .filter(layer => roundQty(layer.qty_remaining) > 0 && getTimestampSecondMs(layer.trx_timestamp) <= evTsMs);
+
+    if (method === 'LIFO') {
+      eligibleLayers.sort(sortLayersLifo);
+    } else {
+      eligibleLayers.sort(sortLayersChronologically);
+    }
+
+    let avgUnitCost = 0;
+    if (method === 'AVG' && eligibleLayers.length > 0) {
+      let sumQty = 0;
+      let sumVal = 0;
+      for (const l of eligibleLayers) {
+        const rq = roundQty(l.qty_remaining);
+        sumQty += rq;
+        sumVal += rq * roundCost(l.unit_cost);
+      }
+      avgUnitCost = sumQty > 0 ? roundCost(sumVal / sumQty) : 0;
+    }
+
+    for (const layer of eligibleLayers) {
       if (need <= 0) break;
-      if (roundQty(layer.qty_remaining) <= 0) continue;
-      if ((Date.parse(layer.trx_timestamp) || 0) > evTsMs) continue;
+      const avail = roundQty(layer.qty_remaining);
+      if (avail <= 0) continue;
 
-      const take = roundQty(Math.min(need, layer.qty_remaining));
-      const sub = roundCost(take * layer.unit_cost);
-      layer.qty_remaining = roundQty(layer.qty_remaining - take);
+      const take = roundQty(Math.min(need, avail));
+      const appliedUnitCost = method === 'AVG' ? avgUnitCost : roundCost(layer.unit_cost);
+      const sub = roundCost(take * appliedUnitCost);
+      layer.qty_remaining = roundQty(avail - take);
 
-      newAllocs.push({
+      const alloc = {
         id: store.nextAllocId++,
         tenant_id: tid,
         layer_id: layer.id,
@@ -255,10 +299,24 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
         out_detail_id: ev.out_detail_id,
         trx_timestamp: ev.trx_timestamp,
         qty_taken: take,
-        unit_cost: roundCost(layer.unit_cost),
+        unit_cost: appliedUnitCost,
         subtotal_hpp: sub,
+        hpp_method: method,
         is_deficit: false,
         created_at: new Date().toISOString()
+      };
+      newAllocs.push(alloc);
+      if (!docAllocMap[ev.out_doc_no]) docAllocMap[ev.out_doc_no] = [];
+      docAllocMap[ev.out_doc_no].push({
+        batch_id: layer.id,
+        layer_id: layer.id,
+        source_doc_no: layer.source_doc_no,
+        item_code: item,
+        warehouse_code: wh,
+        qty_taken: take,
+        unit_cost: appliedUnitCost,
+        subtotal_hpp: sub,
+        hpp_method: method
       });
 
       need = roundQty(need - take);
@@ -268,11 +326,11 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
     if (need > 0) {
       if (!allowNegative) {
         throw makeFifoError(
-          `Rekalkulasi FIFO gagal untuk item ${item} gudang ${wh} pada dokumen ${ev.out_doc_no}: stok tidak mencukupi (kurang ${need}).`,
+          `Stok Tidak Cukup — Rekalkulasi ${method} gagal untuk item ${item} gudang ${wh} pada dokumen ${ev.out_doc_no} (kurang ${need}).`,
           'P0001'
         );
       }
-      const effCost = roundCost(fallbackCost || ev.fallback_cost || 0);
+      const effCost = roundCost(fallbackCost || ev.fallback_cost || avgUnitCost || 0);
       const sub = roundCost(need * effCost);
       newAllocs.push({
         id: store.nextAllocId++,
@@ -287,10 +345,12 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
         qty_taken: need,
         unit_cost: effCost,
         subtotal_hpp: sub,
+        hpp_method: method,
         is_deficit: true,
         created_at: new Date().toISOString()
       });
       deficitEvents++;
+      totalDeficitQty = roundQty(totalDeficitQty + need);
       evHpp += sub;
     }
 
@@ -305,10 +365,13 @@ function recalculateItemFifoInStore(store, tid, itemCode, warehouseCode, allowNe
     tenant_id: tid,
     item_code: item,
     warehouse_code: wh,
+    hpp_method: method,
     replayed_events: outEvents.length,
     deficit_events: deficitEvents,
+    deficit_qty: totalDeficitQty,
     qty_remaining: totalRemaining,
-    doc_hpp_map: docHppMap
+    doc_hpp_map: docHppMap,
+    doc_alloc_map: docAllocMap
   };
 }
 
@@ -343,7 +406,8 @@ export async function createStockLayer(rawTid, params = {}) {
     const sourceType = normCode(params.source_type || params.sourceType || 'PEMBELIAN');
     const sourceDocNo = String(params.source_doc_no || params.sourceDocNo || '').trim();
     const sourceDetailId = String(params.source_detail_id || params.sourceDetailId || `${sourceDocNo}#${item}`).trim();
-    const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
+    const allowNegative = false;
+    const hppMethod = normHppMethod(params.hpp_method || params.hppMethod);
 
     assertPeriodOpen(clone, tid, ts);
 
@@ -363,17 +427,17 @@ export async function createStockLayer(rawTid, params = {}) {
     };
     clone.stock_layers.push(newLayer);
 
-    const tsMs = Date.parse(ts) || 0;
+    const tsMs = getTimestampSecondMs(ts);
     const needRecalc = (clone.stock_layer_allocations || []).some(a =>
       a.tenant_id === tid &&
       normCode(a.item_code) === item &&
       normWarehouse(a.warehouse_code) === wh &&
-      (a.is_deficit === true || (Date.parse(a.trx_timestamp) || 0) >= tsMs)
+      (a.is_deficit === true || getTimestampSecondMs(a.trx_timestamp) >= tsMs)
     );
 
     let recalcResult = null;
     if (needRecalc) {
-      recalcResult = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, unitCost);
+      recalcResult = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, unitCost, hppMethod);
     }
 
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
@@ -392,7 +456,7 @@ export async function createStockLayer(rawTid, params = {}) {
         p_trx_timestamp: ts,
         p_qty_in: qtyIn,
         p_unit_cost: unitCost,
-        p_allow_negative: allowNegative
+        p_allow_negative: false
       },
       at: new Date().toISOString()
     });
@@ -428,11 +492,13 @@ export async function consumeFifo(rawTid, params = {}) {
     const store = readFifoStore(tid);
     const clone = JSON.parse(JSON.stringify(store));
     const ts = parseTimestampIso(params.trx_timestamp || params.trxTimestamp);
-    const tsMs = Date.parse(ts) || 0;
+    const tsMs = getTimestampSecondMs(ts);
     const outType = normCode(params.out_type || params.outType || 'PENJUALAN');
     const outDocNo = String(params.out_doc_no || params.outDocNo || '').trim();
     const outDetailId = String(params.out_detail_id || params.outDetailId || `${outDocNo}#${item}`).trim();
-    const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
+    const itemName = String(params.item_name || params.itemName || '').trim();
+    const hppMethod = normHppMethod(params.hpp_method || params.hppMethod);
+    const allowNegative = false;
     const fallbackCost = roundCost(params.fallback_unit_cost ?? params.fallbackUnitCost);
 
     assertPeriodOpen(clone, tid, ts);
@@ -443,16 +509,32 @@ export async function consumeFifo(rawTid, params = {}) {
         normCode(sl.item_code) === item &&
         normWarehouse(sl.warehouse_code) === wh &&
         roundQty(sl.qty_remaining) > 0 &&
-        (Date.parse(sl.trx_timestamp) || 0) <= tsMs
-      )
-      .sort(sortLayersChronologically);
+        getTimestampSecondMs(sl.trx_timestamp) <= tsMs
+      );
+    if (hppMethod === 'LIFO') {
+      candidateLayers.sort(sortLayersLifo);
+    } else {
+      candidateLayers.sort(sortLayersChronologically);
+    }
 
     const totalAvail = roundQty(candidateLayers.reduce((s, l) => s + roundQty(l.qty_remaining), 0));
     if (totalAvail < qtyReq && !allowNegative) {
       throw makeFifoError(
-        `Stok Item ${item} di gudang ${wh} tidak mencukupi! Tersedia: ${totalAvail}, Diminta: ${qtyReq}.`,
+        `Stok Tidak Cukup — Kode: ${item}${itemName ? ', Nama: ' + itemName : ''}, Gudang: ${wh}. Sisa stok tersedia: ${totalAvail}, diminta: ${qtyReq}.`,
         'P0001'
       );
+    }
+
+    let avgUnitCost = 0;
+    if (hppMethod === 'AVG' && candidateLayers.length > 0) {
+      let sumQty = 0;
+      let sumVal = 0;
+      for (const l of candidateLayers) {
+        const rq = roundQty(l.qty_remaining);
+        sumQty += rq;
+        sumVal += rq * roundCost(l.unit_cost);
+      }
+      avgUnitCost = sumQty > 0 ? roundCost(sumVal / sumQty) : 0;
     }
 
     let need = qtyReq;
@@ -463,7 +545,8 @@ export async function consumeFifo(rawTid, params = {}) {
     for (const layer of candidateLayers) {
       if (need <= 0) break;
       const take = roundQty(Math.min(need, layer.qty_remaining));
-      const sub = roundCost(take * layer.unit_cost);
+      const appliedUnitCost = hppMethod === 'AVG' ? avgUnitCost : roundCost(layer.unit_cost);
+      const sub = roundCost(take * appliedUnitCost);
       layer.qty_remaining = roundQty(layer.qty_remaining - take);
 
       const alloc = {
@@ -477,19 +560,22 @@ export async function consumeFifo(rawTid, params = {}) {
         out_detail_id: outDetailId,
         trx_timestamp: ts,
         qty_taken: take,
-        unit_cost: roundCost(layer.unit_cost),
+        unit_cost: appliedUnitCost,
         subtotal_hpp: sub,
+        hpp_method: hppMethod,
         is_deficit: false,
         created_at: new Date().toISOString()
       };
       clone.stock_layer_allocations.push(alloc);
       allocations.push({
         allocation_id: alloc.id,
+        batch_id: layer.id,
         layer_id: layer.id,
         source_doc_no: layer.source_doc_no,
         qty_taken: take,
-        unit_cost: roundCost(layer.unit_cost),
+        unit_cost: appliedUnitCost,
         subtotal_hpp: sub,
+        hpp_method: hppMethod,
         is_deficit: false
       });
 
@@ -497,46 +583,14 @@ export async function consumeFifo(rawTid, params = {}) {
       need = roundQty(need - take);
     }
 
-    if (need > 0) {
-      deficitQty = need;
-      const sub = roundCost(deficitQty * fallbackCost);
-      const alloc = {
-        id: clone.nextAllocId++,
-        tenant_id: tid,
-        layer_id: null,
-        item_code: item,
-        warehouse_code: wh,
-        out_type: outType,
-        out_doc_no: outDocNo,
-        out_detail_id: outDetailId,
-        trx_timestamp: ts,
-        qty_taken: deficitQty,
-        unit_cost: fallbackCost,
-        subtotal_hpp: sub,
-        is_deficit: true,
-        created_at: new Date().toISOString()
-      };
-      clone.stock_layer_allocations.push(alloc);
-      allocations.push({
-        allocation_id: alloc.id,
-        layer_id: null,
-        source_doc_no: null,
-        qty_taken: deficitQty,
-        unit_cost: fallbackCost,
-        subtotal_hpp: sub,
-        is_deficit: true
-      });
-      totalHpp += sub;
-    }
-
     const hasNewerOut = (clone.stock_layer_allocations || []).some(a =>
       a.tenant_id === tid &&
       normCode(a.item_code) === item &&
       normWarehouse(a.warehouse_code) === wh &&
-      (Date.parse(a.trx_timestamp) || 0) > tsMs
+      getTimestampSecondMs(a.trx_timestamp) > tsMs
     );
     if (hasNewerOut) {
-      recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost);
+      recalculateItemFifoInStore(clone, tid, item, wh, false, fallbackCost, hppMethod);
     }
 
     if (!Array.isArray(clone.pending_supabase_ops)) clone.pending_supabase_ops = [];
@@ -554,8 +608,9 @@ export async function consumeFifo(rawTid, params = {}) {
         p_out_detail_id: outDetailId,
         p_trx_timestamp: ts,
         p_qty_out: qtyReq,
-        p_allow_negative: allowNegative,
-        p_fallback_unit_cost: fallbackCost
+        p_allow_negative: false,
+        p_fallback_unit_cost: fallbackCost,
+        p_hpp_method: hppMethod
       },
       at: new Date().toISOString()
     });
@@ -571,6 +626,7 @@ export async function consumeFifo(rawTid, params = {}) {
       warehouse_code: wh,
       out_doc_no: outDocNo,
       out_detail_id: outDetailId,
+      hpp_method: hppMethod,
       total_qty: qtyReq,
       total_hpp: roundCurrency(totalHpp),
       avg_unit_cost: qtyReq > 0 ? roundCost(totalHpp / qtyReq) : 0,
@@ -588,11 +644,12 @@ export async function recalculateItemFifo(rawTid, params = {}) {
   if (!item) throw makeFifoError('Kode barang wajib diisi.');
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
   const fallbackCost = roundCost(params.fallback_unit_cost ?? params.fallbackUnitCost);
+  const hppMethod = normHppMethod(params.hpp_method || params.hppMethod);
 
   return withFifoLock(`${tid}::${item}::${wh}`, async () => {
     const store = readFifoStore(tid);
     const clone = JSON.parse(JSON.stringify(store));
-    const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost);
+    const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fallbackCost, hppMethod);
     writeFifoStore(tid, clone);
     return res;
   });
@@ -719,6 +776,12 @@ export async function reconcileInDocLayers(rawTid, params = {}) {
       }
       if (d.qty < cons) {
         throw makeFifoError(`Jumlah barang ${ck} pada dokumen ${docNo} (${d.qty}) tidak boleh dikurangi di bawah jumlah terpakai (${cons} unit).`, 'P0001');
+      }
+      const existingWhs = existingLayers
+        .filter(l => normCode(l.item_code) === ck && roundQty(l.qty_in) - roundQty(l.qty_remaining) > 0)
+        .map(l => normWarehouse(l.warehouse_code));
+      if (existingWhs.some(ew => ew !== wh)) {
+        throw makeFifoError(`Gudang dokumen ${docNo} untuk barang ${ck} tidak dapat diubah karena stok batch sudah terpakai ${cons} unit oleh transaksi keluar.`, 'P0001');
       }
     }
 
@@ -1245,6 +1308,7 @@ export async function recalculateAllFifo(rawTid, params = {}) {
   const isAll = !whFilterRaw || whFilterRaw === 'ALL' || whFilterRaw === 'SEMUA';
   const allowNegative = Boolean(params.allow_negative ?? params.allowNegative);
   const fallbackMap = (params.fallback_costs && typeof params.fallback_costs === 'object') ? params.fallback_costs : {};
+  const hppMethodsMap = (params.hpp_methods && typeof params.hpp_methods === 'object') ? params.hpp_methods : {};
   const docTimestamps = (params.doc_timestamps && typeof params.doc_timestamps === 'object') ? params.doc_timestamps : {};
 
   return withFifoLock(`${tid}::RECALC_ALL`, async () => {
@@ -1276,25 +1340,38 @@ export async function recalculateAllFifo(rawTid, params = {}) {
     }
 
     const results = [];
+    const deficitItems = [];
     const docHppMap = {};
+    const docAllocMap = {};
     const touchedItems = new Set();
     let totalDeficits = 0;
 
     for (const pair of pairSet) {
       const [item, wh] = pair.split('::');
       const fb = roundCost(fallbackMap[item] ?? 0);
-      const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fb);
-      results.push({
+      const hppMethod = normHppMethod(hppMethodsMap[item] || 'FIFO');
+      const res = recalculateItemFifoInStore(clone, tid, item, wh, allowNegative, fb, hppMethod);
+      const row = {
         item_code: item,
         warehouse_code: wh,
+        hpp_method: hppMethod,
         replayed_events: res.replayed_events,
         deficit_events: res.deficit_events,
+        deficit_qty: res.deficit_qty || 0,
         qty_remaining: res.qty_remaining
-      });
+      };
+      results.push(row);
+      if (row.deficit_events > 0 || row.deficit_qty > 0) {
+        deficitItems.push(row);
+      }
       touchedItems.add(item);
       totalDeficits += Number(res.deficit_events) || 0;
       for (const [docNo, hppVal] of Object.entries(res.doc_hpp_map || {})) {
         docHppMap[docNo] = roundCurrency((docHppMap[docNo] || 0) + (Number(hppVal) || 0));
+      }
+      for (const [docNo, allocs] of Object.entries(res.doc_alloc_map || {})) {
+        if (!docAllocMap[docNo]) docAllocMap[docNo] = [];
+        docAllocMap[docNo].push(...allocs);
       }
     }
 
@@ -1306,7 +1383,9 @@ export async function recalculateAllFifo(rawTid, params = {}) {
       recalculated_pairs: results.length,
       item_codes: Array.from(touchedItems),
       deficit_events: totalDeficits,
+      deficit_items: deficitItems,
       doc_hpp_map: docHppMap,
+      doc_alloc_map: docAllocMap,
       results
     };
   });

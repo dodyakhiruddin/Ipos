@@ -21461,6 +21461,7 @@ END $$;</div>
                                     <div class="ipos5-m-row">
                                         <label class="ipos5-m-label" for="item-cost">Harga Pokok :</label>
                                         <input type="text" inputmode="decimal" data-money id="item-cost" value="1000" data-min="0" required class="ipos5-m-input num" style="width: 165px;" oninput="ipos5MahirRecalcHargaFromMargin()">
+                                        <span class="text-[10px] text-slate-500 ml-1">(Acuan informasi; HPP riil diambil dari batch masuk)</span>
                                     </div>
                                     <div class="ipos5-m-row">
                                         <label class="ipos5-m-label" for="item-barcode">Barcode :</label>
@@ -32404,7 +32405,6 @@ END $$;</div>
                             });
                         } else if (diff < 0) {
                             const outQty = Math.abs(diff);
-                            const allowNeg = Boolean(window.FifoEngine.getAllowNegativeStock?.());
                             const res = await window.FifoEngine.consumeFifo({
                                 itemCode: it.code,
                                 warehouseCode: wh,
@@ -32414,7 +32414,7 @@ END $$;</div>
                                 trxTimestamp: now,
                                 qty: outQty,
                                 unit: it.unit || 'PCS',
-                                allowNegative: allowNeg,
+                                allowNegative: false,
                                 fallbackUnitCost: Number(it.cost) || 0
                             });
                             lineVal = -Math.round(Number(res?.total_hpp) || (outQty * (Number(it.cost) || 0)));
@@ -37649,9 +37649,27 @@ END $$;</div>
                 : (oldItem ? (Number(oldItem.cost) || 0) : 0);
             const brandVal = (document.getElementById('item-brand')?.value || '').trim();
             const mahirFields = ipos5MahirCollectFields();
+            // Kunci perubahan rasio konversi satuan berjenjang jika item sudah punya riwayat FIFO/LIFO/AVG
+            if (oldItem && window.FifoEngine) {
+                const isExempt = window.FifoEngine.isExemptItem?.({ ...oldItem, ...mahirFields, type: mahirFields.itemType });
+                const hasHist = window.FifoEngine.hasItemHistoryInFifo?.(oldItem.code);
+                if (!isExempt && hasHist) {
+                    const prevConv = JSON.stringify(Array.isArray(oldItem.unitConversions) ? oldItem.unitConversions : []);
+                    const nextConv = JSON.stringify(Array.isArray(mahirFields.unitConversions) ? mahirFields.unitConversions : []);
+                    if (prevConv !== nextConv) {
+                        showIposDialog({
+                            type: 'warning',
+                            title: 'Konversi Satuan Terkunci',
+                            message: `Rasio konversi satuan berjenjang untuk item ${oldItem.code} (${oldItem.name || ''}) dikunci karena sudah memiliki riwayat transaksi keluar-masuk FIFO/LIFO/AVG.`
+                        });
+                        return false;
+                    }
+                }
+            }
             const itemObj = {
                 ...(oldItem && typeof oldItem === 'object' ? oldItem : {}),
                 ...mahirFields,
+                type: mahirFields.itemType || 'INV',
                 code,
                 barcode,
                 category: document.getElementById('item-category').value,
@@ -44008,8 +44026,8 @@ END $$;</div>
             }
             const usage = window.FifoEngine?.getLayerUsageForDoc?.(docNo, it.code, buyWh);
             const consumed = Math.max(0, Number(usage?.consumed) || 0);
-            const locked = periodClosed;
-            return { consumed, periodClosed, locked, canDelete: !periodClosed, minQty: 0 };
+            const locked = periodClosed || consumed > 0;
+            return { consumed, periodClosed, locked, canDelete: !periodClosed && consumed <= 0, minQty: consumed };
         }
 
         function recalcTxGridTotals(kind) {
@@ -47993,6 +48011,14 @@ END $$;</div>
                 showToast('Detail pembelian tidak dapat dihapus karena masuk periode Tutup Buku Bulanan.', 'error');
                 return;
             }
+            if (buyLock.consumed > 0) {
+                showIposDialog({
+                    type: 'warning',
+                    title: 'Batch Sudah Terpakai',
+                    message: `Barang ${item.code} (${item.name || ''}) tidak dapat dihapus karena stok batch sudah terpakai ${buyLock.consumed} unit oleh transaksi keluar.`
+                });
+                return;
+            }
             purchaseDraftItems.splice(idx, 1);
             const editIdx = Number(document.getElementById('edit-purchase-index')?.value ?? -1);
             if (editIdx < 0 && !purchaseDraftItems.some(di => di && di.fromOrder)) {
@@ -51027,7 +51053,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 return;
             }
             const wh = typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM';
-            const allowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
+            const allowNeg = false;
             const trxDateIso = getPosTrxDateIso();
 
             if (window.FifoEngine) {
@@ -51039,21 +51065,38 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 }
             }
 
-            const shortItems = posCart.filter(c => {
+            const shortDetails = [];
+            const belowHppLines = [];
+            posCart.forEach(c => {
                 const it = appState.items.find(x => x.code === c.code);
-                if (!it) return false;
+                if (!it) return;
+                if (window.FifoEngine?.isExemptItem?.(it)) return;
                 const avail = window.FifoEngine
                     ? window.FifoEngine.getAvailableLayerStock(it.code, wh, trxDateIso)
                     : (Number(it.stock) || 0);
-                return c.qty > avail;
+                if (c.qty > avail) {
+                    shortDetails.push(`• ${it.code} - ${it.name} (Sisa tersedia: ${formatNum(avail)}, diminta: ${formatNum(c.qty)})`);
+                }
+                if (window.FifoEngine?.estimateBatchCostForSale) {
+                    const est = window.FifoEngine.estimateBatchCostForSale(it.code, wh, c.qty, c.unit || it.unit || 'PCS', trxDateIso);
+                    const sellP = getEffectiveItemPrice(it || c);
+                    if (est.avgUnitCost > 0 && sellP < est.avgUnitCost) {
+                        belowHppLines.push(`• ${it.code} - ${it.name}: Jual Rp ${formatRp(sellP)} < HPP ${est.method} Rp ${formatRp(est.avgUnitCost)}`);
+                    }
+                }
             });
-            if (shortItems.length && !allowNeg) {
+            if (shortDetails.length) {
                 showIposDialog({
                     type: 'warning',
-                    title: 'Stok FIFO Tidak Mencukupi',
-                    message: `Penjualan ditolak! Stok FIFO di gudang ${wh} tidak mencukupi untuk: ${shortItems.map(c => c.name).join(', ')}. (Aktifkan "Izinkan Stok Minus" di Pengaturan jika ingin mengizinkan stok minus).`
+                    title: 'Stok Tidak Cukup',
+                    message: `Stok Tidak Cukup di gudang ${wh}:\n${shortDetails.join('\n')}`
                 });
                 return;
+            }
+            if (belowHppLines.length) {
+                if (!confirm(`Peringatan: Harga jual di bawah HPP batch riil:\n\n${belowHppLines.join('\n')}\n\nLanjutkan penyimpanan penjualan?`)) {
+                    return;
+                }
             }
 
             const posSnapshot = typeof syncClone === 'function' ? syncClone({
@@ -51069,8 +51112,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 let unitCost = Number((it || c).cost) || 0;
                 let lineModal = unitCost * c.qty;
                 let fifoAllocations = [];
+                const isExempt = Boolean(it && window.FifoEngine?.isExemptItem?.(it));
 
-                if (window.FifoEngine && it) {
+                if (window.FifoEngine && it && !isExempt) {
                     try {
                         const fifoRes = await window.FifoEngine.consumeFifo({
                             itemCode: it.code,
@@ -51081,7 +51125,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             trxTimestamp: trxDateIso,
                             qty: c.qty,
                             unit: c.unit || it.unit || 'PCS',
-                            allowNegative: allowNeg,
+                            allowNegative: false,
                             fallbackUnitCost: unitCost
                         });
                         if (fifoRes) {
@@ -51098,11 +51142,14 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                         }
                         showIposDialog({
                             type: 'error',
-                            title: 'Pemotongan FIFO Gagal',
-                            message: fifoErr?.message || 'Stok FIFO tidak mencukupi.'
+                            title: 'Stok Tidak Cukup',
+                            message: fifoErr?.message || 'Stok Tidak Cukup.'
                         });
                         return;
                     }
+                } else if (isExempt) {
+                    lineModal = 0;
+                    unitCost = 0;
                 }
 
                 totalModal += lineModal;
@@ -54451,9 +54498,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             if (!isTempo && saleTransferProof && saleTransferProof.amount < total &&
                 !confirm(`Nominal bukti transfer (Rp ${formatRp(saleTransferProof.amount)}) kurang dari total (Rp ${formatRp(total)}).\n\nTetap simpan penjualan?`)) return;
 
-            // Validasi periode & stok FIFO lokasi aktif sebelum mutasi
+            // Validasi periode & stok FIFO lokasi aktif sebelum mutasi (Anti-Minus Mutlak + Backdate Presisi Detik)
             const saleWh = String((old && (old.warehouse || old.location)) || (typeof getActiveLocationCode === 'function' ? getActiveLocationCode() : 'UTM') || 'UTM').trim().toUpperCase() || 'UTM';
-            const saleAllowNeg = Boolean(window.FifoEngine?.getAllowNegativeStock?.());
+            const saleAllowNeg = false;
             if (window.FifoEngine) {
                 try {
                     await window.FifoEngine.assertPeriodOpen(dateIso);
@@ -54469,22 +54516,37 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                 if (!codeKey) continue;
                 totalByCode.set(codeKey, (totalByCode.get(codeKey) || 0) + Math.max(0, Number(di.qty) || 0));
             }
-            if (!saleAllowNeg) {
-                for (const di of saleDraftItems) {
-                    const codeKey = normalizeOrderCodeKey(di.code);
-                    const reqTotal = totalByCode.get(codeKey) || 0;
-                    if (reqTotal <= 0) continue;
-                    const it = appState.items.find(x => normalizeOrderCodeKey(x.code) === codeKey);
-                    if (!it) continue;
-                    const avail = getSaleAvailableStock(it.code, saleWh);
-                    if (avail <= 0 || reqTotal > avail) {
-                        showIposDialog({
-                            type: 'warning',
-                            title: 'Peringatan Stok FIFO',
-                            message: `Stok FIFO Item ${it.code} di gudang ${saleWh} kosong / tidak mencukupi (tersedia: ${avail})!`
-                        });
-                        return;
+            const belowHppSaleLines = [];
+            for (const di of saleDraftItems) {
+                const codeKey = normalizeOrderCodeKey(di.code);
+                const reqTotal = totalByCode.get(codeKey) || 0;
+                if (reqTotal <= 0) continue;
+                const it = appState.items.find(x => normalizeOrderCodeKey(x.code) === codeKey);
+                if (!it || window.FifoEngine?.isExemptItem?.(it)) continue;
+                const avail = window.FifoEngine
+                    ? window.FifoEngine.getAvailableLayerStock(it.code, saleWh, dateIso)
+                    : getSaleAvailableStock(it.code, saleWh);
+                if (avail <= 0 || reqTotal > avail) {
+                    showIposDialog({
+                        type: 'warning',
+                        title: 'Stok Tidak Cukup',
+                        message: window.FifoEngine?.formatInsufficientStockMessage
+                            ? window.FifoEngine.formatInsufficientStockMessage(it.code, it.name, saleWh, avail, reqTotal)
+                            : `Stok Tidak Cukup — Kode: ${it.code}, Nama: ${it.name || ''}, Gudang: ${saleWh}. Sisa stok tersedia: ${avail}, diminta: ${reqTotal}.`
+                    });
+                    return;
+                }
+                if (window.FifoEngine?.estimateBatchCostForSale) {
+                    const est = window.FifoEngine.estimateBatchCostForSale(it.code, saleWh, di.qty || 0, di.unit || it.unit || 'PCS', dateIso);
+                    const sellP = Math.max(0, Number(di.price) || 0);
+                    if (est.avgUnitCost > 0 && sellP < est.avgUnitCost) {
+                        belowHppSaleLines.push(`• ${it.code} - ${it.name}: Jual Rp ${formatRp(sellP)} < HPP ${est.method} Rp ${formatRp(est.avgUnitCost)}`);
                     }
+                }
+            }
+            if (belowHppSaleLines.length) {
+                if (!confirm(`Peringatan: Harga jual di bawah HPP batch riil:\n\n${belowHppSaleLines.join('\n')}\n\nLanjutkan penyimpanan penjualan?`)) {
+                    return;
                 }
             }
 
@@ -54537,7 +54599,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     let lineModal = unitCost * qty;
                     let fifoAllocations = [];
 
-                    if (qty > 0 && it && window.FifoEngine) {
+                    const isExemptSale = Boolean(it && window.FifoEngine?.isExemptItem?.(it));
+                    if (qty > 0 && it && window.FifoEngine && !isExemptSale) {
                         try {
                             const fifoRes = await window.FifoEngine.consumeFifo({
                                 itemCode: it.code,
@@ -54548,7 +54611,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 trxTimestamp: dateIso,
                                 qty,
                                 unit: di.unit || it.unit || 'PCS',
-                                allowNegative: saleAllowNeg,
+                                allowNegative: false,
                                 fallbackUnitCost: unitCost
                             });
                             if (fifoRes) {
@@ -54567,9 +54630,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                             appState.debtsReceivables = preSaveSnapshot.debtsReceivables;
                             appState.salesOrders = preSaveSnapshot.salesOrders;
                             appState.fifo = preSaveSnapshot.fifo;
-                            showIposDialog({ type: 'error', title: 'Stok FIFO Tidak Mencukupi', message: fifoErr?.message || 'Pemotongan FIFO gagal.' });
+                            showIposDialog({ type: 'error', title: 'Stok Tidak Cukup', message: fifoErr?.message || 'Stok Tidak Cukup.' });
                             return;
                         }
+                    } else if (isExemptSale) {
+                        lineModal = 0;
+                        unitCost = 0;
                     }
 
                     totalModal += lineModal;
@@ -60417,10 +60483,10 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             });
             for (const [code, needQty] of Object.entries(neededByCode)) {
                 const it = (appState.items || []).find(i => i.code === code);
-                const availBase = window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(code, srvWh) : (Number(it?.stock) || 0);
+                const availBase = window.FifoEngine ? window.FifoEngine.getAvailableLayerStock(code, srvWh, trxDate) : (Number(it?.stock) || 0);
                 const avail = availBase + (restoredByCode[code] || 0);
-                if (!it || (!srvAllowNeg && avail < needQty)) {
-                    showToast(`Stok sparepart "${it?.name || code}" di gudang ${srvWh} tidak cukup (tersedia ${formatNum(avail)}, butuh ${formatNum(needQty)})!`, 'error');
+                if (!it || (!window.FifoEngine?.isExemptItem?.(it) && avail < needQty)) {
+                    showToast(`Stok Tidak Cukup — Kode: ${code}, Nama: ${it?.name || ''}, Gudang: ${srvWh}. Sisa stok tersedia: ${formatNum(avail)}, diminta: ${formatNum(needQty)}.`, 'error');
                     return false;
                 }
             }
@@ -60446,20 +60512,20 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
             let sIdx = 0;
             for (const [code, q] of Object.entries(neededByCode)) {
                 const it = (appState.items || []).find(i => i.code === code);
-                if (!it || q <= 0) continue;
+                if (!it || q <= 0 || window.FifoEngine?.isExemptItem?.(it)) continue;
                 sIdx++;
                 if (window.FifoEngine) {
                     try {
                         await window.FifoEngine.consumeFifo({
                             itemCode: it.code, warehouseCode: srvWh, outType: 'SERVICE', outDocNo: docId, outDetailId: `${docId}#${sIdx}`,
-                            trxTimestamp: trxDate, qty: q, unit: it.unit || 'PCS', allowNegative: srvAllowNeg, fallbackUnitCost: Number(it.cost) || 0
+                            trxTimestamp: trxDate, qty: q, unit: it.unit || 'PCS', allowNegative: false, fallbackUnitCost: Number(it.cost) || 0
                         });
                     } catch (fifoErr) {
-                        showToast(fifoErr?.message || 'Pemotongan FIFO sparepart gagal.', 'error');
+                        showToast(fifoErr?.message || 'Stok Tidak Cukup.', 'error');
                         return false;
                     }
                 }
-                const newBal = applyMasterItemStockDelta(it, srvWh, -q, srvAllowNeg);
+                const newBal = applyMasterItemStockDelta(it, srvWh, -q, false);
                 const fifoSim = computeServiceSparepartFifoCost(code, q, { warehouseCode: srvWh });
                 if (fifoSim.remainingLayers.length > 0) it.cost = Math.round(fifoSim.remainingLayers[0].unitCost);
                 stockOutList.push({ code: it.code, qty: q });
@@ -74715,7 +74781,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                     const ck = normalizeOrderCodeKey(di.code);
                     const master = (appState.items || []).find(i => normalizeOrderCodeKey(i.code) === ck);
 
-                    if (q > 0 && master && window.FifoEngine) {
+                    if (q > 0 && master && window.FifoEngine && !window.FifoEngine.isExemptItem?.(master)) {
                         try {
                             const fifoRes = await window.FifoEngine.consumeFifo({
                                 itemCode: master.code,
@@ -74726,7 +74792,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000
                                 trxTimestamp: newIsoDate,
                                 qty: q,
                                 unit: master.unit || 'PCS',
-                                allowNegative: allowNegEdit,
+                                allowNegative: false,
                                 fallbackUnitCost: c || (Number(master.cost) || 0)
                             });
                             if (fifoRes) {

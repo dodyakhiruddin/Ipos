@@ -250,12 +250,13 @@
                 if (existing) applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
                 return { ok: false, error: `Barang "${codeUp}" tidak ditemukan di Master Item.` };
             }
+            if (global.FifoEngine?.isExemptItem?.(master)) continue;
             const avail = global.FifoEngine
-                ? global.FifoEngine.getAvailableLayerStock(codeUp, wh)
+                ? global.FifoEngine.getAvailableLayerStock(codeUp, wh, trxDateIso)
                 : (Number(master.stockByLoc?.[wh] ?? master.stock) || 0);
-            if (avail < needQty && !allowNeg) {
+            if (avail < needQty) {
                 if (existing) applyStockDeltaForLines(existing.items, -1, existing.warehouse || wh);
-                return { ok: false, error: `Stok "${master.name}" di gudang ${wh} tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
+                return { ok: false, error: `Stok Tidak Cukup — Kode: ${codeUp}, Nama: ${master.name}, Gudang: ${wh}. Sisa stok tersedia: ${avail}, diminta: ${needQty}.` };
             }
         }
 
@@ -265,6 +266,7 @@
             try {
                 for (let idx = 0; idx < items.length; idx++) {
                     const it = items[idx];
+                    if (global.FifoEngine.isExemptItem?.(it.code)) continue;
                     const res = await global.FifoEngine.consumeFifo({
                         itemCode: it.code,
                         warehouseCode: wh,
@@ -274,7 +276,7 @@
                         trxTimestamp: trxDateIso,
                         qty: it.qty,
                         unit: it.unit,
-                        allowNegative: allowNeg,
+                        allowNegative: false,
                         fallbackUnitCost: it.cost
                     });
                     it.subtotal = Number(res?.total_hpp) || it.subtotal;
@@ -376,15 +378,16 @@
                 }
                 return { ok: false, error: `Barang "${codeUp}" tidak ditemukan di Master Item.` };
             }
+            if (global.FifoEngine?.isExemptItem?.(master)) continue;
             const avail = global.FifoEngine
-                ? global.FifoEngine.getAvailableLayerStock(codeUp, fromWh)
+                ? global.FifoEngine.getAvailableLayerStock(codeUp, fromWh, trxDateIso)
                 : (Number(master.stockByLoc?.[fromWh] ?? master.stock) || 0);
-            if (avail < needQty && !allowNeg) {
+            if (avail < needQty) {
                 if (existing) {
                     applyStockDeltaForLines(existing.items, -1, existing.fromWarehouse || fromWh);
                     applyStockDeltaForLines(existing.items, +1, existing.toWarehouse || toWh);
                 }
-                return { ok: false, error: `Stok "${master.name}" di gudang asal ${fromWh} tidak mencukupi (tersedia ${avail}, diminta ${needQty}).` };
+                return { ok: false, error: `Stok Tidak Cukup — Kode: ${codeUp}, Nama: ${master.name}, Gudang Asal: ${fromWh}. Sisa stok tersedia: ${avail}, diminta: ${needQty}.` };
             }
         }
 
@@ -394,6 +397,7 @@
             try {
                 for (let idx = 0; idx < items.length; idx++) {
                     const it = items[idx];
+                    if (global.FifoEngine.isExemptItem?.(it.code)) continue;
                     const res = await global.FifoEngine.consumeFifo({
                         itemCode: it.code,
                         warehouseCode: fromWh,
@@ -403,7 +407,7 @@
                         trxTimestamp: trxDateIso,
                         qty: it.qty,
                         unit: it.unit,
-                        allowNegative: allowNeg,
+                        allowNegative: false,
                         fallbackUnitCost: it.cost
                     });
                     const allocs = Array.isArray(res?.allocations) ? res.allocations : [];
